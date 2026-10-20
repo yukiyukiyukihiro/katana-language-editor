@@ -191,6 +191,9 @@ class KdvPresetFollowupTests(unittest.TestCase):
                 f"impl Presets {{ {visibility} fn {function}() -> "
                 f"katana_language_editor::{return_type} {{ katana_language_editor::{return_type} }} }}\n"
             )
+        if visibility == "pub(crate)":
+            call = f"Presets::{function}()" if is_impl_method else f"{function}()"
+            contents += f"pub fn exercise_restricted_fixture() {{ let _ = {call}; }}\n"
         (source / f"{module}.rs").write_text(
             contents, encoding="utf-8"
         )
@@ -274,7 +277,9 @@ class KdvPresetFollowupTests(unittest.TestCase):
             self.split_preset_surface_across_workspace_packages(split_repository)
             split_result = self.run_followup(split_repository, split_output)
             self.assertIn("status: follow-up required", split_result)
-            self.assertIn("- `strings::en()`", split_result)
+            self.assertIn("## missing required markers\n- `strings::en()`", split_result)
+            self.assertIn("- `locale::en_ltr()`: found", split_result)
+            self.assertIn("- `settings::default_editor()`: found", split_result)
 
             restricted_output = root / "restricted.md"
             restricted_repository = self.create_kdv_repository(root / "restricted", "pub(crate)")
@@ -315,6 +320,24 @@ class KdvPresetFollowupTests(unittest.TestCase):
             )
             self.assertIn("status: follow-up required", wrong_settings_result)
             self.assertIn("- `settings::default_editor()`", wrong_settings_result)
+
+    def test_reports_only_the_missing_api_in_a_partial_surface(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            output = root / "partial.md"
+            repository = self.create_kdv_repository(root / "partial", "pub")
+            (repository / "crates/viewer/src/locale.rs").write_text(
+                "pub fn en_ltr_missing() -> katana_language_editor::Locale { "
+                "katana_language_editor::Locale }\n",
+                encoding="utf-8",
+            )
+
+            result = self.run_followup(repository, output)
+
+            self.assertIn("status: follow-up required", result)
+            self.assertIn("## missing required markers\n- `locale::en_ltr()`", result)
+            self.assertIn("- `strings::en()`: found", result)
+            self.assertIn("- `settings::default_editor()`: found", result)
 
     def test_registry_kle_dependency_uses_the_resolved_package_identity(self) -> None:
         api_checker = load_api_checker()

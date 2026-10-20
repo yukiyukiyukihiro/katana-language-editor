@@ -126,6 +126,7 @@ def main() -> int:
     parser.add_argument("--module", choices=("strings", "locale", "settings"))
     parser.add_argument("--function")
     parser.add_argument("--required-api", action="append", type=parse_required_api, default=[])
+    parser.add_argument("--report-missing", action="store_true")
     args = parser.parse_args()
     if bool(args.module) != bool(args.function):
         parser.error("--module and --function must be specified together")
@@ -159,6 +160,7 @@ def main() -> int:
         packages = [] if package is None else [package]
 
     failures: list[subprocess.CompletedProcess[str]] = []
+    package_results: list[list[bool]] = []
     for package in packages:
         editor_types = editor_types_package(resolved_metadata, package)
         if editor_types is None:
@@ -180,6 +182,34 @@ def main() -> int:
             if result.returncode == 0:
                 return 0
             failures.append(result)
+            if args.report_missing:
+                api_results = []
+                for required_api in required_apis:
+                    with tempfile.TemporaryDirectory(prefix="kle-kdv-api-probe-") as probe_directory:
+                        probe_manifest = write_consumer(
+                            Path(probe_directory), package, editor_types, [required_api]
+                        )
+                        probe = subprocess.run(
+                            ["cargo", "check", "--quiet", "--manifest-path", str(probe_manifest)],
+                            capture_output=True,
+                            text=True,
+                            check=False,
+                        )
+                    api_results.append(probe.returncode == 0)
+                package_results.append(api_results)
+
+    if args.report_missing:
+        api_results = max(package_results, key=sum) if package_results else [False] * len(required_apis)
+        if package_results and all(api_results):
+            print(
+                "The atomic API check failed, but individual API probes found no missing API.",
+                file=sys.stderr,
+            )
+            return 2
+        for (module, function), available in zip(required_apis, api_results, strict=True):
+            if not available:
+                print(f"missing_required_api={module}:{function}")
+        return 0
 
     for result in failures:
         print(result.stdout, end="")

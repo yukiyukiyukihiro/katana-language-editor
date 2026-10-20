@@ -83,6 +83,15 @@ has_public_preset_surface() {
     --required-api settings:default_editor
 }
 
+missing_public_preset_apis() {
+  python3 "${PUBLIC_API_CHECKER}" \
+    --manifest "${manifest_file}" \
+    --required-api strings:en \
+    --required-api locale:en_ltr \
+    --required-api settings:default_editor \
+    --report-missing
+}
+
 for marker in "${kdv_reference_markers[@]}"; do
   if has_reference_in_file "${marker}" "${manifest_file}"; then
     has_kdv_reference=true
@@ -115,7 +124,18 @@ done
 
 missing_markers=()
 if ! has_public_preset_surface; then
-  missing_markers=("${required_markers[@]}")
+  missing_api_output="$(missing_public_preset_apis)"
+  while IFS= read -r missing_api; do
+    case "${missing_api}" in
+      missing_required_api=strings:en) missing_markers+=("strings::en()") ;;
+      missing_required_api=locale:en_ltr) missing_markers+=("locale::en_ltr()") ;;
+      missing_required_api=settings:default_editor) missing_markers+=("settings::default_editor()") ;;
+      *)
+        echo "Unexpected KDV API diagnostic: ${missing_api}" >&2
+        exit 1
+        ;;
+    esac
+  done <<< "${missing_api_output}"
 fi
 
 if [[ "${#missing_markers[@]}" -eq 0 ]]; then
