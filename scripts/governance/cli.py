@@ -9,8 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from dependency import dependency_changed, locked_katana_dependencies_changed
-from git_io import blob, changed_manifests, default_branch, github_api, origin_identity, parse_git_trailers, run_git
+from dependency import dependency_changed, locked_katana_dependencies_changed, manifest_package_name
+from git_io import blob, changed_manifests, default_branch, github_api, origin_identity, parse_git_trailers, run_git, tracked_files
 from policy import OID_RE, PolicyError, Trailers, require_open_issue, validate_ref, validate_ref_name
 
 
@@ -47,6 +47,20 @@ def require_clean_worktree(root: Path) -> None:
         raise PolicyError("push validation requires an empty stash")
 
 
+def repository_package_names(root: Path, revision: str) -> set[str]:
+    names = set()
+    for path in sorted(tracked_files(root, revision)):
+        if Path(path).name != "Cargo.toml":
+            continue
+        raw = blob(root, revision, path)
+        if raw is None:
+            raise PolicyError(f"tracked package manifest is missing: {revision}:{path}")
+        name = manifest_package_name(raw)
+        if name is not None:
+            names.add(name)
+    return names
+
+
 def dependency_changed_in_commit(root: Path, commit: str) -> bool:
     parents = commit_parents(root, commit)
     manifests_changed = changed_manifests(root, parents[0], commit) if parents else any(
@@ -57,6 +71,8 @@ def dependency_changed_in_commit(root: Path, commit: str) -> bool:
     lockfile_changed = locked_katana_dependencies_changed(
         blob(root, parents[0], "Cargo.lock") if parents else None,
         blob(root, commit, "Cargo.lock"),
+        before_local_packages=repository_package_names(root, parents[0]) if parents else set(),
+        after_local_packages=repository_package_names(root, commit),
     )
     return manifests_changed or lockfile_changed
 

@@ -82,7 +82,23 @@ def dependency_changed(before: bytes | None, after: bytes | None, *, before_work
     return dependency_entries(before, workspace(before_workspace)) != dependency_entries(after, workspace(after_workspace))
 
 
-def locked_katana_packages(raw: bytes | None) -> tuple[tuple[str, str, str, str, tuple[str, ...]], ...]:
+def manifest_package_name(raw: bytes) -> str | None:
+    try:
+        data = tomllib.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise PolicyError("malformed Cargo.toml package manifest") from exc
+    if "package" not in data:
+        return None
+    package = data["package"]
+    if not isinstance(package, dict):
+        raise PolicyError("malformed Cargo.toml package table")
+    name = package.get("name")
+    if not isinstance(name, str) or not name:
+        raise PolicyError("malformed Cargo.toml package name")
+    return name
+
+
+def locked_katana_packages(raw: bytes | None, local_packages: set[str]) -> tuple[tuple[str, str, str, str, tuple[str, ...]], ...]:
     if raw is None:
         return ()
     try:
@@ -105,9 +121,11 @@ def locked_katana_packages(raw: bytes | None) -> tuple[tuple[str, str, str, str,
         dependencies = package.get("dependencies", [])
         if not isinstance(version, str) or not isinstance(source, str) or not isinstance(checksum, str) or not isinstance(dependencies, list) or not all(isinstance(item, str) for item in dependencies):
             raise PolicyError(f"malformed Cargo.lock record for {name}")
+        if "source" not in package and name in local_packages:
+            continue
         records.append((name, version, source, checksum, tuple(sorted(dependencies))))
     return tuple(sorted(records))
 
 
-def locked_katana_dependencies_changed(before: bytes | None, after: bytes | None) -> bool:
-    return locked_katana_packages(before) != locked_katana_packages(after)
+def locked_katana_dependencies_changed(before: bytes | None, after: bytes | None, *, before_local_packages: set[str], after_local_packages: set[str]) -> bool:
+    return locked_katana_packages(before, before_local_packages) != locked_katana_packages(after, after_local_packages)
