@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from dependency import dependency_changed
+from dependency import dependency_changed, locked_katana_dependencies_changed
 from git_io import blob, changed_manifests, default_branch, github_api, origin_identity, parse_git_trailers, run_git
 from policy import OID_RE, PolicyError, Trailers, require_open_issue, validate_ref, validate_ref_name
 
@@ -47,6 +47,20 @@ def require_clean_worktree(root: Path) -> None:
         raise PolicyError("push validation requires an empty stash")
 
 
+def dependency_changed_in_commit(root: Path, commit: str) -> bool:
+    parents = commit_parents(root, commit)
+    manifests_changed = changed_manifests(root, parents[0], commit) if parents else any(
+        dependency_changed(None, blob(root, commit, path), after_workspace=blob(root, commit, "Cargo.toml"))
+        for path in run_git(root, "ls-tree", "-r", "--name-only", commit).splitlines()
+        if Path(path).name == "Cargo.toml"
+    )
+    lockfile_changed = locked_katana_dependencies_changed(
+        blob(root, parents[0], "Cargo.lock") if parents else None,
+        blob(root, commit, "Cargo.lock"),
+    )
+    return manifests_changed or lockfile_changed
+
+
 def current_tip_matches(root: Path, ref: str, new_oid: str) -> None:
     head = run_git(root, "rev-parse", "HEAD").strip()
     if ref.startswith("refs/tags/"):
@@ -58,12 +72,7 @@ def current_tip_matches(root: Path, ref: str, new_oid: str) -> None:
 
 
 def verify_dependency_commit(root: Path, commit: str, trailers: Trailers) -> None:
-    parents = commit_parents(root, commit)
-    changed = changed_manifests(root, parents[0], commit) if parents else any(
-        dependency_changed(None, blob(root, commit, path), after_workspace=blob(root, commit, "Cargo.toml"))
-        for path in run_git(root, "ls-tree", "-r", "--name-only", commit).splitlines()
-        if Path(path).name == "Cargo.toml"
-    )
+    changed = dependency_changed_in_commit(root, commit)
     repo = origin_identity(root)
     if trailers.downstream_issue is not None:
         require_open_issue(github_api(repo, f"issues/{trailers.downstream_issue}"), expected_number=trailers.downstream_issue, expected_repo=repo, metadata=True)

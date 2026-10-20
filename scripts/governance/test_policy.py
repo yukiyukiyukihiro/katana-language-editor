@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from dependency import dependency_changed, dependency_entries
-from cli import parse_push_lines
+from cli import dependency_changed_in_commit, parse_push_lines
 from cli import require_clean_worktree
 from git_io import blob, changed_manifests, origin_identity, parse_git_trailers, run_git
 from policy import PolicyError, parse_issue_json, require_open_issue, validate_ref
@@ -73,6 +73,38 @@ class GitFixtureTests(unittest.TestCase):
             git(root, "commit", "-qam", "update")
             commit = git(root, "rev-parse", "HEAD").strip()
             self.assertTrue(changed_manifests(root, parent, commit))
+
+    def test_lock_only_katana_resolution_change_is_dependency_adoption(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git(root, "init", "-q")
+            git(root, "config", "user.email", "test@example.com")
+            git(root, "config", "user.name", "Test")
+            (root / "Cargo.toml").write_text("[package]\nname = \"fixture\"\nversion = \"0.1.0\"\n", encoding="utf-8")
+            (root / "Cargo.lock").write_text('version = 4\n\n[[package]]\nname = "katana-ui-core"\nversion = "0.4.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "aaa"\n', encoding="utf-8")
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "initial")
+            (root / "Cargo.lock").write_text('version = 4\n\n[[package]]\nname = "katana-ui-core"\nversion = "0.5.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\nchecksum = "bbb"\n', encoding="utf-8")
+            git(root, "add", "Cargo.lock")
+            git(root, "commit", "-qm", "lock-only KatanA update")
+            commit = git(root, "rev-parse", "HEAD").strip()
+            self.assertTrue(dependency_changed_in_commit(root, commit))
+
+    def test_lock_only_unrelated_resolution_change_is_not_dependency_adoption(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git(root, "init", "-q")
+            git(root, "config", "user.email", "test@example.com")
+            git(root, "config", "user.name", "Test")
+            (root / "Cargo.toml").write_text("[package]\nname = \"fixture\"\nversion = \"0.1.0\"\n", encoding="utf-8")
+            (root / "Cargo.lock").write_text('version = 4\n\n[[package]]\nname = "katana-ui-core"\nversion = "0.4.0"\nchecksum = "aaa"\n\n[[package]]\nname = "serde"\nversion = "1.0.0"\nchecksum = "ccc"\n', encoding="utf-8")
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "initial")
+            (root / "Cargo.lock").write_text('version = 4\n\n[[package]]\nname = "katana-ui-core"\nversion = "0.4.0"\nchecksum = "aaa"\n\n[[package]]\nname = "serde"\nversion = "1.1.0"\nchecksum = "ddd"\n', encoding="utf-8")
+            git(root, "add", "Cargo.lock")
+            git(root, "commit", "-qm", "unrelated lock update")
+            commit = git(root, "rev-parse", "HEAD").strip()
+            self.assertFalse(dependency_changed_in_commit(root, commit))
 
     def test_origin_requires_anchored_github_identity(self):
         with tempfile.TemporaryDirectory() as directory:

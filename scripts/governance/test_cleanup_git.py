@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from cleanup_io import ancestor, bound_branches, local_branches, remote_branches, stash_present, worktree_dirty
+from release_cleanup import sync_graph
 
 
 def git(root: Path, *args: str) -> str:
@@ -14,6 +15,27 @@ def git(root: Path, *args: str) -> str:
 
 
 class GitCleanupFactsTests(unittest.TestCase):
+    def test_cleanup_sync_graph_fetches_real_remote_and_tag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bare = root / "origin.git"
+            repo = root / "repo"
+            repo.mkdir()
+            git(root, "init", "--bare", "-q", str(bare))
+            git(repo, "init", "-q", "-b", "main")
+            git(repo, "config", "user.email", "test@example.com")
+            git(repo, "config", "user.name", "Test")
+            git(repo, "config", "tag.gpgSign", "false")
+            (repo / "tracked").write_text("fixture\n", encoding="utf-8")
+            git(repo, "add", "tracked")
+            git(repo, "commit", "-qm", "fixture")
+            git(repo, "tag", "v0.1.0")
+            git(repo, "remote", "add", "origin", str(bare))
+            git(repo, "push", "-q", "origin", "main", "--tags")
+            sync_graph(repo, "v0.1.0")
+            self.assertTrue(git(repo, "rev-parse", "refs/remotes/origin/main").strip())
+            self.assertTrue(git(repo, "rev-parse", "refs/tags/v0.1.0").strip())
+
     def test_local_branch_records_keep_real_shas(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

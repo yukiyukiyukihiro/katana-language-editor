@@ -13,13 +13,17 @@ from cleanup_io import (
     CleanupIOError, ancestor, bound_branches, current_branch, default_branch,
     git, live_branch_commit, local_branches, local_tag_commit,
     origin_repo, remote_branch_commit, remote_branches, remote_tag_commit,
-    stash_present, verify_latest_release, verify_published_crates, verify_public_release, worktree_dirty,
+    fetch_graph, stash_present, verify_latest_release, verify_published_crates, verify_public_release, worktree_dirty,
 )
 from cleanup_policy import CleanupPlan, CleanupPolicyError, REGISTRY_TRUST_LIMITATION, ReleaseFacts, local_plan, remote_plan, require_tag
 
 
 def report(plan: CleanupPlan) -> None:
     print(json.dumps({"decisions": [item.__dict__ for item in plan.decisions], "residual": plan.residual, "registry_trust_limitation": REGISTRY_TRUST_LIMITATION}, ensure_ascii=True))
+
+
+def sync_graph(root: Path, tag: str) -> None:
+    fetch_graph(root, tag)
 
 
 def facts(root: Path, tag: str, *, sync: bool) -> ReleaseFacts:
@@ -29,7 +33,7 @@ def facts(root: Path, tag: str, *, sync: bool) -> ReleaseFacts:
     verify_published_crates(tag)
     branch = default_branch(repo, root)
     if sync:
-        fetch_graph(root, tag)
+        sync_graph(root, tag)
     local_commit = local_tag_commit(root, tag)
     remote_commit = remote_tag_commit(root, tag)
     if local_commit != remote_commit:

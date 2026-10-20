@@ -80,3 +80,34 @@ def dependency_changed(before: bytes | None, after: bytes | None, *, before_work
         return value.get("dependencies", {}) if isinstance(value, dict) and isinstance(value.get("dependencies", {}), dict) else {}
 
     return dependency_entries(before, workspace(before_workspace)) != dependency_entries(after, workspace(after_workspace))
+
+
+def locked_katana_packages(raw: bytes | None) -> tuple[tuple[str, str, str, str, tuple[str, ...]], ...]:
+    if raw is None:
+        return ()
+    try:
+        data = tomllib.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        raise PolicyError("malformed Cargo.lock") from exc
+    packages = data.get("package", [])
+    if not isinstance(packages, list):
+        raise PolicyError("malformed Cargo.lock package records")
+    records = []
+    for package in packages:
+        if not isinstance(package, dict):
+            raise PolicyError("malformed Cargo.lock package record")
+        name = package.get("name")
+        if not isinstance(name, str) or not name.startswith("katana-"):
+            continue
+        version = package.get("version")
+        source = package.get("source", "")
+        checksum = package.get("checksum", "")
+        dependencies = package.get("dependencies", [])
+        if not isinstance(version, str) or not isinstance(source, str) or not isinstance(checksum, str) or not isinstance(dependencies, list) or not all(isinstance(item, str) for item in dependencies):
+            raise PolicyError(f"malformed Cargo.lock record for {name}")
+        records.append((name, version, source, checksum, tuple(sorted(dependencies))))
+    return tuple(sorted(records))
+
+
+def locked_katana_dependencies_changed(before: bytes | None, after: bytes | None) -> bool:
+    return locked_katana_packages(before) != locked_katana_packages(after)
