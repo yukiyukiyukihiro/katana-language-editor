@@ -17,6 +17,12 @@ fn retained_editor_applies_continuous_unicode_and_empty_changes_on_next_provider
     apply_rename(&mut scenario, "️", "日本語⭐", "日本語⭐️")?;
     apply_empty_rename(&mut scenario)?;
     assert_rename_event_order(&mut scenario);
+    let empty_frame = normal_frame(&mut scenario)?;
+    assert_editor(&empty_frame, "", true)?;
+    apply_rename(&mut scenario, "追加入力", "", "追加入力")?;
+    let resumed_frame = normal_frame(&mut scenario)?;
+    assert_editor(&resumed_frame, "追加入力", true)?;
+    assert_eq!(std::fs::read(&scenario.path)?, scenario.bytes);
     Ok(())
 }
 
