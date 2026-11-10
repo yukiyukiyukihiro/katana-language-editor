@@ -19,3 +19,6 @@ path = "src/lib.rs"
 katana-language-editor = { path = "../katana-language-editor", version = "0.1.0" }
 katana-ui-core = { workspace = true }
 egui = { workspace = true }
+
+[dev-dependencies]
+syn = { workspace = true }

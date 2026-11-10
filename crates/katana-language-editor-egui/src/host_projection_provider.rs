@@ -10,6 +10,17 @@ use katana_ui_core::egui::text_command_surface::KucInteractionLocator;
 #[cfg(feature = "storybook-artifacts")]
 use std::path::Path;
 
+#[path = "host_projection_provider/before_input.rs"]
+mod before_input;
+#[path = "host_projection_provider/selection_dialog.rs"]
+mod selection_dialog;
+#[path = "host_projection_provider/ui_selection.rs"]
+mod ui_selection;
+mod unforwarded;
+pub use ui_selection::{
+    HostUiSelectionRestoreError, PreparedUiSelectionRestore, RestoredUiSelection,
+};
+
 #[derive(Debug)]
 pub enum HostProjectionBindingError<ProviderError, ForwarderError> {
     Provider(HostProjectionProviderError<ProviderError>),
@@ -19,6 +30,14 @@ pub enum HostProjectionBindingError<ProviderError, ForwarderError> {
 
 pub type HostProjectionFrameResult<ProviderError, ForwarderError> =
     Result<KucRootBindingReceipt, HostProjectionBindingError<ProviderError, ForwarderError>>;
+
+pub type HostProjectionClosedFrameResult<ProviderError, ForwarderError> = Result<
+    (
+        katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostRootFrame,
+        KucRootBindingReceipt,
+    ),
+    HostProjectionBindingError<ProviderError, ForwarderError>,
+>;
 
 #[cfg(feature = "storybook-artifacts")]
 pub type HostProjectionArtifactResult<ProviderError, ForwarderError> = Result<
@@ -73,6 +92,20 @@ where
             .map_err(HostProjectionBindingError::Frame)
     }
 
+    /// 新しいprovider同期を行わず、現在のKUC rootを一度だけ描画・転送する。
+    pub fn show_current_and_forward_once<Forwarder>(
+        &mut self,
+        ui: &mut Ui,
+        forwarder: &mut Forwarder,
+    ) -> HostProjectionFrameResult<Provider::Error, Forwarder::Error>
+    where
+        Forwarder: katana_ui_core::egui::text_command_surface::KucRootEventBatchForwarder,
+    {
+        self.binding
+            .show_current_and_forward_once(ui, forwarder)
+            .map_err(HostProjectionBindingError::Frame)
+    }
+
     pub fn show_with_opaque_frame<Forwarder, Callback>(
         &mut self,
         ui: &mut Ui,
@@ -89,6 +122,23 @@ where
             .map_err(HostProjectionBindingError::Provider)?;
         self.binding
             .show_with_opaque_frame(lease, ui, forwarder, callback)
+            .map_err(HostProjectionBindingError::Frame)
+    }
+
+    pub fn show_with_closed_frame<Forwarder>(
+        &mut self,
+        ui: &mut Ui,
+        forwarder: &mut Forwarder,
+    ) -> HostProjectionClosedFrameResult<Provider::Error, Forwarder::Error>
+    where
+        Forwarder: katana_ui_core::egui::text_command_surface::KucRootEventBatchForwarder,
+    {
+        let lease = self
+            .provider
+            .synchronize_lease()
+            .map_err(HostProjectionBindingError::Provider)?;
+        self.binding
+            .show_with_closed_frame(lease, ui, forwarder)
             .map_err(HostProjectionBindingError::Frame)
     }
 

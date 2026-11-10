@@ -1,6 +1,9 @@
 #[test]
 fn binding_accepts_only_non_reusable_opaque_leases() {
-    let source = include_str!("kuc_root_binding.rs");
+    let source = concat!(
+        include_str!("kuc_root_binding.rs"),
+        include_str!("kuc_root_binding/before_input.rs")
+    );
     assert!(source.contains("EguiTextCommandSurfaceHostProjectionLease"));
     assert!(source.contains("EguiTextCommandSurfaceRootFactory::new().retain_with_lease"));
     assert!(source.contains(".synchronize_with_lease(lease)"));
@@ -17,11 +20,33 @@ fn binding_accepts_only_non_reusable_opaque_leases() {
 
 #[test]
 fn stale_and_duplicate_paths_remain_typed_kuc_facade_errors() {
-    let source = include_str!("kuc_root_binding.rs");
+    let source = concat!(
+        include_str!("kuc_root_binding.rs"),
+        include_str!("kuc_root_binding/error.rs"),
+        include_str!("kuc_root_binding/before_input.rs")
+    );
     assert!(source.contains("KucRootBindingError::Synchronize"));
     assert!(source.contains("KucRootBindingError::Forward"));
     assert!(source.contains("EguiTextCommandSurfaceRootFactoryError"));
     assert!(source.contains("EguiTextCommandSurfaceRootEventBatchForwardError"));
+}
+
+#[test]
+fn closed_frame_path_returns_only_after_one_shot_forwarding() -> Result<(), String> {
+    let source = include_str!("kuc_root_binding.rs");
+    let body = source
+        .split_once("fn show_frame<Forwarder>")
+        .map(|(_, body)| body)
+        .ok_or_else(|| "shared frame helper must exist".to_owned())?;
+    let forward = body
+        .find("forward_events_once(forwarder)")
+        .ok_or_else(|| "frame must be forwarded once".to_owned())?;
+    let returned = body
+        .find("Ok((frame, receipt))")
+        .ok_or_else(|| "closed frame must be returned".to_owned())?;
+    assert!(forward < returned);
+    assert!(source.contains("self.show_with_closed_frame(lease, ui, forwarder)?"));
+    Ok(())
 }
 
 #[test]
@@ -54,7 +79,8 @@ fn storybook_artifact_path_preserves_stale_and_invalid_path_boundaries() {
     let binding = include_str!("kuc_root_binding.rs");
     assert!(source.contains("map_err(KucRootBindingError::Synchronize)"));
     assert!(source.contains("map_err(KucRootBindingError::Artifact)"));
-    assert!(binding.contains("OpaqueRootArtifactReceiptError"));
+    assert!(binding.contains("pub use error::{KucRootBindingError, KucRootBindingFactoryError}"));
+    assert!(include_str!("kuc_root_binding/error.rs").contains("OpaqueRootArtifactReceiptError"));
     assert!(!source.contains("artifact_rgba"));
     assert!(!source.contains("png_bytes"));
     assert!(!source.contains("ArtifactCompositor"));

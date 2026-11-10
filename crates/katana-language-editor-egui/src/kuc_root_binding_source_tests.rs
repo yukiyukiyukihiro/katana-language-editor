@@ -43,6 +43,7 @@ fn assert_receipt_fields(fields: &str) {
         "event_batch_fingerprint: String",
         "event_cardinality: usize",
         "consumed_once: bool",
+        "forwarding: EguiTextCommandSurfaceRootEventForwardingReceipt",
     ] {
         assert!(fields.contains(field), "receipt lost `{field}`");
     }

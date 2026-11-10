@@ -1,0 +1,25 @@
+use std::error::Error;
+
+type TestResult<T = ()> = Result<T, Box<dyn Error>>;
+mod append;
+mod capture;
+mod case_support;
+mod case_types;
+mod close_cases;
+mod close_matrix;
+mod close_pin;
+mod close_requests;
+mod expected;
+mod filename_selection;
+pub(super) mod fixture;
+mod inline_rename_request;
+mod markdown_selection;
+mod pending_popup_action;
+mod popup_action_selection;
+mod queued_session;
+mod save_expectations;
+mod selection_modal;
+pub(super) mod snapshot;
+mod tab_order;
+mod transitions;
+mod views;

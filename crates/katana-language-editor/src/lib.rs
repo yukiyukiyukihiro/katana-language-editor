@@ -72,13 +72,16 @@ mod content;
 mod controls;
 mod document_state;
 mod document_state_report;
+pub mod editing;
 mod editor;
 mod error;
 mod events;
 mod highlight;
 mod host_projection;
 mod localization;
+pub mod markdown;
 mod position;
+pub mod search;
 pub mod types;
 
 pub use accessibility::{AccessibilityConfig, EditorAccessibility, MotionPreference};

@@ -2,6 +2,11 @@ use super::KucRootBindingReceipt;
 
 impl KucRootBindingReceipt {
     #[must_use]
+    pub fn forwarding_receipt(&self) -> &super::EguiTextCommandSurfaceRootEventForwardingReceipt {
+        &self.forwarding
+    }
+
+    #[must_use]
     pub fn root_identity(&self) -> &str {
         &self.root_identity
     }
