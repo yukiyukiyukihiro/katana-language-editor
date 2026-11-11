@@ -11,6 +11,7 @@ fn pure_view_preserves_every_row_occurrence_branchless_open_and_candidate_order(
     let c = captured(&f.binding.semantic_memberships)?;
     assert_eq!(c.membership_view.rows.len(), 145);
     assert_projection_occurrences(c);
+    assert_uncaptured_dependency_qualifiers_are_open(c)?;
     let leafs = f.binding.project_leafs(&f.branches)?;
     assert_eq!(leafs.len(), f.binding.structured.candidates.len());
     assert_eq!(before, super::super::validation_context::observed_decodes());
@@ -41,4 +42,31 @@ fn assert_projection_occurrences(c: &super::super::model::CanonicalMembershipCat
         }
     }
     assert!(separators > 0);
+}
+
+fn assert_uncaptured_dependency_qualifiers_are_open(
+    catalog: &super::super::model::CanonicalMembershipCatalog,
+) -> Result<(), String> {
+    let row = catalog
+        .membership_view
+        .rows
+        .iter()
+        .find(|row| row.source_row.requirement_id == "text.ime-preedit")
+        .ok_or("missing preedit source row")?;
+    let names = row
+        .source_row
+        .occurrences
+        .iter()
+        .map(|item| item.content.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        names,
+        ["locked", "egui::TextEdit", "semantic", "dependency"]
+    );
+    assert!(
+        row.occurrences
+            .iter()
+            .all(|item| matches!(item.membership_state, MembershipState::Open))
+    );
+    Ok(())
 }

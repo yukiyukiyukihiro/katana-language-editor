@@ -59,6 +59,7 @@ pub(super) enum MembershipState {
     SourceOnly,
     RoleContractBound,
     ReferenceSeparator,
+    ReferenceQualifier,
     Open,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
