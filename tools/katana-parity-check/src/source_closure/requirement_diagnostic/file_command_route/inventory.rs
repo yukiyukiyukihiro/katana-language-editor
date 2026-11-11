@@ -13,7 +13,7 @@ use crate::source_closure::{
 };
 
 #[path = "inventory_syntax.rs"]
-mod syntax;
+pub(super) mod syntax;
 use syntax::{extension, extension_statements, unique_method};
 
 const DIRECTORY: &str = "crates/katana-ui/src/state/command_inventory";

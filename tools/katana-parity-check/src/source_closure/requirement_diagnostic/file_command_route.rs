@@ -5,6 +5,8 @@ use crate::source_closure::fingerprint::sha256_hex;
 
 #[path = "file_command_route/inventory.rs"]
 mod inventory;
+#[path = "file_command_route/shortcut_arbitration.rs"]
+mod shortcut_arbitration;
 
 const FILE_COMMANDS: &str = "crates/katana-ui/src/state/command_inventory/file_commands.rs";
 const INVENTORY: &str = "crates/katana-ui/src/state/command_inventory/mod.rs";
@@ -20,6 +22,7 @@ pub(in crate::source_closure::requirement_diagnostic) struct FileCommandRouteDia
     sources: Vec<FixedSource>,
     anchors: Vec<Anchor>,
     command_inventory: inventory::CommandInventoryEvidence,
+    shortcut_arbitration: shortcut_arbitration::ShortcutArbitration,
 }
 
 #[derive(serde::Serialize)]
@@ -175,6 +178,7 @@ pub(super) fn audit(root: &std::path::Path) -> Result<FileCommandRouteDiagnostic
         sources: fixed_sources(&paths, &bytes),
         anchors,
         command_inventory: inventory::capture(root, inventory)?,
+        shortcut_arbitration: shortcut_arbitration::capture(root)?,
     })
 }
 

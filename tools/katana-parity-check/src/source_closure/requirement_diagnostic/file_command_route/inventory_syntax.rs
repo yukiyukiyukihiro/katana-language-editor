@@ -1,6 +1,6 @@
 use syn::{Expr, File, ImplItem, Item, Stmt, Type, spanned::Spanned};
 
-pub(super) fn unique_method<'a>(
+pub(in crate::source_closure::requirement_diagnostic::file_command_route) fn unique_method<'a>(
     file: &'a File,
     owner: &str,
     method: &str,
