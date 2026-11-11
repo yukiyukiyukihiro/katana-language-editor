@@ -4,10 +4,9 @@ use std::path::Path;
 use serde_json::Value;
 
 use super::super::super::super::fingerprint::sha256_hex;
-use super::super::super::{
-    CONTEXT_MENU_SOURCE, ContextMenuLeaf, LOCALES_DIRECTORY, LOCALES_METADATA_FILE, ROLE_LEAF,
-};
+use super::super::super::{CONTEXT_MENU_SOURCE, ContextMenuLeaf, ROLE_LEAF};
 use super::super::LocaleSourceInput;
+use crate::source_closure::{fixed_locale_sources, fixed_reference::SdkSourceRoot};
 
 pub(super) fn code_block_label_digest(source: &str, kind: &str) -> Result<String, String> {
     let marker = format!("Self::{kind} =>");
@@ -90,40 +89,13 @@ pub(super) fn path_digest(path: &str) -> String {
 }
 
 pub(super) fn read_utf8(root: &Path, relative: &str) -> Result<String, String> {
-    let bytes = std::fs::read(root.join(relative))
-        .map_err(|error| format!("cannot read fixed KatanA source {relative}: {error}"))?;
+    let sdk = SdkSourceRoot::open(root)?;
+    let bytes = sdk.read(relative)?;
     String::from_utf8(bytes)
         .map_err(|error| format!("fixed source {relative} is not UTF-8: {error}"))
 }
 
 pub(super) fn read_locales(root: &Path) -> Result<Vec<LocaleSourceInput>, String> {
-    let mut paths = std::fs::read_dir(root.join(LOCALES_DIRECTORY))
-        .map_err(|error| format!("cannot read fixed locale directory: {error}"))?
-        .map(|entry| {
-            entry
-                .map(|entry| entry.path())
-                .map_err(|error| error.to_string())
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    paths.retain(|path| {
-        path.extension()
-            .is_some_and(|extension| extension == "json")
-            && path
-                .file_name()
-                .is_none_or(|name| name != LOCALES_METADATA_FILE)
-    });
-    paths.sort_unstable();
-    paths
-        .into_iter()
-        .map(|path| {
-            let name = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .ok_or_else(|| "fixed locale filename is not UTF-8".to_string())?
-                .to_owned();
-            let bytes = std::fs::read(&path)
-                .map_err(|error| format!("cannot read fixed locale {name}: {error}"))?;
-            Ok((name, bytes))
-        })
-        .collect()
+    let sdk = SdkSourceRoot::open(root)?;
+    fixed_locale_sources::read(&sdk)
 }

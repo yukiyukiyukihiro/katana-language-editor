@@ -20,6 +20,7 @@ mod execution_record_model;
 mod execution_validation;
 mod external_ui_dependency;
 mod fingerprint;
+mod fixed_locale_sources;
 mod fixed_reference;
 mod generator;
 mod generic_interaction_annotation_catalog;

@@ -15,8 +15,6 @@ const CONTEXT_MENU_SOURCE: &str = "crates/katana-ui/src/views/panels/editor/cont
 const CODE_BLOCK_SOURCE: &str = "crates/katana-ui/src/markdown_authoring_op.rs";
 const IMAGE_INGEST_SOURCE: &str =
     "crates/katana-ui/src/views/panels/editor/context_menu_image_ingest.rs";
-const LOCALES_DIRECTORY: &str = "crates/katana-ui/locales";
-const LOCALES_METADATA_FILE: &str = "languages.json";
 const GENERATED_BY: &str = "katana-source-closure-context-menu-generator";
 const ROLE_EDITOR: &str = "MultilineTextInput";
 const ROLE_MENU: &str = "Menu";
