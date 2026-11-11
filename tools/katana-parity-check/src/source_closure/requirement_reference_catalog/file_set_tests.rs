@@ -93,3 +93,46 @@ pub(super) fn assert_braced_app_sources(
     }
     Ok(())
 }
+
+#[test]
+fn fixed_scroll_file_group_requires_and_preserves_both_authentic_members() -> Result<(), String> {
+    const PATHS: [&str; 2] = [
+        "crates/katana-ui/src/state/scroll.rs",
+        "crates/katana-ui/src/state/scroll_sync/mod.rs",
+    ];
+    let fixture = Fixture::load_with_paths(&PATHS)?;
+    let reference = scroll_reference(&fixture.catalog.rows)?;
+    assert_eq!(reference.selection, SelectionOutcome::FileSet);
+    assert_eq!(reference.unresolved, [SemanticUnresolved::ExecutionEffect]);
+    assert_eq!(
+        reference
+            .files
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect::<Vec<_>>(),
+        PATHS
+    );
+    fixture.validate(&super::super::generation::canonical(&fixture.catalog)?)?;
+    let missing_member = Fixture::load_with_paths(&PATHS[..1])?;
+    let incomplete = scroll_reference(&missing_member.catalog.rows)?;
+    assert_eq!(incomplete.selection, SelectionOutcome::Unsupported);
+    assert_eq!(
+        incomplete.unresolved,
+        [SemanticUnresolved::PathNotAuthenticated]
+    );
+    assert!(incomplete.files.is_empty());
+    Ok(())
+}
+
+fn scroll_reference(
+    rows: &[super::super::model::RequirementRow],
+) -> Result<&super::super::model::Occurrence, String> {
+    rows.iter()
+        .find(|row| row.requirement_id == "scroll.editor-preview-sync")
+        .and_then(|row| {
+            row.occurrences
+                .iter()
+                .find(|item| item.content == "state/{scroll.rs,scroll_sync/mod.rs}")
+        })
+        .ok_or("missing scroll synchronization file group".into())
+}

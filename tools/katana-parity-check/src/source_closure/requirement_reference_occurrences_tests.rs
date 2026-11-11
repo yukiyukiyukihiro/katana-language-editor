@@ -168,3 +168,23 @@ fn real_requirement_composites_accept_both_colon_forms_and_reject_invalid_suffix
         assert_eq!(items[0].content_span, 0..source.len());
     }
 }
+
+#[test]
+fn explicit_braced_rust_file_paths_accept_only_distinct_relative_members() {
+    let source = "`state/{scroll.rs,scroll_sync/mod.rs}`";
+    let items = ReferenceOccurrenceParser::extract("R", source);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].source, source);
+    assert_eq!(items[0].kind, CandidateKind::File);
+    for bad in [
+        "`state/{scroll.rs,../mod.rs}`",
+        "`state/{scroll.rs,/mod.rs}`",
+        "`state/{scroll.rs,scroll.rs}`",
+        "`state/{scroll.rs,{nested.rs,other.rs}}`",
+        "`state/{scroll.rs,mod.txt}`",
+    ] {
+        let items = ReferenceOccurrenceParser::extract("R", bad);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].kind, CandidateKind::Unknown);
+    }
+}

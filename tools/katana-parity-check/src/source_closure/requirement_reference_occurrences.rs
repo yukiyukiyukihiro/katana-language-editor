@@ -4,7 +4,7 @@ mod scanner;
 mod syntax;
 
 use syntax::classify;
-pub(super) use syntax::line_range_selector;
+pub(super) use syntax::{explicit_braced_file_paths, line_range_selector};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CandidateKind {

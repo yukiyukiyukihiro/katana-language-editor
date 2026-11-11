@@ -4,7 +4,10 @@ use super::super::{
     model::{FileIdentity, Occurrence, SelectionOutcome, SemanticUnresolved},
     sources::{self, SourceIndex},
 };
-use crate::source_closure::source_requirement_alias_ledger::AliasEntry;
+use crate::source_closure::{
+    requirement_reference_occurrences::explicit_braced_file_paths,
+    source_requirement_alias_ledger::AliasEntry,
+};
 
 pub(super) fn select_file_set(
     requirement_id: &str,
@@ -28,7 +31,9 @@ fn resolve(
     aliases: &[AliasEntry],
     sources: &SourceIndex,
 ) -> Result<Vec<FileIdentity>, SemanticUnresolved> {
-    let paths = expand(query).ok_or(SemanticUnresolved::UnsupportedSyntax)?;
+    let paths = explicit_braced_file_paths(query)
+        .or_else(|| expand(query))
+        .ok_or(SemanticUnresolved::UnsupportedSyntax)?;
     paths
         .into_iter()
         .map(|query| {

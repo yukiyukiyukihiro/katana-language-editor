@@ -17,7 +17,9 @@ pub(super) fn classify(source: &str) -> CandidateKind {
     if let Some(boundary) = source.find(".rs:") {
         return classify_file_symbol(source, boundary + ".rs".len());
     }
-    if source.ends_with(".rs") && valid_path(source) {
+    if (source.ends_with(".rs") && valid_path(source))
+        || (source.ends_with('}') && explicit_braced_file_paths(source).is_some())
+    {
         return CandidateKind::File;
     }
     if source.contains("::") {
@@ -40,6 +42,40 @@ pub(in crate::source_closure) fn line_range_selector(source: &str) -> Option<(&s
     let first = parse_line(first)?;
     let last = parse_line(last)?;
     (first <= last).then_some((path, first, last))
+}
+
+pub(in crate::source_closure) fn explicit_braced_file_paths(source: &str) -> Option<Vec<String>> {
+    let (prefix, members) = source.strip_suffix('}')?.split_once('{')?;
+    if !plain_relative_path(prefix.strip_suffix('/')?) {
+        return None;
+    }
+    let members = members.split(',').collect::<Vec<_>>();
+    if members.len() < 2
+        || members
+            .iter()
+            .any(|member| !member.ends_with(".rs") || !plain_relative_path(member))
+    {
+        return None;
+    }
+    let unique = members.iter().collect::<std::collections::BTreeSet<_>>();
+    if unique.len() != members.len() {
+        return None;
+    }
+    Some(
+        members
+            .into_iter()
+            .map(|member| format!("{prefix}{member}"))
+            .collect(),
+    )
+}
+
+fn plain_relative_path(value: &str) -> bool {
+    value.split('/').all(|part| {
+        !matches!(part, "" | "." | "..")
+            && part
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
+    })
 }
 
 fn parse_line(value: &str) -> Option<usize> {
