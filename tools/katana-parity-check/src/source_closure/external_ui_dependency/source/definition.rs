@@ -12,10 +12,14 @@ use super::super::REQUIRED;
 pub struct DependencyDefinitionVisitor {
     pub(crate) symbols: BTreeSet<String>,
     pub(crate) spans: BTreeMap<String, Span>,
+    pub(crate) duplicate_required: BTreeSet<String>,
 }
 
 impl DependencyDefinitionVisitor {
     fn add(&mut self, symbol: String, span: Span) {
+        if self.spans.contains_key(&symbol) && REQUIRED.contains(&symbol.as_str()) {
+            self.duplicate_required.insert(symbol.clone());
+        }
         self.spans.entry(symbol.clone()).or_insert(span);
         self.symbols.insert(symbol);
     }

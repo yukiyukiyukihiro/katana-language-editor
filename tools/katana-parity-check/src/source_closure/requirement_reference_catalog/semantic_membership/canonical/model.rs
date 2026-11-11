@@ -56,4 +56,6 @@ pub(in crate::source_closure) struct CanonicalMembershipCatalog {
 pub(super) struct WorkspaceAdmissions {
     pub(super) capture_witness: CaptureWitnessEvidence,
     pub(super) core_records: Vec<CoreAdmission>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) external_sources: Option<super::external_facts::ExternalSourceWitness>,
 }

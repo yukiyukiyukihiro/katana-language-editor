@@ -29,6 +29,7 @@ pub(super) fn build_leaf_manifest(
             branches: inputs.branches,
             source_bytes: &source_bytes,
             input: inputs.binding.input(),
+            archive: inputs.binding.captured_external_ui_archive(),
         },
         inputs.state,
         inputs.binding.katana_root(),

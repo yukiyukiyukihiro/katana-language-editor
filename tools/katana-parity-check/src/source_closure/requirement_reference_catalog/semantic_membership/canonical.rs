@@ -4,6 +4,8 @@ mod admission_witness;
 mod capture;
 #[path = "canonical/carry_forward.rs"]
 mod carry_forward;
+#[path = "canonical/external_facts.rs"]
+mod external_facts;
 #[path = "canonical/identity.rs"]
 mod identity;
 #[path = "canonical/model.rs"]

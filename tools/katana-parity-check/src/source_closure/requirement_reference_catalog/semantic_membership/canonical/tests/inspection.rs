@@ -4,7 +4,14 @@ use super::*;
 fn private_inspection_uses_production_raw_capture_before_role_adoption() -> Result<(), String> {
     let context = ValidationContext::new()?;
     let f = OpenFixture::load(&context)?;
-    let raw = capture_raw(&f.current(), SdkInputs { sdk: &f.sdk }, &context)?;
+    let raw = capture_raw(
+        &f.current(),
+        SdkInputs {
+            sdk: &f.sdk,
+            archive: None,
+        },
+        &context,
+    )?;
     let bytes = ReviewCaptureView::new(&raw).canonical_bytes()?;
     let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
     assert_eq!(value["kind"], "kle.semantic-role-review-capture.private.v1");

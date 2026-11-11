@@ -16,6 +16,8 @@ mod pipeline;
 mod registry_source_tests;
 mod semantic;
 mod source_tree;
+#[path = "source/typed_definitions.rs"]
+mod typed_definitions;
 
 pub(super) use archive::read_verified_bytes;
 #[cfg(test)]
@@ -23,3 +25,4 @@ pub(super) use definition::DependencyDefinitionVisitor;
 #[cfg(test)]
 use pipeline::parse_sources;
 pub(super) use pipeline::{captured_dependency_sources, dependency_sources};
+pub(super) use typed_definitions::collect;

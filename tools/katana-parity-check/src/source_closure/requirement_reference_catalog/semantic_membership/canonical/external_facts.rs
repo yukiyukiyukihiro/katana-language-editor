@@ -1,0 +1,121 @@
+use super::{
+    admission_witness::CaptureWitnessEvidence,
+    identity,
+    typed_facts::{FactEvidence, TypedIdentity},
+};
+use crate::source_closure::{
+    external_ui_dependency::{self, ExternalDefinition},
+    fingerprint::sha256_hex,
+    operational_input::{EvidenceRef, FIXED_KATANA_REVISION},
+    requirement_reference_catalog::model::{Catalog, Occurrence, ReferenceKind, RequirementRow},
+};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+const LOCK_PATH: &str = "provenance/external-ui/KatanA-Cargo.lock";
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ExternalSourceWitness {
+    pub(super) lock: Vec<u8>,
+    pub(super) archive: Vec<u8>,
+}
+
+pub(super) fn definitions(
+    refs: &Catalog,
+    witness: &CaptureWitnessEvidence,
+    external: Option<&ExternalSourceWitness>,
+) -> Result<FactEvidence<TypedIdentity>, String> {
+    let evidence = match witness {
+        CaptureWitnessEvidence::Captured { witness } => {
+            &witness.input.root.evidence.katana_external_ui[..]
+        }
+        CaptureWitnessEvidence::NotCaptured { .. } => &[],
+    };
+    let archive = unique_entry(evidence, external_ui_dependency::is_archive_evidence_path)?;
+    match (archive, external) {
+        (None, None) => Ok(FactEvidence::NotCaptured {
+            reason: "external_definition_authority_unavailable".into(),
+        }),
+        (Some(entry), Some(external)) => capture_definitions(refs, evidence, entry, external),
+        _ => Err("external source witness differs from captured archive provenance".into()),
+    }
+}
+
+fn capture_definitions(
+    refs: &Catalog,
+    evidence: &[EvidenceRef],
+    archive: &EvidenceRef,
+    external: &ExternalSourceWitness,
+) -> Result<FactEvidence<TypedIdentity>, String> {
+    let lock = unique_entry(evidence, |path| {
+        path.strip_prefix("evidence/").unwrap_or(path) == LOCK_PATH
+    })?
+    .ok_or("missing fixed external UI Cargo.lock evidence")?;
+    if sha256_hex(&external.lock) != lock.sha256 || lock.sha256 != refs.cargo_lock_sha256 {
+        return Err("external source witness differs from fixed Cargo.lock evidence".into());
+    }
+    if sha256_hex(&external.archive) != archive.sha256 {
+        return Err("external source witness differs from archive evidence SHA-256".into());
+    }
+    let definitions =
+        external_ui_dependency::captured_definitions(&external.lock, &external.archive)?;
+    let mut facts = Vec::new();
+    for row in &refs.rows {
+        append_definitions(row, &definitions, &mut facts)?;
+    }
+    Ok(FactEvidence::Captured { facts })
+}
+
+fn unique_entry(
+    evidence: &[EvidenceRef],
+    matches: impl Fn(&str) -> bool,
+) -> Result<Option<&EvidenceRef>, String> {
+    let mut entries = evidence.iter().filter(|entry| matches(&entry.path));
+    let result = entries.next();
+    if entries.next().is_some() {
+        return Err("duplicate external source witness evidence".into());
+    }
+    Ok(result)
+}
+
+fn append_definitions(
+    row: &RequirementRow,
+    definitions: &BTreeMap<String, ExternalDefinition>,
+    facts: &mut Vec<TypedIdentity>,
+) -> Result<(), String> {
+    let row_identity = identity::digest("kle.stage-b.row-full-identity.v1", row)?;
+    for occurrence in &row.occurrences {
+        let Some(definition) =
+            explicit_symbol(occurrence).and_then(|symbol| definitions.get(symbol))
+        else {
+            continue;
+        };
+        facts.push(TypedIdentity {
+            origin: "fixed_katana_registry_dependency".into(),
+            fixed_revision: FIXED_KATANA_REVISION.into(),
+            path: definition.path.clone(),
+            file_sha256: definition.file_sha256.clone(),
+            row_identity: row_identity.clone(),
+            occurrence_identity: identity::digest(
+                "kle.stage-b.occurrence-full-identity.v1",
+                occurrence,
+            )?,
+            occurrence_ordinal: occurrence.ordinal,
+            anchor: definition.anchor.clone(),
+        });
+    }
+    Ok(())
+}
+
+fn explicit_symbol(occurrence: &Occurrence) -> Option<&str> {
+    let content = occurrence.content.as_str();
+    let symbol = match occurrence.kind {
+        ReferenceKind::Symbol => content,
+        ReferenceKind::FileAndSymbol if occurrence.authenticated_files().next().is_some() => {
+            content.split_once(".rs:")?.1
+        }
+        _ => return None,
+    };
+    Some(symbol.strip_prefix("egui::").unwrap_or(symbol))
+}

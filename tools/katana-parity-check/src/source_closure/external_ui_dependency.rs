@@ -13,10 +13,12 @@ mod archive_layout_tests;
 
 use super::actual_reference::ActualReferenceBinding;
 use super::edge_model::{ExternalUiDependency, ExternalUiInvocationEdge};
+use super::source_anchor::typed_context::TypedAnchor;
 use invocation::{katana_edges, scan_katana_sources};
 use lock::{LockPackage, parse_lock, resolve_package_archive, resolve_package_root};
 use output::finish;
 use source::{captured_dependency_sources, dependency_sources};
+use std::collections::BTreeMap;
 
 #[cfg(test)]
 use invocation::read_katana_sources;
@@ -97,15 +99,32 @@ pub(super) fn materialize(
     ))
 }
 
+pub(super) struct ExternalDefinition {
+    pub(super) path: String,
+    pub(super) file_sha256: String,
+    pub(super) anchor: TypedAnchor,
+}
+
+pub(super) fn captured_definitions(
+    lock: &[u8],
+    archive: &[u8],
+) -> Result<BTreeMap<String, ExternalDefinition>, String> {
+    source::collect(archive, &authenticated_package(lock)?)
+}
+
+fn authenticated_package(lock: &[u8]) -> Result<LockPackage, String> {
+    let mut errors = Vec::new();
+    parse_lock(lock, &mut errors)
+        .filter(|_| errors.is_empty())
+        .ok_or_else(|| errors.join("; "))
+}
+
 fn materialize_captured(
     binding: &ActualReferenceBinding<'_>,
     lock: &[u8],
     archive: &[u8],
 ) -> Result<ExternalUiDependency, String> {
-    let mut lock_errors = Vec::new();
-    let package = parse_lock(lock, &mut lock_errors)
-        .filter(|_| lock_errors.is_empty())
-        .ok_or_else(|| lock_errors.join("; "))?;
+    let package = authenticated_package(lock)?;
     let (files, symbols, spans, direct_edges, mut unresolved) =
         captured_dependency_sources(archive, &package)?;
     let (edges, edge_unresolved) = katana_edges(binding)?;

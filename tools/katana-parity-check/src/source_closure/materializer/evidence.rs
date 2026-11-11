@@ -22,6 +22,7 @@ pub(super) struct CaptureInputs<'a> {
     pub(super) source_bytes: &'a [u8],
     pub(super) branches: &'a BranchCatalogArtifact,
     pub(super) input: &'a SourceClosureInput,
+    pub(super) archive: Option<&'a [u8]>,
 }
 
 impl EvidenceCapture {
@@ -67,6 +68,7 @@ fn capture_fixed_git(
         source_bytes,
         branches,
         input,
+        archive,
     } = inputs;
     let anchors = SourceAnchorEvidence::capture(source, source_bytes, katana_root)?;
     let scopes = BranchScopeEvidence::capture(source, source_bytes, branches, state, katana_root)?;
@@ -84,7 +86,7 @@ fn capture_fixed_git(
             scopes: &scopes,
             capture_input: Some(input),
         },
-        semantic::SdkInputs { sdk: &sdk },
+        semantic::SdkInputs { sdk: &sdk, archive },
         context,
     )?;
     Ok((anchors, scopes, semantic::assemble(raw, context)?))

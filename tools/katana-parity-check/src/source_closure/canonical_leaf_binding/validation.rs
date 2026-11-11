@@ -174,7 +174,7 @@ impl CanonicalLeafBindingEvidence {
                 capture_input: None,
             },
             &self.semantic_memberships,
-            semantic::SdkInputs { sdk },
+            semantic::SdkInputs { sdk, archive: None },
             context,
         )
     }

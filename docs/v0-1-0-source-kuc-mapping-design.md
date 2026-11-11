@@ -355,3 +355,5 @@ profile mapping subject to the release validator.
 実CIでは固定KatanAのCargo依存をlock指定で取得してからprovenanceを採取する。eguiの圧縮アーカイブは固定Cargo.lockのchecksumに照合し、同一runの証跡に含める。入力検証で原本SHAを検査し、ソース展開時にはSDKの固定Cargo.lockに結び付ける。
 
 新しい採取入力では、検証済みの圧縮原本を展開して外部定義を抽出する。固定KatanA側の呼び出しは同じ入力が認証したGitソースを走査するため、採取後のCargoキャッシュの状態に依存しない。
+
+固定eguiのアーカイブ原本とCargo.lockを採取入力のSHAに照合し、明示された依存シンボルの定義を要件行・出現箇所に結ぶ。SDKと埋込検査はいずれも原本から構文・所有者を再構築する。外部呼び出しと実行結果の検証は引き続き個別に必要となる。

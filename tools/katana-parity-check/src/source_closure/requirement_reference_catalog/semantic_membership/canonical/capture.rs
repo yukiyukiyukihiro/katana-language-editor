@@ -32,6 +32,7 @@ pub(in crate::source_closure) struct CurrentSourceContext<'a> {
 }
 pub(in crate::source_closure) struct SdkInputs<'a> {
     pub(in crate::source_closure) sdk: &'a SdkSourceRoot,
+    pub(in crate::source_closure) archive: Option<&'a [u8]>,
 }
 
 pub(in crate::source_closure) struct RawCanonicalCapture {
@@ -120,5 +121,19 @@ pub(in crate::source_closure) fn capture_raw(
         sdk.sdk,
     )?;
     let witness = admission_witness::capture(current.capture_input, current.source, Some(sdk.sdk))?;
-    raw_from_verified_parts(current, references, witness, context)
+    let external = external_source_witness(&sdk)?;
+    raw_from_verified_parts(current, references, witness, external, context)
+}
+
+fn external_source_witness(
+    sdk: &SdkInputs<'_>,
+) -> Result<Option<super::external_facts::ExternalSourceWitness>, String> {
+    let Some(archive) = sdk.archive else {
+        return Ok(None);
+    };
+    let lock = sdk.sdk.read("Cargo.lock")?;
+    Ok(Some(super::external_facts::ExternalSourceWitness {
+        lock,
+        archive: archive.to_vec(),
+    }))
 }

@@ -211,7 +211,7 @@ fn build_fixture_binding(
     state: &ScanState,
     context: &ValidationContext,
 ) -> Result<CanonicalLeafBindingEvidence, String> {
-    let raw = capture_raw(&current, SdkInputs { sdk }, context)?;
+    let raw = capture_raw(&current, SdkInputs { sdk, archive: None }, context)?;
     let semantic = assemble(raw, context)?;
     CanonicalLeafBindingEvidence::build_with_evidence(
         current.source,

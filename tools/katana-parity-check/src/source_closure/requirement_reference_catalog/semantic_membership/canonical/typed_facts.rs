@@ -1,15 +1,16 @@
 use super::super::super::model::{Catalog, FileIdentity};
-use super::{capture::CurrentSourceContext, identity};
+use super::{
+    admission_witness::CaptureWitnessEvidence,
+    capture::CurrentSourceContext,
+    external_facts::{self, ExternalSourceWitness},
+    identity,
+};
 use crate::source_closure::{
     operational_input::FIXED_KATANA_REVISION,
     source_anchor::typed_context::{self, TypedAnchor},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-
-pub(super) enum ExternalAuthority {
-    Unavailable,
-}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
@@ -43,11 +44,12 @@ pub(super) struct TypedFacts {
 pub(super) fn build(
     current: &CurrentSourceContext<'_>,
     refs: &Catalog,
-    external: &ExternalAuthority,
+    witness: &CaptureWitnessEvidence,
+    external: Option<&ExternalSourceWitness>,
 ) -> Result<TypedFacts, String> {
     let index = build_source_index(current)?;
     let collected = collect_row_facts(refs, &index)?;
-    let (external_definition, external_invocation) = unavailable_external_facts(external);
+    let external_definition = external_facts::definitions(refs, witness, external)?;
     Ok(TypedFacts {
         anchor: FactEvidence::Captured {
             facts: collected.anchor,
@@ -62,7 +64,9 @@ pub(super) fn build(
             facts: collected.test_declaration,
         },
         external_definition,
-        external_invocation,
+        external_invocation: FactEvidence::NotCaptured {
+            reason: "external_invocation_authority_unavailable".into(),
+        },
     })
 }
 
@@ -120,22 +124,6 @@ fn authenticated_facts<'a>(
         return Err(format!("typed fact source SHA differs: {}", file.path));
     }
     Ok(facts)
-}
-
-fn unavailable_external_facts(
-    external: &ExternalAuthority,
-) -> (FactEvidence<TypedIdentity>, FactEvidence<TypedIdentity>) {
-    let (external_definition, external_invocation) = match external {
-        ExternalAuthority::Unavailable => (
-            FactEvidence::NotCaptured {
-                reason: "external_definition_authority_unavailable".into(),
-            },
-            FactEvidence::NotCaptured {
-                reason: "external_invocation_authority_unavailable".into(),
-            },
-        ),
-    };
-    (external_definition, external_invocation)
 }
 
 #[derive(Default)]

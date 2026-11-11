@@ -1,13 +1,13 @@
 use super::super::{
     ValidationContext,
     admission_witness::CaptureWitnessEvidence,
-    carry_forward, identity,
+    carry_forward,
+    external_facts::ExternalSourceWitness,
+    identity,
     model::{
         CanonicalMembershipCatalog, CanonicalMembershipEvidence, RULE, SCHEMA, WorkspaceAdmissions,
     },
-    projection, role_contract,
-    typed_facts::{self, ExternalAuthority},
-    workspace_admission,
+    projection, role_contract, typed_facts, workspace_admission,
 };
 use super::{CurrentSourceContext, RawCanonicalCapture, anchors};
 use crate::source_closure::{
@@ -21,10 +21,11 @@ pub(super) fn raw_from_verified_parts(
     current: &CurrentSourceContext<'_>,
     references: Catalog,
     witness: CaptureWitnessEvidence,
+    external_sources: Option<ExternalSourceWitness>,
     context: &ValidationContext,
 ) -> Result<RawCanonicalCapture, String> {
-    let anchor_bytes = identity::canonical(anchors(current)?)?;
-    let typed_facts = typed_facts::build(current, &references, &ExternalAuthority::Unavailable)?;
+    let typed_facts =
+        typed_facts::build(current, &references, &witness, external_sources.as_ref())?;
     let core_records = workspace_admission::build(current, &witness)?;
     let mut capture_open = Vec::new();
     if core_records.len() != workspace_admission::CORE.len() {
@@ -39,13 +40,14 @@ pub(super) fn raw_from_verified_parts(
         root: current.source.root.clone(),
         root_sha256: identity::hash(&current.source.root)?,
         source_closure_sha256: sha256_hex(current.source_bytes),
-        source_anchor_sha256: sha256_hex(&anchor_bytes),
+        source_anchor_sha256: identity::hash(anchors(current)?)?,
         branch_scope_sha256: identity::hash(current.scopes)?,
         branch_catalog_sha256: sha256_hex(current.branch_bytes),
         references,
         workspace_admissions: WorkspaceAdmissions {
             capture_witness: witness,
             core_records,
+            external_sources,
         },
         typed_facts,
         carry_forward_obligations,
@@ -60,8 +62,29 @@ pub(in crate::source_closure) fn assemble(
     let role_contract = role_contract::checker_owned();
     role_contract::verify(&role_contract)?;
     let membership_view = projection::build(&raw.references, &raw.typed_facts, &role_contract)?;
+    let open_obligations = collect_open_obligations(&mut raw, &membership_view);
+    let catalog = build_catalog(CatalogParts {
+        raw,
+        context,
+        role_contract,
+        membership_view,
+        open_obligations,
+    })?;
+    Ok(CanonicalMembershipEvidence::Captured {
+        catalog: Box::new(catalog),
+    })
+}
+
+fn collect_open_obligations(
+    raw: &mut RawCanonicalCapture,
+    membership_view: &projection::MemberView,
+) -> Vec<String> {
+    let definition_obligation = match &raw.typed_facts.external_definition {
+        typed_facts::FactEvidence::Captured { .. } => "external_definition_membership_unreviewed",
+        typed_facts::FactEvidence::NotCaptured { reason } => reason,
+    };
     let mut open_obligations = vec![
-        "external_definition_authority_unavailable".into(),
+        definition_obligation.into(),
         "external_invocation_authority_unavailable".into(),
         "behavior_and_execution_not_proven".into(),
     ];
@@ -76,16 +99,7 @@ pub(in crate::source_closure) fn assemble(
         open_obligations.push("inherited_unresolved_retained".into());
     }
     open_obligations.append(&mut raw.capture_open);
-    let catalog = build_catalog(CatalogParts {
-        raw,
-        context,
-        role_contract,
-        membership_view,
-        open_obligations,
-    })?;
-    Ok(CanonicalMembershipEvidence::Captured {
-        catalog: Box::new(catalog),
-    })
+    open_obligations
 }
 
 struct CatalogParts<'a> {

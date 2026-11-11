@@ -48,6 +48,14 @@ pub(in crate::source_closure) fn validate_sdk(
         capture_input: input,
         ..*current
     };
+    let sdk = SdkInputs {
+        archive: catalog
+            .workspace_admissions
+            .external_sources
+            .as_ref()
+            .map(|source| source.archive.as_slice()),
+        ..sdk
+    };
     let expected = assemble(capture_raw(&sdk_current, sdk, context)?, context)?;
     identity::same(
         "SDK full Catalog and semantic memberships",
@@ -92,6 +100,7 @@ fn expected_embedded_membership(
         current,
         catalog.references.clone(),
         catalog.workspace_admissions.capture_witness.clone(),
+        catalog.workspace_admissions.external_sources.clone(),
         context,
     )?;
     assemble(raw, context)

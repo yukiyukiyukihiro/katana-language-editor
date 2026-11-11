@@ -22,7 +22,18 @@ fn independent_embedded_and_sdk_keep_lock_authority_separate() -> Result<(), Str
     catalog.reference_catalog_sha256 = super::super::identity::hash(&catalog.references)?;
     /* WHY: embeddedはlock metadataの相互一致しか主張しない。 */
     validate_embedded(&f.current(), &forged, &context)?;
-    assert!(validate_sdk(&f.current(), &forged, SdkInputs { sdk: &f.sdk }, &context).is_err());
+    assert!(
+        validate_sdk(
+            &f.current(),
+            &forged,
+            SdkInputs {
+                sdk: &f.sdk,
+                archive: None
+            },
+            &context
+        )
+        .is_err()
+    );
     Ok(())
 }
 

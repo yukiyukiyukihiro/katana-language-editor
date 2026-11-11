@@ -101,3 +101,50 @@ fn captured_archive_materializes_without_an_extracted_source_tree() -> Result<()
     );
     Ok(())
 }
+
+#[test]
+fn captured_definition_retains_exact_ast_bytes_and_owner() -> Result<(), String> {
+    let fixture = FixtureBuilder::root()?;
+    let (path, checksum) = archive(fixture.path(), &[("src/lib.rs", ENTRIES.as_bytes())])?;
+    let bytes = fs::read(path).map_err(|error| error.to_string())?;
+    let lock = LockPackage {
+        version: "0.36.1".into(),
+        checksum,
+        ..LockPackage::default()
+    };
+    let definitions = super::collect(&bytes, &lock)?;
+    assert_eq!(definitions.len(), 6);
+    let definition = definitions
+        .get("TextEdit::multiline")
+        .ok_or("missing multiline")?;
+    assert_eq!(definition.path, "egui/src/lib.rs");
+    assert_eq!(definition.file_sha256, sha256_hex(ENTRIES.as_bytes()));
+    assert_eq!(definition.anchor.syntax.raw, "fn multiline() {}");
+    assert_eq!(
+        definition.anchor.syntax.sha256,
+        sha256_hex(b"fn multiline() {}")
+    );
+    assert!(definition.anchor.impl_context.is_some());
+    Ok(())
+}
+
+#[test]
+fn duplicate_required_definition_is_rejected_inside_the_same_file() -> Result<(), String> {
+    let fixture = FixtureBuilder::root()?;
+    let source = format!("{ENTRIES} impl TextEdit {{ fn multiline() {{}} }}");
+    let (path, checksum) = archive(fixture.path(), &[("src/lib.rs", source.as_bytes())])?;
+    let bytes = fs::read(path).map_err(|error| error.to_string())?;
+    let lock = LockPackage {
+        version: "0.36.1".into(),
+        checksum,
+        ..LockPackage::default()
+    };
+    let error = super::collect(&bytes, &lock)
+        .err()
+        .ok_or("duplicate accepted")?;
+    assert!(
+        error.contains("ambiguous authenticated egui definition: TextEdit::multiline"),
+        "{error}"
+    );
+    Ok(())
+}
