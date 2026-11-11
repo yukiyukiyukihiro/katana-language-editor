@@ -55,6 +55,7 @@ impl ReleaseGateAudit {
         let check_deps = Self::dependencies_for_recipe(lines, "check")?;
         for required in [
             "kuc-contract-check",
+            "kuc-functional-release-check",
             "storybook-motion-artifact-gate",
             "katana-parity-rc-check",
         ] {
@@ -63,6 +64,12 @@ impl ReleaseGateAudit {
             }
         }
 
+        let command = "    {{CARGO}} run --locked -p kle-kuc-contract-check";
+        let index = Self::line_index(lines, "kuc-functional-release-check:")
+            .ok_or("missing kuc-functional-release-check recipe")?;
+        if lines.get(index + 1) != Some(&command) {
+            return Err("kuc-functional-release-check must execute the actual KUC verifier".into());
+        }
         Ok(())
     }
 

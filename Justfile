@@ -87,6 +87,10 @@ kuc-contract-check:
     {{CARGO}} run --locked -p kle-storybook -- --contract-check
     {{CARGO}} test -p kle-storybook --locked kuc -- --test-threads=1
 
+# Verify actual KUC behavior required for functional editor publication.
+kuc-functional-release-check:
+    {{CARGO}} run --locked -p kle-kuc-contract-check
+
 # Verify a KatanA-style host can use only the neutral interface crate
 katana-interface-check:
     {{CARGO}} check -p katana-interface-check --locked
@@ -223,7 +227,7 @@ coverage:
 # Run the advisory RC-quality precheck during ordinary development. The required
 # public-release gate is `release-check -> kle-release-parity-check`; KatanA #336
 # remains a separate post-publication `downstream-full` gate.
-check: governance-test fmt-check check-types lint unit-test ast-lint kuc-contract-check katana-interface-check katana-downstream-check storybook-motion-artifact-gate katana-parity-rc-check
+check: governance-test fmt-check check-types lint unit-test ast-lint kuc-contract-check kuc-functional-release-check katana-interface-check katana-downstream-check storybook-motion-artifact-gate katana-parity-rc-check
     @echo "checks passed"
 
 # Run every strict local gate before push. Three-OS source-closure artifacts are

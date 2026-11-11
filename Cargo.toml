@@ -10,6 +10,7 @@ members = [
     "tools/katana-repo-adapter-check",
     "tools/kle-storybook",
     "tools/kle-storybook-host",
+    "tools/kle-kuc-contract-check",
 ]
 resolver = "2"
 
