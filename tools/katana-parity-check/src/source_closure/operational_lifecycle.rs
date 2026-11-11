@@ -104,7 +104,7 @@ pub(super) fn run_cli(args: &[String]) -> Result<(), String> {
             super::source_anchor::emit(&options)
         }
         "validate-source-anchors" => {
-            options.reject_unknown(&["catalog", "source-closure"])?;
+            options.reject_unknown(&["catalog", "source-closure", "katana-repo"])?;
             super::source_anchor::validate(&options)
         }
         _ => Err(format!(

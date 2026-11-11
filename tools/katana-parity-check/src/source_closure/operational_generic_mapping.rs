@@ -120,21 +120,36 @@ fn load_immutable_inputs(options: &CliOptions) -> Result<ImmutableMappingInputs,
         &source_closure.root,
         &manifest.root,
     )?;
-    manifest
-        .canonical_binding
-        .validate(&source_closure, &branches)
-        .map_err(|error| format!("leaf manifest canonical binding: {error}"))?;
-    manifest
-        .canonical_binding
-        .branch_scopes
-        .validate(&source_closure, &source_bytes, &branches)
-        .map_err(|error| format!("leaf manifest branch scopes: {error}"))?;
+    validate_mapping_evidence(&manifest, &source_closure, &source_bytes, &branches)?;
     Ok(ImmutableMappingInputs {
         manifest,
         branches,
         source: source_closure,
         source_sha256: super::fingerprint::sha256_hex(&source_bytes),
     })
+}
+
+fn validate_mapping_evidence(
+    manifest: &LeafManifestArtifact,
+    source: &SourceClosureArtifact,
+    source_bytes: &[u8],
+    branches: &BranchCatalogArtifact,
+) -> Result<(), String> {
+    manifest
+        .canonical_binding
+        .validate(source, branches)
+        .map_err(|error| format!("leaf manifest canonical binding: {error}"))?;
+    manifest
+        .canonical_binding
+        .branch_scopes
+        .validate(source, source_bytes, branches)
+        .map_err(|error| format!("leaf manifest branch scopes: {error}"))?;
+    manifest
+        .canonical_binding
+        .source_anchors
+        .validate(source, source_bytes)
+        .map_err(|error| format!("leaf manifest source anchors: {error}"))?;
+    Ok(())
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path, name: &str) -> Result<T, String> {

@@ -3,6 +3,7 @@ use std::{collections::BTreeMap, fs, path::Path};
 use super::super::{
     artifact_model::SourceClosureArtifact,
     fingerprint::sha256_hex,
+    fixed_reference::SdkSourceRoot,
     operational_cli::CliOptions,
     operational_input::FIXED_KATANA_REVISION,
     source_requirement_alias_ledger::{ALIAS_LEDGER, RequirementSourceAliasLedger},
@@ -12,6 +13,10 @@ mod embedded;
 use embedded::expected_anchored_file;
 
 pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
+    let explicit_root = match options.values.get("katana-repo") {
+        Some(_) => Some(options.one("katana-repo")?),
+        None => None,
+    };
     let catalog_path = Path::new(options.one("catalog")?);
     let catalog_bytes = fs::read(catalog_path)
         .map_err(|error| format!("failed to read source anchor catalog: {error}"))?;
@@ -29,14 +34,53 @@ pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
     let source: SourceClosureArtifact = serde_json::from_slice(&source_bytes)
         .map_err(|error| format!("invalid canonical source closure: {error}"))?;
     validate_authority(&source, &source_bytes)?;
-    verified_aliases(&source)?;
-    let expected = expected_from_embedded_source(&source, &source_bytes, &catalog.files)?;
-    if serde_json::to_value(expected).map_err(|error| error.to_string())?
-        != serde_json::to_value(catalog).map_err(|error| error.to_string())?
-    {
-        return Err("source anchor catalog does not match authenticated AST reconstruction".into());
+    let sdk = match explicit_root {
+        Some(root) => SdkSourceRoot::open(Path::new(root))?,
+        None => SdkSourceRoot::open_default()?,
+    };
+    validate_authenticated_sources(&catalog, &source, &source_bytes, &sdk)?;
+    CatalogValidator::validate_embedded_catalog(&catalog, &source, &source_bytes)
+}
+
+fn validate_authenticated_sources(
+    catalog: &SourceAnchorCatalog,
+    source: &SourceClosureArtifact,
+    closure_bytes: &[u8],
+    sdk: &SdkSourceRoot,
+) -> Result<(), String> {
+    super::authenticated::validate(catalog, source, closure_bytes, sdk)
+}
+
+pub(crate) struct CatalogValidator;
+
+impl CatalogValidator {
+    pub(in crate::source_closure) fn validate_sdk_authenticated(
+        catalog: &SourceAnchorCatalog,
+        source: &SourceClosureArtifact,
+        source_bytes: &[u8],
+        sdk: &super::super::fixed_reference::SdkSourceRoot,
+    ) -> Result<(), String> {
+        super::authenticated::validate(catalog, source, source_bytes, sdk)?;
+        Self::validate_embedded_catalog(catalog, source, source_bytes)
     }
-    Ok(())
+
+    pub(in crate::source_closure) fn validate_embedded_catalog(
+        catalog: &SourceAnchorCatalog,
+        source: &SourceClosureArtifact,
+        source_bytes: &[u8],
+    ) -> Result<(), String> {
+        validate_authority(source, source_bytes)?;
+        let expected = expected_from_embedded_source(source, source_bytes, &catalog.files)?;
+        if serde_json::to_value(expected).map_err(|error| error.to_string())?
+            != serde_json::to_value(catalog).map_err(|error| error.to_string())?
+        {
+            return Err(
+                "source anchor catalog does not match embedded-source consistency reconstruction"
+                    .into(),
+            );
+        }
+        Ok(())
+    }
 }
 
 pub(super) fn validate_authority(
@@ -51,6 +95,16 @@ pub(super) fn validate_authority(
     }
     if bytes.is_empty() {
         return Err("canonical source closure is empty".into());
+    }
+    let parsed: SourceClosureArtifact = serde_json::from_slice(bytes)
+        .map_err(|error| format!("invalid canonical source closure bytes: {error}"))?;
+    if serde_json::to_value(parsed).map_err(|error| error.to_string())?
+        != serde_json::to_value(source).map_err(|error| error.to_string())?
+    {
+        return Err("canonical source closure bytes differ from supplied source artifact".into());
+    }
+    if source.publication_bytes()? != bytes {
+        return Err("canonical source closure bytes are not publication-canonical".into());
     }
     Ok(())
 }
@@ -111,4 +165,4 @@ fn expected_from_embedded_source(
 
 #[cfg(test)]
 #[path = "validation_tests.rs"]
-mod tests;
+pub(super) mod tests;

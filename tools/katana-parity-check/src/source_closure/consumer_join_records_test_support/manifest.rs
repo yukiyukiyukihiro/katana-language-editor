@@ -6,6 +6,7 @@ use crate::source_closure::canonical_leaf_binding::CanonicalLeafBindingEvidence;
 use crate::source_closure::requirement_source_inventory::RequirementSourceInventoryReport;
 use crate::source_closure::source_action_binding::SourceActionBindingReport;
 use crate::source_closure::source_action_binding::tests::fixture;
+use crate::source_closure::source_anchor_binding::SourceAnchorEvidence;
 use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidatesReport;
 use std::path::PathBuf;
 
@@ -16,19 +17,7 @@ pub(in crate::source_closure) fn manifest() -> Result<(LeafManifestArtifact, Pat
     let t3 = SourceActionBindingReport::build(&facts.state, &facts.source, &facts.requirements)?;
     let structured =
         StructuredLeafCandidatesReport::build(&facts.source, &branches, &facts.requirements, &t3)?;
-    let binding = CanonicalLeafBindingEvidence {
-        branch_scopes: BranchScopeEvidence::not_captured("partial fixture"),
-        source_analysis_revision:
-            crate::source_closure::canonical_leaf_binding::SOURCE_ANALYSIS_REVISION.into(),
-        inventory: RequirementSourceInventoryReport {
-            requirements_sha256: "fixture".into(),
-            rows: vec![],
-            entries: vec![],
-        },
-        t2: facts.requirements,
-        t3,
-        structured,
-    };
+    let binding = fixture_binding(facts.requirements, t3, structured);
     let leafs = fixture_leafs(&binding, &branches)?;
     let root = temp_dir("records-manifest")?;
     Ok((
@@ -39,6 +28,27 @@ pub(in crate::source_closure) fn manifest() -> Result<(LeafManifestArtifact, Pat
         },
         root,
     ))
+}
+
+fn fixture_binding(
+    t2: crate::source_closure::requirement_binding::RequirementBindingResult,
+    t3: SourceActionBindingReport,
+    structured: StructuredLeafCandidatesReport,
+) -> CanonicalLeafBindingEvidence {
+    CanonicalLeafBindingEvidence {
+        branch_scopes: BranchScopeEvidence::not_captured("partial fixture"),
+        source_anchors: SourceAnchorEvidence::not_captured("partial fixture"),
+        source_analysis_revision:
+            crate::source_closure::canonical_leaf_binding::SOURCE_ANALYSIS_REVISION.into(),
+        inventory: RequirementSourceInventoryReport {
+            requirements_sha256: "fixture".into(),
+            rows: vec![],
+            entries: vec![],
+        },
+        t2,
+        t3,
+        structured,
+    }
 }
 
 fn fixture_leafs(

@@ -1,26 +1,31 @@
+mod preparation;
 mod publication;
 mod scan;
 
 #[cfg(test)]
 pub(crate) use publication::PublicationPaths;
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 
-use super::action_origins::materialize_action_origins;
-use super::actual_reference::ActualReferenceVerifier;
-use super::branch_catalog::{BranchScopeEvidence, materialize_authenticated_branch_catalog};
+use super::actual_reference::{ActualReferenceBinding, ActualReferenceVerifier};
+use super::branch_catalog::BranchScopeEvidence;
 use super::canonical_leaf_binding::CanonicalLeafBindingEvidence;
-use super::context_menu_manifest;
-use super::external_ui_dependency::materialize as materialize_external_ui_dependency;
 use super::input_validation::resolve_seed_path;
-use super::model::{LeafManifestArtifact, SourceClosureArtifact, SourceClosureFile};
-use super::native_target;
+use super::model::{BranchCatalogArtifact, LeafManifestArtifact, SourceClosureArtifact};
 use super::operational_loader::VerifiedSourceClosureInput;
 use super::profile_validation::materialize_profiles;
 use super::scan_state::ScanState;
+use super::source_anchor_binding::SourceAnchorEvidence;
+use preparation::prepare_catalogs;
 
 pub struct SourceClosureMaterializer;
+
+enum AnchorCapture {
+    FixedGit,
+    #[cfg(test)]
+    PartialFixture,
+}
 
 impl SourceClosureMaterializer {
     pub fn materialize(
@@ -28,94 +33,44 @@ impl SourceClosureMaterializer {
         katana_root: &Path,
         artifact_dir: &Path,
     ) -> Result<PathBuf, String> {
+        Self::materialize_with_capture(verified, katana_root, artifact_dir, AnchorCapture::FixedGit)
+    }
+
+    #[cfg(test)]
+    pub(super) fn materialize_partial_fixture(
+        verified: &VerifiedSourceClosureInput,
+        katana_root: &Path,
+        artifact_dir: &Path,
+    ) -> Result<PathBuf, String> {
+        Self::materialize_with_capture(
+            verified,
+            katana_root,
+            artifact_dir,
+            AnchorCapture::PartialFixture,
+        )
+    }
+
+    fn materialize_with_capture(
+        verified: &VerifiedSourceClosureInput,
+        katana_root: &Path,
+        artifact_dir: &Path,
+        capture: AnchorCapture,
+    ) -> Result<PathBuf, String> {
         CanonicalLeafBindingEvidence::verify_runtime_requirements()?;
         let binding = ActualReferenceVerifier::bind(verified, katana_root)?;
-        let input = binding.input();
         let profiles = materialize_profiles(verified)?;
-        let mut state = ScanState::default();
-        let mut discovered = input
-            .katana_seed_paths
-            .iter()
-            .map(|seed| resolve_seed_path(binding.katana_root(), seed))
-            .collect::<Result<VecDeque<_>, _>>()?;
-        let mut seen = BTreeSet::new();
-
-        while let Some(source_path) = discovered.pop_front() {
-            scan::source(
-                &binding,
-                source_path,
-                &mut state,
-                &mut discovered,
-                &mut seen,
-            )?;
-        }
-        state.finalize_unscanned_targets();
-        for (path, file) in &state.files {
-            binding.verify_scanned_file(path, &file.sha256)?;
-        }
-
-        let root = input.root.to_manifest_root();
-        let source_derived_native_target = native_target::generate(&root, binding.katana_root())?;
-        let context_menu_target_manifest =
-            context_menu_manifest::ContextMenuManifestGenerator::generate(
-                &root,
-                binding.katana_root(),
-            )?;
-        let branch_catalog =
-            materialize_authenticated_branch_catalog(root.clone(), &state, &profiles, &binding)?;
-        let edge_index: BTreeMap<_, _> = state
-            .edges
-            .iter()
-            .map(|edge| (edge.id.clone(), edge.clone()))
-            .collect();
-        let action_origins = materialize_action_origins(root.clone(), &state);
-        let files = std::mem::take(&mut state.files)
-            .into_iter()
-            .map(|(path, file)| SourceClosureFile {
-                path,
-                sha256: file.sha256,
-                incoming_edges: file
-                    .incoming_edges
-                    .iter()
-                    .filter_map(|edge_id| edge_index.get(edge_id).cloned())
-                    .collect(),
-                classification: file.classification,
-                classification_rationale: file.classification_rationale,
-            })
-            .collect();
-        let source_closure = SourceClosureArtifact {
-            root,
-            profiles,
-            files,
-            external_ui_semantic_dependencies: vec![materialize_external_ui_dependency(&binding)],
-            unresolved_edges: state.unresolved_edges.clone(),
-            source_derived_native_target: Some(source_derived_native_target.clone()),
-            context_menu_target_manifest: Some(context_menu_target_manifest.clone()),
-        };
-        let source_bytes = source_closure.publication_bytes()?;
-        let mut canonical_binding =
-            CanonicalLeafBindingEvidence::build(&source_closure, &branch_catalog, &state)?;
-        canonical_binding.branch_scopes = BranchScopeEvidence::capture(
-            &source_closure,
+        let mut state = scan_sources(&binding)?;
+        let catalogs = prepare_catalogs(profiles, &binding, &mut state)?;
+        let source_bytes = catalogs.source.publication_bytes()?;
+        let leaf = prepare_leaf_manifest(
+            &catalogs.source,
             &source_bytes,
-            &branch_catalog,
+            &catalogs.branches,
             &state,
             binding.katana_root(),
+            capture,
         )?;
-        let leaf_manifest = LeafManifestArtifact {
-            root: source_closure.root.clone(),
-            leafs: canonical_binding.project_leafs(&branch_catalog)?,
-            canonical_binding,
-        };
-        publication::write_artifacts(
-            artifact_dir,
-            &source_bytes,
-            &branch_catalog,
-            &action_origins,
-            &leaf_manifest,
-            &source_derived_native_target,
-            &context_menu_target_manifest,
-        )
+        catalogs.publish(artifact_dir, &source_bytes, &leaf)
     }
 
     #[cfg(test)]
@@ -124,4 +79,45 @@ impl SourceClosureMaterializer {
     ) -> Result<(), String> {
         publication::publish_prepared_artifacts(paths)
     }
+}
+
+fn scan_sources(binding: &ActualReferenceBinding<'_>) -> Result<ScanState, String> {
+    let mut state = ScanState::default();
+    let mut discovered = binding
+        .input()
+        .katana_seed_paths
+        .iter()
+        .map(|seed| resolve_seed_path(binding.katana_root(), seed))
+        .collect::<Result<VecDeque<_>, _>>()?;
+    let mut seen = BTreeSet::new();
+    while let Some(source_path) = discovered.pop_front() {
+        scan::source(binding, source_path, &mut state, &mut discovered, &mut seen)?;
+    }
+    state.finalize_unscanned_targets();
+    for (path, file) in &state.files {
+        binding.verify_scanned_file(path, &file.sha256)?;
+    }
+    Ok(state)
+}
+
+fn prepare_leaf_manifest(
+    source: &SourceClosureArtifact,
+    source_bytes: &[u8],
+    branches: &BranchCatalogArtifact,
+    state: &ScanState,
+    katana_root: &Path,
+    capture: AnchorCapture,
+) -> Result<LeafManifestArtifact, String> {
+    let mut canonical_binding = CanonicalLeafBindingEvidence::build(source, branches, state)?;
+    canonical_binding.branch_scopes =
+        BranchScopeEvidence::capture(source, source_bytes, branches, state, katana_root)?;
+    if matches!(capture, AnchorCapture::FixedGit) {
+        canonical_binding.source_anchors =
+            SourceAnchorEvidence::capture(source, source_bytes, katana_root)?;
+    }
+    Ok(LeafManifestArtifact {
+        root: source.root.clone(),
+        leafs: canonical_binding.project_leafs(branches)?,
+        canonical_binding,
+    })
 }

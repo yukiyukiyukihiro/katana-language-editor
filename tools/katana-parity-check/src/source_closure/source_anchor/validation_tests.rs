@@ -12,9 +12,34 @@ use crate::source_closure::{
 
 const FIXTURE: &str = include_str!("fixtures/anchors.rs");
 
-fn fixture_catalog() -> Result<(SourceClosureArtifact, Vec<u8>, SourceAnchorCatalog), String> {
+pub(in crate::source_closure::source_anchor) fn fixture_catalog()
+-> Result<(SourceClosureArtifact, Vec<u8>, SourceAnchorCatalog), String> {
+    let (files, closure_files) = fixture_records()?;
+    let root = fixture_root();
+    let source = SourceClosureArtifact {
+        root: root.clone(),
+        profiles: Vec::new(),
+        files: closure_files,
+        external_ui_semantic_dependencies: Vec::new(),
+        unresolved_edges: Vec::new(),
+        source_derived_native_target: None,
+        context_menu_target_manifest: None,
+    };
+    let source_bytes = source.publication_bytes()?;
+    let catalog = SourceAnchorCatalog {
+        schema: SCHEMA.into(),
+        source_closure_sha256: sha256_hex(&source_bytes),
+        root,
+        alias_ledger_sha256: sha256_hex(ALIAS_LEDGER.as_bytes()),
+        files,
+    };
+    Ok((source, source_bytes, catalog))
+}
+
+type FixtureRecords = (Vec<AnchoredFile>, Vec<SourceClosureFile>);
+
+fn fixture_records() -> Result<FixtureRecords, String> {
     let aliases = RequirementSourceAliasLedger::verified_alias_entries()?;
-    let source_hash = sha256_hex(FIXTURE.as_bytes());
     let mut by_path = std::collections::BTreeMap::<String, Vec<_>>::new();
     for alias in aliases {
         by_path
@@ -22,28 +47,52 @@ fn fixture_catalog() -> Result<(SourceClosureArtifact, Vec<u8>, SourceAnchorCata
             .or_default()
             .push(alias);
     }
+    let source_hash = sha256_hex(FIXTURE.as_bytes());
     let syntax = syn::parse_file(FIXTURE).map_err(|error| error.to_string())?;
     let (_, unresolved_syntax) = scan_file(FIXTURE, &syntax)?;
     let mut files = Vec::new();
     let mut closure_files = Vec::new();
     for (path, path_aliases) in by_path {
-        let anchors = scan_aliases(FIXTURE, &syntax, &path_aliases)?;
-        files.push(AnchoredFile {
-            path: path.clone(),
-            sha256: source_hash.clone(),
-            source_utf8: FIXTURE.to_owned(),
-            anchors,
-            unresolved_syntax: unresolved_syntax.clone(),
-        });
-        closure_files.push(SourceClosureFile {
-            path,
-            sha256: source_hash.clone(),
-            incoming_edges: Vec::new(),
-            classification: "fixture".into(),
-            classification_rationale: "fixed test source".into(),
-        });
+        files.push(fixture_anchored_file(
+            &path,
+            &path_aliases,
+            &source_hash,
+            &syntax,
+            &unresolved_syntax,
+        )?);
+        closure_files.push(fixture_closure_file(path, &source_hash));
     }
-    let root = ManifestRoot {
+    Ok((files, closure_files))
+}
+
+fn fixture_anchored_file(
+    path: &str,
+    aliases: &[crate::source_closure::source_requirement_alias_ledger::AliasEntry],
+    source_hash: &str,
+    syntax: &syn::File,
+    unresolved_syntax: &[super::super::model::UnresolvedSyntax],
+) -> Result<AnchoredFile, String> {
+    Ok(AnchoredFile {
+        path: path.to_owned(),
+        sha256: source_hash.to_owned(),
+        source_utf8: FIXTURE.to_owned(),
+        anchors: scan_aliases(FIXTURE, syntax, aliases)?,
+        unresolved_syntax: unresolved_syntax.to_vec(),
+    })
+}
+
+fn fixture_closure_file(path: String, source_hash: &str) -> SourceClosureFile {
+    SourceClosureFile {
+        path,
+        sha256: source_hash.to_owned(),
+        incoming_edges: Vec::new(),
+        classification: "fixture".into(),
+        classification_rationale: "fixed test source".into(),
+    }
+}
+
+fn fixture_root() -> ManifestRoot {
+    ManifestRoot {
         schema_version: "1".into(),
         katana_revision: FIXED_KATANA_REVISION.into(),
         katana_tree_fingerprint: "tree".into(),
@@ -58,25 +107,7 @@ fn fixture_catalog() -> Result<(SourceClosureArtifact, Vec<u8>, SourceAnchorCata
         generated_at_utc: "fixture".into(),
         static_leaf_count: None,
         expected_leaf_ids: None,
-    };
-    let source = SourceClosureArtifact {
-        root: root.clone(),
-        profiles: Vec::new(),
-        files: closure_files,
-        external_ui_semantic_dependencies: Vec::new(),
-        unresolved_edges: Vec::new(),
-        source_derived_native_target: None,
-        context_menu_target_manifest: None,
-    };
-    let source_bytes = serde_json::to_vec(&source).map_err(|error| error.to_string())?;
-    let catalog = SourceAnchorCatalog {
-        schema: SCHEMA.into(),
-        source_closure_sha256: sha256_hex(&source_bytes),
-        root,
-        alias_ledger_sha256: sha256_hex(ALIAS_LEDGER.as_bytes()),
-        files,
-    };
-    Ok((source, source_bytes, catalog))
+    }
 }
 
 fn reconstruct(catalog: &SourceAnchorCatalog) -> Result<SourceAnchorCatalog, String> {
@@ -95,15 +126,22 @@ fn same_catalog(left: &SourceAnchorCatalog, right: &SourceAnchorCatalog) -> Resu
 fn catalog_reconstruction_rejects_removed_added_and_mutated_records() -> Result<(), String> {
     let (_, _, catalog) = fixture_catalog()?;
     assert!(same_catalog(&reconstruct(&catalog)?, &catalog)?);
+    assert_removed_and_added_records_rejected(&catalog)?;
+    assert_mutated_anchor_records_rejected(&catalog)?;
+    Ok(())
+}
 
+fn assert_removed_and_added_records_rejected(catalog: &SourceAnchorCatalog) -> Result<(), String> {
     let mut removed = catalog.clone();
     removed.files.pop();
     assert!(reconstruct(&removed).is_err());
-
     let mut added = catalog.clone();
     added.files.push(added.files[0].clone());
     assert!(reconstruct(&added).is_err());
+    Ok(())
+}
 
+fn assert_mutated_anchor_records_rejected(catalog: &SourceAnchorCatalog) -> Result<(), String> {
     let mut changed = catalog.clone();
     let anchor = changed.files[0]
         .anchors
@@ -112,21 +150,20 @@ fn catalog_reconstruction_rejects_removed_added_and_mutated_records() -> Result<
         .ok_or("fixture has no enum anchor")?;
     anchor.span.start_byte += 1;
     assert!(!same_catalog(&reconstruct(&changed)?, &changed)?);
+    assert_tampered_hash_rejected(catalog)
+}
 
-    let mut node_hash_changed = catalog.clone();
-    node_hash_changed.files[0].anchors[0].node_sha256 = "sha256:tampered".into();
-    assert!(!same_catalog(
-        &reconstruct(&node_hash_changed)?,
-        &node_hash_changed
-    )?);
+fn assert_tampered_hash_rejected(catalog: &SourceAnchorCatalog) -> Result<(), String> {
+    let mut node = catalog.clone();
+    node.files[0].anchors[0].node_sha256 = "sha256:tampered".into();
+    assert!(!same_catalog(&reconstruct(&node)?, &node)?);
+    let mut excerpt = catalog.clone();
+    excerpt.files[0].anchors[0].excerpt_sha256 = "sha256:tampered".into();
+    assert!(!same_catalog(&reconstruct(&excerpt)?, &excerpt)?);
+    assert_duplicate_anchor_rejected(catalog)
+}
 
-    let mut excerpt_hash_changed = catalog.clone();
-    excerpt_hash_changed.files[0].anchors[0].excerpt_sha256 = "sha256:tampered".into();
-    assert!(!same_catalog(
-        &reconstruct(&excerpt_hash_changed)?,
-        &excerpt_hash_changed
-    )?);
-
+fn assert_duplicate_anchor_rejected(catalog: &SourceAnchorCatalog) -> Result<(), String> {
     let mut duplicate = catalog.clone();
     let repeated_anchor = duplicate.files[0].anchors[0].clone();
     duplicate.files[0].anchors.push(repeated_anchor);
@@ -166,6 +203,7 @@ fn reconstruction_rejects_embedded_source_root_and_alias_tampering() -> Result<(
         &reconstruct(&alias_changed)?,
         &alias_changed
     )?);
+
     Ok(())
 }
 

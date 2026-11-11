@@ -5,7 +5,7 @@ fn complete_three_profile_raw_fixture_verifies_and_materializes() -> TestResult 
     let fixture = fixture("valid")?;
     let verified = string_result(SourceClosureInputLoaderVerifier::load(&fixture.input_json))?;
     assert_eq!(verified.identity_fingerprint().len(), 71);
-    let artifact = string_result(SourceClosureMaterializer::materialize(
+    let artifact = string_result(SourceClosureMaterializer::materialize_partial_fixture(
         &verified,
         &fixture.katana_root,
         &fixture.root.join("artifacts"),

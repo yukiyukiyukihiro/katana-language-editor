@@ -6,6 +6,7 @@ use super::super::source_action_binding::tests::fixture;
 use super::super::structured_leaf_candidates::StructuredLeafCandidatesReport;
 use super::*;
 use crate::source_closure::branch_catalog::BranchScopeEvidence;
+use crate::source_closure::source_anchor_binding::SourceAnchorEvidence;
 
 fn provenance() -> ConsumerPlanProvenance {
     ConsumerPlanProvenance {
@@ -33,6 +34,7 @@ fn fixture_inputs() -> Result<(CanonicalLeafBindingEvidence, BranchCatalogArtifa
         CanonicalLeafBindingEvidence {
             source_analysis_revision: SOURCE_ANALYSIS_REVISION.into(),
             branch_scopes: BranchScopeEvidence::not_captured("partial fixture"),
+            source_anchors: SourceAnchorEvidence::not_captured("partial fixture"),
             inventory: RequirementSourceInventoryReport {
                 requirements_sha256: "fixture".into(),
                 rows: vec![],

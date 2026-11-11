@@ -1,8 +1,9 @@
-mod generation;
-mod model;
+mod authenticated;
+pub(crate) mod generation;
+pub(crate) mod model;
 mod scan;
 mod spans;
-mod validation;
+pub(crate) mod validation;
 
 use super::operational_cli::CliOptions;
 
@@ -17,3 +18,7 @@ pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
 #[cfg(test)]
 #[path = "source_anchor_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "source_anchor/sdk_binding_tests.rs"]
+mod sdk_binding_tests;

@@ -1,20 +1,20 @@
 use serde::{Deserialize, Serialize};
 
-pub(super) const SCHEMA: &str = "kle.source-anchor-catalog.v1";
+pub(crate) const SCHEMA: &str = "kle.source-anchor-catalog.v1";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct SourceAnchorCatalog {
+pub(crate) struct SourceAnchorCatalog {
     pub(super) schema: String,
-    pub(super) source_closure_sha256: String,
-    pub(super) root: super::super::root_model::ManifestRoot,
-    pub(super) alias_ledger_sha256: String,
-    pub(super) files: Vec<AnchoredFile>,
+    pub(crate) source_closure_sha256: String,
+    pub(crate) root: super::super::root_model::ManifestRoot,
+    pub(crate) alias_ledger_sha256: String,
+    pub(crate) files: Vec<AnchoredFile>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct AnchoredFile {
+pub(crate) struct AnchoredFile {
     pub(super) path: String,
     pub(super) sha256: String,
     pub(super) source_utf8: String,

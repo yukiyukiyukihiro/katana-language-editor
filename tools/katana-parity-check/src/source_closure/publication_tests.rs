@@ -63,8 +63,11 @@ fn materializer_refuses_existing_action_origins_artifact_before_any_publish()
     fs::create_dir_all(&artifact_dir)?;
     fs::write(artifact_dir.join("action-origins.json"), b"immutable")?;
 
-    let result =
-        SourceClosureMaterializer::materialize(&verified, &fixture.katana_root, &artifact_dir);
+    let result = SourceClosureMaterializer::materialize_partial_fixture(
+        &verified,
+        &fixture.katana_root,
+        &artifact_dir,
+    );
 
     let message = match result {
         Ok(_) => {

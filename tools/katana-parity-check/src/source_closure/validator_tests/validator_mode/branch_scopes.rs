@@ -61,3 +61,6 @@ fn release_validator_rejects_not_captured_branch_scopes() -> TestResult {
     let _ = std::fs::remove_dir_all(&dir);
     Ok(())
 }
+
+#[path = "source_anchors.rs"]
+mod source_anchors;

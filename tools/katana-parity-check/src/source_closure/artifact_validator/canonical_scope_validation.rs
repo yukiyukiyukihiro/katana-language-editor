@@ -6,8 +6,8 @@ pub(super) fn validate(
     mode: ArtifactValidationMode,
     errors: &mut Vec<String>,
 ) {
-    if let Err(error) = validate_branch_scopes(loaded, mode) {
-        errors.push(format!("leaf-manifest branch scopes: {error}"));
+    if let Err(error) = validate_source_evidence(loaded, mode) {
+        errors.push(error);
     }
     if let Err(error) = loaded
         .leaf_manifest
@@ -33,25 +33,33 @@ pub(super) fn validate(
     }
 }
 
-fn validate_branch_scopes(
+fn validate_source_evidence(
     loaded: &LoadedArtifacts,
     mode: ArtifactValidationMode,
 ) -> Result<(), String> {
-    let scopes = &loaded.leaf_manifest.canonical_binding.branch_scopes;
-    if scopes.is_captured() && mode != ArtifactValidationMode::Rc {
-        let sdk = SdkSourceRoot::open_default()
-            .map_err(|error| format!("fixed SDK source authority unavailable: {error}"))?;
-        scopes.validate_sdk_authenticated(
-            &loaded.source_closure,
-            &loaded.source_closure_bytes,
-            &loaded.branch_catalog,
-            &sdk,
-        )
-    } else {
-        scopes.validate(
-            &loaded.source_closure,
-            &loaded.source_closure_bytes,
-            &loaded.branch_catalog,
-        )
+    let binding = &loaded.leaf_manifest.canonical_binding;
+    let source = &loaded.source_closure;
+    let bytes = &loaded.source_closure_bytes;
+    let authenticate = mode != ArtifactValidationMode::Rc
+        && (binding.branch_scopes.is_captured() || binding.source_anchors.is_captured());
+    let sdk = authenticate
+        .then(SdkSourceRoot::open_default)
+        .transpose()
+        .map_err(|error| format!("fixed SDK source authority unavailable: {error}"))?;
+    let scopes = &binding.branch_scopes;
+    let anchors = &binding.source_anchors;
+    match &sdk {
+        Some(sdk) if scopes.is_captured() => {
+            scopes.validate_sdk_authenticated(source, bytes, &loaded.branch_catalog, sdk)
+        }
+        _ => scopes.validate(source, bytes, &loaded.branch_catalog),
     }
+    .map_err(|error| format!("leaf-manifest branch scopes: {error}"))?;
+    match &sdk {
+        Some(sdk) if anchors.is_captured() => {
+            anchors.validate_sdk_authenticated(source, bytes, sdk)
+        }
+        _ => anchors.validate(source, bytes),
+    }
+    .map_err(|error| format!("leaf-manifest source anchors: {error}"))
 }

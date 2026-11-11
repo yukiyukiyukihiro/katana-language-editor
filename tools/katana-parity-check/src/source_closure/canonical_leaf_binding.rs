@@ -8,10 +8,11 @@ use super::requirement_binding::RequirementBindingResult;
 use super::requirement_source_inventory::RequirementSourceInventoryReport;
 use super::scan_state::ScanState;
 use super::source_action_binding::SourceActionBindingReport;
+use super::source_anchor_binding::SourceAnchorEvidence;
 use super::source_requirement_alias_ledger::{REQUIREMENTS, RequirementSourceAliasLedger};
 use super::structured_leaf_candidates::StructuredLeafCandidatesReport;
 
-pub(crate) const SOURCE_ANALYSIS_REVISION: &str = "kle.source-analysis.v3";
+pub(crate) const SOURCE_ANALYSIS_REVISION: &str = "kle.source-analysis.v4";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -22,6 +23,7 @@ pub(crate) struct CanonicalLeafBindingEvidence {
     pub(crate) t3: SourceActionBindingReport,
     pub(crate) structured: StructuredLeafCandidatesReport,
     pub(crate) branch_scopes: BranchScopeEvidence,
+    pub(crate) source_anchors: SourceAnchorEvidence,
 }
 
 impl CanonicalLeafBindingEvidence {
@@ -40,6 +42,7 @@ impl CanonicalLeafBindingEvidence {
             t2,
             t3,
             structured,
+            source_anchors: SourceAnchorEvidence::not_captured("partial source-closure evidence"),
             branch_scopes: BranchScopeEvidence::not_captured("partial source-closure evidence"),
         })
     }
@@ -125,17 +128,7 @@ impl CanonicalLeafBindingEvidence {
 
     pub(crate) fn release_completeness_errors(&self) -> Vec<String> {
         let mut errors = Vec::new();
-        if !self.branch_scopes.is_captured() {
-            errors.push("canonical binding branch scopes were not captured".into());
-        }
-        if self
-            .inventory
-            .rows
-            .iter()
-            .any(|row| !row.unresolved.is_empty())
-        {
-            errors.push("canonical binding has unresolved inventory rows".into());
-        }
+        self.append_capture_completeness_errors(&mut errors);
         if !self.t2.unresolved.is_empty() || !self.t2.unbound_branches.is_empty() {
             errors.push("canonical binding has unresolved or unbound T2 population".into());
         }
@@ -151,6 +144,23 @@ impl CanonicalLeafBindingEvidence {
             errors.push("canonical binding has unresolved structured candidate population".into());
         }
         errors
+    }
+
+    fn append_capture_completeness_errors(&self, errors: &mut Vec<String>) {
+        if !self.source_anchors.is_captured() {
+            errors.push("canonical binding source anchors were not captured".into());
+        }
+        if !self.branch_scopes.is_captured() {
+            errors.push("canonical binding branch scopes were not captured".into());
+        }
+        if self
+            .inventory
+            .rows
+            .iter()
+            .any(|row| !row.unresolved.is_empty())
+        {
+            errors.push("canonical binding has unresolved inventory rows".into());
+        }
     }
 }
 
