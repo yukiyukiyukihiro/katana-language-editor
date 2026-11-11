@@ -49,15 +49,24 @@ pub(in crate::source_closure) fn validate_view(
     evidence: &CanonicalMembershipEvidence,
 ) -> Result<(), String> {
     match evidence {
-        CanonicalMembershipEvidence::Captured { catalog } => identity::same(
-            "semantic member view",
-            &projection::build(
-                &catalog.references,
-                &catalog.typed_facts,
-                &catalog.role_contract,
-            )?,
-            &catalog.membership_view,
-        ),
+        CanonicalMembershipEvidence::Captured { catalog } => {
+            if catalog.typed_facts.replace_route_source_tree_sha256
+                != typed_facts::reviewed_replace_inventory(
+                    &catalog.workspace_admissions.capture_witness,
+                )
+            {
+                return Err("reviewed Replace inventory differs from the capture witness".into());
+            }
+            identity::same(
+                "semantic member view",
+                &projection::build(
+                    &catalog.references,
+                    &catalog.typed_facts,
+                    &catalog.role_contract,
+                )?,
+                &catalog.membership_view,
+            )
+        }
         CanonicalMembershipEvidence::NotCaptured { reason } if reason.trim().is_empty() => {
             Err("not_captured semantic memberships require a reason".into())
         }

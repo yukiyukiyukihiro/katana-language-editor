@@ -8,6 +8,7 @@ use super::{
 use crate::source_closure::{
     operational_input::FIXED_KATANA_REVISION,
     source_anchor::typed_context::{self, TypedAnchor},
+    user_mandated_replace_route::{REVIEWED_TREE_SHA256, inventory_sha256},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -41,6 +42,8 @@ pub(super) struct TypedFacts {
     pub(super) external_invocation: FactEvidence<TypedIdentity>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) search_routes: Vec<search_routes::SearchRouteFact>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) replace_route_source_tree_sha256: Option<String>,
 }
 
 pub(super) fn build(
@@ -54,8 +57,7 @@ pub(super) fn build(
         current.source_bytes,
         current.branches,
     )?;
-    let index = build_source_index(&sources)?;
-    let mut collected = collect_row_facts(refs, &index)?;
+    let mut collected = collect_row_facts(refs, &build_source_index(&sources)?)?;
     let external_definition = external_facts::definitions(refs, witness, external)?;
     let external_invocation = external_facts::invocations(refs, &external_definition, &sources)?;
     collected
@@ -77,7 +79,24 @@ pub(super) fn build(
         external_definition,
         external_invocation,
         search_routes: search_routes::capture(refs, current.branches, &sources, witness)?,
+        replace_route_source_tree_sha256: reviewed_replace_inventory(witness),
     })
+}
+
+pub(super) fn reviewed_replace_inventory(witness: &CaptureWitnessEvidence) -> Option<String> {
+    let CaptureWitnessEvidence::Captured { witness } = witness else {
+        return None;
+    };
+    let hash = inventory_sha256(
+        witness
+            .input
+            .root
+            .evidence
+            .katana_tree
+            .iter()
+            .map(|file| (file.source_path.as_str(), file.evidence.sha256.as_str())),
+    );
+    (hash == REVIEWED_TREE_SHA256).then_some(hash)
 }
 
 type SourceIndex<'a> = BTreeMap<&'a str, (&'a str, Vec<TypedAnchor>)>;

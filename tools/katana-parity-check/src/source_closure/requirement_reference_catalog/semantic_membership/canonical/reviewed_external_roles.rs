@@ -189,6 +189,7 @@ mod tests {
                 reason: String::new(),
             },
             search_routes: Vec::new(),
+            replace_route_source_tree_sha256: None,
             external_invocation: FactEvidence::NotCaptured {
                 reason: String::new(),
             },

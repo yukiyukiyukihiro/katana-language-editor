@@ -24,6 +24,28 @@ fn pure_view_preserves_every_row_occurrence_branchless_open_and_candidate_order(
     Ok(())
 }
 
+#[test]
+fn an_open_capture_cannot_claim_the_complete_reviewed_replace_inventory() -> Result<(), String> {
+    let context = ValidationContext::new()?;
+    let mut fixture = OpenFixture::load(&context)?;
+    let CanonicalMembershipEvidence::Captured { catalog } =
+        &mut fixture.binding.semantic_memberships
+    else {
+        return Err("capture missing".into());
+    };
+    assert!(
+        catalog
+            .typed_facts
+            .replace_route_source_tree_sha256
+            .is_none()
+    );
+    catalog.typed_facts.replace_route_source_tree_sha256 =
+        Some(crate::source_closure::user_mandated_replace_route::REVIEWED_TREE_SHA256.into());
+    let error = super::super::validate_view(&fixture.binding.semantic_memberships).err();
+    assert!(error.is_some_and(|message| message.contains("Replace inventory")));
+    Ok(())
+}
+
 fn assert_projection_occurrences(c: &super::super::model::CanonicalMembershipCatalog) {
     let mut separators = 0;
     for (row, view) in c.references.rows.iter().zip(&c.membership_view.rows) {

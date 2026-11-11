@@ -11,6 +11,8 @@ use crate::source_closure::requirement_reference_catalog::{
 mod dependency_qualifier;
 #[path = "occurrence_outcome.rs"]
 mod occurrence_outcome;
+#[path = "replace_source_qualifier.rs"]
+mod replace_source_qualifier;
 #[path = "search_data_qualifier.rs"]
 mod search_data_qualifier;
 #[path = "source_qualifier.rs"]
@@ -31,7 +33,10 @@ pub(super) fn build(
         targets = role_targets;
     }
     let (membership_state, open_obligations) =
-        occurrence_outcome::membership_outcome(row, o, bound, &targets, contract)?;
+        match replace_source_qualifier::outcome(row, o, typed, contract)? {
+            Some(state) if !bound => (state, Vec::new()),
+            _ => occurrence_outcome::membership_outcome(row, o, bound, &targets, contract)?,
+        };
     Ok((
         MemberOccurrence {
             ordinal: o.ordinal,

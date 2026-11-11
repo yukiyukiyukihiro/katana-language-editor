@@ -1,10 +1,11 @@
-use std::fs;
-use std::path::{Path, PathBuf};
+use super::{fingerprint::sha256_hex, fixed_reference::SdkSourceRoot};
 
+pub(super) const REVIEWED_TREE_SHA256: &str =
+    "sha256:0890fa788d5d6ea673762fe557f177726073beccb68956439a2e266bbfa063a1";
 const UI_ROOT: &str = "crates/katana-ui/src";
-const ACTION_TYPES: &str = "crates/katana-ui/src/app_action_types.rs";
-const ACTION_DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch.rs";
-const DOCUMENT_EDIT: &str = "crates/katana-ui/src/app/document_edit.rs";
+pub(super) const ACTION_TYPES: &str = "crates/katana-ui/src/app_action_types.rs";
+pub(super) const ACTION_DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch.rs";
+pub(super) const DOCUMENT_EDIT: &str = "crates/katana-ui/src/app/document_edit.rs";
 const DOCUMENT_SEARCH: &str = "crates/katana-ui/src/views/top_bar/search.rs";
 
 pub(crate) struct UserMandatedReplaceRouteAudit;
@@ -12,10 +13,11 @@ pub(crate) struct UserMandatedReplaceRouteAudit;
 impl UserMandatedReplaceRouteAudit {
     pub(crate) fn validate() -> Result<(), String> {
         let root = super::fixed_reference::fixed_reference_root()?;
-        ReplaceRouteSources::read(root)?.validate()
+        ReplaceRouteSources::read(&SdkSourceRoot::open(root)?)?.validate()
     }
 }
 
+#[derive(Default)]
 struct ReplaceRouteSources {
     action_types: String,
     action_dispatch: String,
@@ -27,17 +29,51 @@ struct ReplaceRouteSources {
 }
 
 impl ReplaceRouteSources {
-    fn read(repo_root: &Path) -> Result<Self, String> {
-        let read = |relative: &str| read_source(&repo_root.join(relative));
-        Ok(Self {
-            action_types: read(ACTION_TYPES)?,
-            action_dispatch: read(ACTION_DISPATCH)?,
-            document_edit: read(DOCUMENT_EDIT)?,
-            document_search: read(DOCUMENT_SEARCH)?,
-            qualified_replace_mentions: source_mentions(repo_root, "AppAction::ReplaceText")?,
-            replace_struct_mentions: source_mentions(repo_root, "ReplaceText {")?,
-            replace_all_mentions: source_mentions(repo_root, "ReplaceAll")?,
-        })
+    fn read(sdk: &SdkSourceRoot) -> Result<Self, String> {
+        let mut sources = Self::default();
+        let mut hashes = Vec::new();
+        for path in sdk
+            .directory_tree_paths(UI_ROOT)?
+            .into_iter()
+            .filter(|path| is_ui_source(path))
+        {
+            let text = String::from_utf8(sdk.read(&path)?)
+                .map_err(|error| format!("fixed Replace source is not UTF-8: {path}: {error}"))?;
+            let hash = sha256_hex(text.as_bytes());
+            sources.record_mentions(&path, &text);
+            match path.as_str() {
+                ACTION_TYPES => sources.action_types = text,
+                ACTION_DISPATCH => sources.action_dispatch = text,
+                DOCUMENT_EDIT => sources.document_edit = text,
+                DOCUMENT_SEARCH => sources.document_search = text,
+                _ => {}
+            }
+            hashes.push((path, hash));
+        }
+        if inventory_sha256(
+            hashes
+                .iter()
+                .map(|(path, hash)| (path.as_str(), hash.as_str())),
+        ) != REVIEWED_TREE_SHA256
+        {
+            return Err("fixed Replace source inventory differs from the reviewed tree".into());
+        }
+        Ok(sources)
+    }
+
+    fn record_mentions(&mut self, path: &str, text: &str) {
+        for (needle, mentions) in [
+            (
+                "AppAction::ReplaceText",
+                &mut self.qualified_replace_mentions,
+            ),
+            ("ReplaceText {", &mut self.replace_struct_mentions),
+            ("ReplaceAll", &mut self.replace_all_mentions),
+        ] {
+            if text.contains(needle) {
+                mentions.push(path.into());
+            }
+        }
     }
 
     fn validate(&self) -> Result<(), String> {
@@ -118,45 +154,20 @@ impl ReplaceRouteSources {
     }
 }
 
-fn source_mentions(repo_root: &Path, needle: &str) -> Result<Vec<String>, String> {
-    let mut paths = Vec::new();
-    collect_rust_sources(&repo_root.join(UI_ROOT), &mut paths)?;
-    paths.sort();
-
-    let mut mentions = Vec::new();
-    for path in paths {
-        if !read_source(&path)?.contains(needle) {
-            continue;
-        }
-        let relative = path
-            .strip_prefix(repo_root)
-            .map_err(|error| format!("source path is outside KatanA root: {error}"))?;
-        mentions.push(relative.to_string_lossy().replace('\\', "/"));
+pub(super) fn inventory_sha256<'a>(files: impl Iterator<Item = (&'a str, &'a str)>) -> String {
+    let mut inventory = String::new();
+    for (path, hash) in files.filter(|(path, _)| is_ui_source(path)) {
+        inventory.push_str(path);
+        inventory.push('\0');
+        inventory.push_str(hash);
+        inventory.push('\n');
     }
-    Ok(mentions)
+    sha256_hex(inventory.as_bytes())
 }
 
-fn collect_rust_sources(dir: &Path, paths: &mut Vec<PathBuf>) -> Result<(), String> {
-    let entries =
-        fs::read_dir(dir).map_err(|error| format!("failed to read {}: {error}", dir.display()))?;
-    for entry in entries {
-        let entry = entry.map_err(|error| format!("failed to read directory entry: {error}"))?;
-        let path = entry.path();
-        let file_type = entry
-            .file_type()
-            .map_err(|error| format!("failed to inspect {}: {error}", path.display()))?;
-        if file_type.is_dir() {
-            collect_rust_sources(&path, paths)?;
-        } else if file_type.is_file() && path.extension().is_some_and(|extension| extension == "rs")
-        {
-            paths.push(path);
-        }
-    }
-    Ok(())
-}
-
-fn read_source(path: &Path) -> Result<String, String> {
-    fs::read_to_string(path).map_err(|error| format!("failed to read {}: {error}", path.display()))
+fn is_ui_source(path: &str) -> bool {
+    path.strip_prefix(UI_ROOT)
+        .is_some_and(|relative| relative.starts_with('/') && relative.ends_with(".rs"))
 }
 
 #[cfg(test)]
