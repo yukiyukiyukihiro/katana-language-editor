@@ -1,4 +1,5 @@
 use proc_macro2::Span;
+use std::collections::BTreeSet;
 use syn::visit::Visit;
 
 use super::SiteVisitor;
@@ -18,6 +19,14 @@ pub(super) struct SyntaxSite {
     span: (usize, usize, usize, usize),
     symbol: String,
     label: Option<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub(crate) struct SourceSiteKey {
+    pub(crate) kind: String,
+    pub(crate) span: (usize, usize, usize, usize),
+    pub(crate) symbol: String,
+    pub(crate) label: Option<String>,
 }
 
 impl BranchSyntaxIndex {
@@ -52,6 +61,18 @@ impl BranchSyntaxIndex {
         self.sites
             .iter()
             .any(|site| site.kind == kind && site.span == point(span))
+    }
+
+    pub(crate) fn source_sites(&self) -> BTreeSet<SourceSiteKey> {
+        self.sites
+            .iter()
+            .map(|site| SourceSiteKey {
+                kind: site.kind.as_str().into(),
+                span: site.span,
+                symbol: site.symbol.clone(),
+                label: site.label.clone(),
+            })
+            .collect()
     }
 
     pub(crate) fn matches_edge(&self, edge: &ClosureEdge, span: &ParsedSpan) -> bool {

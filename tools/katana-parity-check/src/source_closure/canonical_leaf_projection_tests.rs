@@ -5,6 +5,7 @@ use super::super::source_action_binding::SourceActionBindingReport;
 use super::super::source_action_binding::tests::fixture;
 use super::super::structured_leaf_candidates::StructuredLeafCandidatesReport;
 use super::*;
+use crate::source_closure::branch_catalog::BranchScopeEvidence;
 
 fn fixture_evidence() -> Result<(CanonicalLeafBindingEvidence, BranchCatalogArtifact), String> {
     let facts = fixture::actual_fixture().map_err(|error| error.to_string())?;
@@ -16,6 +17,7 @@ fn fixture_evidence() -> Result<(CanonicalLeafBindingEvidence, BranchCatalogArti
     Ok((
         CanonicalLeafBindingEvidence {
             source_analysis_revision: SOURCE_ANALYSIS_REVISION.into(),
+            branch_scopes: BranchScopeEvidence::not_captured("partial fixture"),
             inventory: RequirementSourceInventoryReport {
                 requirements_sha256: "fixture".into(),
                 rows: vec![],
@@ -92,6 +94,7 @@ fn rejects_duplicate_leaf_provenance_with_a_missing_candidate_at_equal_populatio
     structured.candidates.push(second);
     let evidence = CanonicalLeafBindingEvidence {
         source_analysis_revision: SOURCE_ANALYSIS_REVISION.into(),
+        branch_scopes: BranchScopeEvidence::not_captured("partial fixture"),
         inventory: RequirementSourceInventoryReport {
             requirements_sha256: "fixture".into(),
             rows: vec![],

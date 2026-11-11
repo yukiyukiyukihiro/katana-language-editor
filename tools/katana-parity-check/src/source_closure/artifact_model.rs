@@ -32,6 +32,15 @@ pub struct SourceClosureArtifact {
     pub(crate) context_menu_target_manifest: Option<ContextMenuTargetManifest>,
 }
 
+impl SourceClosureArtifact {
+    pub(crate) fn publication_bytes(&self) -> Result<Vec<u8>, String> {
+        let mut bytes = serde_json::to_vec_pretty(self)
+            .map_err(|error| format!("failed to write source-closure artifact: {error}"))?;
+        bytes.push(b'\n');
+        Ok(bytes)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ActionOrigin {
     pub(crate) action_id: String,

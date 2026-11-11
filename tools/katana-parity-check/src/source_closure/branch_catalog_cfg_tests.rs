@@ -163,17 +163,10 @@ fn assert_nested_cfg_profile_ids(
     sibling_if: &crate::source_closure::artifact_model::BranchRecord,
     nested_match: &crate::source_closure::artifact_model::BranchRecord,
 ) {
-    let nested_inactive: std::collections::BTreeSet<_> =
-        ["ubuntu-latest".to_string(), "windows-latest".to_string()].into();
+    let nested_inactive = ["ubuntu-latest".to_string(), "windows-latest".to_string()].into();
     let sibling_inactive = ["windows-latest".to_string()].into();
-    assert_eq!(
-        nested_if.inactive_profile_predicates.len(),
-        nested_inactive.len()
-    );
-    assert_eq!(
-        nested_match.inactive_profile_predicates.len(),
-        nested_inactive.len()
-    );
+    assert_eq!(nested_if.inactive_profile_predicates.len(), 3);
+    assert_eq!(nested_match.inactive_profile_predicates.len(), 3);
     assert_eq!(inactive_profile_ids(nested_if), nested_inactive);
     assert_eq!(inactive_profile_ids(nested_match), nested_inactive);
     assert_eq!(inactive_profile_ids(sibling_if), sibling_inactive);

@@ -2,15 +2,16 @@ use std::collections::BTreeSet;
 
 use super::artifact_validator::ArtifactValidationMode;
 use super::leaf_host_e2e_validation;
-use super::model::{ActionOriginsArtifact, BranchCatalogArtifact, LeafManifestArtifact};
-use super::validator_helpers::{
-    duplicates, is_canonical_profile_set_list, is_placeholder, is_terminal_status,
-    kle_mounted_in_katana,
+use super::model::{
+    ActionOrigin, ActionOriginsArtifact, BranchCatalogArtifact, LeafManifestArtifact,
+    LeafStatusRecord,
 };
+use super::validator_helpers::{is_canonical_profile_set_list, is_placeholder, is_terminal_status};
+mod branch_metadata;
 #[path = "leaf_validation/profile_partition.rs"]
 mod profile_partition;
 
-use profile_partition::{has_complete_profile_partition, validate_required_profiles};
+use profile_partition::validate_required_profiles;
 
 pub(super) fn validate(
     actions: &ActionOriginsArtifact,
@@ -21,7 +22,12 @@ pub(super) fn validate(
 ) -> BTreeSet<String> {
     let leaf_ids = validate_leafs(actions, branches, manifest, mode, errors);
     validate_actions(actions, &leaf_ids, errors);
-    validate_branches(branches, &leaf_ids, errors);
+    branch_metadata::validate(
+        branches,
+        &leaf_ids,
+        manifest.canonical_binding.branch_scopes.is_captured(),
+        errors,
+    );
     leaf_ids
 }
 
@@ -38,15 +44,7 @@ fn validate_leafs(
             errors.push("leaf-manifest has placeholder leaf id".to_string());
         }
         validate_required_profiles(leaf, actions, branches, errors);
-        if leaf.status.trim().is_empty()
-            || is_placeholder(leaf.status.as_str())
-            || !is_terminal_status(leaf.status.as_str())
-            || is_unresolved(leaf.kuc_component.as_str())
-            || is_placeholder(leaf.kle_opaque_transit.as_str())
-            || is_placeholder(leaf.kle_public_show_signature.as_str())
-            || is_placeholder(leaf.declared_effect_kind.as_str())
-            || is_unresolved(leaf.storybook_stage_id.as_str())
-        {
+        if invalid_leaf_status_or_fields(leaf) {
             errors.push(format!(
                 "leaf-manifest leaf {} has placeholder or invalid status/fields",
                 leaf.leaf_id
@@ -62,6 +60,17 @@ fn validate_leafs(
         errors.push("leaf-manifest has duplicate leaf ids".to_string());
     }
     unique
+}
+
+fn invalid_leaf_status_or_fields(leaf: &LeafStatusRecord) -> bool {
+    leaf.status.trim().is_empty()
+        || is_placeholder(&leaf.status)
+        || !is_terminal_status(&leaf.status)
+        || is_unresolved(&leaf.kuc_component)
+        || is_placeholder(&leaf.kle_opaque_transit)
+        || is_placeholder(&leaf.kle_public_show_signature)
+        || is_placeholder(&leaf.declared_effect_kind)
+        || is_unresolved(&leaf.storybook_stage_id)
 }
 
 fn is_unresolved(value: &str) -> bool {
@@ -80,19 +89,7 @@ fn validate_actions(
         ));
     }
     for action in &actions.actions {
-        if action.action_id.trim().is_empty()
-            || action.origin_classification.trim().is_empty()
-            || action.kle_leafs.is_empty()
-            || is_placeholder(action.action_id.as_str())
-        {
-            errors.push("action-origins has placeholder or missing action metadata".to_string());
-        }
-        if !is_canonical_profile_set_list(&action.active_profile_ids) {
-            errors.push(format!(
-                "action-origins action {} has invalid/missing profile list",
-                action.action_id
-            ));
-        }
+        validate_action_metadata(action, errors);
         for leaf_id in &action.kle_leafs {
             if !leaf_ids.contains(leaf_id) {
                 errors.push(format!(
@@ -104,7 +101,7 @@ fn validate_actions(
         if action
             .construction_sites
             .iter()
-            .any(|site| is_placeholder(site.as_str()))
+            .any(|site| is_placeholder(site))
         {
             errors.push(format!(
                 "action-origins action {} has placeholder construction site",
@@ -114,74 +111,18 @@ fn validate_actions(
     }
 }
 
-fn validate_branches(
-    branches: &BranchCatalogArtifact,
-    leaf_ids: &BTreeSet<String>,
-    errors: &mut Vec<String>,
-) {
-    if !branches.unclassified_branch_ids.is_empty() {
+fn validate_action_metadata(action: &ActionOrigin, errors: &mut Vec<String>) {
+    if action.action_id.trim().is_empty()
+        || action.origin_classification.trim().is_empty()
+        || action.kle_leafs.is_empty()
+        || is_placeholder(&action.action_id)
+    {
+        errors.push("action-origins has placeholder or missing action metadata".to_string());
+    }
+    if !is_canonical_profile_set_list(&action.active_profile_ids) {
         errors.push(format!(
-            "branch-catalog contains unclassified branches: {}",
-            branches.unclassified_branch_ids.len()
+            "action-origins action {} has invalid/missing profile list",
+            action.action_id
         ));
-    }
-    if branches.branches.is_empty() {
-        errors.push("branch-catalog has no branch entries".to_string());
-    }
-    if duplicates(branches.branches.iter().map(|branch| &branch.branch_id)) {
-        errors.push("branch-catalog contains duplicate branch ids".to_string());
-    }
-    for branch in &branches.branches {
-        if branch.branch_id.trim().is_empty()
-            || branch.file.trim().is_empty()
-            || branch.symbol.trim().is_empty()
-            || is_placeholder(branch.branch_id.as_str())
-            || is_placeholder(branch.file.as_str())
-            || is_placeholder(branch.symbol.as_str())
-        {
-            errors.push(format!(
-                "branch-catalog branch {} has placeholder fields",
-                branch.branch_id
-            ));
-        }
-        if !has_complete_profile_partition(
-            &branch.active_profile_ids,
-            &branch.inactive_profile_predicates,
-        ) {
-            errors.push(format!(
-                "branch-catalog branch {} has invalid active/inactive profile partition",
-                branch.branch_id
-            ));
-        }
-        if branch.kind != "cfg" && !branch.inactive_profile_predicates.is_empty() {
-            errors.push(format!(
-                "branch-catalog non-cfg branch {} has inactive profile predicates",
-                branch.branch_id
-            ));
-        }
-        if kle_mounted_in_katana(branch.file.as_str()) {
-            errors
-                .push("branch-catalog asserts KLE mounted inside KatanA source files".to_string());
-        }
-        if is_placeholder(branch.source_excerpt_sha256.as_str())
-            || branch.span.start_line == 0
-            || branch.span.end_line == 0
-            || branch.span.end_line < branch.span.start_line
-        {
-            errors.push(format!(
-                "branch-catalog branch {} has placeholder or invalid span",
-                branch.branch_id
-            ));
-        }
-        for outcome in &branch.outcomes {
-            if let Some(leaf_id) = outcome.strip_prefix("leaf:")
-                && !leaf_ids.contains(leaf_id)
-            {
-                errors.push(format!(
-                    "branch-catalog branch {} references unknown leaf outcome {}",
-                    branch.branch_id, leaf_id
-                ));
-            }
-        }
     }
 }

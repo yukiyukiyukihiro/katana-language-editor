@@ -124,6 +124,11 @@ fn load_immutable_inputs(options: &CliOptions) -> Result<ImmutableMappingInputs,
         .canonical_binding
         .validate(&source_closure, &branches)
         .map_err(|error| format!("leaf manifest canonical binding: {error}"))?;
+    manifest
+        .canonical_binding
+        .branch_scopes
+        .validate(&source_closure, &source_bytes, &branches)
+        .map_err(|error| format!("leaf manifest branch scopes: {error}"))?;
     Ok(ImmutableMappingInputs {
         manifest,
         branches,

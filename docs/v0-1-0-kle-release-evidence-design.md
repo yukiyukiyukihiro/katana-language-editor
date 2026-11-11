@@ -7,7 +7,7 @@ KUCのconsumer-defined multi-stage planは公開済みであり、KUC #40は待�
 公開registry KUC 0.4.2へ更新し、source-derived plan生成、profile-local producer、
 artifact intake、`join-consumer-artifacts`とrelease bundle verifierを接続する。
 
-canonical bindingは必須`kle.source-analysis.v2`を持ち、旧artifactの欠落をdefaultで
+canonical bindingは必須`kle.source-analysis.v3`を持ち、旧artifactの欠落をdefaultで
 補わない。三OSの全source leaf、total semantic mapping、同一runのKUC stage/media/
 receipt、root/source/profileの結合が不足する限りreleaseは失敗する。
 現状の主な不足はこのKLE側の解析・意味分類・実行結合とfull Storybookであり、

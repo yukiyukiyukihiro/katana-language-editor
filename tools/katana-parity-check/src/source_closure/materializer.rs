@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use super::action_origins::materialize_action_origins;
 use super::actual_reference::ActualReferenceVerifier;
-use super::branch_catalog::materialize_authenticated_branch_catalog;
+use super::branch_catalog::{BranchScopeEvidence, materialize_authenticated_branch_catalog};
 use super::canonical_leaf_binding::CanonicalLeafBindingEvidence;
 use super::context_menu_manifest;
 use super::external_ui_dependency::materialize as materialize_external_ui_dependency;
@@ -92,8 +92,16 @@ impl SourceClosureMaterializer {
             source_derived_native_target: Some(source_derived_native_target.clone()),
             context_menu_target_manifest: Some(context_menu_target_manifest.clone()),
         };
-        let canonical_binding =
+        let source_bytes = source_closure.publication_bytes()?;
+        let mut canonical_binding =
             CanonicalLeafBindingEvidence::build(&source_closure, &branch_catalog, &state)?;
+        canonical_binding.branch_scopes = BranchScopeEvidence::capture(
+            &source_closure,
+            &source_bytes,
+            &branch_catalog,
+            &state,
+            binding.katana_root(),
+        )?;
         let leaf_manifest = LeafManifestArtifact {
             root: source_closure.root.clone(),
             leafs: canonical_binding.project_leafs(&branch_catalog)?,
@@ -101,7 +109,7 @@ impl SourceClosureMaterializer {
         };
         publication::write_artifacts(
             artifact_dir,
-            &source_closure,
+            &source_bytes,
             &branch_catalog,
             &action_origins,
             &leaf_manifest,

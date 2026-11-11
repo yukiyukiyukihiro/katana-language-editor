@@ -51,7 +51,7 @@ impl ControlFlowKind {
         ]
     }
 
-    pub(super) const fn as_str(self) -> &'static str {
+    pub(crate) const fn as_str(self) -> &'static str {
         match self {
             Self::Cfg => "cfg",
             Self::If => "if",

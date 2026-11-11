@@ -5,7 +5,7 @@ use super::super::context_menu_manifest::ContextMenuTargetManifest;
 use super::super::model::{
     ACTION_ORIGINS_ARTIFACT, ActionOriginsArtifact, BRANCH_CATALOG_ARTIFACT, BranchCatalogArtifact,
     CONTEXT_MENU_TARGET_MANIFEST_ARTIFACT, LEAF_MANIFEST_ARTIFACT, LeafManifestArtifact,
-    SOURCE_CLOSURE_ARTIFACT, SOURCE_DERIVED_NATIVE_TARGET_ARTIFACT, SourceClosureArtifact,
+    SOURCE_CLOSURE_ARTIFACT, SOURCE_DERIVED_NATIVE_TARGET_ARTIFACT,
     SourceDerivedNativeTargetRecord,
 };
 
@@ -26,7 +26,7 @@ pub(crate) struct PublicationPaths<'a> {
 
 pub(super) fn write_artifacts(
     artifact_dir: &Path,
-    source_closure: &SourceClosureArtifact,
+    source_bytes: &[u8],
     branch_catalog: &BranchCatalogArtifact,
     action_origins: &ActionOriginsArtifact,
     leaf_manifest: &LeafManifestArtifact,
@@ -103,9 +103,6 @@ pub(super) fn write_artifacts(
         }
     }
 
-    let mut source_bytes = serde_json::to_vec_pretty(source_closure)
-        .map_err(|error| format!("failed to write source-closure artifact: {error}"))?;
-    source_bytes.push(b'\n');
     let mut branch_bytes = serde_json::to_vec_pretty(branch_catalog)
         .map_err(|error| format!("failed to write branch-catalog artifact: {error}"))?;
     branch_bytes.push(b'\n');

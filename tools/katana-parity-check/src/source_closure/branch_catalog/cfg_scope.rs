@@ -16,6 +16,12 @@ pub(super) struct CfgScopeIndex {
 }
 
 impl CfgScopeIndex {
+    pub(super) fn source_sites(
+        &self,
+    ) -> std::collections::BTreeSet<super::syntax_sites::SourceSiteKey> {
+        self.syntax.source_sites()
+    }
+
     pub(super) fn parse(source: &str) -> Result<Self, String> {
         let syntax = syn::parse_file(source)
             .map_err(|error| format!("cannot parse cfg owner scopes: {error}"))?;

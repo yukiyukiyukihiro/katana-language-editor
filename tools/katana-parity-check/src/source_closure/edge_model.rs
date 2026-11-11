@@ -10,6 +10,7 @@ pub(crate) enum LexicalResolutionStatus {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct ClosureEdge {
     pub(crate) id: String,
     pub(crate) from_file: String,

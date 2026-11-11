@@ -6,7 +6,7 @@ use syn::{Attribute, Local, Macro};
 use super::super::ast_scan::VecMacroInput;
 use super::super::scan_state::ControlFlowKind;
 mod index;
-pub(crate) use index::BranchSyntaxIndex;
+pub(crate) use index::{BranchSyntaxIndex, SourceSiteKey};
 
 struct SiteVisitor {
     index: BranchSyntaxIndex,

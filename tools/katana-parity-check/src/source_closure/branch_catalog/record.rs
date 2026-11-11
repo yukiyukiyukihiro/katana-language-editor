@@ -112,8 +112,9 @@ fn branch_inactive_predicates(
     inactive_profile_predicates.sort_by(|left, right| {
         (&left.profile_id, &left.predicate).cmp(&(&right.profile_id, &right.predicate))
     });
-    // 現行の分岐カタログでは各非活性プロファイルに理由を一つ記録する。
-    inactive_profile_predicates.dedup_by(|left, right| left.profile_id == right.profile_id);
+    inactive_profile_predicates.dedup_by(|left, right| {
+        left.profile_id == right.profile_id && left.predicate == right.predicate
+    });
     inactive_profile_predicates
 }
 

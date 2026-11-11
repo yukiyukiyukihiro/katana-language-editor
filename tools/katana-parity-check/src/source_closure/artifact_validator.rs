@@ -14,6 +14,8 @@ use super::storybook_media_validation::is_numbered_stage_png;
 
 pub use super::artifact_validation_mode::ArtifactValidationMode;
 
+mod canonical_scope_validation;
+
 pub struct SourceClosureArtifactValidator;
 
 impl SourceClosureArtifactValidator {
@@ -50,28 +52,7 @@ impl SourceClosureArtifactValidator {
             &mut errors,
         );
         source_validation::validate(&loaded.source_closure, &mut errors);
-        if let Err(error) = loaded
-            .leaf_manifest
-            .canonical_binding
-            .validate(&loaded.source_closure, &loaded.branch_catalog)
-        {
-            errors.push(format!("leaf-manifest canonical binding: {error}"));
-        }
-        if let Err(error) = loaded
-            .leaf_manifest
-            .canonical_binding
-            .validate_projection(&loaded.branch_catalog, &loaded.leaf_manifest.leafs)
-        {
-            errors.push(format!("leaf-manifest projection: {error}"));
-        }
-        if mode != ArtifactValidationMode::Rc {
-            errors.extend(
-                loaded
-                    .leaf_manifest
-                    .canonical_binding
-                    .release_completeness_errors(),
-            );
-        }
+        canonical_scope_validation::validate(&loaded, mode, &mut errors);
         match (
             loaded.source_closure.context_menu_target_manifest.is_some(),
             loaded.context_menu_target_manifest.is_some(),

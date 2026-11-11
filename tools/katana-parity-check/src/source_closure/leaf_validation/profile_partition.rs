@@ -29,6 +29,21 @@ pub(super) fn has_complete_profile_partition(
     active_profile_ids: &[String],
     inactive_profile_predicates: &[InactiveProfilePredicate],
 ) -> bool {
+    profile_partition(active_profile_ids, inactive_profile_predicates, false)
+}
+
+pub(super) fn has_authenticated_profile_partition(
+    active_profile_ids: &[String],
+    inactive_profile_predicates: &[InactiveProfilePredicate],
+) -> bool {
+    profile_partition(active_profile_ids, inactive_profile_predicates, true)
+}
+
+fn profile_partition(
+    active_profile_ids: &[String],
+    inactive_profile_predicates: &[InactiveProfilePredicate],
+    authenticated_scopes: bool,
+) -> bool {
     let canonical = CANONICAL_PROFILE_IDS.into_iter().collect::<BTreeSet<_>>();
     let active = active_profile_ids
         .iter()
@@ -39,7 +54,19 @@ pub(super) fn has_complete_profile_partition(
         .map(|predicate| predicate.profile_id.as_str())
         .collect::<BTreeSet<_>>();
     active.len() == active_profile_ids.len()
-        && inactive.len() == inactive_profile_predicates.len()
+        && if authenticated_scopes {
+            inactive_profile_predicates
+                .iter()
+                .all(|predicate| !predicate.predicate.trim().is_empty())
+                && inactive_profile_predicates
+                    .iter()
+                    .map(|predicate| (&predicate.profile_id, &predicate.predicate))
+                    .collect::<BTreeSet<_>>()
+                    .len()
+                    == inactive_profile_predicates.len()
+        } else {
+            inactive.len() == inactive_profile_predicates.len()
+        }
         && active.is_subset(&canonical)
         && inactive.is_subset(&canonical)
         && active.is_disjoint(&inactive)
@@ -223,5 +250,34 @@ mod tests {
             &["macos-latest".into(), "windows-latest".into()],
             &expected,
         ));
+    }
+
+    #[test]
+    fn multiple_guards_need_authenticated_scopes_and_unique_nonempty_facts() {
+        let active = vec!["macos-latest".to_string()];
+        let mut inactive = vec![
+            InactiveProfilePredicate {
+                profile_id: "windows-latest".into(),
+                predicate: "unix".into(),
+            },
+            InactiveProfilePredicate {
+                profile_id: "windows-latest".into(),
+                predicate: "target_os=\"macos\"".into(),
+            },
+            InactiveProfilePredicate {
+                profile_id: "ubuntu-latest".into(),
+                predicate: "target_os=\"macos\"".into(),
+            },
+        ];
+        assert!(!has_complete_profile_partition(&active, &inactive));
+        assert!(has_authenticated_profile_partition(&active, &inactive));
+        inactive.push(InactiveProfilePredicate {
+            profile_id: "windows-latest".into(),
+            predicate: "unix".into(),
+        });
+        assert!(!has_authenticated_profile_partition(&active, &inactive));
+        inactive.pop();
+        inactive[0].predicate.clear();
+        assert!(!has_authenticated_profile_partition(&active, &inactive));
     }
 }

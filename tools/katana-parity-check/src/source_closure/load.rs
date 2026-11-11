@@ -11,6 +11,7 @@ use super::model::{
 
 pub(super) struct LoadedArtifacts {
     pub(super) source_closure: SourceClosureArtifact,
+    pub(super) source_closure_bytes: Vec<u8>,
     pub(super) action_origins: ActionOriginsArtifact,
     pub(super) branch_catalog: BranchCatalogArtifact,
     pub(super) leaf_manifest: LeafManifestArtifact,
@@ -21,9 +22,14 @@ pub(super) struct LoadedArtifacts {
 
 impl LoadedArtifacts {
     pub(super) fn from_paths(artifacts: &ArtifactPaths) -> Result<Self, String> {
+        let source_closure_bytes = std::fs::read(&artifacts.source_closure).map_err(|error| {
+            format!("source-closure: failed to read publication bytes: {error}")
+        })?;
+        let source_closure = serde_json::from_slice(&source_closure_bytes)
+            .map_err(|error| format!("source-closure: invalid JSON: {error}"))?;
         Ok(Self {
-            source_closure: read_artifact(&artifacts.source_closure)
-                .map_err(|error| format!("source-closure: {error}"))?,
+            source_closure,
+            source_closure_bytes,
             action_origins: read_artifact(&artifacts.action_origins)
                 .map_err(|error| format!("action-origins: {error}"))?,
             branch_catalog: read_artifact(&artifacts.branch_catalog)

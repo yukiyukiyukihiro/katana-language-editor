@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use super::artifact_model::{BranchCatalogArtifact, LeafStatusRecord, SourceClosureArtifact};
+use super::branch_catalog::BranchScopeEvidence;
 use super::requirement_binding::RequirementBindingResult;
 use super::requirement_source_inventory::RequirementSourceInventoryReport;
 use super::scan_state::ScanState;
@@ -10,7 +11,7 @@ use super::source_action_binding::SourceActionBindingReport;
 use super::source_requirement_alias_ledger::{REQUIREMENTS, RequirementSourceAliasLedger};
 use super::structured_leaf_candidates::StructuredLeafCandidatesReport;
 
-pub(crate) const SOURCE_ANALYSIS_REVISION: &str = "kle.source-analysis.v2";
+pub(crate) const SOURCE_ANALYSIS_REVISION: &str = "kle.source-analysis.v3";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -20,6 +21,7 @@ pub(crate) struct CanonicalLeafBindingEvidence {
     pub(crate) t2: RequirementBindingResult,
     pub(crate) t3: SourceActionBindingReport,
     pub(crate) structured: StructuredLeafCandidatesReport,
+    pub(crate) branch_scopes: BranchScopeEvidence,
 }
 
 impl CanonicalLeafBindingEvidence {
@@ -38,6 +40,7 @@ impl CanonicalLeafBindingEvidence {
             t2,
             t3,
             structured,
+            branch_scopes: BranchScopeEvidence::not_captured("partial source-closure evidence"),
         })
     }
 
@@ -122,6 +125,9 @@ impl CanonicalLeafBindingEvidence {
 
     pub(crate) fn release_completeness_errors(&self) -> Vec<String> {
         let mut errors = Vec::new();
+        if !self.branch_scopes.is_captured() {
+            errors.push("canonical binding branch scopes were not captured".into());
+        }
         if self
             .inventory
             .rows

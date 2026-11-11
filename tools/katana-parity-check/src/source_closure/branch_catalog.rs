@@ -1,4 +1,6 @@
 mod cfg_scope;
+mod scope_evidence;
+pub(crate) use scope_evidence::BranchScopeEvidence;
 #[path = "branch_catalog/record.rs"]
 mod record;
 #[path = "branch_catalog/source.rs"]

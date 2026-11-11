@@ -111,7 +111,7 @@ import、external UI semantic evidenceの未解決は削除・分類しない。
 ## Analysis Revision
 
 今回の採取規則の変更はcanonical bindingの必須`source_analysis_revision`で識別する。
-値は`kle.source-analysis.v2`とし、producerが設定し、public validatorが厳密一致を
+値は`kle.source-analysis.v3`とし、producerが設定し、public validatorが厳密一致を
 要求する。欠落・未知revisionは拒否し、旧artifactにdefaultを付けて受理しない。
 共有ManifestRootのschemaとは別の解析契約のversionであり、全recordの既存root
 整合・source/hash・未解決population検査は維持する。
