@@ -10,6 +10,9 @@ use crate::source_closure::requirement_reference_catalog::{
     },
 };
 
+#[path = "reviewed_external_definitions.rs"]
+mod definition_only;
+
 const NO_LOCAL_CANDIDATES: &str =
     "sha256:e96eb768dd8fcdbbf3e0d98db7a11ee469161034a4cf2954d3f9f7830a1564ab";
 
@@ -45,12 +48,21 @@ pub(super) fn entries(typed: &TypedFacts) -> Result<Vec<RoleEntry>, String> {
         (
             FactEvidence::Captured { facts: definitions },
             FactEvidence::Captured { facts: invocations },
-        ) => REVIEWED
-            .iter()
-            .map(|reviewed| entry(reviewed, definitions, invocations))
-            .collect(),
+        ) => captured_entries(definitions, invocations),
         _ => Err("external review requires matching definition and invocation capture".into()),
     }
+}
+
+fn captured_entries(
+    definitions: &[TypedIdentity],
+    invocations: &[TypedIdentity],
+) -> Result<Vec<RoleEntry>, String> {
+    let mut entries = REVIEWED
+        .iter()
+        .map(|reviewed| entry(reviewed, definitions, invocations))
+        .collect::<Result<Vec<_>, _>>()?;
+    entries.extend(definition_only::entries(definitions)?);
+    Ok(entries)
 }
 
 fn entry(
@@ -58,8 +70,7 @@ fn entry(
     definitions: &[TypedIdentity],
     invocations: &[TypedIdentity],
 ) -> Result<RoleEntry, String> {
-    let definition = exact_fact(reviewed, definitions, reviewed.definition)?;
-    let invocation = exact_fact(reviewed, invocations, reviewed.invocation)?;
+    let (definition, invocation) = reviewed_facts(reviewed, definitions, invocations)?;
     let file = FileIdentity {
         path: invocation.path.clone(),
         sha256: invocation.file_sha256.clone(),
@@ -82,6 +93,27 @@ fn entry(
     })
 }
 
+fn reviewed_facts<'a>(
+    reviewed: &ExternalRole,
+    definitions: &'a [TypedIdentity],
+    invocations: &'a [TypedIdentity],
+) -> Result<(&'a TypedIdentity, &'a TypedIdentity), String> {
+    let identity = (reviewed.row, reviewed.occurrence);
+    let definition = exact_fact(
+        definitions,
+        reviewed.requirement,
+        identity,
+        reviewed.definition,
+    )?;
+    let invocation = exact_fact(
+        invocations,
+        reviewed.requirement,
+        identity,
+        reviewed.invocation,
+    )?;
+    Ok((definition, invocation))
+}
+
 fn typed_target(role: Role, fact: &TypedIdentity, digest: &str) -> Target {
     Target::Typed {
         role,
@@ -91,25 +123,22 @@ fn typed_target(role: Role, fact: &TypedIdentity, digest: &str) -> Target {
 }
 
 fn exact_fact<'a>(
-    reviewed: &ExternalRole,
     facts: &'a [TypedIdentity],
+    requirement: &str,
+    (row, occurrence): (&str, &str),
     digest: &str,
 ) -> Result<&'a TypedIdentity, String> {
-    let mut matches = facts.iter().filter(|fact| {
-        fact.row_identity == reviewed.row && fact.occurrence_identity == reviewed.occurrence
-    });
-    let found = matches.next().ok_or_else(|| {
-        format!(
-            "reviewed external fact unavailable: {}",
-            reviewed.requirement
-        )
-    })?;
+    let mut matches = facts
+        .iter()
+        .filter(|fact| fact.row_identity == row && fact.occurrence_identity == occurrence);
+    let found = matches
+        .next()
+        .ok_or_else(|| format!("reviewed external fact unavailable: {requirement}"))?;
     if matches.next().is_some()
         || identity::digest("kle.stage-b.typed-full-identity.v1", found)? != digest
     {
         return Err(format!(
-            "reviewed external fact identity differs: {}",
-            reviewed.requirement
+            "reviewed external fact identity differs: {requirement}"
         ));
     }
     Ok(found)
