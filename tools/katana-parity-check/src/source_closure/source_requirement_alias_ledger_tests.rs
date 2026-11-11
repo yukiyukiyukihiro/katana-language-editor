@@ -146,7 +146,7 @@ fn fixture_validated_entries(
     input: &serde_json::Value,
 ) -> Result<Vec<AliasEntry>, Box<dyn std::error::Error>> {
     RequirementSourceAliasLedger::validated_entries(
-        &requirements,
+        requirements,
         UNIVERSE,
         MANIFEST,
         &serde_json::to_string(&input)?,

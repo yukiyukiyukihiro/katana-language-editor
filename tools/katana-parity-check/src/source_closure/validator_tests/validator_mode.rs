@@ -178,15 +178,22 @@ fn rejects_missing_required_binding_and_unknown_nested_fields() -> TestResult {
         "{error}"
     );
 
+    reject_unknown_nested_reports(&paths.leaf_manifest, &original)
+}
+
+fn reject_unknown_nested_reports(
+    path: &std::path::Path,
+    original: &serde_json::Value,
+) -> TestResult {
     for field in ["inventory", "t2", "t3", "structured"] {
         let mut invalid = original.clone();
         invalid["canonical_binding"][field]
             .as_object_mut()
             .ok_or("expected nested report object")?
             .insert("unknown_claim".into(), serde_json::json!(true));
-        write_file(&paths.leaf_manifest, &invalid)?;
+        write_file(path, &invalid)?;
         let error = validation_error_message(
-            read_artifact::<LeafManifestArtifact>(&paths.leaf_manifest),
+            read_artifact::<LeafManifestArtifact>(path),
             "expected unknown report field rejection",
         )?;
         assert!(error.contains("unknown field `unknown_claim`"), "{error}");
