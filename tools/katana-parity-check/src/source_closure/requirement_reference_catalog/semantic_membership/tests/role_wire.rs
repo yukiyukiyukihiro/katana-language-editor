@@ -1,7 +1,12 @@
 use super::super::model::Role;
 
-const CASES: [(Role, &str, &str); 11] = [
+const CASES: [(Role, &str, &str); 12] = [
     (Role::File, "file_membership", "FileMembership"),
+    (
+        Role::SearchActionRoute,
+        "search_action_route_membership",
+        "SearchActionRouteMembership",
+    ),
     (
         Role::SourceLineRange,
         "source_line_range_membership",

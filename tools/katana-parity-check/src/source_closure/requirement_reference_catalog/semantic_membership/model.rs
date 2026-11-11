@@ -79,6 +79,8 @@ pub(super) enum Target {
 pub(super) enum Role {
     #[serde(rename = "file_membership")]
     File,
+    #[serde(rename = "search_action_route_membership")]
+    SearchActionRoute,
     #[serde(rename = "source_line_range_membership")]
     SourceLineRange,
     #[serde(rename = "signature_membership")]

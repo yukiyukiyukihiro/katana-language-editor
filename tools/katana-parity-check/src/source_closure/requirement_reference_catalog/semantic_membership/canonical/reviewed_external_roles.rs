@@ -129,6 +129,7 @@ mod tests {
             external_definition: FactEvidence::NotCaptured {
                 reason: String::new(),
             },
+            search_routes: Vec::new(),
             external_invocation: FactEvidence::NotCaptured {
                 reason: String::new(),
             },

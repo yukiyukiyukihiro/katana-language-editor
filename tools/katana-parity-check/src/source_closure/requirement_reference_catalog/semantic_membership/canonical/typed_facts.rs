@@ -3,7 +3,7 @@ use super::{
     admission_witness::CaptureWitnessEvidence,
     capture::CurrentSourceContext,
     external_facts::{self, ExternalSourceWitness},
-    identity,
+    identity, search_routes,
 };
 use crate::source_closure::{
     operational_input::FIXED_KATANA_REVISION,
@@ -39,6 +39,8 @@ pub(super) struct TypedFacts {
     pub(super) test_declaration: FactEvidence<TypedIdentity>,
     pub(super) external_definition: FactEvidence<TypedIdentity>,
     pub(super) external_invocation: FactEvidence<TypedIdentity>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) search_routes: Vec<search_routes::SearchRouteFact>,
 }
 
 pub(super) fn build(
@@ -71,6 +73,7 @@ pub(super) fn build(
         },
         external_definition,
         external_invocation,
+        search_routes: search_routes::capture(refs, current.branches, &sources, witness)?,
     })
 }
 

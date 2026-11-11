@@ -25,11 +25,35 @@ pub(super) fn validate_target(
             identity_sha256,
             occurrence,
         ),
+        _ => validate_context_target(target, row, occurrence, typed),
+    }
+}
+
+fn validate_context_target(
+    target: &Target,
+    row: &RequirementRow,
+    occurrence: &crate::source_closure::requirement_reference_catalog::model::Occurrence,
+    typed: &TypedFacts,
+) -> Result<(), String> {
+    match target {
+        Target::SearchActionRoute {
+            role,
+            identity,
+            identity_sha256,
+        } => super::super::search_routes::validate_target(
+            *role,
+            identity,
+            identity_sha256,
+            row,
+            occurrence,
+            &typed.search_routes,
+        ),
         Target::Typed {
             role,
             identity: target,
             identity_sha256,
         } => validate_typed(role, target, identity_sha256, row, occurrence, typed),
+        _ => Err("context target requires typed source evidence".into()),
     }
 }
 

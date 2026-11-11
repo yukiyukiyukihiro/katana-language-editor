@@ -68,6 +68,11 @@ pub(super) enum Target {
         role: Role,
         identity: FileIdentity,
     },
+    SearchActionRoute {
+        role: Role,
+        identity: Box<super::search_routes::SearchRouteFact>,
+        identity_sha256: String,
+    },
     LineRange {
         role: Role,
         identity: super::super::super::model::FileLineRangeIdentity,

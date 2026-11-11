@@ -57,6 +57,11 @@ pub(super) fn checker_owned_with_facts(typed: &TypedFacts) -> Result<CheckerRole
     contract
         .entries
         .extend(reviewed_external_roles::entries(typed)?);
+    contract
+        .entries
+        .extend(super::search_routes::reviewed_entries(
+            &typed.search_routes,
+        )?);
     Ok(contract)
 }
 

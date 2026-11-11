@@ -18,6 +18,8 @@ mod publication_eligibility;
 mod publication_proof;
 #[path = "canonical/role_contract.rs"]
 mod role_contract;
+#[path = "canonical/search_routes.rs"]
+mod search_routes;
 #[path = "canonical/typed_facts.rs"]
 mod typed_facts;
 #[path = "canonical/validation_context.rs"]
