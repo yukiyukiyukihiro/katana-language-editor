@@ -1,12 +1,11 @@
-use super::{capture, read_and_verify};
+use super::{super::shortcut_arbitration::fixed_text, capture};
 use crate::source_closure::fixed_reference::fixed_reference_root;
 
 #[test]
 fn records_all_fixed_command_registrations_and_callback_bytes() -> Result<(), String> {
     let root = fixed_reference_root()?;
-    let bytes = read_and_verify(root, super::super::INVENTORY)?;
-    let text = std::str::from_utf8(&bytes).map_err(|error| error.to_string())?;
-    let inventory = capture(root, text)?;
+    let text = fixed_text(root, super::super::INVENTORY)?;
+    let inventory = capture(&text, |path| fixed_text(root, path))?;
     let commands: Vec<_> = inventory
         .registrations
         .iter()
@@ -35,13 +34,12 @@ fn records_all_fixed_command_registrations_and_callback_bytes() -> Result<(), St
 #[test]
 fn rejects_additional_inventory_mutation_instead_of_omitting_it() -> Result<(), String> {
     let root = fixed_reference_root()?;
-    let bytes = read_and_verify(root, super::super::INVENTORY)?;
-    let text = std::str::from_utf8(&bytes).map_err(|error| error.to_string())?;
+    let text = fixed_text(root, super::super::INVENTORY)?;
     let changed = text.replace(
         "commands.extend(app_commands::AppCommands::get());",
         "commands.push(extra); commands.extend(app_commands::AppCommands::get());",
     );
     assert_ne!(text, changed);
-    assert!(capture(root, &changed).is_err());
+    assert!(capture(&changed, |path| fixed_text(root, path)).is_err());
     Ok(())
 }

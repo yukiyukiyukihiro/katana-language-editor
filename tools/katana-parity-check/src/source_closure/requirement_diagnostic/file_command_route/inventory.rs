@@ -1,12 +1,8 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 use syn::{Expr, ExprStruct, File, Member, Stmt, spanned::Spanned};
 
-use super::read_and_verify;
 use crate::source_closure::{
     fingerprint::sha256_hex,
     requirement_reference_catalog::{model::SyntaxEvidence, source_text::SourceText},
@@ -66,7 +62,10 @@ struct Command {
     fields: BTreeMap<String, SyntaxEvidence>,
 }
 
-pub(super) fn capture(root: &Path, inventory: &str) -> Result<CommandInventoryEvidence, String> {
+pub(super) fn capture(
+    inventory: &str,
+    mut read: impl FnMut(&str) -> Result<String, String>,
+) -> Result<CommandInventoryEvidence, String> {
     let syntax = parse(inventory)?;
     let source = SourceText::new(inventory, &syntax)?;
     let method = unique_method(&syntax, "CommandInventory", "all")?;
@@ -77,7 +76,12 @@ pub(super) fn capture(root: &Path, inventory: &str) -> Result<CommandInventoryEv
         if !modules.insert(module.clone()) {
             return Err(format!("duplicate command inventory module: {module}"));
         }
-        registrations.push(registration(root, &module, &owner, source.evidence(span)?)?);
+        registrations.push(registration(
+            &mut read,
+            &module,
+            &owner,
+            source.evidence(span)?,
+        )?);
     }
     verify_population(&registrations)?;
     Ok(CommandInventoryEvidence {
@@ -102,20 +106,19 @@ fn verify_population(registrations: &[Registration]) -> Result<(), String> {
 }
 
 fn registration(
-    root: &Path,
+    read: &mut impl FnMut(&str) -> Result<String, String>,
     module: &str,
     owner: &str,
     inventory_extension: SyntaxEvidence,
 ) -> Result<Registration, String> {
     let path = format!("{DIRECTORY}/{module}.rs");
-    let bytes = read_and_verify(root, &path)?;
-    let text = std::str::from_utf8(&bytes).map_err(|error| error.to_string())?;
-    let syntax = parse(text)?;
-    let source = SourceText::new(text, &syntax)?;
+    let text = read(&path)?;
+    let syntax = parse(&text)?;
+    let source = SourceText::new(&text, &syntax)?;
     let method = unique_method(&syntax, owner, "get")?;
     Ok(Registration {
         path,
-        file_sha256: sha256_hex(&bytes),
+        file_sha256: sha256_hex(text.as_bytes()),
         inventory_extension,
         commands: commands(&method.block.stmts, &source)?,
     })

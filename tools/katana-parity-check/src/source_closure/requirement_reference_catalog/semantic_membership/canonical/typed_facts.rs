@@ -9,35 +9,16 @@ use super::{
 };
 use crate::source_closure::{
     operational_input::FIXED_KATANA_REVISION,
+    requirement_diagnostic::capture_command_source,
     source_anchor::typed_context::{self, TypedAnchor},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-pub(super) enum FactEvidence<T> {
-    Captured { facts: Vec<T> },
-    NotCaptured { reason: String },
-}
-impl<T> FactEvidence<T> {
-    fn captured(facts: Vec<T>) -> Self {
-        Self::Captured { facts }
-    }
-}
+#[path = "typed_facts/model.rs"]
+mod model;
+pub(super) use model::{FactEvidence, TypedIdentity};
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct TypedIdentity {
-    pub(super) origin: String,
-    pub(super) fixed_revision: String,
-    pub(super) path: String,
-    pub(super) file_sha256: String,
-    pub(super) row_identity: String,
-    pub(super) occurrence_identity: String,
-    pub(super) occurrence_ordinal: usize,
-    pub(super) anchor: TypedAnchor,
-}
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TypedFacts {
@@ -61,6 +42,8 @@ pub(super) struct TypedFacts {
     pub(super) breadcrumb_source: Vec<ReviewedRange>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) document_navigation_source: Vec<ReviewedRange>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) command_dispatch_source_sha256: Option<String>,
 }
 
 pub(super) fn build(
@@ -91,6 +74,7 @@ pub(super) fn build(
             witness,
             reviewed_ui.is_some(),
         ),
+        command_dispatch_source_sha256: capture_command_source(&sources, reviewed_ui.is_some())?,
         replace_route_source_tree_sha256: reviewed_ui,
         dirty_status_source: reviewed_status_source::capture_dirty(witness),
         toc_scroll_source: reviewed_toc_source::capture(witness),

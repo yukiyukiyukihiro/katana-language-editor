@@ -56,6 +56,25 @@ const DOCUMENT_REFERENCES: &[SourceReference] = &[
         "crates/katana-ui/src/app/document_scroll.rs",
     ),
 ];
+const FILE_COMMANDS: &str = "crates/katana-ui/src/state/command_inventory/file_commands.rs";
+const FILE_COMMAND_SYMBOL: usize = 2;
+const SHORTCUT_SOURCE_ORDINAL: usize = 4;
+const COMMAND_REFERENCES: &[SourceReference] = &[
+    file(0, FILE_COMMANDS),
+    file(
+        0,
+        "crates/katana-ui/src/state/command_inventory/edit_commands.rs",
+    ),
+    file(
+        0,
+        "crates/katana-ui/src/state/command_inventory/view_commands.rs",
+    ),
+    implementation(FILE_COMMAND_SYMBOL, FILE_COMMANDS),
+    file(
+        SHORTCUT_SOURCE_ORDINAL,
+        "crates/katana-ui/src/shell_ui/shell_ui_shortcuts.rs",
+    ),
+];
 const DIRTY_CELL: &str = " `top_bar/status_bar.rs`, `state` dirty source reached by closure ";
 
 const ACTIVITY_CELL: &str = " `top_bar/status_bar.rs`, source-spanned activity producer closure ";
@@ -71,6 +90,12 @@ const DOCUMENT_CELL: &str = concat!(
     "`ImageDocumentOps::replacement_for_unloaded`; `crates/katana-ui/src/app/document_scroll.rs` ",
 );
 const DOCUMENT_QUALIFIERS: std::ops::RangeInclusive<usize> = 3..=9;
+
+const COMMAND_CELL: &str = concat!(
+    " `state/command_inventory/{file,edit,view}_commands.rs`, ",
+    "`crates/katana-ui/src/state/command_inventory/file_commands.rs:FileCommands::get`, ",
+    "`shell_ui_shortcuts.rs`, action closure ",
+);
 
 fn reviewed_files(row: &RequirementRow, typed: &TypedFacts) -> Option<&'static [SourceReference]> {
     match (row.requirement_id.as_str(), row.source_cell.as_str()) {
@@ -93,6 +118,12 @@ fn reviewed_files(row: &RequirementRow, typed: &TypedFacts) -> Option<&'static [
         {
             Some(DOCUMENT_REFERENCES)
         }
+        ("shortcut.command-inventory-family", COMMAND_CELL)
+            if typed.command_dispatch_source_sha256.as_deref()
+                == Some(crate::source_closure::requirement_diagnostic::COMMAND_SOURCE_SHA256) =>
+        {
+            Some(COMMAND_REFERENCES)
+        }
         _ => None,
     }
 }
@@ -109,6 +140,8 @@ pub(super) fn outcome(
     if occurrence.ordinal == 0
         || (row.requirement_id == "document.multi-tab-state"
             && !DOCUMENT_QUALIFIERS.contains(&occurrence.ordinal))
+        || (row.requirement_id == "shortcut.command-inventory-family"
+            && occurrence.ordinal <= SHORTCUT_SOURCE_ORDINAL)
         || row.occurrences.get(occurrence.ordinal) != Some(occurrence)
         || !(source_qualifier::bare_unsupported(occurrence) || state_alias(occurrence))
     {

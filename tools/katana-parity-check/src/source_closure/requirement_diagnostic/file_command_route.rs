@@ -5,6 +5,11 @@ use crate::source_closure::fingerprint::sha256_hex;
 mod anchor;
 #[path = "file_command_route/command_dispatch.rs"]
 mod command_dispatch;
+#[path = "file_command_route/dispatch_source.rs"]
+mod dispatch_source;
+pub(in crate::source_closure) use dispatch_source::{
+    COMMAND_SOURCE_SHA256, capture_command_source,
+};
 #[path = "file_command_route/document_search.rs"]
 mod document_search;
 #[path = "file_command_route/inventory.rs"]
@@ -57,8 +62,8 @@ pub(super) fn audit(root: &std::path::Path) -> Result<FileCommandRouteDiagnostic
         return Err("fixed file-command source inventory changed".into());
     };
     let anchors = anchor::verify(file_commands, inventory, shortcuts, update)?;
-    let command_inventory = inventory::capture(root, inventory)?;
-    let markdown_authoring = markdown_authoring::capture(root, &command_inventory)?;
+    let mut read = |path: &str| shortcut_arbitration::fixed_text(root, path);
+    let command_inventory = inventory::capture(inventory, &mut read)?;
     Ok(FileCommandRouteDiagnostic {
         requirement_id: "shortcut.command-inventory-family",
         diagnostic_only: true,
@@ -66,12 +71,12 @@ pub(super) fn audit(root: &std::path::Path) -> Result<FileCommandRouteDiagnostic
         passing_claimed: false,
         sources: fixed_sources(&paths, &bytes),
         anchors,
-        command_dispatch: command_dispatch::capture(root, &command_inventory)?,
+        command_dispatch: command_dispatch::capture(&command_inventory, &mut read)?,
+        markdown_authoring: markdown_authoring::capture(root, &command_inventory)?,
         command_inventory,
         shortcut_arbitration: shortcut_arbitration::capture(root, shortcuts)?,
         save_dispatch: save_dispatch::capture(root, update)?,
         document_search: document_search::capture(root)?,
-        markdown_authoring,
     })
 }
 

@@ -1,11 +1,11 @@
-use std::{collections::BTreeMap, path::Path};
+use std::collections::BTreeMap;
 
 use serde::Serialize;
 use syn::{Arm, Expr, ExprMatch, File, Stmt, spanned::Spanned};
 
 use super::{
     inventory::{CommandInventoryEvidence, syntax::unique_method},
-    shortcut_arbitration::{fixed_text, tokens},
+    shortcut_arbitration::tokens,
 };
 use crate::source_closure::{
     fingerprint::sha256_hex,
@@ -65,12 +65,12 @@ struct DispatchStep {
 }
 
 pub(super) fn capture(
-    root: &Path,
     inventory: &CommandInventoryEvidence,
+    mut read: impl FnMut(&str) -> Result<String, String>,
 ) -> Result<Vec<CommandDispatch>, String> {
     let stages = STAGES
         .iter()
-        .map(|spec| stage(spec, &fixed_text(root, spec.path)?))
+        .map(|spec| stage(spec, &read(spec.path)?))
         .collect::<Result<Vec<_>, _>>()?;
     inventory
         .actions()

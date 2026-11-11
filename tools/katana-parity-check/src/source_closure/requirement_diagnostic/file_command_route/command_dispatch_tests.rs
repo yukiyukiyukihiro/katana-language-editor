@@ -1,14 +1,17 @@
-use super::{CommandDispatch, PRIMARY, SECONDARY, STAGES, capture, fixed_text, route, stage};
+use super::{CommandDispatch, PRIMARY, SECONDARY, STAGES, capture, route, stage};
 use crate::source_closure::{
     fixed_reference::fixed_reference_root,
-    requirement_diagnostic::file_command_route::{INVENTORY, inventory},
+    requirement_diagnostic::file_command_route::{
+        INVENTORY, inventory, shortcut_arbitration::fixed_text,
+    },
 };
 
 #[test]
 fn binds_each_registered_command_to_its_dispatch_arm() -> Result<(), String> {
     let root = fixed_reference_root()?;
-    let inventory = inventory::capture(root, &fixed_text(root, INVENTORY)?)?;
-    let routes = capture(root, &inventory)?;
+    let inventory =
+        inventory::capture(&fixed_text(root, INVENTORY)?, |path| fixed_text(root, path))?;
+    let routes = capture(&inventory, |path| fixed_text(root, path))?;
     assert_eq!(routes.len(), 47);
     for (id, variant, method, steps) in [
         (

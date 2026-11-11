@@ -6,6 +6,7 @@ pub(super) mod collapse_relation;
 mod envelope;
 mod exact_no_action_branch;
 mod file_command_route;
+pub(super) use file_command_route::{COMMAND_SOURCE_SHA256, capture_command_source};
 mod inputs;
 mod layout_route;
 mod no_branch_reference;

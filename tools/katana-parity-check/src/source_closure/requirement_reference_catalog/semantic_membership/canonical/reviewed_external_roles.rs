@@ -195,6 +195,7 @@ mod tests {
             toc_scroll_source: Vec::new(),
             breadcrumb_source: Vec::new(),
             document_navigation_source: Vec::new(),
+            command_dispatch_source_sha256: None,
             external_invocation: FactEvidence::NotCaptured {
                 reason: String::new(),
             },

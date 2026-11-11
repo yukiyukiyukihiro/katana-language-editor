@@ -7,7 +7,8 @@ use crate::source_closure::{
 #[test]
 fn binds_all_markdown_commands_to_operations_and_preserves_code_block_kind() -> Result<(), String> {
     let root = fixed_reference_root()?;
-    let inventory = inventory::capture(root, &fixed_text(root, INVENTORY)?)?;
+    let inventory =
+        inventory::capture(&fixed_text(root, INVENTORY)?, |path| fixed_text(root, path))?;
     let routes = capture(root, &inventory)?;
     assert_eq!(routes.operations.len(), OPERATION_COUNT);
     let code = routes
