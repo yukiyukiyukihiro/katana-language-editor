@@ -59,3 +59,85 @@ fn accepts_opaque_forwarding_without_semantic_processing() {
         lint(source)
     );
 }
+
+#[test]
+fn accepts_search_observation_copied_from_the_private_host() {
+    let source = r#"
+        struct ObservedSearch {
+            query: String,
+            matches: Option<Vec<std::ops::Range<usize>>>,
+            active_index: Option<usize>,
+        }
+        impl From<WorkspaceSearchView> for ObservedSearch {
+            fn from(view: WorkspaceSearchView) -> Self {
+                Self { query: view.query, matches: view.matches, active_index: view.active_index }
+            }
+        }
+    "#;
+    assert!(lint(source).is_empty(), "observational copy was rejected");
+}
+
+#[test]
+fn observation_name_does_not_authorize_storybook_search_semantics() {
+    for source in [
+        "struct ObservedSearch; impl ObservedSearch { fn find_matches(&self) {} }",
+        "struct ObservedSearch; impl ObservedSearch { fn replace_all(&mut self) {} }",
+        "fn search_observation(text: &mut String) { text.replace_range(.., \"x\"); }",
+    ] {
+        assert!(!lint(source).is_empty(), "accepted semantics: {source}");
+    }
+}
+
+#[test]
+fn semantic_search_is_scoped_to_neutral_semantic_roots() {
+    let semantic = "struct SearchResult { match_ranges: Vec<usize> } fn find_matches() {}";
+    for path in [
+        "crates/katana-language-editor/src/search/search.rs",
+        r"C:\repo\crates\katana-language-editor\src\search\search.rs",
+    ] {
+        assert!(is_neutral_semantic(Path::new(path)));
+    }
+    for path in [
+        "crates/katana-language-editor-egui/src/search.rs",
+        "tools/kle-storybook/src/search.rs",
+        r"C:\repo\crates\katana-language-editor-egui\src\search.rs",
+        r"C:\repo\tools\kle-storybook\src\search.rs",
+    ] {
+        assert!(!is_neutral_semantic(Path::new(path)));
+        assert!(!lint(semantic).is_empty(), "accepted in {path}");
+    }
+}
+
+#[test]
+fn target_scope_is_stable_across_path_separator_forms() {
+    for path in [
+        "crates/katana-language-editor/src/lib.rs",
+        "C:/repo/crates/katana-language-editor/src/lib.rs",
+        "crates/katana-language-editor/src\\lib.rs",
+        "C:\\repo\\crates\\katana-language-editor\\src\\lib.rs",
+        "C:/repo\\crates/katana-language-editor\\src/lib.rs",
+        "crates/katana-language-editor-egui/src/lib.rs",
+        "C:/repo/crates/katana-language-editor-egui/src/lib.rs",
+        "crates/katana-language-editor-egui/src\\lib.rs",
+        "C:\\repo\\crates\\katana-language-editor-egui\\src\\lib.rs",
+        "C:/repo\\crates/katana-language-editor-egui\\src/lib.rs",
+        "tools/kle-storybook/src/lib.rs",
+        "C:/repo/tools/kle-storybook/src/lib.rs",
+        "tools/kle-storybook/src\\lib.rs",
+        "C:\\repo\\tools\\kle-storybook\\src\\lib.rs",
+        "C:/repo\\tools/kle-storybook\\src/lib.rs",
+    ] {
+        assert!(is_target(Path::new(path)), "missed target: {path}");
+    }
+}
+
+#[test]
+fn target_scope_excludes_unrelated_and_private_host_paths() {
+    for path in [
+        "crates/other/src/lib.rs",
+        "tools/kle-storybook-host/src/lib.rs",
+        "C:\\repo\\tools\\kle-storybook-host\\src\\lib.rs",
+    ] {
+        assert!(!is_target(Path::new(path)), "unexpected target: {path}");
+    }
+}

@@ -60,6 +60,8 @@ impl WorkspaceModel {
             root.join("crates/katana-language-editor-egui/src"),
             root.join("crates/katana-language-editor-floem/src"),
             root.join("tools/kle-storybook/src"),
+            root.join("tools/kle-storybook-host/src"),
+            root.join("tools/kle-storybook/tests"),
         ]
     }
 

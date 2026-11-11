@@ -14,6 +14,19 @@ pub(super) fn is_forbidden_type(name: &str) -> bool {
     FORBIDDEN_TYPES.contains(&name)
 }
 
+pub(super) fn is_app_action_name(name: &str) -> bool {
+    name == "AppAction"
+}
+
+pub(super) fn is_ui_ownership_name(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name.contains("toolbar")
+        || name.contains("popup")
+        || name.contains("menu")
+        || name.contains("lifecycle")
+        || (name.contains("control") && (name.contains("authoring") || name.contains("state")))
+}
+
 pub(super) fn is_authoring_context(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     name.contains("authoring")

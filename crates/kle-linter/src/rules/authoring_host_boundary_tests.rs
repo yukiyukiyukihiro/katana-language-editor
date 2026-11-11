@@ -5,7 +5,7 @@ fn lint(source: &str) -> Vec<Violation> {
     let Ok(file) = syn::parse_file(source) else {
         return Vec::new();
     };
-    let mut visitor = Visitor::new("fixture.rs".into());
+    let mut visitor = Visitor::new("fixture.rs".into(), false);
     visitor.visit_file(&file);
     visitor.into_violations()
 }
@@ -60,3 +60,79 @@ fn accepts_static_visual_catalog_and_opaque_forwarding() {
 fn accepts_generic_low_level_editor_type() {
     assert!(lint("struct TextEditor { cursor: usize, selection: Option<usize> }").is_empty());
 }
+
+#[test]
+fn authoring_semantics_are_exempt_only_in_neutral_semantic_roots() {
+    for path in [
+        "crates/katana-language-editor/src/markdown/markdown.rs",
+        r"C:\repo\crates\katana-language-editor\src\markdown\markdown.rs",
+    ] {
+        assert!(is_neutral_semantic(Path::new(path)));
+    }
+    for path in [
+        "crates/katana-language-editor-egui/src/markdown.rs",
+        "tools/kle-storybook/src/markdown.rs",
+        r"C:\repo\crates\katana-language-editor-egui\src\markdown.rs",
+        r"C:\repo\tools\kle-storybook\src\markdown.rs",
+    ] {
+        assert!(!is_neutral_semantic(Path::new(path)));
+        assert!(!lint("fn markdown_transform() {}").is_empty());
+    }
+}
+
+#[test]
+fn target_scope_is_stable_across_path_separator_forms() {
+    for path in [
+        "crates/katana-language-editor/src/lib.rs",
+        "C:/repo/crates/katana-language-editor/src/lib.rs",
+        "crates/katana-language-editor/src\\lib.rs",
+        "C:\\repo\\crates\\katana-language-editor\\src\\lib.rs",
+        "C:/repo\\crates/katana-language-editor\\src/lib.rs",
+        "crates/katana-language-editor-egui/src/lib.rs",
+        "C:/repo/crates/katana-language-editor-egui/src/lib.rs",
+        "crates/katana-language-editor-egui/src\\lib.rs",
+        "C:\\repo\\crates\\katana-language-editor-egui\\src\\lib.rs",
+        "C:/repo\\crates/katana-language-editor-egui\\src/lib.rs",
+        "tools/kle-storybook/src/lib.rs",
+        "C:/repo/tools/kle-storybook/src/lib.rs",
+        "tools/kle-storybook/src\\lib.rs",
+        "C:\\repo\\tools\\kle-storybook\\src\\lib.rs",
+        "C:/repo\\tools/kle-storybook\\src/lib.rs",
+    ] {
+        assert!(is_target(Path::new(path)), "missed target: {path}");
+    }
+}
+
+#[test]
+fn target_scope_excludes_unrelated_and_private_host_paths() {
+    for path in [
+        "crates/other/src/lib.rs",
+        "tools/kle-storybook-host/src/lib.rs",
+        "C:\\repo\\tools\\kle-storybook-host\\src\\lib.rs",
+    ] {
+        assert!(!is_target(Path::new(path)), "unexpected target: {path}");
+    }
+}
+
+#[test]
+fn descriptive_test_names_do_not_define_authoring_implementations() {
+    let source = "#[test] fn component_raw_ui_differs_from_markdown_command_body() { assert_eq!(actual.text(), expected); }";
+    assert!(lint(source).is_empty());
+    assert!(!lint("fn component_raw_ui_differs_from_markdown_command_body() {}").is_empty());
+    assert!(!lint("#[cfg(test)] fn markdown_transform() {}").is_empty());
+}
+
+#[test]
+fn named_test_bodies_still_reject_actions_transforms_and_local_ui_state() {
+    for source in [
+        "#[test] fn markdown_transform() { let _ = AppAction::AuthorMarkdown; }",
+        "#[test] fn markdown_transform() { value.apply_markdown(); }",
+        "#[test] fn authoring_popup() { let selection_range = 1; }",
+        "#[test] fn checks_delegation() { let _ = MarkdownAuthoringOp; }",
+    ] {
+        assert!(!lint(source).is_empty(), "accepted: {source}");
+    }
+}
+
+#[path = "authoring_host_boundary_workspace_tests.rs"]
+mod workspace;

@@ -3,6 +3,7 @@ mod architecture;
 mod attributes;
 mod authoring_host_boundary;
 mod clipboard_host_acquisition;
+mod core_editing_ui_boundary;
 mod egui_duplication;
 mod file_length;
 mod function_length;
@@ -19,6 +20,7 @@ mod prohibited_color_literal;
 mod prohibited_color_literal_patterns;
 mod pub_free_fn;
 mod search_host_boundary;
+mod semantic_scope;
 mod source_address_ownership_boundary;
 mod status_diagnostics_ownership_boundary;
 mod storybook_contract;
@@ -33,6 +35,7 @@ use architecture::ArchitectureRule;
 use attributes::ProhibitedAttributeRule;
 use authoring_host_boundary::AuthoringHostBoundaryRule;
 use clipboard_host_acquisition::ClipboardHostAcquisitionRule;
+use core_editing_ui_boundary::CoreEditingUiBoundaryRule;
 use file_length::FileLengthRule;
 use function_length::FunctionLengthRule;
 use host_projection_ownership::HostProjectionOwnershipRule;
@@ -52,7 +55,7 @@ use tab_strip_ownership_boundary::TabStripOwnershipBoundaryRule;
 use user_visible_string_literals::UserVisibleStringLiteralRule;
 
 type RuleCheck = fn(&WorkspaceModel) -> Result<Vec<Violation>, KleLintError>;
-const RULE_COUNT: usize = 22;
+const RULE_COUNT: usize = 23;
 
 pub struct RuleRunner;
 
@@ -86,6 +89,7 @@ impl RuleRunner {
             ClipboardHostAcquisitionRule::check,
             SearchHostBoundaryRule::check,
             AuthoringHostBoundaryRule::check,
+            CoreEditingUiBoundaryRule::check,
             SourceAddressOwnershipBoundaryRule::check,
             StatusDiagnosticsOwnershipBoundaryRule::check,
             TabStripOwnershipBoundaryRule::check,

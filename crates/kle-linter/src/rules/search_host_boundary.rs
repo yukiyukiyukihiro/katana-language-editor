@@ -1,3 +1,4 @@
+use super::semantic_scope::is_neutral_semantic;
 use crate::diagnostics::{KleLintError, Violation};
 use crate::span::SpanOps;
 use crate::workspace::WorkspaceModel;
@@ -21,6 +22,9 @@ impl SearchHostBoundaryRule {
         let mut violations = Vec::new();
         for file in workspace.rust_files() {
             if is_target(file.path()) {
+                if is_neutral_semantic(file.path()) {
+                    continue;
+                }
                 let mut visitor = Visitor::new(file.path().to_path_buf());
                 visitor.visit_file(file.syntax());
                 violations.extend(visitor.violations);
@@ -31,7 +35,7 @@ impl SearchHostBoundaryRule {
 }
 
 fn is_target(path: &Path) -> bool {
-    let path = path.to_string_lossy();
+    let path = path.to_string_lossy().replace('\\', "/");
     path.contains("crates/katana-language-editor/src/")
         || path.contains("crates/katana-language-editor-egui/src/")
         || path.contains("tools/kle-storybook/src/")
