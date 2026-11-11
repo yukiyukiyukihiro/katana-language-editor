@@ -40,44 +40,8 @@ impl ReleaseGateAudit {
         workflow: &[&str],
         test_job: &[&str],
     ) -> Result<(), String> {
-        for expected in [
-            "KATANA_REPO: ${{ github.workspace }}/katana",
-            "working-directory: katana-language-editor",
-        ] {
-            let lines = if expected.starts_with("KATANA_REPO") {
-                workflow
-            } else {
-                test_job
-            };
-            if !lines.iter().any(|line| line.trim() == expected) {
-                return Err(format!(
-                    "test-and-build workflow must keep fixed KatanA outside the KLE scan root: missing `{expected}`"
-                ));
-            }
-        }
-
-        let kle_checkout = Self::step_section(test_job, "Checkout KLE")?;
-        if !kle_checkout
-            .iter()
-            .any(|line| line.trim() == "path: katana-language-editor")
-        {
-            return Err(
-                "test-and-build KLE checkout must use the isolated `katana-language-editor` path"
-                    .to_string(),
-            );
-        }
-
-        let katana_checkout = Self::step_section(test_job, "Checkout fixed KatanA reference")?;
-        if !katana_checkout
-            .iter()
-            .any(|line| line.trim() == "path: katana")
-        {
-            return Err(
-                "test-and-build fixed KatanA checkout must remain a KLE sibling checkout"
-                    .to_string(),
-            );
-        }
-        Self::validate_fixed_source_closure_katana_checkout(test_job)
+        validate_checkout_environment(workflow, test_job)?;
+        validate_checkout_paths(test_job)
     }
 
     fn validate_mandatory_coverage_step(coverage: &[&str]) -> Result<(), String> {
@@ -97,6 +61,49 @@ impl ReleaseGateAudit {
         }
         Ok(())
     }
+}
+
+fn validate_checkout_environment(workflow: &[&str], test_job: &[&str]) -> Result<(), String> {
+    validate_checkout_line(workflow, "KATANA_REPO: ${{ github.workspace }}/katana")?;
+    validate_checkout_line(test_job, "working-directory: katana-language-editor")
+}
+
+fn validate_checkout_line(lines: &[&str], expected: &str) -> Result<(), String> {
+    if lines.iter().any(|line| line.trim() == expected) {
+        Ok(())
+    } else {
+        Err(format!(
+            "test-and-build workflow must keep fixed KatanA outside the KLE scan root: missing `{expected}`"
+        ))
+    }
+}
+
+fn validate_checkout_paths(test_job: &[&str]) -> Result<(), String> {
+    let kle_checkout = ReleaseGateAudit::step_section(test_job, "Checkout KLE")?;
+    if !kle_checkout
+        .iter()
+        .any(|line| line.trim() == "path: katana-language-editor")
+    {
+        return Err(
+            "test-and-build KLE checkout must use the isolated `katana-language-editor` path"
+                .to_string(),
+        );
+    }
+    validate_fixed_katana_checkout(test_job)
+}
+
+fn validate_fixed_katana_checkout(test_job: &[&str]) -> Result<(), String> {
+    let katana_checkout =
+        ReleaseGateAudit::step_section(test_job, "Checkout fixed KatanA reference")?;
+    if !katana_checkout
+        .iter()
+        .any(|line| line.trim() == "path: katana")
+    {
+        return Err(
+            "test-and-build fixed KatanA checkout must remain a KLE sibling checkout".to_string(),
+        );
+    }
+    ReleaseGateAudit::validate_fixed_source_closure_katana_checkout(test_job)
 }
 
 impl ReleaseGateAudit {

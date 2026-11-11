@@ -11,32 +11,7 @@ pub(crate) struct ReleaseGateHookAudit;
 
 impl ReleaseGateHookAudit {
     pub(crate) fn validate_pre_push_recipe_body(lines: &[&str]) -> Result<(), String> {
-        let headers = lines
-            .iter()
-            .enumerate()
-            .filter(|(_, line)| top_level_key(line).is_some_and(|key| key == "pre-push-check"))
-            .map(|(index, _)| index)
-            .collect::<Vec<_>>();
-        if headers.len() != 1 {
-            return Err("Justfile must contain exactly one pre-push-check recipe".to_string());
-        }
-
-        let start = headers[0];
-        let end = lines
-            .iter()
-            .enumerate()
-            .skip(start + 1)
-            .find(|(_, line)| {
-                !line.trim().is_empty()
-                    && !line.trim_start().starts_with('#')
-                    && !line.chars().next().is_some_and(char::is_whitespace)
-            })
-            .map_or(lines.len(), |(index, _)| index);
-        let actual = lines[start + 1..end]
-            .iter()
-            .map(|line| line.trim())
-            .filter(|line| !line.is_empty() && !line.starts_with('#'))
-            .collect::<Vec<_>>();
+        let actual = pre_push_recipe_commands(lines)?;
         if actual
             != [
                 "python3 -B scripts/governance/cli.py verify-clean-worktree",
@@ -57,24 +32,7 @@ impl ReleaseGateHookAudit {
         strict_hook: &str,
         guard_hook: &str,
     ) -> Result<(), String> {
-        let headers = validate_root_keys(config)?;
-        let lines = config.lines().collect::<Vec<_>>();
-        let headers = headers
-            .into_iter()
-            .filter(|index| top_level_key(lines[*index]) == Some("pre-push"))
-            .collect::<Vec<_>>();
-        if headers.is_empty() {
-            return Err("lefthook config is missing the top-level pre-push section".to_string());
-        }
-
-        let start = headers[0];
-        let end = lines
-            .iter()
-            .enumerate()
-            .skip(start + 1)
-            .find(|(_, line)| top_level_key(line).is_some())
-            .map_or(lines.len(), |(index, _)| index);
-        validate_pre_push_section(&lines[start..end])?;
+        validate_pre_push_config(config)?;
         validate_hook_script(
             strict_hook,
             &[
@@ -94,6 +52,56 @@ impl ReleaseGateHookAudit {
             "governance pre-push",
         )
     }
+}
+
+fn pre_push_recipe_commands<'a>(lines: &[&'a str]) -> Result<Vec<&'a str>, String> {
+    let headers = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| top_level_key(line).is_some_and(|key| key == "pre-push-check"))
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    if headers.len() != 1 {
+        return Err("Justfile must contain exactly one pre-push-check recipe".to_string());
+    }
+
+    let start = headers[0];
+    let end = lines
+        .iter()
+        .enumerate()
+        .skip(start + 1)
+        .find(|(_, line)| {
+            !line.trim().is_empty()
+                && !line.trim_start().starts_with('#')
+                && !line.chars().next().is_some_and(char::is_whitespace)
+        })
+        .map_or(lines.len(), |(index, _)| index);
+    Ok(lines[start + 1..end]
+        .iter()
+        .map(|line| line.trim())
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .collect())
+}
+
+fn validate_pre_push_config(config: &str) -> Result<(), String> {
+    let headers = validate_root_keys(config)?;
+    let lines = config.lines().collect::<Vec<_>>();
+    let headers = headers
+        .into_iter()
+        .filter(|index| top_level_key(lines[*index]) == Some("pre-push"))
+        .collect::<Vec<_>>();
+    if headers.is_empty() {
+        return Err("lefthook config is missing the top-level pre-push section".to_string());
+    }
+
+    let start = headers[0];
+    let end = lines
+        .iter()
+        .enumerate()
+        .skip(start + 1)
+        .find(|(_, line)| top_level_key(line).is_some())
+        .map_or(lines.len(), |(index, _)| index);
+    validate_pre_push_section(&lines[start..end])
 }
 
 fn validate_root_keys(config: &str) -> Result<Vec<usize>, String> {

@@ -4,6 +4,51 @@ use crate::release_gate_sources::{
     RELEASE_READINESS_DOC, RELEASE_READINESS_EVIDENCE,
 };
 
+fn publish_core_line(lines: &[&str]) -> Result<usize, String> {
+    ReleaseGateAudit::line_index(lines, "publish_if_needed katana-language-editor ")
+        .ok_or_else(|| "publish-crates.sh must publish katana-language-editor".to_string())
+}
+
+fn wait_core_line(lines: &[&str]) -> Result<usize, String> {
+    ReleaseGateAudit::exact_line_index(lines, "wait_for_crate katana-language-editor").ok_or_else(
+        || "publish-crates.sh must wait for katana-language-editor visibility".to_string(),
+    )
+}
+
+fn publish_egui_line(lines: &[&str]) -> Result<usize, String> {
+    ReleaseGateAudit::line_index(lines, "publish_if_needed katana-language-editor-egui ")
+        .ok_or_else(|| "publish-crates.sh must publish katana-language-editor-egui".to_string())
+}
+
+fn wait_egui_line(lines: &[&str]) -> Result<usize, String> {
+    ReleaseGateAudit::exact_line_index(lines, "wait_for_crate katana-language-editor-egui")
+        .ok_or_else(|| {
+            "publish-crates.sh must wait for katana-language-editor-egui visibility".to_string()
+        })
+}
+
+fn validate_kuc_release_set_fields(lines: &[&str]) -> Result<(), String> {
+    for required in [
+        "workspace_manifest=",
+        "tomllib",
+        "katana-ui-core",
+        "dependency_name",
+        "version",
+        "registry_version",
+        "egui",
+        "text-raster",
+        "${package}@${registry_version}",
+        "cargo info",
+    ] {
+        if !lines.iter().any(|line| line.contains(required)) {
+            return Err(format!(
+                "publish-crates.sh must derive and verify KUC package/version: {required}"
+            ));
+        }
+    }
+    Ok(())
+}
+
 impl ReleaseGateAudit {
     pub(crate) fn validate_publish_crate_visibility_ordering() -> Result<(), String> {
         Self::validate_publish_crate_visibility_from_lines(
@@ -15,24 +60,10 @@ impl ReleaseGateAudit {
         lines: &[&str],
     ) -> Result<(), String> {
         Self::validate_kuc_release_set_gate_from_lines(lines)?;
-        let publish_core_line =
-            Self::line_index(lines, "publish_if_needed katana-language-editor ").ok_or_else(
-                || "publish-crates.sh must publish katana-language-editor".to_string(),
-            )?;
-        let wait_core_line = Self::exact_line_index(lines, "wait_for_crate katana-language-editor")
-            .ok_or_else(|| {
-                "publish-crates.sh must wait for katana-language-editor visibility".to_string()
-            })?;
-        let publish_egui_line =
-            Self::line_index(lines, "publish_if_needed katana-language-editor-egui ").ok_or_else(
-                || "publish-crates.sh must publish katana-language-editor-egui".to_string(),
-            )?;
-        let wait_egui_line =
-            Self::exact_line_index(lines, "wait_for_crate katana-language-editor-egui")
-                .ok_or_else(|| {
-                    "publish-crates.sh must wait for katana-language-editor-egui visibility"
-                        .to_string()
-                })?;
+        let publish_core_line = publish_core_line(lines)?;
+        let wait_core_line = wait_core_line(lines)?;
+        let publish_egui_line = publish_egui_line(lines)?;
+        let wait_egui_line = wait_egui_line(lines)?;
 
         if !(publish_core_line < wait_core_line
             && wait_core_line < publish_egui_line
@@ -61,24 +92,7 @@ impl ReleaseGateAudit {
             return Err("KUC release-set verification must precede every KLE publish".to_string());
         }
 
-        for required in [
-            "workspace_manifest=",
-            "tomllib",
-            "katana-ui-core",
-            "dependency_name",
-            "version",
-            "registry_version",
-            "egui",
-            "text-raster",
-            "${package}@${registry_version}",
-            "cargo info",
-        ] {
-            if !lines.iter().any(|line| line.contains(required)) {
-                return Err(format!(
-                    "publish-crates.sh must derive and verify KUC package/version: {required}"
-                ));
-            }
-        }
+        validate_kuc_release_set_fields(lines)?;
 
         if lines.iter().any(|line| {
             line.contains("publish_if_needed katana-ui-core")

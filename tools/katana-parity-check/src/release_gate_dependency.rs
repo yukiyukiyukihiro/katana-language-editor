@@ -22,6 +22,11 @@ impl ReleaseGateAudit {
     pub(crate) fn validate_release_dependency_graph_from_lines(
         lines: &[&str],
     ) -> Result<(), String> {
+        Self::validate_release_check_dependencies(lines)?;
+        Self::validate_check_dependencies(lines)
+    }
+
+    fn validate_release_check_dependencies(lines: &[&str]) -> Result<(), String> {
         let release_check_deps = Self::dependencies_for_recipe(lines, "release-check")?;
         if release_check_deps.contains(&"release-verify") {
             return Err(
@@ -43,7 +48,10 @@ impl ReleaseGateAudit {
                 ));
             }
         }
+        Ok(())
+    }
 
+    fn validate_check_dependencies(lines: &[&str]) -> Result<(), String> {
         let check_deps = Self::dependencies_for_recipe(lines, "check")?;
         for required in [
             "kuc-contract-check",
