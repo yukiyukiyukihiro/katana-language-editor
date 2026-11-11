@@ -5,9 +5,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 from . import acceptance as A, msrv_files as F, msrv_adapter as M
 from . import msrv_git as Git, msrv_cleanup as Cleanup
@@ -135,15 +137,17 @@ class RawTests(Case):
     def test_real_fixed_cli_exit_and_raw_bytes(self):
         frame = self.path / "frame"
         frame.mkdir()
-        receipt = A.run_raw(frame, {"run_id": "finite"})
-        self.assertIs(type(receipt["exit_code"]), int)
-        self.assertEqual(receipt["exit_code"], 1)
-        self.assertEqual(receipt["argv"], A.raw_argv(frame))
-        self.assertIsNone(receipt["report"])
-        self.assertTrue(F.receipt(receipt["stderr"]))
-        self.assertEqual(F.receipt(receipt["stdout"]), b"")
-        with self.assertRaises(FileExistsError):
-            A.run_raw(frame, {})
+        interpreter = A.PYTHON if sys.platform == "darwin" else sys.executable
+        with patch.object(A, "PYTHON", interpreter):
+            receipt = A.run_raw(frame, {"run_id": "finite"})
+            self.assertIs(type(receipt["exit_code"]), int)
+            self.assertEqual(receipt["exit_code"], 1)
+            self.assertEqual(receipt["argv"], A.raw_argv(frame))
+            self.assertIsNone(receipt["report"])
+            self.assertTrue(F.receipt(receipt["stderr"]))
+            self.assertEqual(F.receipt(receipt["stdout"]), b"")
+            with self.assertRaises(FileExistsError):
+                A.run_raw(frame, {})
 
 
 class FileTests(Case):

@@ -357,8 +357,7 @@ class RawBinding(unittest.TestCase):
         fixture.path = self.path
         fixture.fixture()
         deadline = time.monotonic_ns() + M.NS
-        from scripts.testing.git_object_sdk import msrv_git_collect as C
-        mapping = C.collect_and_source_map(fixture.frame, fixture.metadata, fixture.lock, deadline)
+        mapping = fixture.collect(deadline)
         F.dump(fixture.frame / 'metadata.json', fixture.metadata)
         source = fixture.package['source']
         F.write(fixture.frame / 'after.toml',
@@ -366,7 +365,7 @@ class RawBinding(unittest.TestCase):
         bootstrap(fixture.frame, deadline)
         descriptor = {'path': str(fixture.frame / 'git-collector-receipt.json'),
                       'sha256': mapping[str(fixture.frame / 'git-collector-receipt.json')]}
-        old_verify = V.revalidate_and_source_map
+        old_verify = fixture.complete_verifier()
         verified = []
         def verify(*args):
             result = old_verify(*args)

@@ -1,14 +1,17 @@
 """Own tiny loose-object Git repositories, real fixed cat-file, no cache/network."""
 
+from functools import partial
 import hashlib
 import json
 from pathlib import Path
+import shutil
+import sys
 import tempfile
 import time
 import unittest
 import zlib
 
-from . import msrv_files as F, msrv_git as G, msrv_git_collect as C
+from . import msrv_files as F, msrv_git as G, msrv_git_collect as C, msrv_git_verify as V
 
 from .prefixedsupport.normal_entry_fixtures import module_fixture
 
@@ -16,6 +19,16 @@ from .prefixedsupport.normal_entry_fixtures import module_fixture
 def setUpModule():
     global RUN
     RUN = module_fixture(__file__).run
+
+
+def git_fixture_identity():
+    if sys.platform == "darwin":
+        return C.GIT, C.GIT_SHA256
+    executable = shutil.which("git")
+    if executable is None:
+        raise FileNotFoundError("Git is required for the local fixture")
+    binary = Path(executable).resolve(strict=True)
+    return binary, F.sha(binary)
 
 
 def classify(identifier):
@@ -83,9 +96,24 @@ class GitV2(unittest.TestCase):
         self.lock = {("tiny", "1.0.0", self.package["source"]): {}}
         self.revision = revision
 
-    def collect(self):
-        return C.collect_and_source_map(self.frame, self.metadata, self.lock,
-                                        time.monotonic_ns() + 15_000_000_000)
+    def collect(self, deadline=None):
+        if deadline is None:
+            deadline = time.monotonic_ns() + 15_000_000_000
+        if sys.platform == "darwin":
+            return C.collect_and_source_map(self.frame, self.metadata, self.lock, deadline)
+        return C.collect_fixture(self.frame, self.metadata, self.lock, deadline, **self.fixture_authority())
+
+    def fixture_authority(self):
+        binary, expected_hash = git_fixture_identity()
+        return dict(fixture_scope=self.path, binary=binary, expected_hash=expected_hash)
+
+    def complete_verifier(self):
+        if sys.platform == "darwin":
+            return V.revalidate_and_source_map
+        return partial(V.revalidate_fixture, **self.fixture_authority())
+
+    def verify_complete(self):
+        return self.complete_verifier()(self.frame, self.metadata, self.lock)
 
     def verify(self):
         return G.source_map(self.frame, self.metadata, self.lock)
@@ -110,12 +138,13 @@ class GitV2(unittest.TestCase):
         self.assertEqual(self.receipt()["status"], "collected")
         for command in (self.frame / "git-object-proof/commands").glob("*/command.json"):
             row = F.load(command)
-            self.assertEqual(row["argv"][0], str(C.GIT))
+            self.assertEqual(row["argv"][0], str(git_fixture_identity()[0]))
             self.assertIn(row["kind"], ("commit", "tree"))
             self.assertLessEqual(row["finished_ns"], row["deadline_ns"])
             self.assertEqual(row["exit_code"], 0)
             self.assertEqual(F.receipt(row["stderr"]), b"")
-        self.assertEqual(F.sha(C.GIT), C.GIT_SHA256)
+        binary, expected_hash = git_fixture_identity()
+        self.assertEqual(F.sha(binary), expected_hash)
 
     def test_marker_root_empty_added_to_source_set(self):
         self.fixture()
@@ -385,7 +414,7 @@ class GitV2(unittest.TestCase):
     def test_expired_deadline_never_spawns(self):
         self.fixture()
         with self.assertRaises(C.Pending) as raised:
-            C.collect_and_source_map(self.frame, self.metadata, self.lock, time.monotonic_ns() - 1)
+            self.collect(time.monotonic_ns() - 1)
         self.assertEqual(raised.exception.kind, "deadline")
         self.assertFalse((self.frame / "git-object-proof").exists())
 
@@ -403,14 +432,14 @@ class GitV2(unittest.TestCase):
         self.fixture()
         with self.assertRaises(C.Pending) as raised:
             C.collect_fixture(self.frame, self.metadata, self.lock, time.monotonic_ns() + 1_000_000_000,
-                              fixture_scope=self.path, binary=C.GIT, expected_hash="0" * 64)
+                              fixture_scope=self.path, binary=git_fixture_identity()[0], expected_hash="0" * 64)
         self.assertEqual(raised.exception.kind, "binary_pin")
 
     def test_fixture_injection_missing_binary_typed_pending(self):
         self.fixture()
         with self.assertRaises(C.Pending) as raised:
             C.collect_fixture(self.frame, self.metadata, self.lock, time.monotonic_ns() + 1_000_000_000,
-                              fixture_scope=self.path, binary=self.path / "absent-git", expected_hash=C.GIT_SHA256)
+                              fixture_scope=self.path, binary=self.path / "absent-git", expected_hash=git_fixture_identity()[1])
         self.assertEqual(raised.exception.kind, "binary_unavailable")
 
     def test_object_type_and_size_authentication(self):
@@ -425,10 +454,10 @@ class GitV2(unittest.TestCase):
         self.fixture()
         with self.assertRaises(ValueError):
             C.collect_fixture(self.frame, self.metadata, self.lock, time.monotonic_ns() + 1_000_000_000,
-                              fixture_scope=self.checkout, binary=C.GIT, expected_hash=C.GIT_SHA256)
+                              fixture_scope=self.checkout, binary=git_fixture_identity()[0], expected_hash=git_fixture_identity()[1])
         self.assertIn(str(self.manifest), C.collect_fixture(
             self.frame, self.metadata, self.lock, time.monotonic_ns() + 15_000_000_000,
-            fixture_scope=self.path, binary=C.GIT, expected_hash=C.GIT_SHA256))
+            fixture_scope=self.path, binary=git_fixture_identity()[0], expected_hash=git_fixture_identity()[1]))
 
     def test_external_object_alternates_pending_without_spawn(self):
         self.fixture()
@@ -472,5 +501,5 @@ class GitV2(unittest.TestCase):
         self.fixture()
         for kind, oid in (("blob", self.revision), ("commit", "--help"), ("tree", self.revision.upper())):
             with self.assertRaises(ValueError):
-                C.capture(C.GIT, self.gitdir, kind, oid, self.path / "not-created", time.monotonic_ns() + 1_000_000_000)
+                C.capture(git_fixture_identity()[0], self.gitdir, kind, oid, self.path / "not-created", time.monotonic_ns() + 1_000_000_000)
         self.assertFalse((self.path / "not-created").exists())

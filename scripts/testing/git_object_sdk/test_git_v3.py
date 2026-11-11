@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from . import msrv_files as F, msrv_git_collect as C, msrv_git_verify as V
+from . import msrv_files as F, msrv_git_collect as C
 
 from .prefixedsupport.normal_entry_fixtures import module_fixture
 
@@ -31,7 +31,7 @@ class GitV3(unittest.TestCase):
         return fixture
 
     def verify(self):
-        return V.revalidate_and_source_map(self.f.frame, self.f.metadata, self.f.lock)
+        return self.f.verify_complete()
 
     def rewrite(self, path, transform):
         value = F.load(path)

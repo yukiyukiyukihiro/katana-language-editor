@@ -50,7 +50,7 @@ class Integration(unittest.TestCase):
             if event == 'subprocess.Popen':
                 calls.append(args[1])
         sys.addaudithook(observer)
-        verified = V.revalidate_and_source_map(fixture.frame, fixture.metadata, fixture.lock)
+        verified = fixture.verify_complete()
         self.assertEqual(calls, [])
         self.assertEqual(collected, verified)
         self.assertIn(str(fixture.frame / 'git-collector-receipt.json'), verified)
@@ -65,7 +65,7 @@ class Integration(unittest.TestCase):
         (fixture.frame / 'git-collector-receipt.json').rename(self.path / 'removed-receipt.json')
         self.assertTrue(G.source_map(fixture.frame, fixture.metadata, fixture.lock))
         with self.assertRaises(FileNotFoundError):
-            V.revalidate_and_source_map(fixture.frame, fixture.metadata, fixture.lock)
+            fixture.verify_complete()
 
     def test_real_command_raw_view_admin_tamper_rejected(self):
         fixture = self.git_fixture()
@@ -80,14 +80,14 @@ class Integration(unittest.TestCase):
             try:
                 path.write_bytes(old + b'altered')
                 with self.subTest(case_id=case_id), self.assertRaises((ValueError, KeyError)):
-                    V.revalidate_and_source_map(fixture.frame, fixture.metadata, fixture.lock)
+                    fixture.verify_complete()
             finally:
                 path.write_bytes(old)
 
     def test_real_collector_original_deadline_expires_no_success(self):
         fixture = self.git_fixture()
         with self.assertRaises(C.Pending) as rejected:
-            C.collect_and_source_map(fixture.frame, fixture.metadata, fixture.lock, time.monotonic_ns() - 1)
+            fixture.collect(time.monotonic_ns() - 1)
         self.assertEqual(rejected.exception.kind, 'deadline')
         self.assertFalse((fixture.frame / 'git-collector-receipt.json').exists())
         self.assertFalse((fixture.frame / 'git-object-proof').exists())
@@ -264,16 +264,17 @@ class Integration(unittest.TestCase):
     def test_real_full_verifier_deadline_mismatch_rejected(self):
         fixture = self.git_fixture()
         deadline = time.monotonic_ns() + 10 ** 9
-        C.collect_and_source_map(fixture.frame, fixture.metadata, fixture.lock, deadline)
+        fixture.collect(deadline)
         F.dump(fixture.frame / 'metadata.json', fixture.metadata)
         source = fixture.package['source']
         F.write(fixture.frame / 'after.toml',
                 ('[[package]]\nname="tiny"\nversion="1.0.0"\nsource="' + source + '"\n').encode())
         from scripts.testing.git_object_sdk.test_collector_raw_binding import bootstrap
         bootstrap(fixture.frame, deadline)
-        self.assertTrue(A.complete_git_sources(fixture.frame, deadline))
-        with self.assertRaisesRegex(ValueError, 'deadline differs'):
-            A.complete_git_sources(fixture.frame, deadline + 1)
+        with patch.object(V, 'revalidate_and_source_map', fixture.complete_verifier()):
+            self.assertTrue(A.complete_git_sources(fixture.frame, deadline))
+            with self.assertRaisesRegex(ValueError, 'deadline differs'):
+                A.complete_git_sources(fixture.frame, deadline + 1)
 
     def test_ready_identity_exact_descriptor_and_producer_continuity(self):
         frame = self.path / 'frame'
