@@ -12,6 +12,10 @@ use crate::source_closure::requirement_reference_catalog::{
 mod dependency_qualifier;
 #[path = "occurrence_outcome.rs"]
 mod occurrence_outcome;
+#[path = "search_data_qualifier.rs"]
+mod search_data_qualifier;
+#[path = "source_qualifier.rs"]
+mod source_qualifier;
 
 pub(super) fn build(
     row: &RequirementRow,
@@ -51,7 +55,10 @@ fn membership_outcome(
     targets: &[Target],
     contract: &CheckerRoleContract,
 ) -> Result<(MembershipState, Vec<String>), String> {
-    if !bound && dependency_qualifier::is_reviewed(row, occurrence, contract)? {
+    if !bound
+        && (dependency_qualifier::is_reviewed(row, occurrence, contract)?
+            || search_data_qualifier::is_reviewed(row, occurrence, contract)?)
+    {
         return Ok((MembershipState::ReferenceQualifier, Vec::new()));
     }
     Ok(occurrence_outcome::outcome(row, occurrence, bound, targets))

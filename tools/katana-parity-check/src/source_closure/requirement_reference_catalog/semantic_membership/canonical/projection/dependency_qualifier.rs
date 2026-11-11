@@ -1,7 +1,5 @@
-use super::{CheckerRoleContract, Occurrence, RequirementRow, Role, Target, identity};
-use crate::source_closure::requirement_reference_catalog::model::{
-    ReferenceForm, ReferenceKind, SelectionOutcome, SemanticUnresolved,
-};
+use super::{CheckerRoleContract, Occurrence, RequirementRow, Role, Target, source_qualifier};
+use crate::source_closure::requirement_reference_catalog::model::{ReferenceForm, ReferenceKind};
 
 const SEMANTIC_OFFSET: usize = 2;
 const DEPENDENCY_OFFSET: usize = 3;
@@ -14,16 +12,7 @@ pub(super) fn is_reviewed(
     let Some(reference) = described_reference(row, occurrence) else {
         return Ok(false);
     };
-    let row_identity = identity::digest("kle.stage-b.row-full-identity.v1", row)?;
-    let reference_identity =
-        identity::digest("kle.stage-b.occurrence-full-identity.v1", reference)?;
-    Ok(contract.entries.iter().any(|entry| {
-        entry.requirement_id == row.requirement_id
-            && entry.row_identity == row_identity
-            && entry.ordinal == reference.ordinal
-            && entry.occurrence_identity == reference_identity
-            && entry.targets.iter().any(is_registry_definition)
-    }))
+    source_qualifier::has_reviewed_target(row, reference, contract, is_registry_definition)
 }
 
 fn described_reference<'a>(
@@ -65,23 +54,11 @@ fn qualifier_clause(
         && [locked, semantic, dependency]
             .into_iter()
             .zip(["locked", "semantic", "dependency"])
-            .all(|(item, word)| bare_context_word(item, word))
+            .all(|(item, word)| item.raw == word && source_qualifier::bare_unsupported(item))
         && row
             .source_cell
             .get(locked.cell_span.start..dependency.cell_span.end)
             == Some(expected)
-}
-
-fn bare_context_word(item: &Occurrence, word: &str) -> bool {
-    item.raw == word
-        && item.content == word
-        && item.kind == ReferenceKind::Unknown
-        && item.form == ReferenceForm::Bare
-        && item.selection == SelectionOutcome::Unsupported
-        && item.file.is_none()
-        && item.files.is_empty()
-        && item.candidates.is_empty()
-        && item.unresolved.as_slice() == [SemanticUnresolved::UnsupportedSyntax]
 }
 
 fn is_registry_definition(target: &Target) -> bool {

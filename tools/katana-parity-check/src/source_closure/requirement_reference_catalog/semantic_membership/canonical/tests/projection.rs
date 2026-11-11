@@ -36,6 +36,13 @@ fn assert_projection_occurrences(c: &super::super::model::CanonicalMembershipCat
                 assert!(matches!(o.raw.as_str(), "," | ";"));
                 assert!(!o.unresolved.is_empty());
                 separators += 1;
+            } else if matches!(m.membership_state, MembershipState::ReferenceQualifier) {
+                assert_eq!(
+                    row.requirement_id,
+                    "workspace-search.markdown-history-family"
+                );
+                assert!(m.targets.is_empty() && m.open_obligations.is_empty());
+                assert!(!o.unresolved.is_empty());
             } else {
                 assert!(!m.open_obligations.is_empty());
             }
