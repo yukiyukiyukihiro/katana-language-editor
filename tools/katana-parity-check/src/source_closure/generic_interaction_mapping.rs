@@ -9,6 +9,7 @@ const SHA256_HEX_LENGTH: usize = 64;
 
 mod declared_effect_kind;
 mod reviewed_search;
+pub(super) mod reviewed_text_edit;
 mod validation;
 pub(in crate::source_closure) use reviewed_search::{
     ReviewedSearchMapping, inspect_reviewed_search,

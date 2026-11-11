@@ -413,3 +413,5 @@ Shift+Tabの要件にある `EventFilter::matches` は、固定egui配布物内�
 Markdown検索履歴の要件では、固定 `Workspace` 型と `search_workspace` の引数を照合し、要件原文が示す検索処理への補助データとして記録する。検索を起動する入力経路は引き続き別に検証する。
 
 `source-closure inspect-source-candidates --input <input> --katana-repo <repo>` は、採取済みの同一実行と固定Gitの検証結果から、要件・分岐・アクション候補および未結合の根拠を標準出力に記録する。公開可否や実行結果は判定せず、公開用のファイルは生成しない。
+
+通常の文書入力では、固定ソースの `response.changed()` から `AppAction::UpdateBuffer` を生成し、文書の更新ハンドラーへ渡す3分岐を対応表に記録する。`inspect-reviewed-text-edit-mapping` は各分岐の固定ソースとアクションを照合して調査用の対応表を出力する。画像貼り付けは独立した経路で扱う。

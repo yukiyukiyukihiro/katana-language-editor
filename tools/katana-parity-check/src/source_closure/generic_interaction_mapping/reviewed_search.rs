@@ -171,7 +171,7 @@ fn mapping_entry(
     Ok(entry)
 }
 
-fn semantic_evidence(
+pub(super) fn semantic_evidence(
     binding: &crate::source_closure::requirement_binding::RequirementBinding,
 ) -> SemanticEvidence {
     SemanticEvidence {
