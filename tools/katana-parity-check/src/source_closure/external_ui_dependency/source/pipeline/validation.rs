@@ -6,12 +6,15 @@ use super::super::super::super::fingerprint::sha256_hex;
 use super::super::super::lock::LockPackage;
 use super::super::{archive, checksum, path_validation, source_tree};
 
+type FileHashes = BTreeMap<String, String>;
+type VerifiedArchiveHashes = (Option<FileHashes>, FileHashes);
+
 pub(super) fn verified_archive_hashes(
     root: &Path,
     archive_path: &Path,
     lock: &LockPackage,
     unresolved: &mut Vec<String>,
-) -> Option<(Option<BTreeMap<String, String>>, BTreeMap<String, String>)> {
+) -> Option<VerifiedArchiveHashes> {
     let checksum = read_checksum(root, lock, unresolved)?;
     let archive_files = read_archive(archive_path, lock, unresolved)?;
     check_archive_manifest(&checksum, &archive_files, unresolved);

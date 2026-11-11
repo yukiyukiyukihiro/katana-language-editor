@@ -3,7 +3,7 @@ use crate::source_closure::ast_resolution::span_to_text;
 use syn::spanned::Spanned;
 use syn::{Expr, ExprMethodCall};
 
-pub(super) fn visit<'ast>(visitor: &mut EdgeVisitor, node: &'ast ExprMethodCall) {
+pub(super) fn visit(visitor: &mut EdgeVisitor, node: &ExprMethodCall) {
     if node.method == "input_mut" && visit_input_mut(visitor, node) {
         return;
     }
@@ -18,14 +18,14 @@ pub(super) fn visit<'ast>(visitor: &mut EdgeVisitor, node: &'ast ExprMethodCall)
     syn::visit::visit_expr_method_call(visitor, node);
 }
 
-fn visit_input_mut<'ast>(visitor: &mut EdgeVisitor, node: &'ast ExprMethodCall) -> bool {
+fn visit_input_mut(visitor: &mut EdgeVisitor, node: &ExprMethodCall) -> bool {
     match visitor.receiver_context(node.receiver.as_ref()) {
         Some(true) => visit_context_input_mut(visitor, node),
         receiver => reject_ambiguous_input_mut(visitor, node, receiver),
     }
 }
 
-fn visit_context_input_mut<'ast>(visitor: &mut EdgeVisitor, node: &'ast ExprMethodCall) -> bool {
+fn visit_context_input_mut(visitor: &mut EdgeVisitor, node: &ExprMethodCall) -> bool {
     match super::super::shortcut::input_mut_shortcut_span(node) {
         Ok(span) => {
             visitor.add("method", "InputState::consume_shortcut", span);

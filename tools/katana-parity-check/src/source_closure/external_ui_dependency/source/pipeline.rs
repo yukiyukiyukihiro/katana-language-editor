@@ -95,16 +95,18 @@ pub(super) fn parse_sources(
     (files, symbols, symbol_spans, direct_semantic_edges)
 }
 
-fn parse_source_entry(
-    relative: &str,
-    bytes: &[u8],
-    unresolved: &mut Vec<String>,
-) -> Option<(
+type ParsedSource = (
     syn::File,
     SourceFileHash,
     Vec<String>,
     Vec<ExternalUiSymbolSpan>,
-)> {
+);
+
+fn parse_source_entry(
+    relative: &str,
+    bytes: &[u8],
+    unresolved: &mut Vec<String>,
+) -> Option<ParsedSource> {
     let file = parse_source_file(relative, bytes, unresolved)?;
     let (found, spans) = collect_definitions(&file, relative);
     Some((

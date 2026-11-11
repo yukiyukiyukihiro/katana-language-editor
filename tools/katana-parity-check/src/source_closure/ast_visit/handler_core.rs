@@ -10,6 +10,21 @@ use super::syntax::{expr_to_syntax, pat_to_syntax, path_to_syntax};
 include!("handler_calls.inc");
 include!("handler_branches.inc");
 
+fn outcome_uncertainties(recorded: &[String], nested: bool) -> Vec<String> {
+    let mut unresolved = vec![
+        "branch outcome semantic effect remains unresolved".to_string(),
+        "profile, visibility, availability, action origin, and host effect are not classified"
+            .to_string(),
+    ];
+    unresolved.extend(recorded.iter().cloned());
+    if nested {
+        unresolved.push("nested branch provenance remains unresolved".to_string());
+    }
+    unresolved.sort();
+    unresolved.dedup();
+    unresolved
+}
+
 pub(super) fn index_handler_body(
     block: &Block,
     attrs: &[Attribute],
@@ -17,14 +32,7 @@ pub(super) fn index_handler_body(
 ) -> super::scan_state::HandlerBodyIndex {
     let mut visitor = HandlerBodyVisitor {
         file: file.to_string(),
-        facts: Vec::new(),
-        branch_outcome_candidates: Vec::new(),
-        terminal_effect_candidates: Vec::new(),
-        continuation_calls: Vec::new(),
-        branch_stack: Vec::new(),
-        boundary_stack: Vec::new(),
-        unresolved: Vec::new(),
-        outcome_stack: Vec::new(),
+        ..HandlerBodyVisitor::default()
     };
     for attr in attrs {
         if let Some(predicate) = super::ast_resolution::cfg_predicate(attr) {
@@ -34,24 +42,7 @@ pub(super) fn index_handler_body(
         }
     }
     visitor.visit_block(block);
-    let terminal_count = visitor
-        .terminal_effect_candidates
-        .iter()
-        .filter(|candidate| candidate.terminal)
-        .count();
-    if terminal_count > 1 {
-        visitor
-            .unresolved
-            .push("multiple terminal-looking return facts".to_string());
-        visitor
-            .unresolved
-            .push("multiple terminal-effect candidate facts".to_string());
-    }
-    if terminal_count == 0 {
-        visitor
-            .unresolved
-            .push("no terminal-effect candidate facts".to_string());
-    }
+    visitor.record_terminal_uncertainties();
     (
         visitor.facts,
         visitor.branch_outcome_candidates,
@@ -61,6 +52,7 @@ pub(super) fn index_handler_body(
     )
 }
 
+#[derive(Default)]
 pub(super) struct HandlerBodyVisitor {
     file: String,
     facts: Vec<super::scan_state::HandlerBodyFact>,
@@ -74,6 +66,24 @@ pub(super) struct HandlerBodyVisitor {
 }
 
 impl HandlerBodyVisitor {
+    fn record_terminal_uncertainties(&mut self) {
+        let count = self
+            .terminal_effect_candidates
+            .iter()
+            .filter(|candidate| candidate.terminal)
+            .count();
+        match count {
+            0 => self
+                .unresolved
+                .push("no terminal-effect candidate facts".into()),
+            1 => {}
+            _ => self.unresolved.extend([
+                "multiple terminal-looking return facts".into(),
+                "multiple terminal-effect candidate facts".into(),
+            ]),
+        }
+    }
+
     pub(super) fn make_fact(
         &self,
         kind: &str,
@@ -128,17 +138,8 @@ impl HandlerBodyVisitor {
             .filter(|candidate| candidate.terminal)
             .cloned()
             .collect();
-        let mut unresolved = vec![
-            "branch outcome semantic effect remains unresolved".to_string(),
-            "profile, visibility, availability, action origin, and host effect are not classified"
-                .to_string(),
-        ];
-        unresolved.extend(self.unresolved[unresolved_start..].iter().cloned());
-        if !provenance.is_empty() {
-            unresolved.push("nested branch provenance remains unresolved".to_string());
-        }
-        unresolved.sort();
-        unresolved.dedup();
+        let unresolved =
+            outcome_uncertainties(&self.unresolved[unresolved_start..], !provenance.is_empty());
         self.branch_outcome_candidates
             .push(super::scan_state::BranchOutcomeCandidate {
                 kind: kind.to_string(),

@@ -66,6 +66,10 @@ pub(super) fn scan_katana_sources(
         visitor.visit_file(&file);
         unresolved.extend(visitor.receiver_ambiguities.iter().cloned());
     }
+    finish_invocation_scan(visitor, unresolved)
+}
+
+fn finish_invocation_scan(mut visitor: EdgeVisitor, mut unresolved: Vec<String>) -> InvocationScan {
     let found = visitor
         .edges
         .iter()

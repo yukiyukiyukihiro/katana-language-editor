@@ -13,11 +13,13 @@ struct ConsumerStage {
     media_sha256: String,
     root_record_hash: String,
 }
+type ConsumerStages = BTreeMap<(String, String), ConsumerStage>;
+
 pub(super) struct ConsumerJoinRecords {
     leafs: Vec<LeafStatusRecord>,
     profiles: BTreeSet<String>,
     receipts: BTreeSet<String>,
-    stages: BTreeMap<(String, String), ConsumerStage>,
+    stages: ConsumerStages,
 }
 impl ConsumerJoinRecords {
     pub(super) fn new(leafs: Vec<LeafStatusRecord>) -> Self {
@@ -55,7 +57,7 @@ impl ConsumerJoinRecords {
         &self,
         profile_id: &str,
         stages: &[EvidenceStage],
-    ) -> Result<BTreeMap<(String, String), ConsumerStage>, String> {
+    ) -> Result<ConsumerStages, String> {
         let mut pending = BTreeMap::new();
         for stage in stages {
             self.validate_profile_leaf(profile_id, stage)?;
@@ -88,7 +90,7 @@ impl ConsumerJoinRecords {
 
     fn validate_stage_key(
         &self,
-        pending: &BTreeMap<(String, String), ConsumerStage>,
+        pending: &ConsumerStages,
         key: &(String, String),
         stage: &EvidenceStage,
     ) -> Result<(), String> {

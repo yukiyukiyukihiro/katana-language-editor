@@ -76,14 +76,13 @@ fn read_source_rows(
     RequirementSourceAliasLedger::requirement_source_rows(text)
 }
 
+type RowSourceFacts = BTreeMap<(String, String), Facts>;
+
 fn scan_row(
     row: &super::source_requirement_alias_parser::RequirementSourceRow,
     source: &SourceClosureArtifact,
     aliases: Option<&Vec<&AliasEntry>>,
-) -> (
-    RequirementSourceInventoryRow,
-    BTreeMap<(String, String), Facts>,
-) {
+) -> (RequirementSourceInventoryRow, RowSourceFacts) {
     let RowSources {
         references,
         unresolved,
