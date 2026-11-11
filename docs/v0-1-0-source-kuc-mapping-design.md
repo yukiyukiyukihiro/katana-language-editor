@@ -401,3 +401,5 @@ KUCが効果を保持する操作の公開判定では、同じ実行の三OSに
 タブキーと貼り付けの要件にある `TextEdit::multiline` と `egui::Event::Paste` は、固定 Cargo.lock に合う egui 配布物から定義を照合する。この参照で確認する範囲は定義までとし、呼び出しや実入力の検証は引き続き別の証跡を要求する。
 
 文書タブの要件にある `ImageDocumentOps::replacement_for_unloaded` は、同じ要件行が明示した `ImageDocumentOps::load_or_create` と同一ファイルの固定宣言に照合する。別の要件行やファイルに同名のメソッドがあっても候補に加えない。
+
+IME、編集、貼り付け、履歴など14要件にある `egui::TextEdit` は、固定egui配布物内の公開型宣言に照合する。型を参照する要件に対しても、推移的な入力経路と実行結果の証跡を要求する。
