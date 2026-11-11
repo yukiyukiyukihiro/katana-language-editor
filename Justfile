@@ -92,6 +92,10 @@ kuc-contract-check:
 kuc-functional-release-check:
     {{CARGO}} run --locked -p kle-kuc-contract-check
 
+# Compare neutral Markdown transforms against the actual fixed KatanA implementation.
+katana-authoring-oracle-check: katana-formatting-reference-check katana-locked-history-oracle-check
+    CARGO_TARGET_DIR="{{KATANA_AUTHORING_ORACLE_TARGET}}" {{CARGO}} test --manifest-path tools/katana-authoring-oracle/Cargo.toml --locked
+
 # Compare history with the selected compatible egui without the KatanA UI graph.
 katana-history-oracle-check:
     CARGO_TARGET_DIR="{{KATANA_AUTHORING_ORACLE_TARGET}}" {{CARGO}} test --manifest-path tools/katana-authoring-oracle/history/Cargo.toml --locked
@@ -240,12 +244,12 @@ coverage:
 # Run the advisory RC-quality precheck during ordinary development. The required
 # public-release gate is `release-check -> kle-release-parity-check`; KatanA #336
 # remains a separate post-publication `downstream-full` gate.
-check: governance-test fmt-check check-types lint unit-test ast-lint kuc-contract-check kuc-functional-release-check katana-interface-check katana-downstream-check storybook-motion-artifact-gate katana-parity-rc-check
+check: governance-test fmt-check check-types lint unit-test ast-lint katana-authoring-oracle-check kuc-contract-check kuc-functional-release-check katana-interface-check katana-downstream-check storybook-motion-artifact-gate katana-parity-rc-check
     @echo "checks passed"
 
 # Run every strict local gate before push. Three-OS source-closure artifacts are
 # intentionally excluded because this push publishes the workflow that creates them.
-pre-push-check: governance-test fmt-check check-types lint unit-test ast-lint kuc-contract-check katana-interface-check katana-downstream-check storybook-motion-artifact-gate
+pre-push-check: governance-test fmt-check check-types lint unit-test ast-lint katana-authoring-oracle-check kuc-contract-check katana-interface-check katana-downstream-check storybook-motion-artifact-gate
     python3 -B scripts/governance/cli.py verify-clean-worktree
     @echo "pre-push checks passed"
 

@@ -24,10 +24,19 @@ fn rejects_removed_postcheck() {
 
 #[test]
 fn rejects_recipe_body_under_another_header() {
-    let justfile = JUSTFILE.replace(
-        "pre-push-check: governance-test fmt-check check-types lint unit-test ast-lint kuc-contract-check katana-interface-check katana-downstream-check storybook-motion-artifact-gate\n    python3 -B scripts/governance/cli.py verify-clean-worktree\n    @echo \"pre-push checks passed\"\n",
-        "other-recipe:\n    python3 -B scripts/governance/cli.py verify-clean-worktree\n    @echo \"pre-push checks passed\"\n",
-    );
+    let mut changed = false;
+    let justfile = JUSTFILE
+        .lines()
+        .map(|line| {
+            if line.starts_with("pre-push-check:") {
+                changed = true;
+                return "other-recipe:";
+            }
+            line
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(changed, "negative fixture did not change the recipe header");
     assert!(validate(&justfile).is_err());
 }
 

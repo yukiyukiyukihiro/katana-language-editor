@@ -8,6 +8,7 @@ const PRE_PUSH_LOCAL_GATES: &[&str] = &[
     "lint",
     "unit-test",
     "ast-lint",
+    "katana-authoring-oracle-check",
     "kuc-contract-check",
     "katana-interface-check",
     "katana-downstream-check",
@@ -55,6 +56,7 @@ impl ReleaseGateAudit {
         let check_deps = Self::dependencies_for_recipe(lines, "check")?;
         for required in [
             "kuc-contract-check",
+            "katana-authoring-oracle-check",
             "kuc-functional-release-check",
             "storybook-motion-artifact-gate",
             "katana-parity-rc-check",
