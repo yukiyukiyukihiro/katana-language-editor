@@ -1,6 +1,11 @@
 use crate::release_gate::ReleaseGateAudit;
 use crate::release_gate_sources::{JUSTFILE, LEFTHOOK, PRE_PUSH_GUARD_HOOK, PRE_PUSH_STRICT_HOOK};
 
+const LOCKED_HISTORY_MANIFEST: &str =
+    include_str!("../../../tools/katana-authoring-oracle/history-locked/Cargo.toml");
+const ISOLATED_LINUX_ENTRYPOINT: &str =
+    include_str!("../../../scripts/testing/isolated-linux/entrypoint.sh");
+
 const PRE_PUSH_LOCAL_GATES: &[&str] = &[
     "governance-test",
     "fmt-check",
@@ -24,7 +29,12 @@ impl ReleaseGateAudit {
         lines: &[&str],
     ) -> Result<(), String> {
         Self::validate_release_check_dependencies(lines)?;
-        Self::validate_check_dependencies(lines)
+        Self::validate_check_dependencies(lines)?;
+        locked_history::LockedHistoryGate::validate(
+            lines,
+            LOCKED_HISTORY_MANIFEST,
+            ISOLATED_LINUX_ENTRYPOINT,
+        )
     }
 
     fn validate_release_check_dependencies(lines: &[&str]) -> Result<(), String> {
@@ -56,8 +66,8 @@ impl ReleaseGateAudit {
         let check_deps = Self::dependencies_for_recipe(lines, "check")?;
         for required in [
             "kuc-contract-check",
-            "katana-authoring-oracle-check",
             "kuc-functional-release-check",
+            "katana-authoring-oracle-check",
             "storybook-motion-artifact-gate",
             "katana-parity-rc-check",
         ] {
@@ -106,3 +116,10 @@ mod hook_tests;
 #[cfg(test)]
 #[path = "release_gate_postcheck_tests.rs"]
 mod postcheck_tests;
+
+#[cfg(test)]
+#[path = "release_gate_locked_history_tests.rs"]
+mod locked_history_tests;
+
+#[path = "release_gate_locked_history.rs"]
+mod locked_history;

@@ -128,7 +128,10 @@ fn d2_quality_rejects_preflight_release_condition_and_command_weakening() -> Res
 
 fn reject_preflight_command_mutations() -> Result<(), String> {
     for (before, after) in [
-        ("run: xvfb-run --auto-servernum --server-args=\"-screen 0 1280x1024x24 -nolisten tcp\" just pre-push-check", "run: just help"),
+        (
+            "run: xvfb-run --auto-servernum --server-args=\"-screen 0 1280x1024x24 -nolisten tcp\" just pre-push-check",
+            "run: just help",
+        ),
         (
             "      - name: Quality gate\n",
             "      - name: Removed quality gate\n",
