@@ -38,6 +38,11 @@ pub(super) const CI_QUALITY: &str = r#"  quality:
         if: matrix.os == 'windows-latest'
         run: choco install ffmpeg --yes --no-progress
 
+      - name: Install Python for the test runner
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14.3'
+
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
         with:
