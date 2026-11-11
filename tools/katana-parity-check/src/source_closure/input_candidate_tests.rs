@@ -1,4 +1,5 @@
 use super::*;
+use crate::source_closure::action_origins::materialize_action_origins;
 
 const PRIMARY_CANDIDATE_EXPECTATIONS: &[(&str, &str)] = &[
     (
@@ -166,10 +167,7 @@ fn unresolved_constructions_retain_input_origin_candidates() -> TestResult {
         &[("src/lib.rs", source)],
         "src/lib.rs",
     )?;
-    let artifact = crate::source_closure::action_origins::materialize_action_origins(
-        test_manifest_root(),
-        &state,
-    );
+    let artifact = materialize_action_origins(test_manifest_root(), &state);
 
     assert_unresolved_entries(
         &artifact,

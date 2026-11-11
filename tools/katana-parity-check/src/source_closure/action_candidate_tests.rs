@@ -1,4 +1,5 @@
 use super::*;
+use crate::source_closure::action_origins::materialize_action_origins;
 
 #[test]
 fn action_construction_index_records_definition_call_and_struct_spans() -> TestResult {
@@ -10,10 +11,7 @@ fn action_construction_index_records_definition_call_and_struct_spans() -> TestR
         )],
         "src/lib.rs",
     )?;
-    let artifact = crate::source_closure::action_origins::materialize_action_origins(
-        test_manifest_root(),
-        &state,
-    );
+    let artifact = materialize_action_origins(test_manifest_root(), &state);
     assert_eq!(artifact.actions.len(), 2);
     assert_definition_spans(&artifact, "AppAction::Bold", "bold action")?;
     assert_action_construction(&artifact, "AppAction::Bold", "bold action", "call", "call")?;
