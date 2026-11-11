@@ -188,12 +188,32 @@ jobs:
           --input target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/assembled/source-closure-input.json
 
       - name: Materialize source closure
+        id: source_closure_materialization
         working-directory: katana-language-editor
         run: >-
           cargo run --locked -p katana-parity-check -- source-closure materialize-closure
           --input target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/assembled/source-closure-input.json
           --katana-repo ../katana
           --canonical-root artifacts
+
+      - name: Inspect source membership candidates
+        if: ${{ failure() && steps.source_closure_materialization.outcome == 'failure' }}
+        id: source_membership_review
+        working-directory: katana-language-editor
+        run: |
+          review_root="target/source-closure/${SOURCE_CLOSURE_RUN_ID}"
+          cargo run --locked -p katana-parity-check -- source-closure inspect-canonical-memberships \
+            --input "$review_root/assembled/source-closure-input.json" \
+            --katana-repo ../katana > "$review_root/membership-review.json"
+
+      - name: Upload source membership review
+        if: ${{ failure() && steps.source_membership_review.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-closure-membership-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/membership-review.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Emit source anchor catalog
         working-directory: katana-language-editor

@@ -122,3 +122,41 @@ fn source_anchor_workflow_rejects_extra_shell_and_duplicate_fields() -> Result<(
     }
     Ok(())
 }
+
+#[test]
+fn membership_review_upload_is_scoped_to_failed_materialization() -> Result<(), String> {
+    let workflow = fixture();
+    let lines = workflow.lines().collect::<Vec<_>>();
+    let assemble = ReleaseGateAudit::job_section(&lines, "assemble-validate-materialize")?;
+    let materialize = ReleaseGateAudit::step_section(assemble, "Materialize source closure")?;
+    let review = ReleaseGateAudit::step_section(assemble, "Inspect source membership candidates")?;
+    let upload = ReleaseGateAudit::step_section(assemble, "Upload source membership review")?;
+    ReleaseGateAudit::exact_trimmed_line(materialize, "id: source_closure_materialization")?;
+    assert!(
+        !materialize
+            .iter()
+            .any(|line| line.trim_start().starts_with("continue-on-error:"))
+    );
+    ReleaseGateAudit::exact_trimmed_line(
+        review,
+        "if: ${{ failure() && steps.source_closure_materialization.outcome == 'failure' }}",
+    )?;
+    ReleaseGateAudit::exact_trimmed_line(review, "id: source_membership_review")?;
+    assert!(
+        review
+            .iter()
+            .any(|line| line.contains("source-closure inspect-canonical-memberships"))
+    );
+    validate_membership_review_upload(upload)
+}
+
+fn validate_membership_review_upload(upload: &[&str]) -> Result<(), String> {
+    ReleaseGateAudit::exact_trimmed_line(
+        upload,
+        "if: ${{ failure() && steps.source_membership_review.outcome == 'success' }}",
+    )?;
+    assert!(upload.iter().any(|line| {
+        line.trim() == "name: source-closure-membership-review-${{ github.run_id }}-${{ github.run_attempt }}"
+    }));
+    Ok(())
+}
