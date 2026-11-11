@@ -244,6 +244,10 @@ governance-test:
 hooks-install:
     lefthook install
 
+# Run the unchanged full unit-test gate inside an isolated Linux container.
+unit-test-isolated:
+    bash scripts/testing/run-isolated-linux.sh unit
+
 # Synchronize the clean local default and remove only verified published release branches.
 release-cleanup-local:
     bash scripts/governance/release-cleanup.sh local --tag "{{VERSION}}"
