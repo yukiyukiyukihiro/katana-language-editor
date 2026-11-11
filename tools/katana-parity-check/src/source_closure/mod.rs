@@ -117,6 +117,8 @@ mod source_validation;
 mod storybook_media_validation;
 mod structured_leaf_candidates;
 mod user_mandated_extensions;
+mod user_mandated_replace_route;
+pub(crate) use user_mandated_replace_route::UserMandatedReplaceRouteAudit;
 mod validator;
 mod validator_helpers;
 

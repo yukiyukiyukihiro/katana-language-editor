@@ -10,9 +10,9 @@ const DOCUMENT_SEARCH: &str = "crates/katana-ui/src/views/top_bar/search.rs";
 pub(crate) struct UserMandatedReplaceRouteAudit;
 
 impl UserMandatedReplaceRouteAudit {
-    pub(crate) fn validate(repo_root: &Result<PathBuf, String>) -> Result<(), String> {
-        let repo_root = repo_root.as_ref().map_err(Clone::clone)?;
-        ReplaceRouteSources::read(repo_root)?.validate()
+    pub(crate) fn validate() -> Result<(), String> {
+        let root = super::fixed_reference::fixed_reference_root()?;
+        ReplaceRouteSources::read(root)?.validate()
     }
 }
 
@@ -162,6 +162,11 @@ fn read_source(path: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::{ACTION_DISPATCH, ReplaceRouteSources};
+
+    #[test]
+    fn fixed_checkout_contains_only_the_single_span_resolver() -> Result<(), String> {
+        super::UserMandatedReplaceRouteAudit::validate()
+    }
 
     fn sources() -> ReplaceRouteSources {
         ReplaceRouteSources {

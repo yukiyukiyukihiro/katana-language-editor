@@ -39,8 +39,8 @@ mod release_gate_release_workflow_tests;
 #[cfg(test)]
 mod release_gate_source_anchor_tests;
 mod release_gate_source_closure_artifact;
-mod release_gate_source_closure_consumer;
 mod release_gate_source_closure_assemble;
+mod release_gate_source_closure_consumer;
 mod release_gate_source_closure_kuc;
 #[cfg(test)]
 mod release_gate_source_closure_kuc_tests;
@@ -66,13 +66,12 @@ mod source_inventory_features;
 mod source_inventory_importance;
 mod source_inventory_repo;
 mod system;
-mod user_mandated_replace_route;
 
 use baseline::KatanaBaselineAudit;
 use context_menu_contract::ContextMenuContractAudit;
 use release_gate::ReleaseGateAudit;
+use source_closure::UserMandatedReplaceRouteAudit;
 use source_closure::{ArtifactValidationMode, LeafCapabilityAudit};
-use user_mandated_replace_route::UserMandatedReplaceRouteAudit;
 
 fn main() -> Result<(), String> {
     let arguments = std::env::args().skip(1).collect::<Vec<_>>();
@@ -125,7 +124,7 @@ fn collect_source_audit_failures(mode: ArtifactValidationMode, failures: &mut Ve
     }
     run_audit(
         "user-mandated replace source-route audit",
-        UserMandatedReplaceRouteAudit::validate(&repo_root),
+        UserMandatedReplaceRouteAudit::validate(),
         failures,
     );
     if mode == ArtifactValidationMode::Full {
