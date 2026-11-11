@@ -33,6 +33,13 @@ impl ReleaseGateAudit {
     pub(crate) fn validate_release_source_closure_handoff_from_lines(
         lines: &[&str],
     ) -> Result<(), String> {
+        Self::validate_release_source_closure_predicate(lines)?;
+        Self::validate_release_job_checkout(lines)?;
+        Self::validate_release_source_closure_inputs(lines)?;
+        Self::validate_handoff_precedes_release_check(lines)
+    }
+
+    fn validate_release_source_closure_predicate(lines: &[&str]) -> Result<(), String> {
         let source_closure = Self::job_section(lines, "source-closure")?;
         for expected in [
             "if: >",
@@ -49,12 +56,20 @@ impl ReleaseGateAudit {
             }
         }
 
+        Ok(())
+    }
+
+    fn validate_release_job_checkout(lines: &[&str]) -> Result<(), String> {
         let release = Self::job_section(lines, "release")?;
         let checkout = Self::step_section(release, "Checkout")?;
         Self::exact_trimmed_line(checkout, "ref: ${{ github.sha }}").map_err(|_| {
             "Release checkout must pin the immutable triggering commit with github.sha".to_string()
         })?;
 
+        Ok(())
+    }
+
+    fn validate_release_source_closure_inputs(lines: &[&str]) -> Result<(), String> {
         let required = [
             "  source-closure:",
             "    uses: ./.github/workflows/source-closure.yml",
@@ -72,6 +87,10 @@ impl ReleaseGateAudit {
             }
         }
 
+        Ok(())
+    }
+
+    fn validate_handoff_precedes_release_check(lines: &[&str]) -> Result<(), String> {
         let download = Self::line_index(
             lines,
             "      - name: Download validated source-closure evidence",
@@ -93,6 +112,11 @@ impl ReleaseGateAudit {
     pub(crate) fn validate_release_workflow_manual_guard_from_lines(
         lines: &[&str],
     ) -> Result<(), String> {
+        Self::validate_manual_publish_input(lines)?;
+        Self::validate_manual_release_guard(lines)
+    }
+
+    fn validate_manual_publish_input(lines: &[&str]) -> Result<(), String> {
         let input_line = Self::line_index(lines, "      publish_crates:")
             .ok_or_else(|| "Release workflow is missing publish_crates input".to_string())?;
         let default_true_line = lines
@@ -109,6 +133,10 @@ impl ReleaseGateAudit {
             return Err("publish_crates default must be declared after the input".to_string());
         }
 
+        Ok(())
+    }
+
+    fn validate_manual_release_guard(lines: &[&str]) -> Result<(), String> {
         let guard_line = Self::line_index(lines, "      - name: Reject partial manual release")
             .ok_or_else(|| {
                 "Release workflow is missing partial manual release rejection before mutation"
