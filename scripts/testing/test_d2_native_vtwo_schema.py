@@ -81,8 +81,7 @@ class ReceiptSchemaTests(unittest.TestCase):
             self.assertEqual(policy[source]["required_os"], ["linux", "macos", "windows"])
 
     def test_projection_child_updates_current_closure(self):
-        candidate = Path(__file__).resolve().parents[3]
-        with tempfile.TemporaryDirectory(prefix="source-closure-unit-", dir=candidate) as directory:
+        with tempfile.TemporaryDirectory(prefix="source-closure-unit-") as directory:
             root = Path(directory)
             for prefix in PREFIXES:
                 (root / prefix).mkdir(parents=True)

@@ -32,13 +32,7 @@ class FixedSdkAuditTests(unittest.TestCase):
         self.data = C.load_contract()
         package = A.ROOT / "scripts/testing/git_object_sdk"
         target = self.root / "scripts/testing/git_object_sdk"
-        def copy_file(source, destination):
-            if str(source).endswith(".crate"):
-                os.link(source, destination)
-            else:
-                shutil.copyfile(source, destination)
-            return destination
-        shutil.copytree(package, target, copy_function=copy_file)
+        shutil.copytree(package, target, copy_function=shutil.copyfile)
         for relative, raw in authenticated_manifest17().items():
             destination = self.root / relative
             destination.parent.mkdir(parents=True, exist_ok=True)

@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 
 from .contract import strict_json
-from .d08_replay_fixtures import COPY_ROOT, DIRECTORY, bundle, context, normal_rows, receipt, replace_raw, rows_for, validate
+from .d08_replay_fixtures import DIRECTORY, bundle, context, normal_rows, receipt, replace_raw, rows_for, validate
 from .d08_replay_raw import PREFIX, SYSTEMS, expected, raw
 from .execution import replay_context
 from .units import extra_ids, unit_ids
@@ -45,7 +45,7 @@ class BoundaryCases:
         value = receipt(ctx, records, raws)
         actual = {tuple(row) for row in value["normal_ids"] if row[1].startswith(PREFIX)}
         self.case.assertEqual(actual, expected(system))
-        with tempfile.TemporaryDirectory(prefix="d08-pure-receipt-", dir=COPY_ROOT) as directory:
+        with tempfile.TemporaryDirectory(prefix="d08-pure-receipt-") as directory:
             self.case.assertEqual(validate(ctx, value, Path(directory), raws), value)
 
     def missing_producer(self):
@@ -70,7 +70,7 @@ class BoundaryCases:
                     drop(ctx, records, raws, item)
                     value["records"] = records
                     value["normal_ids"].remove(list(item))
-                    with tempfile.TemporaryDirectory(prefix="d08-forged-raw-", dir=COPY_ROOT) as directory:
+                    with tempfile.TemporaryDirectory(prefix="d08-forged-raw-") as directory:
                         with self.case.assertRaisesRegex(ValueError, "D08 compiled"):
                             validate(ctx, value, Path(directory), raws)
 
@@ -80,7 +80,7 @@ class BoundaryCases:
         value = receipt(ctx, records, raws)
         changed = copy.deepcopy(ctx)
         changed["sources"]["scripts/testing/host_d08_capability.json"] = "0" * 64
-        with tempfile.TemporaryDirectory(prefix="d08-source-drift-", dir=COPY_ROOT) as directory:
+        with tempfile.TemporaryDirectory(prefix="d08-source-drift-") as directory:
             with self.case.assertRaisesRegex(ValueError, "current source mismatch"):
                 validate(changed, value, Path(directory), raws)
 
@@ -90,7 +90,7 @@ class BoundaryCases:
             records, raws = bundle(ctx)
             value = receipt(ctx, records, raws)
             value["records"] = records[:-1]
-            with tempfile.TemporaryDirectory(prefix="d08-missing-proof-", dir=COPY_ROOT) as directory:
+            with tempfile.TemporaryDirectory(prefix="d08-missing-proof-") as directory:
                 with self.case.assertRaisesRegex(ValueError, "incomplete processes"):
                     validate(ctx, value, Path(directory), raws[:-1])
 

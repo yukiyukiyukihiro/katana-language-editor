@@ -8,7 +8,7 @@ import unittest
 from d2_native.case_receipts import ENTRY_FIELDS, validate_cases
 from d2_native.case_replay import exact
 from d2_native.case_unit_support import metadata_fixture, write_children
-from d2_native.d08_replay_fixtures import COPY_ROOT, bundle, context, receipt, replace_raw, validate
+from d2_native.d08_replay_fixtures import bundle, context, receipt, replace_raw, validate
 from d2_native.d08_replay_raw import raw
 from d2_native.execution import replay_context
 from d2_native.native_cases import APP_ID, CASES, PAIRS, partition, partition_record
@@ -31,7 +31,7 @@ class NativeProtocolTests(unittest.TestCase):
         self.assertEqual(value["schema"], "kle.d2.acceptance.v4")
         self.assertEqual({tuple(row) for row in value["native_ids"]}, PAIRS)
         self.assertEqual([row["case_id"] for row in value["native_cases"]], ["L", "A"])
-        with tempfile.TemporaryDirectory(dir=COPY_ROOT) as directory:
+        with tempfile.TemporaryDirectory() as directory:
             self.assertEqual(validate(ctx, value, Path(directory), raws), value)
 
     def test_both_exact_commands(self):
@@ -147,7 +147,7 @@ class NativeProtocolTests(unittest.TestCase):
     def reject_cases(self, value, mutate):
         changed = copy.deepcopy(value)
         mutate(changed)
-        with tempfile.TemporaryDirectory(dir=COPY_ROOT) as directory:
+        with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             write_children(root)
             with self.assertRaises(ValueError):
@@ -167,7 +167,7 @@ class NativeProtocolTests(unittest.TestCase):
     def test_old_schema_has_no_success_fallback(self):
         ctx, _, raws, value = native_bundle()
         value["schema"] = "kle.d2.acceptance.v3"
-        with tempfile.TemporaryDirectory(dir=COPY_ROOT) as directory:
+        with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, "invalid receipt identity"):
                 validate(ctx, value, Path(directory), raws)
         self.assertEqual(SCHEMA, "kle.d2.acceptance.v4")
