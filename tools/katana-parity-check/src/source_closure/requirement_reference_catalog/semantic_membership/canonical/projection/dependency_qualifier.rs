@@ -1,5 +1,9 @@
-use super::{CheckerRoleContract, Occurrence, RequirementRow, Role, Target, source_qualifier};
-use crate::source_closure::requirement_reference_catalog::model::{ReferenceForm, ReferenceKind};
+use super::{
+    CheckerRoleContract, Occurrence, RequirementRow, Role, Target, TypedFacts, source_qualifier,
+};
+use crate::source_closure::requirement_reference_catalog::model::{
+    ReferenceForm, ReferenceKind, SelectionOutcome, SemanticUnresolved,
+};
 
 const SEMANTIC_OFFSET: usize = 2;
 const DEPENDENCY_OFFSET: usize = 3;
@@ -13,6 +17,44 @@ pub(super) fn is_reviewed(
         return Ok(false);
     };
     source_qualifier::has_reviewed_target(row, reference, contract, is_registry_definition)
+}
+
+const CURSOR_CELL: &str = " locked `egui::TextEdit` transitive `cursor_range.on_event` closure ";
+
+pub(super) fn reviewed_cursor_entry(
+    row: &RequirementRow,
+    occurrence: &Occurrence,
+    typed: &TypedFacts,
+    contract: &CheckerRoleContract,
+) -> Result<bool, String> {
+    if row.requirement_id != "text.cursor-navigation-family"
+        || row.source_cell != CURSOR_CELL
+        || typed.cursor_entry_source.is_empty()
+        || row.occurrences.get(occurrence.ordinal) != Some(occurrence)
+        || !((occurrence.raw == "locked" && source_qualifier::bare_unsupported(occurrence))
+            || cursor_call_alias(occurrence))
+    {
+        return Ok(false);
+    }
+    let Some(reference) = row.occurrences.get(1) else {
+        return Ok(false);
+    };
+    source_qualifier::has_reviewed_target(row, reference, contract, |target| {
+        matches!(target, Target::Typed { identity, .. } if is_registry_definition(target)
+            && identity.path == "egui/src/widgets/text_edit/builder.rs")
+    })
+}
+
+fn cursor_call_alias(item: &Occurrence) -> bool {
+    item.raw == "`cursor_range.on_event`"
+        && item.content == "cursor_range.on_event"
+        && item.form == ReferenceForm::CodeSpan
+        && item.kind == ReferenceKind::Unknown
+        && item.selection == SelectionOutcome::Unsupported
+        && item.file.is_none()
+        && item.files.is_empty()
+        && item.candidates.is_empty()
+        && item.unresolved.as_slice() == [SemanticUnresolved::UnsupportedSyntax]
 }
 
 fn described_reference<'a>(

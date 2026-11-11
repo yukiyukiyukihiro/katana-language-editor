@@ -61,7 +61,7 @@ pub(in crate::source_closure) fn validate_view(
     match evidence {
         CanonicalMembershipEvidence::Captured { catalog } => {
             validate_reviewed_source_witness(catalog)?;
-            validate_reviewed_command_source(&catalog.typed_facts)?;
+            validate_reviewed_dependency_sources(catalog)?;
             identity::same(
                 "semantic member view",
                 &projection::build(
@@ -109,14 +109,20 @@ fn validate_reviewed_source_witness(
     Ok(())
 }
 
-fn validate_reviewed_command_source(typed: &typed_facts::TypedFacts) -> Result<(), String> {
+fn validate_reviewed_dependency_sources(
+    catalog: &model::CanonicalMembershipCatalog,
+) -> Result<(), String> {
+    let typed = &catalog.typed_facts;
     if let Some(digest) = typed.command_dispatch_source_sha256.as_deref()
         && (typed.replace_route_source_tree_sha256.is_none()
             || digest != crate::source_closure::requirement_diagnostic::COMMAND_SOURCE_SHA256)
     {
         return Err("reviewed command dispatch source differs from the capture witness".into());
     }
-    Ok(())
+    external_facts::validate_cursor_entry(
+        &typed.cursor_entry_source,
+        catalog.workspace_admissions.external_sources.as_ref(),
+    )
 }
 
 #[cfg(test)]

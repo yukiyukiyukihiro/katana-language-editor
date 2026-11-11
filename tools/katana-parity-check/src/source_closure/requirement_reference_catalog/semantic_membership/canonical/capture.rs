@@ -10,7 +10,7 @@ use super::{
 };
 use crate::source_closure::{
     artifact_model::{BranchCatalogArtifact, SourceClosureArtifact},
-    branch_catalog::BranchScopeEvidence,
+    branch_catalog::{BranchScopeEvidence, ValidatedScopeSourceBytes},
     fixed_reference::SdkSourceRoot,
     operational_input::SourceClosureInput,
     source_anchor_binding::SourceAnchorEvidence,
@@ -30,6 +30,15 @@ pub(in crate::source_closure) struct CurrentSourceContext<'a> {
     pub(in crate::source_closure) scopes: &'a BranchScopeEvidence,
     pub(in crate::source_closure) capture_input: Option<&'a SourceClosureInput>,
 }
+impl CurrentSourceContext<'_> {
+    pub(super) fn validated_scope_sources(
+        &self,
+    ) -> Result<Vec<ValidatedScopeSourceBytes<'_>>, String> {
+        self.scopes
+            .validated_source_bytes(self.source, self.source_bytes, self.branches)
+    }
+}
+
 pub(in crate::source_closure) struct SdkInputs<'a> {
     pub(in crate::source_closure) sdk: &'a SdkSourceRoot,
     pub(in crate::source_closure) archive: Option<&'a [u8]>,

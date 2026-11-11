@@ -2,6 +2,7 @@ mod archive;
 #[cfg(test)]
 mod archive_tests;
 mod checksum;
+mod cursor_entry;
 mod definition;
 #[cfg(test)]
 mod inventory_archive_tests;
@@ -22,6 +23,10 @@ mod typed_definitions;
 mod typed_tab_construction;
 
 pub(super) use archive::read_verified_bytes;
+pub(super) use cursor_entry::capture as capture_cursor_entry;
+pub(in crate::source_closure) use cursor_entry::{
+    CURSOR_ENTRY_ARCHIVE_SHA256, CURSOR_ENTRY_LOCK_SHA256, CursorSourceSpan, reviewed_cursor_source,
+};
 #[cfg(test)]
 pub(super) use definition::DependencyDefinitionVisitor;
 #[cfg(test)]

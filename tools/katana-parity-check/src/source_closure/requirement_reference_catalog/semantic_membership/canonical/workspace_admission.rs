@@ -39,11 +39,7 @@ pub(super) fn build(
     let CaptureWitnessEvidence::Captured { witness } = witness else {
         return Ok(Vec::new());
     };
-    let scopes = current.scopes.validated_source_bytes(
-        current.source,
-        current.source_bytes,
-        current.branches,
-    )?;
+    let scopes = current.validated_scope_sources()?;
     let mut records = Vec::new();
     for path in CORE {
         let Some(record) = core_admission(current, witness, &scopes, path)? else {

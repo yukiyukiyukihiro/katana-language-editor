@@ -16,6 +16,9 @@ pub(super) fn reviewed_source_outcome(
     if let Some(outcome) = replace_source_qualifier::outcome(row, occurrence, typed, contract)? {
         return Ok(Some(outcome));
     }
+    if dependency_qualifier::reviewed_cursor_entry(row, occurrence, typed, contract)? {
+        return Ok(Some(MembershipState::ReferenceQualifier));
+    }
     fixed_source_qualifier::outcome(row, occurrence, typed, contract)
 }
 

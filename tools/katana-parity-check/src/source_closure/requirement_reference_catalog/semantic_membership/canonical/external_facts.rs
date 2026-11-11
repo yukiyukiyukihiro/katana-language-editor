@@ -4,7 +4,10 @@ use super::{
     typed_facts::{FactEvidence, TypedIdentity},
 };
 use crate::source_closure::{
-    external_ui_dependency::{self, RegistrySyntaxFact},
+    external_ui_dependency::{
+        self, CURSOR_ENTRY_ARCHIVE_SHA256, CURSOR_ENTRY_LOCK_SHA256, CursorSourceSpan,
+        RegistrySyntaxFact,
+    },
     fingerprint::sha256_hex,
     operational_input::{EvidenceRef, FIXED_KATANA_REVISION},
     requirement_reference_catalog::model::{Catalog, Occurrence, ReferenceKind, RequirementRow},
@@ -27,6 +30,33 @@ const LOCK_PATH: &str = "provenance/external-ui/KatanA-Cargo.lock";
 pub(super) struct ExternalSourceWitness {
     pub(super) lock: Vec<u8>,
     pub(super) archive: Vec<u8>,
+}
+
+pub(super) fn cursor_entry(
+    external: Option<&ExternalSourceWitness>,
+) -> Result<Vec<CursorSourceSpan>, String> {
+    external.map_or_else(
+        || Ok(Vec::new()),
+        |source| external_ui_dependency::captured_cursor_entry(&source.lock, &source.archive),
+    )
+}
+
+pub(super) fn validate_cursor_entry(
+    facts: &[CursorSourceSpan],
+    external: Option<&ExternalSourceWitness>,
+) -> Result<(), String> {
+    let expected = if external.is_some_and(|source| {
+        sha256_hex(&source.archive) == CURSOR_ENTRY_ARCHIVE_SHA256
+            && sha256_hex(&source.lock) == CURSOR_ENTRY_LOCK_SHA256
+    }) {
+        external_ui_dependency::reviewed_cursor_source()
+    } else {
+        Vec::new()
+    };
+    if facts != expected {
+        return Err("reviewed cursor entry source differs from the registry witness".into());
+    }
+    Ok(())
 }
 
 pub(super) fn definitions(

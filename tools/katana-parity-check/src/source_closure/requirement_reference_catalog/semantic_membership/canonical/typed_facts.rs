@@ -8,6 +8,7 @@ use super::{
     reviewed_status_source, reviewed_toc_source, search_routes,
 };
 use crate::source_closure::{
+    external_ui_dependency::CursorSourceSpan,
     operational_input::FIXED_KATANA_REVISION,
     requirement_diagnostic::capture_command_source,
     source_anchor::typed_context::{self, TypedAnchor},
@@ -44,6 +45,8 @@ pub(super) struct TypedFacts {
     pub(super) document_navigation_source: Vec<ReviewedRange>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) command_dispatch_source_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) cursor_entry_source: Vec<CursorSourceSpan>,
 }
 
 pub(super) fn build(
@@ -52,11 +55,7 @@ pub(super) fn build(
     witness: &CaptureWitnessEvidence,
     external: Option<&ExternalSourceWitness>,
 ) -> Result<TypedFacts, String> {
-    let sources = current.scopes.validated_source_bytes(
-        current.source,
-        current.source_bytes,
-        current.branches,
-    )?;
+    let sources = current.validated_scope_sources()?;
     let collected = collect_row_facts(refs, &build_source_index(&sources)?)?
         .with_tab_constructions(external_facts::tab_filter_constructions(refs, external)?);
     let external_definition = external_facts::definitions(refs, witness, external)?;
@@ -80,6 +79,7 @@ pub(super) fn build(
         toc_scroll_source: reviewed_toc_source::capture(witness),
         breadcrumb_source: reviewed_breadcrumb_source::capture(witness),
         document_navigation_source: reviewed_document_navigation::capture(witness),
+        cursor_entry_source: external_facts::cursor_entry(external)?,
     })
 }
 
