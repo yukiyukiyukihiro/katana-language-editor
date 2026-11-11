@@ -1,66 +1,7 @@
 use super::*;
+use crate::source_closure::model::BranchCatalogArtifact;
 
-#[test]
-fn branch_catalog_records_cfg_if_and_match_edges_one_to_one() -> TestResult {
-    let (state, _discovered, root) = scan_source_fixture(
-        "branch-catalog-kinds",
-        &[(
-            "src/lib.rs",
-            "#[cfg(target_os = \"macos\")]\nfn gated() {}\nfn run(value: Option<u8>) { if value.is_some() { } match value { Some(inner) => {}, None => {} } }",
-        )],
-        "src/lib.rs",
-    )?;
-    let catalog = string_result(
-        crate::source_closure::branch_catalog::materialize_branch_catalog(
-            test_manifest_root(),
-            &state,
-            &test_profiles(),
-            &root,
-        ),
-    )?;
-    let branch_edge_count = state
-        .edges
-        .iter()
-        .filter(|edge| crate::source_closure::branch_catalog::is_branch_kind(&edge.kind))
-        .count();
-
-    assert_eq!(catalog.branches.len(), branch_edge_count);
-    for kind in ["cfg", "if", "match"] {
-        assert!(
-            catalog.branches.iter().any(|branch| branch.kind == kind),
-            "missing {kind} branch"
-        );
-    }
-    assert!(
-        catalog
-            .branches
-            .iter()
-            .any(|branch| { branch.kind == "cfg" && branch.condition == "target_os = \"macos\"" })
-    );
-    assert!(
-        catalog
-            .branches
-            .iter()
-            .any(|branch| { branch.kind == "if" && branch.condition == "value.is_some()" })
-    );
-    assert!(
-        catalog
-            .branches
-            .iter()
-            .any(|branch| { branch.kind == "match" && branch.condition == "Some(inner)" })
-    );
-    assert_eq!(
-        catalog.unclassified_branch_ids.len(),
-        catalog.branches.len(),
-        "branch catalog slice must keep semantic outcomes unclassified"
-    );
-    cleanup_dir(root)?;
-    Ok(())
-}
-
-#[test]
-fn branch_catalog_enumerates_control_flow_with_exact_ast_spans() -> TestResult {
-    let source = r#"
+const CONTROL_FLOW_SOURCE: &str = r#"
 struct Item { enabled: bool }
 
 fn run(value: Option<Item>, values: Vec<Option<Item>>, enabled: bool) -> Result<(), ()> {
@@ -85,9 +26,15 @@ fn run(value: Option<Item>, values: Vec<Option<Item>>, enabled: bool) -> Result<
     return Ok(());
 }
 "#;
+
+#[test]
+fn branch_catalog_records_cfg_if_and_match_edges_one_to_one() -> TestResult {
     let (state, _discovered, root) = scan_source_fixture(
-        "branch-catalog-control-flow",
-        &[("src/lib.rs", source)],
+        "branch-catalog-kinds",
+        &[(
+            "src/lib.rs",
+            "#[cfg(target_os = \"macos\")]\nfn gated() {}\nfn run(value: Option<u8>) { if value.is_some() { } match value { Some(inner) => {}, None => {} } }",
+        )],
         "src/lib.rs",
     )?;
     let catalog = string_result(
@@ -98,7 +45,92 @@ fn run(value: Option<Item>, values: Vec<Option<Item>>, enabled: bool) -> Result<
             &root,
         ),
     )?;
+    let branch_edge_count = state
+        .edges
+        .iter()
+        .filter(|edge| crate::source_closure::branch_catalog::is_branch_kind(&edge.kind))
+        .count();
+    assert_catalog_records_cfg_if_and_match(&catalog, branch_edge_count);
+    cleanup_dir(root)?;
+    Ok(())
+}
 
+fn assert_catalog_records_cfg_if_and_match(
+    catalog: &BranchCatalogArtifact,
+    branch_edge_count: usize,
+) {
+    assert_catalog_branch_kinds(catalog, branch_edge_count);
+    assert_catalog_branch_conditions(catalog);
+    assert_eq!(
+        catalog.unclassified_branch_ids.len(),
+        catalog.branches.len(),
+        "branch catalog slice must keep semantic outcomes unclassified"
+    );
+}
+
+fn assert_catalog_branch_kinds(catalog: &BranchCatalogArtifact, branch_edge_count: usize) {
+    assert_eq!(catalog.branches.len(), branch_edge_count);
+    for kind in ["cfg", "if", "match"] {
+        assert!(
+            catalog.branches.iter().any(|branch| branch.kind == kind),
+            "missing {kind} branch"
+        );
+    }
+}
+
+fn assert_catalog_branch_conditions(catalog: &BranchCatalogArtifact) {
+    assert!(
+        catalog
+            .branches
+            .iter()
+            .any(|branch| { branch.kind == "cfg" && branch.condition == "target_os = \"macos\"" })
+    );
+    assert!(
+        catalog
+            .branches
+            .iter()
+            .any(|branch| { branch.kind == "if" && branch.condition == "value.is_some()" })
+    );
+    assert!(
+        catalog
+            .branches
+            .iter()
+            .any(|branch| { branch.kind == "match" && branch.condition == "Some(inner)" })
+    );
+}
+
+#[test]
+fn branch_catalog_enumerates_control_flow_with_exact_ast_spans() -> TestResult {
+    let (state, _discovered, root) = scan_source_fixture(
+        "branch-catalog-control-flow",
+        &[("src/lib.rs", CONTROL_FLOW_SOURCE)],
+        "src/lib.rs",
+    )?;
+    let catalog = string_result(
+        crate::source_closure::branch_catalog::materialize_branch_catalog(
+            test_manifest_root(),
+            &state,
+            &test_profiles(),
+            &root,
+        ),
+    )?;
+    assert_catalog_has_exact_control_flow_spans(&catalog);
+    cleanup_dir(root)?;
+    Ok(())
+}
+
+fn assert_catalog_has_exact_control_flow_spans(catalog: &BranchCatalogArtifact) {
+    assert_catalog_control_flow_kinds(catalog);
+    assert_catalog_control_flow_conditions(catalog);
+    assert!(
+        catalog
+            .branches
+            .iter()
+            .all(|branch| { catalog.unclassified_branch_ids.contains(&branch.branch_id) })
+    );
+}
+
+fn assert_catalog_control_flow_kinds(catalog: &BranchCatalogArtifact) {
     for kind in [
         "if",
         "if_then",
@@ -126,21 +158,15 @@ fn run(value: Option<Item>, values: Vec<Option<Item>>, enabled: bool) -> Result<
             "missing {kind} branch"
         );
     }
+}
+
+fn assert_catalog_control_flow_conditions(catalog: &BranchCatalogArtifact) {
     assert!(catalog.branches.iter().any(|branch| {
         branch.kind == "if" && branch.condition.contains("Some(Item { enabled: true })")
     }));
     assert!(catalog.branches.iter().any(|branch| {
         branch.kind == "match" && branch.condition == "Some(Item { enabled: true })"
     }));
-    assert!(
-        catalog
-            .branches
-            .iter()
-            .all(|branch| { catalog.unclassified_branch_ids.contains(&branch.branch_id) })
-    );
-
-    cleanup_dir(root)?;
-    Ok(())
 }
 
 #[test]
@@ -188,7 +214,12 @@ fn branch_catalog_source_errors_identify_the_edge_and_span() -> TestResult {
     )
     .err()
     .ok_or_else(|| test_error("invalid branch span unexpectedly materialized"))?;
+    assert_branch_source_error_context(&error);
+    cleanup_dir(root)?;
+    Ok(())
+}
 
+fn assert_branch_source_error_context(error: &str) {
     for expected in [
         "branch catalog source extraction failed",
         "file=src/lib.rs",
@@ -198,78 +229,7 @@ fn branch_catalog_source_errors_identify_the_edge_and_span() -> TestResult {
     ] {
         assert!(error.contains(expected), "missing {expected}: {error}");
     }
-    cleanup_dir(root)?;
-    Ok(())
 }
 
-#[test]
-fn branch_catalog_bytes_are_stable_for_identical_source_facts() -> TestResult {
-    let first = catalog_bytes_for_source(
-        "branch-stability-a",
-        "fn run(value: bool) { if value { } match value { true => {}, false => {} } }",
-    )?;
-    let second = catalog_bytes_for_source(
-        "branch-stability-b",
-        "fn run(value: bool) { if value { } match value { true => {}, false => {} } }",
-    )?;
-    assert_eq!(first, second);
-    Ok(())
-}
-
-#[test]
-fn branch_catalog_id_and_artifact_change_when_branch_syntax_changes() -> TestResult {
-    let first = catalog_for_source(
-        "branch-syntax-a",
-        "fn run(value: bool) { if value { } match value { true => {}, false => {} } }",
-    )?;
-    let second = catalog_for_source(
-        "branch-syntax-b",
-        "fn run(value: bool) { if !value { } match value { true => {}, false => {} } }",
-    )?;
-    let first_if = first
-        .branches
-        .iter()
-        .find(|branch| branch.kind == "if")
-        .ok_or_else(|| test_error("if branch missing from first catalog"))?;
-    let second_if = second
-        .branches
-        .iter()
-        .find(|branch| branch.kind == "if")
-        .ok_or_else(|| test_error("if branch missing from second catalog"))?;
-
-    assert_ne!(first_if.branch_id, second_if.branch_id);
-    assert_ne!(
-        serde_json::to_vec_pretty(&first)?,
-        serde_json::to_vec_pretty(&second)?
-    );
-    Ok(())
-}
-
-#[test]
-fn branch_catalog_id_and_artifact_change_when_source_span_changes() -> TestResult {
-    let first = catalog_for_source(
-        "branch-span-a",
-        "fn run(value: bool) { if value { } match value { true => {}, false => {} } }",
-    )?;
-    let second = catalog_for_source(
-        "branch-span-b",
-        "\nfn run(value: bool) { if value { } match value { true => {}, false => {} } }",
-    )?;
-    let first_if = first
-        .branches
-        .iter()
-        .find(|branch| branch.kind == "if")
-        .ok_or_else(|| test_error("if branch missing from first catalog"))?;
-    let second_if = second
-        .branches
-        .iter()
-        .find(|branch| branch.kind == "if")
-        .ok_or_else(|| test_error("if branch missing from second catalog"))?;
-
-    assert_ne!(first_if.branch_id, second_if.branch_id);
-    assert_ne!(
-        serde_json::to_vec_pretty(&first)?,
-        serde_json::to_vec_pretty(&second)?
-    );
-    Ok(())
-}
+#[path = "branch_catalog_tests_identity.rs"]
+mod identity;
