@@ -6,14 +6,55 @@ use crate::source_closure::requirement_reference_catalog::model::{
     ReferenceForm, ReferenceKind, SelectionOutcome, SemanticUnresolved,
 };
 
-const STATUS_FILES: &[&str] = &["crates/katana-ui/src/views/top_bar/status_bar.rs"];
-const TOC_FILES: &[&str] = &[
-    "crates/katana-ui/src/views/panels/toc/mod.rs",
-    "crates/katana-ui/src/views/panels/toc/render.rs",
+struct SourceReference {
+    ordinal: usize,
+    path: &'static str,
+    role: Role,
+}
+
+const fn file(ordinal: usize, path: &'static str) -> SourceReference {
+    SourceReference {
+        ordinal,
+        path,
+        role: Role::File,
+    }
+}
+
+const fn implementation(ordinal: usize, path: &'static str) -> SourceReference {
+    SourceReference {
+        ordinal,
+        path,
+        role: Role::Implementation,
+    }
+}
+
+const STATUS_FILES: &[SourceReference] =
+    &[file(0, "crates/katana-ui/src/views/top_bar/status_bar.rs")];
+const TOC_FILES: &[SourceReference] = &[
+    file(0, "crates/katana-ui/src/views/panels/toc/mod.rs"),
+    file(0, "crates/katana-ui/src/views/panels/toc/render.rs"),
 ];
-const BREADCRUMB_FILES: &[&str] = &[
-    "crates/katana-ui/src/views/app_frame/tab_toolbar.rs",
-    "crates/katana-ui/src/views/app_frame/breadcrumbs.rs",
+const BREADCRUMB_FILES: &[SourceReference] = &[
+    file(0, "crates/katana-ui/src/views/app_frame/tab_toolbar.rs"),
+    file(0, "crates/katana-ui/src/views/app_frame/breadcrumbs.rs"),
+];
+
+const UNDO_ORDINAL: usize = 2;
+const LOAD_ORDINAL: usize = 10;
+const UNLOADED_ORDINAL: usize = 12;
+const SCROLL_ORDINAL: usize = 14;
+const DOCUMENT_REFERENCES: &[SourceReference] = &[
+    file(0, "crates/katana-ui/src/app/action/process_document.rs"),
+    file(UNDO_ORDINAL, "crates/katana-ui/src/editor_undo.rs"),
+    implementation(LOAD_ORDINAL, "crates/katana-ui/src/app/image_document.rs"),
+    implementation(
+        UNLOADED_ORDINAL,
+        "crates/katana-ui/src/app/image_document.rs",
+    ),
+    file(
+        SCROLL_ORDINAL,
+        "crates/katana-ui/src/app/document_scroll.rs",
+    ),
 ];
 const DIRTY_CELL: &str = " `top_bar/status_bar.rs`, `state` dirty source reached by closure ";
 
@@ -24,7 +65,14 @@ const TOC_CELL: &str = " `views/panels/toc/{mod,render}.rs`, Toc state closure "
 const BREADCRUMB_CELL: &str =
     " `app_frame/{tab_toolbar,breadcrumbs}.rs`, tree candidate/action closure ";
 
-fn reviewed_files(row: &RequirementRow, typed: &TypedFacts) -> Option<&'static [&'static str]> {
+const DOCUMENT_CELL: &str = concat!(
+    " `app/action/process_document.rs`, `editor_undo.rs`, tab/navigation sources reached by closure; ",
+    "`crates/katana-ui/src/app/image_document.rs:ImageDocumentOps::load_or_create`, ",
+    "`ImageDocumentOps::replacement_for_unloaded`; `crates/katana-ui/src/app/document_scroll.rs` ",
+);
+const DOCUMENT_QUALIFIERS: std::ops::RangeInclusive<usize> = 3..=9;
+
+fn reviewed_files(row: &RequirementRow, typed: &TypedFacts) -> Option<&'static [SourceReference]> {
     match (row.requirement_id.as_str(), row.source_cell.as_str()) {
         ("status.dirty-indicator", DIRTY_CELL) if !typed.dirty_status_source.is_empty() => {
             Some(STATUS_FILES)
@@ -40,6 +88,11 @@ fn reviewed_files(row: &RequirementRow, typed: &TypedFacts) -> Option<&'static [
         {
             Some(BREADCRUMB_FILES)
         }
+        ("document.multi-tab-state", DOCUMENT_CELL)
+            if !typed.document_navigation_source.is_empty() =>
+        {
+            Some(DOCUMENT_REFERENCES)
+        }
         _ => None,
     }
 }
@@ -54,38 +107,51 @@ pub(super) fn outcome(
         return Ok(None);
     };
     if occurrence.ordinal == 0
+        || (row.requirement_id == "document.multi-tab-state"
+            && !DOCUMENT_QUALIFIERS.contains(&occurrence.ordinal))
         || row.occurrences.get(occurrence.ordinal) != Some(occurrence)
         || !(source_qualifier::bare_unsupported(occurrence) || state_alias(occurrence))
     {
         return Ok(None);
     }
     let selected = reviewed_file_targets(row, contract, files)?;
-    Ok(selected.then_some(if occurrence.raw == "," {
-        MembershipState::ReferenceSeparator
-    } else {
-        MembershipState::ReferenceQualifier
-    }))
+    Ok(
+        selected.then_some(if matches!(occurrence.raw.as_str(), "," | ";") {
+            MembershipState::ReferenceSeparator
+        } else {
+            MembershipState::ReferenceQualifier
+        }),
+    )
 }
 
 fn reviewed_file_targets(
     row: &RequirementRow,
     contract: &CheckerRoleContract,
-    paths: &[&str],
+    references: &[SourceReference],
 ) -> Result<bool, String> {
-    let Some(reference) = row.occurrences.first() else {
-        return Ok(false);
-    };
-    for path in paths {
-        if !source_qualifier::has_reviewed_target(
-            row,
-            reference,
-            contract,
-            |target| matches!(target, Target::File { role: Role::File, identity } if identity.path == *path),
-        )? {
+    for reference in references {
+        let Some(occurrence) = row.occurrences.get(reference.ordinal) else {
+            return Ok(false);
+        };
+        if !source_qualifier::has_reviewed_target(row, occurrence, contract, |target| {
+            reference.matches(target)
+        })? {
             return Ok(false);
         }
     }
     Ok(true)
+}
+
+impl SourceReference {
+    fn matches(&self, target: &Target) -> bool {
+        match target {
+            Target::File { role, identity } => *role == self.role && identity.path == self.path,
+            Target::Local { role, identity, .. } => {
+                *role == self.role && identity.path == self.path
+            }
+            _ => false,
+        }
+    }
 }
 
 fn state_alias(occurrence: &Occurrence) -> bool {

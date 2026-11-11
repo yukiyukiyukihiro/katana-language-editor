@@ -194,6 +194,7 @@ mod tests {
             activity_status_source: Vec::new(),
             toc_scroll_source: Vec::new(),
             breadcrumb_source: Vec::new(),
+            document_navigation_source: Vec::new(),
             external_invocation: FactEvidence::NotCaptured {
                 reason: String::new(),
             },

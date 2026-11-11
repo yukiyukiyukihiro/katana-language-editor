@@ -22,6 +22,8 @@ mod publication_proof;
 mod retained_action_diagnostics;
 #[path = "canonical/reviewed_breadcrumb_source.rs"]
 mod reviewed_breadcrumb_source;
+#[path = "canonical/reviewed_document_navigation.rs"]
+mod reviewed_document_navigation;
 #[path = "canonical/reviewed_source_ranges.rs"]
 mod reviewed_source_ranges;
 #[path = "canonical/reviewed_status_source.rs"]
@@ -97,6 +99,11 @@ fn validate_reviewed_source_witness(
     }
     if catalog.typed_facts.breadcrumb_source != reviewed_breadcrumb_source::capture(witness) {
         return Err("reviewed breadcrumb source differs from the capture witness".into());
+    }
+    if catalog.typed_facts.document_navigation_source
+        != reviewed_document_navigation::capture(witness)
+    {
+        return Err("reviewed document navigation source differs from the capture witness".into());
     }
     Ok(())
 }
