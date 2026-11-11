@@ -41,12 +41,7 @@ pub(in crate::source_closure) fn inspect_canonical_memberships(
     let katana_root = canonical_dir(options.one("katana-repo")?, "KatanA")?;
     let (_, verified) = verified_materialization_input(input_path)?;
     let evidence = SourceClosureMaterializer::inspect_memberships(&verified, &katana_root)?;
-    let mut output = std::io::stdout().lock();
-    serde_json::to_writer(&mut output, &evidence)
-        .map_err(|error| format!("failed to write membership inspection JSON: {error}"))?;
-    output
-        .write_all(b"\n")
-        .map_err(|error| format!("failed to finish membership inspection JSON: {error}"))
+    write_inspection("membership", &evidence)
 }
 
 pub(in crate::source_closure) fn inspect_reviewed_search_mapping(
@@ -56,12 +51,26 @@ pub(in crate::source_closure) fn inspect_reviewed_search_mapping(
     let katana_root = canonical_dir(options.one("katana-repo")?, "KatanA")?;
     let (_, verified) = verified_materialization_input(input_path)?;
     let evidence = SourceClosureMaterializer::inspect_search_mapping(&verified, &katana_root)?;
+    write_inspection("search mapping", &evidence)
+}
+
+pub(in crate::source_closure) fn inspect_source_candidates(
+    options: &CliOptions,
+) -> Result<(), String> {
+    let input_path = Path::new(options.one("input")?);
+    let katana_root = canonical_dir(options.one("katana-repo")?, "KatanA")?;
+    let (_, verified) = verified_materialization_input(input_path)?;
+    let evidence = SourceClosureMaterializer::inspect_source_candidates(&verified, &katana_root)?;
+    write_inspection("source candidate", &evidence)
+}
+
+fn write_inspection(kind: &str, evidence: &impl serde::Serialize) -> Result<(), String> {
     let mut output = std::io::stdout().lock();
-    serde_json::to_writer(&mut output, &evidence)
-        .map_err(|error| format!("failed to write search mapping inspection JSON: {error}"))?;
+    serde_json::to_writer(&mut output, evidence)
+        .map_err(|error| format!("failed to write {kind} inspection JSON: {error}"))?;
     output
         .write_all(b"\n")
-        .map_err(|error| format!("failed to finish search mapping inspection JSON: {error}"))
+        .map_err(|error| format!("failed to finish {kind} inspection JSON: {error}"))
 }
 
 fn verified_materialization_input(

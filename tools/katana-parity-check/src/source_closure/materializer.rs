@@ -3,6 +3,7 @@ mod evidence;
 mod preparation;
 pub(crate) mod publication;
 mod scan;
+mod source_candidate_inspection;
 
 use evidence::EvidenceCapture;
 
@@ -17,6 +18,8 @@ use super::model::{
     SourceDerivedNativeTargetRecord,
 };
 use super::operational_loader::VerifiedSourceClosureInput;
+
+pub(super) use source_candidate_inspection::SourceCandidateInspection;
 
 pub struct SourceClosureMaterializer;
 
@@ -95,6 +98,19 @@ impl SourceClosureMaterializer {
         let prepared =
             preparation::prepare(verified, katana_root, EvidenceCapture::FixedGit, &context)?;
         Self::inspect_prepared_memberships(prepared, &context)
+    }
+
+    pub(super) fn inspect_source_candidates(
+        verified: &VerifiedSourceClosureInput,
+        katana_root: &Path,
+    ) -> Result<SourceCandidateInspection, String> {
+        let context = semantic::ValidationContext::new()?;
+        let prepared =
+            preparation::prepare(verified, katana_root, EvidenceCapture::FixedGit, &context)?;
+        prepared.validate_memberships(&context)?;
+        Ok(SourceCandidateInspection::new(
+            prepared.leaf.canonical_binding.structured,
+        ))
     }
 
     pub(super) fn inspect_search_mapping(

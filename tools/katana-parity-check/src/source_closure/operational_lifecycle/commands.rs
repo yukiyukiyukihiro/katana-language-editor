@@ -58,6 +58,11 @@ pub(super) const SOURCE_COMMANDS: &[Command] = &[
         operational_input_assembly::inspect_canonical_memberships,
     ),
     command(
+        "inspect-source-candidates",
+        &["input", "katana-repo"],
+        operational_input_assembly::inspect_source_candidates,
+    ),
+    command(
         "inspect-reviewed-search-mapping",
         &["input", "katana-repo"],
         operational_input_assembly::inspect_reviewed_search_mapping,
