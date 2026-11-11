@@ -3,6 +3,9 @@ use syn::spanned::Spanned;
 use super::checkout::read_and_verify;
 use crate::source_closure::fingerprint::sha256_hex;
 
+#[path = "file_command_route/inventory.rs"]
+mod inventory;
+
 const FILE_COMMANDS: &str = "crates/katana-ui/src/state/command_inventory/file_commands.rs";
 const INVENTORY: &str = "crates/katana-ui/src/state/command_inventory/mod.rs";
 const SHORTCUTS: &str = "crates/katana-ui/src/shell_ui/shell_ui_shortcuts.rs";
@@ -16,6 +19,7 @@ pub(in crate::source_closure::requirement_diagnostic) struct FileCommandRouteDia
     passing_claimed: bool,
     sources: Vec<FixedSource>,
     anchors: Vec<Anchor>,
+    command_inventory: inventory::CommandInventoryEvidence,
 }
 
 #[derive(serde::Serialize)]
@@ -168,16 +172,22 @@ pub(super) fn audit(root: &std::path::Path) -> Result<FileCommandRouteDiagnostic
         diagnostic_only: true,
         execution_performed: false,
         passing_claimed: false,
-        sources: paths
-            .into_iter()
-            .zip(bytes)
-            .map(|(path, bytes)| FixedSource {
-                path,
-                sha256: sha256_hex(&bytes),
-            })
-            .collect(),
+        sources: fixed_sources(&paths, &bytes),
         anchors,
+        command_inventory: inventory::capture(root, inventory)?,
     })
+}
+
+fn fixed_sources(paths: &[&'static str], bytes: &[Vec<u8>]) -> Vec<FixedSource> {
+    paths
+        .iter()
+        .copied()
+        .zip(bytes)
+        .map(|(path, bytes)| FixedSource {
+            path,
+            sha256: sha256_hex(bytes),
+        })
+        .collect()
 }
 
 #[cfg(test)]
