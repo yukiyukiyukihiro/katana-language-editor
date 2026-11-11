@@ -3,7 +3,7 @@ use super::{
     admission_witness::{CaptureWitnessEvidence, reviewed_ui_inventory},
     capture::CurrentSourceContext,
     external_facts::{self, ExternalSourceWitness},
-    identity,
+    identity, reviewed_breadcrumb_source,
     reviewed_source_ranges::ReviewedRange,
     reviewed_status_source, reviewed_toc_source, search_routes,
 };
@@ -57,6 +57,8 @@ pub(super) struct TypedFacts {
     pub(super) activity_status_source: Vec<ReviewedRange>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) toc_scroll_source: Vec<ReviewedRange>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) breadcrumb_source: Vec<ReviewedRange>,
 }
 
 pub(super) fn build(
@@ -90,6 +92,7 @@ pub(super) fn build(
         replace_route_source_tree_sha256: reviewed_ui,
         dirty_status_source: reviewed_status_source::capture_dirty(witness),
         toc_scroll_source: reviewed_toc_source::capture(witness),
+        breadcrumb_source: reviewed_breadcrumb_source::capture(witness),
     })
 }
 

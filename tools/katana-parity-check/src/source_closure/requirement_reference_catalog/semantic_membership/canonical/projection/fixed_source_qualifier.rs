@@ -11,11 +11,18 @@ const TOC_FILES: &[&str] = &[
     "crates/katana-ui/src/views/panels/toc/mod.rs",
     "crates/katana-ui/src/views/panels/toc/render.rs",
 ];
+const BREADCRUMB_FILES: &[&str] = &[
+    "crates/katana-ui/src/views/app_frame/tab_toolbar.rs",
+    "crates/katana-ui/src/views/app_frame/breadcrumbs.rs",
+];
 const DIRTY_CELL: &str = " `top_bar/status_bar.rs`, `state` dirty source reached by closure ";
 
 const ACTIVITY_CELL: &str = " `top_bar/status_bar.rs`, source-spanned activity producer closure ";
 
 const TOC_CELL: &str = " `views/panels/toc/{mod,render}.rs`, Toc state closure ";
+
+const BREADCRUMB_CELL: &str =
+    " `app_frame/{tab_toolbar,breadcrumbs}.rs`, tree candidate/action closure ";
 
 fn reviewed_files(row: &RequirementRow, typed: &TypedFacts) -> Option<&'static [&'static str]> {
     match (row.requirement_id.as_str(), row.source_cell.as_str()) {
@@ -27,6 +34,11 @@ fn reviewed_files(row: &RequirementRow, typed: &TypedFacts) -> Option<&'static [
         }
         ("preview.toc.active-auto-scroll", TOC_CELL) if !typed.toc_scroll_source.is_empty() => {
             Some(TOC_FILES)
+        }
+        ("frame.breadcrumb-navigation-family", BREADCRUMB_CELL)
+            if !typed.breadcrumb_source.is_empty() =>
+        {
+            Some(BREADCRUMB_FILES)
         }
         _ => None,
     }
