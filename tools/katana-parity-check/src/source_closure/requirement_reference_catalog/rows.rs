@@ -120,6 +120,7 @@ fn make_occurrence(
         document_content_span,
         candidates: Vec::new(),
         file: None,
+        files: Vec::new(),
         selection: SelectionOutcome::Unsupported,
         unresolved: vec![SemanticUnresolved::UnsupportedSyntax],
     })

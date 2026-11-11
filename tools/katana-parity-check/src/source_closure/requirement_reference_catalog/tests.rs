@@ -4,6 +4,8 @@ use super::{model::Occurrence, rows};
 mod cli;
 #[path = "declaration_tests.rs"]
 mod declarations;
+#[path = "file_set_tests.rs"]
+mod file_sets;
 #[path = "header_tests.rs"]
 mod headers;
 #[path = "occurrence_tests.rs"]

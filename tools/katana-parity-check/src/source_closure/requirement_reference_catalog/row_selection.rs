@@ -9,6 +9,10 @@ use crate::source_closure::source_requirement_alias_ledger::{
     AliasEntry, REQUIREMENTS, RequirementSourceAliasLedger,
 };
 
+#[path = "file_set.rs"]
+mod file_set;
+use file_set::select_file_set;
+
 pub(super) const REQUIREMENT_COUNT: usize = 145;
 
 pub(super) fn collect(
@@ -49,6 +53,10 @@ fn select_occurrence(
     aliases: &[AliasEntry],
     sources: &sources::SourceIndex,
 ) -> Result<(), String> {
+    if occurrence.kind == ReferenceKind::File && occurrence.content.contains(['{', '}']) {
+        select_file_set(requirement_id, occurrence, aliases, sources);
+        return Ok(());
+    }
     let Some(selector) = ReferenceSelector::parse(occurrence) else {
         occurrence.unresolved = vec![match occurrence.kind {
             ReferenceKind::Symbol => SemanticUnresolved::ExternalMeaning,

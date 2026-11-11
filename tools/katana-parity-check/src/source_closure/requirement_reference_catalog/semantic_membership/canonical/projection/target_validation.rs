@@ -37,7 +37,11 @@ fn validate_file(
     file: &crate::source_closure::requirement_reference_catalog::model::FileIdentity,
     occurrence: &crate::source_closure::requirement_reference_catalog::model::Occurrence,
 ) -> Result<(), String> {
-    if *role != Role::File || occurrence.file.as_ref() != Some(file) {
+    if *role != Role::File
+        || !occurrence
+            .authenticated_files()
+            .any(|identity| identity == file)
+    {
         return Err("file role target differs from authenticated occurrence".into());
     }
     Ok(())

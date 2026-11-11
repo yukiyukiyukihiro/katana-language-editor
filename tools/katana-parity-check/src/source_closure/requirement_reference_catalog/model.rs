@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 pub(super) const SCHEMA: &str = "kle.requirement-reference-catalog.v2";
-pub(super) const RULE_REVISION: &str = "local-declaration-occurrence-v3";
+pub(super) const RULE_REVISION: &str = "local-declaration-occurrence-v4";
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -24,6 +24,7 @@ pub(super) enum ReferenceForm {
 #[serde(rename_all = "snake_case")]
 pub(super) enum SelectionOutcome {
     FileOnly,
+    FileSet,
     UniqueSyntacticCandidate,
     NoCandidate,
     MultipleCandidates,
@@ -92,9 +93,17 @@ pub(super) struct Occurrence {
     pub(super) document_span: Span,
     pub(super) document_content_span: Span,
     pub(super) file: Option<FileIdentity>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) files: Vec<FileIdentity>,
     pub(super) candidates: Vec<Candidate>,
     pub(super) selection: SelectionOutcome,
     pub(super) unresolved: Vec<SemanticUnresolved>,
+}
+
+impl Occurrence {
+    pub(super) fn authenticated_files(&self) -> impl Iterator<Item = &FileIdentity> {
+        self.file.iter().chain(&self.files)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

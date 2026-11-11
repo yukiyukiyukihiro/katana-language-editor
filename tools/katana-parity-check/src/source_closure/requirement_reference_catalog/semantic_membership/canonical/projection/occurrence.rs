@@ -62,6 +62,19 @@ fn validate_entry(
     if o.candidates.len() > 1 {
         validate_candidate_coverage(entry, o)?;
     }
+    validate_file_set_coverage(entry, o)
+}
+
+fn validate_file_set_coverage(entry: &RoleEntry, occurrence: &Occurrence) -> Result<(), String> {
+    if occurrence.selection == SelectionOutcome::FileSet
+        && occurrence.files.iter().any(|file| {
+            !entry.targets.iter().any(|target| {
+            matches!(target, Target::File { role: Role::File, identity } if identity == file)
+        })
+        })
+    {
+        return Err("file set requires every authenticated member in the reviewed role".into());
+    }
     Ok(())
 }
 
@@ -87,13 +100,15 @@ fn candidate_identities(o: &Occurrence) -> Result<Vec<String>, String> {
 fn syntactic_targets(o: &Occurrence, identities: &[String]) -> Result<Vec<Target>, String> {
     let mut targets = Vec::new();
     match o.selection {
-        SelectionOutcome::FileOnly => {
-            if let Some(file) = &o.file {
-                targets.push(Target::File {
-                    role: Role::File,
-                    identity: file.clone(),
-                });
-            }
+        SelectionOutcome::FileOnly | SelectionOutcome::FileSet => {
+            targets.extend(
+                o.authenticated_files()
+                    .cloned()
+                    .map(|identity| Target::File {
+                        role: Role::File,
+                        identity,
+                    }),
+            );
         }
         SelectionOutcome::UniqueSyntacticCandidate if o.candidates.len() == 1 => {
             let candidate = &o.candidates[0];

@@ -71,6 +71,11 @@ fn assert_app_occurrence(
         original.candidates.clone_from(&item.candidates);
         original.selection = item.selection.clone();
         original.unresolved.clone_from(&item.unresolved);
+    } else if item.selection == SelectionOutcome::FileSet {
+        super::super::file_sets::assert_braced_app_sources(fixture, item)?;
+        original.files.clone_from(&item.files);
+        original.selection = SelectionOutcome::FileSet;
+        original.unresolved = vec![SemanticUnresolved::ExecutionEffect];
     } else {
         original.selection = SelectionOutcome::Unsupported;
         original.unresolved = vec![SemanticUnresolved::PathNotAuthenticated];

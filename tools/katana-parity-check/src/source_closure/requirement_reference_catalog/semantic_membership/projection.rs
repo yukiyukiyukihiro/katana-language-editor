@@ -72,7 +72,16 @@ fn selection_membership(
 ) -> Result<SelectionMembership, String> {
     let mut obligations = Vec::new();
     let targets = match item.selection {
-        SelectionOutcome::FileOnly => vec![file_membership(item, sdk)?],
+        SelectionOutcome::FileOnly => vec![file_membership(
+            item.file
+                .as_ref()
+                .ok_or("file-only occurrence lacks file identity")?,
+            sdk,
+        )?],
+        SelectionOutcome::FileSet => item
+            .authenticated_files()
+            .map(|file| file_membership(file, sdk))
+            .collect::<Result<Vec<_>, _>>()?,
         SelectionOutcome::UniqueSyntacticCandidate => {
             vec![unique_candidate_membership(item, candidate_identities)?]
         }
@@ -91,11 +100,10 @@ fn selection_membership(
     Ok((targets, obligations))
 }
 
-fn file_membership(item: &Occurrence, sdk: &SdkSourceRoot) -> Result<Membership, String> {
-    let file = item
-        .file
-        .as_ref()
-        .ok_or("file-only occurrence lacks file identity")?;
+fn file_membership(
+    file: &super::super::model::FileIdentity,
+    sdk: &SdkSourceRoot,
+) -> Result<Membership, String> {
     if crate::source_closure::fingerprint::sha256_hex(&sdk.read(&file.path)?) != file.sha256 {
         return Err("membership file differs from fixed SDK".into());
     }
