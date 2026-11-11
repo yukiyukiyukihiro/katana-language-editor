@@ -10,6 +10,9 @@ use crate::source_closure::{
     source_anchor::typed_context::{self, TypedAnchor},
 };
 
+#[path = "event_filter_definition.rs"]
+mod event_filter_definition;
+
 const TEXT_EDIT_BUILDER: &str = "src/widgets/text_edit/builder.rs";
 const TEXT_EDIT_TYPE: &str = "TextEdit";
 
@@ -31,7 +34,10 @@ pub(in crate::source_closure::external_ui_dependency) fn collect(
 fn file_definitions(path: &str, bytes: &[u8]) -> Result<Vec<(String, ExternalDefinition)>, String> {
     let source = std::str::from_utf8(bytes).map_err(|error| format!("{path}: {error}"))?;
     let syntax = syn::parse_file(source).map_err(|error| format!("{path}: {error}"))?;
-    let required = required_spans(&syntax)?;
+    let mut required = required_spans(&syntax)?;
+    if let Some(span) = event_filter_definition::matches_span(path, &syntax)? {
+        required.push(("EventFilter::matches", span));
+    }
     if required.is_empty() && path != TEXT_EDIT_BUILDER {
         return Ok(Vec::new());
     }

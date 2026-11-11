@@ -117,5 +117,12 @@
     "ordinal": 3,
     "occurrence": "sha256:82392d629ef5e6cc3c699465f557a6bc7ff76b37a63772b1cf969c4bcf85b48e",
     "definition": "sha256:a3d44eb94b8bfa2bcbb32f2d2703abb727cf33984fb5f648e3119b50064ff76f"
+  },
+  {
+    "requirement": "text.shift-tab-not-editor-unindent",
+    "row": "sha256:5ef5e03ac10b40799688329fd92ef9d332092304489f671b0fe37afad57fec64",
+    "ordinal": 7,
+    "occurrence": "sha256:6737c9afd9dd475e185d2e2366cdab49ac1935e6bf33a5c866db34f9c2548094",
+    "definition": "sha256:7aed0a932ccf758ab8213a64030b0c9164366e542bfd84416fc1b2791097eb28"
   }
 ]
