@@ -16,22 +16,7 @@ pub(super) fn complete_storybook_artifacts(
         .map(|(index, profile_id)| {
             let media_path = format!("media/story-format-bold-{}.png", index + 1);
             let media_bytes = one_pixel_png();
-            let absolute_media_path = dir.join(&media_path);
-            let parent = absolute_media_path
-                .parent()
-                .ok_or_else(|| "media path has no parent".to_string())?;
-            std::fs::create_dir_all(parent).map_err(|error| {
-                format!(
-                    "failed to create media directory {}: {error}",
-                    parent.display()
-                )
-            })?;
-            std::fs::write(&absolute_media_path, &media_bytes).map_err(|error| {
-                format!(
-                    "failed to write media artifact {}: {error}",
-                    absolute_media_path.display()
-                )
-            })?;
+            write_fixture_media(&dir.join(&media_path), &media_bytes)?;
             Ok(StorybookArtifactEntry {
                 story_id: format!("story-format-bold-{profile_id}"),
                 leaf_id: leaf_id.to_string(),
@@ -44,6 +29,20 @@ pub(super) fn complete_storybook_artifacts(
         })
         .collect::<Result<Vec<_>, String>>()?;
     Ok(StorybookArtifacts { root, artifacts })
+}
+
+fn write_fixture_media(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| "media path has no parent".to_string())?;
+    std::fs::create_dir_all(parent).map_err(|error| {
+        format!(
+            "failed to create media directory {}: {error}",
+            parent.display()
+        )
+    })?;
+    std::fs::write(path, bytes)
+        .map_err(|error| format!("failed to write media artifact {}: {error}", path.display()))
 }
 
 fn one_pixel_png() -> Vec<u8> {

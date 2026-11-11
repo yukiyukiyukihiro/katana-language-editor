@@ -30,23 +30,11 @@ impl ConstructionRoutes {
         dispatches: &[IndexedDispatch],
         requirements: &RequirementBindingResult,
     ) -> Self {
-        let definition = match definition {
-            Some(Ok(definition)) => definition,
-            Some(Err(reason)) => {
-                return Self::unresolved(construction, "ambiguous_definition", reason);
-            }
-            None => {
-                return Self::unresolved(
-                    construction,
-                    "missing_definition",
-                    "construction has no indexed AppAction definition",
-                );
-            }
+        let definition = match indexed_definition(construction, definition) {
+            Ok(definition) => definition,
+            Err(result) => return result,
         };
-        let matching = dispatches
-            .iter()
-            .filter(|dispatch| dispatch.action_variant == construction.variant)
-            .collect::<Vec<_>>();
+        let matching = matching_dispatches(construction, dispatches);
         if matching.is_empty() {
             return Self::unresolved(
                 construction,
@@ -56,41 +44,13 @@ impl ConstructionRoutes {
         }
         let mut result = Self::default();
         for dispatch in matching {
-            if !dispatch.unresolved_reasons.is_empty() {
-                result
-                    .unresolved
-                    .extend(dispatch.unresolved_reasons.iter().map(|reason| {
-                        SourceActionUnresolved {
-                            kind: "unresolved_dispatch_arm".into(),
-                            source_edge_kind: None,
-                            source_edge_detail: None,
-                            source_edge_resolution: None,
-                            action_variant: Some(construction.variant.clone()),
-                            path: dispatch.path.clone(),
-                            span: Some(dispatch.span.clone()),
-                            reason: reason.clone(),
-                        }
-                    }));
-                continue;
-            }
-            let requirement_binding_ids = requirements
-                .bindings
-                .iter()
-                .filter(|binding| {
-                    binding.source_path == construction.path
-                        && construction_is_within_branch(construction, binding)
-                })
-                .map(binding_id)
-                .collect();
-            result.candidates.push(SourceActionRouteCandidate {
-                action_variant: construction.variant.clone(),
-                definition: definition.fact.clone(),
-                construction: construction.fact.clone(),
-                dispatch: dispatch.fact.clone(),
-                dispatch_variant_pattern: dispatch.variant_pattern.clone(),
-                requirement_binding_ids,
-                branch_span_precision: BRANCH_SPAN_PRECISION.into(),
-            });
+            append_dispatch_route(
+                &mut result,
+                construction,
+                definition,
+                dispatch,
+                requirements,
+            );
         }
         result
     }
@@ -110,4 +70,91 @@ impl ConstructionRoutes {
             }],
         }
     }
+}
+
+fn indexed_definition<'a>(
+    construction: &IndexedConstruction,
+    definition: Option<&'a Result<IndexedDefinition, String>>,
+) -> Result<&'a IndexedDefinition, ConstructionRoutes> {
+    match definition {
+        Some(Ok(definition)) => Ok(definition),
+        Some(Err(reason)) => Err(ConstructionRoutes::unresolved(
+            construction,
+            "ambiguous_definition",
+            reason,
+        )),
+        None => Err(ConstructionRoutes::unresolved(
+            construction,
+            "missing_definition",
+            "construction has no indexed AppAction definition",
+        )),
+    }
+}
+
+fn matching_dispatches<'a>(
+    construction: &IndexedConstruction,
+    dispatches: &'a [IndexedDispatch],
+) -> Vec<&'a IndexedDispatch> {
+    dispatches
+        .iter()
+        .filter(|dispatch| dispatch.action_variant == construction.variant)
+        .collect()
+}
+
+fn append_dispatch_route(
+    result: &mut ConstructionRoutes,
+    construction: &IndexedConstruction,
+    definition: &IndexedDefinition,
+    dispatch: &IndexedDispatch,
+    requirements: &RequirementBindingResult,
+) {
+    if append_dispatch_unresolved(result, construction, dispatch) {
+        return;
+    }
+    let requirement_binding_ids = requirements
+        .bindings
+        .iter()
+        .filter(|binding| {
+            binding.source_path == construction.path
+                && construction_is_within_branch(construction, binding)
+        })
+        .map(binding_id)
+        .collect();
+    result.candidates.push(SourceActionRouteCandidate {
+        action_variant: construction.variant.clone(),
+        definition: definition.fact.clone(),
+        construction: construction.fact.clone(),
+        dispatch: dispatch.fact.clone(),
+        dispatch_variant_pattern: dispatch.variant_pattern.clone(),
+        requirement_binding_ids,
+        branch_span_precision: BRANCH_SPAN_PRECISION.into(),
+    });
+}
+
+fn append_dispatch_unresolved(
+    result: &mut ConstructionRoutes,
+    construction: &IndexedConstruction,
+    dispatch: &IndexedDispatch,
+) -> bool {
+    if dispatch.unresolved_reasons.is_empty() {
+        return false;
+    }
+    result
+        .unresolved
+        .extend(
+            dispatch
+                .unresolved_reasons
+                .iter()
+                .map(|reason| SourceActionUnresolved {
+                    kind: "unresolved_dispatch_arm".into(),
+                    source_edge_kind: None,
+                    source_edge_detail: None,
+                    source_edge_resolution: None,
+                    action_variant: Some(construction.variant.clone()),
+                    path: dispatch.path.clone(),
+                    span: Some(dispatch.span.clone()),
+                    reason: reason.clone(),
+                }),
+        );
+    true
 }
