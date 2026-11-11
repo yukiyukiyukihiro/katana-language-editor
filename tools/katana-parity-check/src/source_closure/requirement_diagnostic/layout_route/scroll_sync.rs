@@ -1,21 +1,14 @@
 use std::path::Path;
 
 use super::super::checkout::read_and_verify;
-use crate::source_closure::{
-    fingerprint::sha256_hex, structured_leaf_candidates::StructuredLeafCandidatesReport,
-};
+use super::super::reviewed_source::{RoutePin, SourceEvidence, SourcePin, inspect_sources};
+use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidatesReport;
 
 const TOOLS_PATH: &str = "crates/katana-ui/src/views/panels/preview/side_panel_tools_inner.rs";
 const DISPATCH_PATH: &str = "crates/katana-ui/src/app/action/dispatch_secondary.rs";
 const CHANGED_BRANCH: (usize, usize) = (61, 63);
 const CONSTRUCTION_LINE: usize = 62;
 const DISPATCH_LINES: (usize, usize) = (64, 66);
-
-struct SourcePin {
-    path: &'static str,
-    sha256: &'static str,
-    lines: &'static [(usize, &'static str)],
-}
 
 const SOURCES: &[SourcePin] = &[
     SourcePin {
@@ -66,13 +59,6 @@ pub(super) struct ScrollSyncRoute {
 }
 
 #[derive(serde::Serialize)]
-struct SourceEvidence {
-    path: &'static str,
-    sha256: &'static str,
-    lines: Vec<usize>,
-}
-
-#[derive(serde::Serialize)]
 struct Outcome {
     requirement_id: &'static str,
     resolved_setting_before_click: bool,
@@ -115,30 +101,16 @@ fn select_candidate(
     candidates: &StructuredLeafCandidatesReport,
     requirement_id: &'static str,
 ) -> Result<DirectCandidate, String> {
-    let mut matching = candidates.candidates.iter().filter(|candidate| {
-        let binding = &candidate.requirement_binding;
-        let route = &candidate.route;
-        binding.requirement_id == requirement_id
-            && binding.source_path == TOOLS_PATH
-            && (binding.span_start_line, binding.span_end_line) == CHANGED_BRANCH
-            && route.action_variant == "ToggleScrollSync"
-            && route.construction.matches_line_range(
-                TOOLS_PATH,
-                CONSTRUCTION_LINE,
-                CONSTRUCTION_LINE,
-            )
-            && route
-                .dispatch
-                .matches_line_range(DISPATCH_PATH, DISPATCH_LINES.0, DISPATCH_LINES.1)
-    });
-    let candidate = matching
-        .next()
-        .ok_or_else(|| format!("missing reviewed source candidate: {requirement_id}"))?;
-    if matching.next().is_some() {
-        return Err(format!(
-            "multiple reviewed source candidates: {requirement_id}"
-        ));
+    let candidate = RoutePin {
+        requirement: requirement_id,
+        action: "ToggleScrollSync",
+        binding_path: TOOLS_PATH,
+        branch_lines: CHANGED_BRANCH,
+        construction_lines: (CONSTRUCTION_LINE, CONSTRUCTION_LINE),
+        dispatch_path: DISPATCH_PATH,
+        dispatch_lines: DISPATCH_LINES,
     }
+    .candidate(candidates)?;
     Ok(DirectCandidate {
         requirement_id,
         source_candidate_fingerprint: candidate.identity_fingerprint.clone(),
@@ -146,18 +118,7 @@ fn select_candidate(
 }
 
 fn inspect(read: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<ScrollSyncRoute, String> {
-    let sources = SOURCES
-        .iter()
-        .map(|pin| {
-            let bytes = read(pin.path)?;
-            verify_source(pin, &bytes)?;
-            Ok(SourceEvidence {
-                path: pin.path,
-                sha256: pin.sha256,
-                lines: pin.lines.iter().map(|(line, _)| *line).collect(),
-            })
-        })
-        .collect::<Result<Vec<_>, String>>()?;
+    let sources = inspect_sources(SOURCES, read)?;
     Ok(ScrollSyncRoute {
         diagnostic_only: true,
         execution_performed: false,
@@ -166,22 +127,6 @@ fn inspect(read: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<ScrollSyncR
         direct_candidates: Vec::new(),
         outcomes: OUTCOMES,
     })
-}
-
-fn verify_source(pin: &SourcePin, bytes: &[u8]) -> Result<(), String> {
-    let source = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
-    if sha256_hex(bytes) != pin.sha256
-        || pin
-            .lines
-            .iter()
-            .any(|(line, expected)| source.lines().nth(line - 1).map(str::trim) != Some(expected))
-    {
-        return Err(format!(
-            "reviewed scroll synchronization source differs: {}",
-            pin.path
-        ));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

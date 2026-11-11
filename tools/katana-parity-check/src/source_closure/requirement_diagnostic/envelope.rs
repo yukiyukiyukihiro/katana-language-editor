@@ -20,6 +20,7 @@ use super::{
     layout_route::{self, LayoutRouteDiagnostic},
     no_branch_reference::{NoBranchReferenceEvidence, build_no_branch_reference_evidence},
     tab_drag_route::{self, TabDragRouteDiagnostic},
+    tab_group_popup_route::{self, TabGroupPopupDiagnostic},
     task_toggle_route::{self, TaskToggleRouteDiagnostic},
     toggle_collapse::{self, ToggleCollapseDiagnostic},
 };
@@ -44,6 +45,7 @@ pub(super) struct DiagnosticEnvelope {
     pub(super) toggle_collapse_diagnostic: ToggleCollapseDiagnostic,
     pub(super) collapse_relation_diagnostic: CollapseRelationDiagnostic,
     pub(super) tab_drag_route_diagnostic: TabDragRouteDiagnostic,
+    pub(super) tab_group_popup_diagnostic: TabGroupPopupDiagnostic,
     pub(super) task_toggle_route_diagnostic: TaskToggleRouteDiagnostic,
     pub(super) layout_route_diagnostic: LayoutRouteDiagnostic,
     pub(super) file_command_route_diagnostic: FileCommandRouteDiagnostic,
@@ -97,6 +99,7 @@ struct RouteDiagnostics {
     toggle_collapse_diagnostic: ToggleCollapseDiagnostic,
     collapse_relation_diagnostic: CollapseRelationDiagnostic,
     tab_drag_route_diagnostic: TabDragRouteDiagnostic,
+    tab_group_popup_diagnostic: TabGroupPopupDiagnostic,
     task_toggle_route_diagnostic: TaskToggleRouteDiagnostic,
     layout_route_diagnostic: LayoutRouteDiagnostic,
     file_command_route_diagnostic: FileCommandRouteDiagnostic,
@@ -113,15 +116,12 @@ impl RouteDiagnostics {
             build_no_branch_reference_evidence(katana_root, &requirements.all_bindings.unresolved)?;
         let exact_no_action_branch = capture_exact_no_action_branch(katana_root, branches)?;
         let toggle_collapse_diagnostic = toggle_collapse::audit(katana_root)?;
-        let collapse_relation_diagnostic = collapse_relation::build(
-            &requirements.source_leaf_candidates,
-            branches,
-            &toggle_collapse_diagnostic,
-        )?;
+        let candidates = &requirements.source_leaf_candidates;
+        let collapse_relation_diagnostic =
+            collapse_relation::build(candidates, branches, &toggle_collapse_diagnostic)?;
         let tab_drag_route_diagnostic = tab_drag_route::audit(katana_root)?;
         let task_toggle_route_diagnostic = task_toggle_route::audit(katana_root)?;
-        let layout_route_diagnostic =
-            layout_route::audit(katana_root, &requirements.source_leaf_candidates)?;
+        let layout_route_diagnostic = layout_route::audit(katana_root, candidates)?;
         let file_command_route_diagnostic = file_command_route::audit(katana_root)?;
         let workspace_search_route_diagnostic = workspace_search_route::audit(katana_root)?;
         Ok(Self {
@@ -130,6 +130,7 @@ impl RouteDiagnostics {
             toggle_collapse_diagnostic,
             collapse_relation_diagnostic,
             tab_drag_route_diagnostic,
+            tab_group_popup_diagnostic: tab_group_popup_route::audit(katana_root, candidates)?,
             task_toggle_route_diagnostic,
             layout_route_diagnostic,
             file_command_route_diagnostic,
@@ -163,6 +164,7 @@ impl DiagnosticEnvelope {
             toggle_collapse_diagnostic: routes.toggle_collapse_diagnostic,
             collapse_relation_diagnostic: routes.collapse_relation_diagnostic,
             tab_drag_route_diagnostic: routes.tab_drag_route_diagnostic,
+            tab_group_popup_diagnostic: routes.tab_group_popup_diagnostic,
             task_toggle_route_diagnostic: routes.task_toggle_route_diagnostic,
             layout_route_diagnostic: routes.layout_route_diagnostic,
             file_command_route_diagnostic: routes.file_command_route_diagnostic,
