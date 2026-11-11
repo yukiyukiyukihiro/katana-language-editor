@@ -9,7 +9,8 @@ use crate::source_closure::structured_leaf_candidates::{
 const REQUIREMENT: &str = "document.tab-operation-family";
 const POPUP: &str = "crates/katana-ui/src/views/top_bar/tab_bar/group_header_popup.rs";
 const DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch_tertiary.rs";
-const HANDLER: &str = "crates/katana-ui/src/app/action/process_groups.rs";
+const ATTRIBUTE_HANDLER: &str = "crates/katana-ui/src/app/action/process_groups.rs";
+const LIFECYCLE_HANDLER: &str = "crates/katana-ui/src/app/action/process_group_lifecycle.rs";
 
 const SOURCES: &[SourcePin] = &[
     SourcePin {
@@ -21,6 +22,11 @@ const SOURCES: &[SourcePin] = &[
             (92, "*self.tab_action = Some(AppAction::RenameTabGroup {"),
             (97, "if new_color != self.g.color_hex {"),
             (98, "*self.tab_action = Some(AppAction::RecolorTabGroup {"),
+            (108, "if ui.button(&i18n.tab.close_group).clicked() {"),
+            (
+                109,
+                "*self.tab_action = Some(AppAction::CloseTabGroup(self.g.id.clone()));",
+            ),
         ],
     },
     SourcePin {
@@ -35,16 +41,37 @@ const SOURCES: &[SourcePin] = &[
                 103,
                 "} => self.handle_action_recolor_tab_group(group_id, new_color),",
             ),
+            (
+                104,
+                "AppAction::CloseTabGroup(group_id) => self.handle_action_close_tab_group(group_id),",
+            ),
         ],
     },
     SourcePin {
-        path: HANDLER,
+        path: ATTRIBUTE_HANDLER,
         sha256: "sha256:d8203413de34d7fbfd64b9c0dd0b631c91e1baab4c5aee32c6213b84592ff8a2",
         lines: &[
             (131, "g.name = new_name;"),
             (133, "self.save_workspace_state();"),
             (144, "g.color_hex = new_color;"),
             (146, "self.save_workspace_state();"),
+        ],
+    },
+    SourcePin {
+        path: LIFECYCLE_HANDLER,
+        sha256: "sha256:03f8fa29c1d02a4aa401258bbdf671517e06646e780e9ec12af20f2afc5ce619",
+        lines: &[
+            (
+                21,
+                "self.state.push_recently_closed(doc.path, doc.is_pinned);",
+            ),
+            (26, "self.state.document.open_documents = keep;"),
+            (36, "new_idx.or(Some(docs_len - 1))"),
+            (
+                48,
+                "self.state.document.tab_groups.retain(|g| g.id != group_id);",
+            ),
+            (49, "self.save_workspace_state();"),
         ],
     },
 ];
@@ -60,6 +87,7 @@ const ACTIONS: &[PopupPin] = &[
             dispatch_path: DISPATCH,
             dispatch_lines: (96, 98),
         },
+        handler_path: ATTRIBUTE_HANDLER,
         group_field: "name",
         state_assignment: 131,
         save_call: 133,
@@ -74,14 +102,31 @@ const ACTIONS: &[PopupPin] = &[
             dispatch_path: DISPATCH,
             dispatch_lines: (100, 103),
         },
+        handler_path: ATTRIBUTE_HANDLER,
         group_field: "color_hex",
         state_assignment: 144,
         save_call: 146,
+    },
+    PopupPin {
+        route: RoutePin {
+            requirement: REQUIREMENT,
+            action: "CloseTabGroup",
+            binding_path: POPUP,
+            branch_lines: (108, 111),
+            construction_lines: (109, 109),
+            dispatch_path: DISPATCH,
+            dispatch_lines: (104, 104),
+        },
+        handler_path: LIFECYCLE_HANDLER,
+        group_field: "members",
+        state_assignment: 26,
+        save_call: 49,
     },
 ];
 
 struct PopupPin {
     route: RoutePin,
+    handler_path: &'static str,
     group_field: &'static str,
     state_assignment: usize,
     save_call: usize,
@@ -137,7 +182,7 @@ pub(super) fn audit(
                 action: pin.route.action,
                 source_candidate_fingerprint: candidate.identity_fingerprint.clone(),
                 group_field: pin.group_field,
-                handler_path: HANDLER,
+                handler_path: pin.handler_path,
                 state_assignment: pin.state_assignment,
                 save_call: pin.save_call,
             })

@@ -11,7 +11,7 @@ use crate::source_closure::{
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-const REVIEWED_POPUP_ROUTE_COUNT: usize = 2;
+const REVIEWED_POPUP_ROUTE_COUNT: usize = 3;
 
 #[derive(Serialize)]
 pub(in crate::source_closure) struct ReviewedTabPopupMapping {
@@ -94,6 +94,14 @@ fn presentation(action: &str) -> Result<PopupPresentation, String> {
             state_preconditions: &[
                 "Open tab-group menu",
                 "The offered swatch changes the group color",
+            ],
+        }),
+        "CloseTabGroup" => Ok(PopupPresentation {
+            interaction: "context_menu",
+            label: "Close Group",
+            state_preconditions: &[
+                "Open tab-group menu with an open group member",
+                "Close removes the group and its open members, and records them for restore",
             ],
         }),
         _ => Err(format!("unreviewed tab popup action: {action}")),
