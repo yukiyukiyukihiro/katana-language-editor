@@ -36,12 +36,15 @@ fn empty_index_retains_all_rows_occurrences_and_unresolved_order() -> Result<(),
     }
     let selected = row_selection::collect(&[], &SourceIndex::new())?;
     assert_eq!(selected.len(), 145);
-    assert_eq!(selected, expected);
+    for (actual, expected) in selected.iter().zip(expected) {
+        assert_eq!(actual, &expected, "{}", expected.requirement_id);
+    }
     Ok(())
 }
 
 fn missing_index_reason(occurrence: &Occurrence) -> SemanticUnresolved {
     if ReferenceSelector::parse(occurrence).is_some()
+        || occurrence.content == "state/{scroll.rs,scroll_sync/mod.rs}"
         || occurrence.content == "crates/katana-ui/src/views/top_bar/tab_bar/**"
     {
         SemanticUnresolved::PathNotAuthenticated
@@ -124,4 +127,34 @@ fn noncanonical_anchor_error_still_precedes_sdk_authentication() -> Result<(), S
     );
     assert!(matches!(result, Err(error) if error == "source anchor catalog is not canonical JSON"));
     Ok(())
+}
+
+#[test]
+fn unqualified_image_document_member_uses_only_the_reviewed_same_row_source() -> Result<(), String>
+{
+    const PATH: &str = "crates/katana-ui/src/app/image_document.rs";
+    let fixture = Fixture::load_with_paths(&[PATH])?;
+    let row = fixture
+        .catalog
+        .rows
+        .iter()
+        .find(|row| row.requirement_id == "document.multi-tab-state")
+        .ok_or("missing image document requirement")?;
+    let item = row
+        .occurrences
+        .get(12)
+        .ok_or("missing image document symbol")?;
+    assert_eq!(item.content, "ImageDocumentOps::replacement_for_unloaded");
+    assert_eq!(item.kind, ReferenceKind::Symbol);
+    assert_eq!(item.selection, SelectionOutcome::UniqueSyntacticCandidate);
+    let file = item.file.as_ref().ok_or("missing image document file")?;
+    assert_eq!(file.path, PATH);
+    assert_eq!(row.occurrences[10].file.as_ref(), Some(file));
+    assert!(matches!(item.candidates.as_slice(), [candidate]
+        if candidate.name == "replacement_for_unloaded" && candidate.path == PATH));
+    assert!(
+        item.unresolved
+            .contains(&SemanticUnresolved::ExecutionEffect)
+    );
+    fixture.validate(&generation::canonical(&fixture.catalog)?)
 }

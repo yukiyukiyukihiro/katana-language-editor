@@ -98,4 +98,12 @@ pub(super) const REVIEWED: &[SymbolRole] = &[
         candidates: "sha256:ffa240bfc4623207aba0dbe902fc312c9afb804f6b7f07ea77f8a34c79db10f2",
         candidate: "sha256:a46b05372affb18ef0bc1ddc106804f2e7785fb77bd54db2946cfb4cfce29c61",
     },
+    SymbolRole {
+        requirement: "document.multi-tab-state",
+        row_source_sha256: "sha256:d0fbaa4c8690d4008ae6a1d42e11a3c321e57418d0e7ab500985be614530174c",
+        ordinal: 12,
+        occurrence: "sha256:a6c027befd30fb8e92e9f36140df4bc3b1d84c8e3e17078f5b75764a4a6c3b01",
+        candidates: "sha256:8eae47fe16c33d047c5c82f51ece517966d5f0a930ed1fa3c54b52df89ab9dc1",
+        candidate: "sha256:0353076f53d2613e2ec636984232fe64abae7196ef7df6d8fbffc66217a9d4d8",
+    },
 ];

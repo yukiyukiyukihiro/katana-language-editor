@@ -1,7 +1,7 @@
 use super::*;
 
 const REVIEWED_OCCURRENCES: usize = 21;
-const REVIEWED_LOCAL_SYMBOLS: usize = 21;
+const REVIEWED_LOCAL_SYMBOLS: usize = 22;
 const REVIEWED_TRAIT_PAIRS: usize = 4;
 const REVIEWED_FILE_REFERENCE_FIXTURE: usize = 210;
 

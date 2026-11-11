@@ -43,6 +43,19 @@ fn select_reference(
     true
 }
 
+pub(super) fn select_row_symbol(
+    occurrence: &mut Occurrence,
+    file: &FileIdentity,
+    candidates: &[Candidate],
+) {
+    occurrence.candidates =
+        matching_candidates(&occurrence.content, &file.path, &file.sha256, candidates);
+    occurrence.file = Some(file.clone());
+    occurrence.unresolved.clear();
+    classify_candidates(occurrence);
+    append_candidate_unresolved(occurrence);
+}
+
 fn matching_candidates(
     target: &str,
     path: &str,

@@ -14,6 +14,8 @@ use crate::source_closure::source_requirement_alias_ledger::{
 pub(super) mod directory_set;
 #[path = "file_set.rs"]
 mod file_set;
+#[path = "row_symbol.rs"]
+mod row_symbol;
 use file_set::select_file_set;
 
 pub(super) const REQUIREMENT_COUNT: usize = 145;
@@ -28,6 +30,7 @@ pub(super) fn collect(
         for occurrence in &mut row.occurrences {
             select_occurrence(&row.requirement_id, occurrence, aliases, sources)?;
         }
+        row_symbol::select(row, sources)?;
     }
     Ok(rows)
 }
