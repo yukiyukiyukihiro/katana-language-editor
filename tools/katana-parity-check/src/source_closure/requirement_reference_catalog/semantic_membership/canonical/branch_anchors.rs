@@ -8,22 +8,13 @@ use crate::source_closure::artifact_model::{
     BranchCatalogArtifact, BranchRecord, SourceClosureArtifact,
 };
 
-pub(super) fn baseline(value: &Value) -> Result<BTreeMap<String, String>, String> {
-    let files = retained_array(value, "/source_closure/files")?;
-    let mut digests = BTreeMap::new();
-    for file in files {
-        let path = file
-            .get("path")
-            .and_then(Value::as_str)
-            .ok_or("retained source lacks path")?;
-        let digest = file
-            .get("sha256")
-            .and_then(Value::as_str)
-            .ok_or("retained source lacks SHA-256")?;
-        if digests.insert(path, digest).is_some() {
-            return Err("retained source has a duplicate path".into());
-        }
-    }
+pub(super) struct BaselineAnchors {
+    pub(super) files: BTreeMap<String, String>,
+    pub(super) branches: BTreeMap<String, String>,
+}
+
+pub(super) fn baseline(value: &Value) -> Result<BaselineAnchors, String> {
+    let digests = retained_file_digests(value)?;
     let mut ids = BTreeMap::new();
     let mut anchors = BTreeSet::new();
     for value in retained_array(value, "/branch_catalog/branches")? {
@@ -36,7 +27,28 @@ pub(super) fn baseline(value: &Value) -> Result<BTreeMap<String, String>, String
             return Err("retained branch source identity is ambiguous".into());
         }
     }
-    Ok(ids)
+    Ok(BaselineAnchors {
+        files: digests,
+        branches: ids,
+    })
+}
+
+fn retained_file_digests(value: &Value) -> Result<BTreeMap<String, String>, String> {
+    let mut digests = BTreeMap::new();
+    for file in retained_array(value, "/source_closure/files")? {
+        let path = file
+            .get("path")
+            .and_then(Value::as_str)
+            .ok_or("retained source lacks path")?;
+        let digest = file
+            .get("sha256")
+            .and_then(Value::as_str)
+            .ok_or("retained source lacks SHA-256")?;
+        if digests.insert(path.to_owned(), digest.to_owned()).is_some() {
+            return Err("retained source has a duplicate path".into());
+        }
+    }
+    Ok(digests)
 }
 
 fn retained_array<'a>(value: &'a Value, pointer: &str) -> Result<&'a [Value], String> {
@@ -51,13 +63,7 @@ pub(super) fn current(
     source: &SourceClosureArtifact,
     branches: &BranchCatalogArtifact,
 ) -> Result<BTreeMap<String, Vec<usize>>, String> {
-    let mut digests = BTreeMap::new();
-    for file in &source.files {
-        digests
-            .entry(file.path.as_str())
-            .and_modify(|entry| *entry = None)
-            .or_insert(Some(file.sha256.as_str()));
-    }
+    let digests = file_hashes(source);
     let mut anchors = BTreeMap::<_, Vec<_>>::new();
     for (ordinal, branch) in branches.branches.iter().enumerate() {
         if let Some(Some(digest)) = digests.get(branch.file.as_str()) {
@@ -68,6 +74,17 @@ pub(super) fn current(
         }
     }
     Ok(anchors)
+}
+
+pub(super) fn file_hashes(source: &SourceClosureArtifact) -> BTreeMap<&str, Option<&str>> {
+    let mut digests = BTreeMap::new();
+    for file in &source.files {
+        digests
+            .entry(file.path.as_str())
+            .and_modify(|entry| *entry = None)
+            .or_insert(Some(file.sha256.as_str()));
+    }
+    digests
 }
 
 fn key(branch: &BranchRecord, file_sha256: &str) -> Result<String, String> {

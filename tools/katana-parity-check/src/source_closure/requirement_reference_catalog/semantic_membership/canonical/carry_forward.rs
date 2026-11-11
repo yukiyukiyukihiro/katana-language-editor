@@ -146,7 +146,10 @@ fn locate_current(
     let located = current.locate(kind, record, no_historical_reasons);
     if located.1.is_none()
         && matches!(kind, "branches" | "unclassified_branch_ids" | "t2_unbound")
-        && let Some(anchor) = context.baseline_branch_anchors.get(record.id.as_str())
+        && let Some(anchor) = context
+            .baseline_source_anchors
+            .branches
+            .get(record.id.as_str())
         && let Some(locator) = current.locate_source_anchor(anchor)
     {
         /* WHY: 同じ固定ソースを指しても、旧分岐の実行や到達性は確定しない。 */

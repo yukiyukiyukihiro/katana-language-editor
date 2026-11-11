@@ -18,6 +18,8 @@ mod projection;
 mod publication_eligibility;
 #[path = "canonical/publication_proof.rs"]
 mod publication_proof;
+#[path = "canonical/retained_action_diagnostics.rs"]
+mod retained_action_diagnostics;
 #[path = "canonical/role_contract.rs"]
 mod role_contract;
 #[path = "canonical/search_routes.rs"]
@@ -39,6 +41,7 @@ pub(in crate::source_closure) use publication_eligibility::ValidatedMembership;
 pub(in crate::source_closure) use publication_proof::{
     SemanticCollectionProof, SemanticPublicationProof,
 };
+pub(in crate::source_closure) use retained_action_diagnostics::RetainedActionDiagnosticLink;
 pub(in crate::source_closure) use search_routes::{ReviewedSearchRoute, reviewed_search_links};
 pub(in crate::source_closure) use validation_context::ValidationContext;
 

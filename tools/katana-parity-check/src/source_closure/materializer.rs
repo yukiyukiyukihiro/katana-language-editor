@@ -111,6 +111,8 @@ impl SourceClosureMaterializer {
         SourceCandidateInspection::new(
             prepared.leaf.canonical_binding.structured,
             &prepared.branches.branches,
+            &prepared.source,
+            &context,
         )
     }
 

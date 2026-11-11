@@ -4,7 +4,7 @@ use serde_json::Value;
 
 pub(in crate::source_closure) struct ValidationContext {
     pub(super) baseline: retention::Baseline,
-    pub(super) baseline_branch_anchors: std::collections::BTreeMap<String, String>,
+    pub(super) baseline_source_anchors: branch_anchors::BaselineAnchors,
     pub(super) retained_reasons: Vec<Vec<Vec<carry_forward::RetainedReason>>>,
     #[cfg(test)]
     decode_count: usize,
@@ -20,12 +20,12 @@ impl ValidationContext {
             &value,
             &crate::source_closure::fingerprint::sha256_hex(&raw),
         )?;
-        let baseline_branch_anchors = branch_anchors::baseline(&value)?;
+        let baseline_source_anchors = branch_anchors::baseline(&value)?;
         let retained_reasons = reasons(&baseline, &value)?;
         /* WHY: 大きなraw/Valueをcontextにもpayloadにも保持しない。 */
         Ok(Self {
             baseline,
-            baseline_branch_anchors,
+            baseline_source_anchors,
             retained_reasons,
             #[cfg(test)]
             decode_count: 1,
