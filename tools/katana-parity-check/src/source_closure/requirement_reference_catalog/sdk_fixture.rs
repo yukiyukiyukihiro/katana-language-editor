@@ -30,7 +30,7 @@ pub(in crate::source_closure) struct Fixture {
     pub(super) closure_bytes: Vec<u8>,
     pub(super) anchors: SourceAnchorCatalog,
     pub(super) anchor_bytes: Vec<u8>,
-    pub(super) catalog: Catalog,
+    pub(in crate::source_closure::requirement_reference_catalog) catalog: Catalog,
 }
 
 impl Fixture {

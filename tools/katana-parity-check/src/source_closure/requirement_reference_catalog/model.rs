@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 pub(super) const SCHEMA: &str = "kle.requirement-reference-catalog.v2";
-pub(super) const RULE_REVISION: &str = "local-declaration-occurrence-v4";
+pub(super) const RULE_REVISION: &str = "local-declaration-occurrence-v5";
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]

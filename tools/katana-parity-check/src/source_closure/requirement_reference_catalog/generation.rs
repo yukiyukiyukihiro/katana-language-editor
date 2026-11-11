@@ -58,6 +58,7 @@ pub(super) fn build(
 ) -> Result<Catalog, String> {
     verify_canonical_anchors(anchors, anchor_bytes)?;
     CatalogValidator::validate_sdk_authenticated(anchors, closure, closure_bytes, sdk)?;
+    row_selection::directory_set::verify_sdk(sdk)?;
     let aliases = RequirementSourceAliasLedger::verified_alias_entries()?;
     let sources = sources::load(closure, sdk)?;
     let rows = row_selection::collect(&aliases, &sources)?;

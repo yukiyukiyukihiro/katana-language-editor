@@ -9,6 +9,8 @@ use crate::source_closure::source_requirement_alias_ledger::{
     AliasEntry, REQUIREMENTS, RequirementSourceAliasLedger,
 };
 
+#[path = "directory_set.rs"]
+pub(super) mod directory_set;
 #[path = "file_set.rs"]
 mod file_set;
 use file_set::select_file_set;
@@ -53,6 +55,10 @@ fn select_occurrence(
     aliases: &[AliasEntry],
     sources: &sources::SourceIndex,
 ) -> Result<(), String> {
+    if occurrence.kind == ReferenceKind::Directory {
+        directory_set::select(occurrence, sources)?;
+        return Ok(());
+    }
     if occurrence.kind == ReferenceKind::File && occurrence.content.contains(['{', '}']) {
         select_file_set(requirement_id, occurrence, aliases, sources);
         return Ok(());

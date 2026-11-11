@@ -41,7 +41,9 @@ fn empty_index_retains_all_rows_occurrences_and_unresolved_order() -> Result<(),
 }
 
 fn missing_index_reason(occurrence: &Occurrence) -> SemanticUnresolved {
-    if ReferenceSelector::parse(occurrence).is_some() {
+    if ReferenceSelector::parse(occurrence).is_some()
+        || occurrence.content == "crates/katana-ui/src/views/top_bar/tab_bar/**"
+    {
         SemanticUnresolved::PathNotAuthenticated
     } else if occurrence.kind == ReferenceKind::Symbol {
         SemanticUnresolved::ExternalMeaning
