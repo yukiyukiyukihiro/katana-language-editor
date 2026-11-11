@@ -128,7 +128,7 @@ pub(super) const ENTRIES: &[EntrySpec] = &[
     },
     EntrySpec {
         requirement_id: "view.layout-persistence",
-        short_reference: "tests/integration/editor/layout_persistence.rs",
+        short_reference: "crates/katana-ui/tests/integration/editor/layout_persistence.rs",
         unresolved_source_path: "crates/katana-ui/tests/integration/editor/layout_persistence.rs",
         source_path: "crates/katana-ui/tests/integration/editor/layout_persistence.rs",
         reason: "no branch found in source file",
