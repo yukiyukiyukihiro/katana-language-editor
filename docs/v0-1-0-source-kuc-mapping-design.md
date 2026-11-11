@@ -170,3 +170,20 @@ Fixed KatanA revision: `4f6a6287c650a38633c7baeb544a92e739c68567`.
 The input and host effects still require same-attempt evidence. The table
 records the source review for these routes and leaves the full inventory and
 profile mapping subject to the release validator.
+
+## 分岐を持たないソース参照の照合
+
+固定 KatanA revision は `4f6a6287c650a38633c7baeb544a92e739c68567`。ソース監査で分岐を割り当てられなかった8参照を原本の該当範囲で照合した。
+
+| 要件 | 固定ソース | ソースで確認した内容と残る検証 |
+| --- | --- | --- |
+| `document.tab-operation-family` | `crates/katana-ui/src/views/top_bar/tab_bar/tab_item/drag.rs:10-44` | タブのドラッグ開始と終了を共通処理に渡す。ドロップ判定と並べ替え結果は別の証跡で確認する。 |
+| `document.tab-operation-family` | `crates/katana-ui/src/views/top_bar/tab_bar/tab_item_tests.rs:4-43` | 幅・閉じるボタンの表示・親の描画範囲を検査するテスト。製品経路の入力と効果は別に確認する。 |
+| `preview.task-toggle-stale-or-missing` | `crates/katana-ui/src/app_action_types.rs:51-53` | `ToggleTaskList` の宣言。古い位置と対象がない場合の結果はハンドラーで確認する。 |
+| `replace.all` | `crates/katana-ui/src/app_action_types.rs:41-44` | `ReplaceText` の宣言を単体置換と共有する。全件の一致数と変更後の選択は実入力で確認する。 |
+| `replace.current` | `crates/katana-ui/src/app_action_types.rs:41-44` | `ReplaceText` の宣言を全件置換と共有する。選んだ一致と実際の変更範囲は実入力で確認する。 |
+| `shortcut.command-inventory-family` | `crates/katana-ui/src/state/command_inventory/file_commands.rs:9-67` | 6件のファイルコマンドを構成する。可用性条件と既定キーの登録から、最終的に実行されたコマンドへの接続を確認する。 |
+| `view.layout-persistence` | `crates/katana-ui/tests/integration/editor/layout_persistence.rs:42-75` | 分割表示でプレビューが見えることを検査するテスト。再オープンとディスクからの復元をそれぞれ検証する。 |
+| `workspace-search.markdown-history-family` | `crates/katana-core/src/workspace/types.rs:15-19` | `Workspace` はルートとツリーを渡すデータ宣言。本文検索や履歴の更新は呼び出し先で確認する。 |
+
+正式な対応表へ取り込む際は、各参照を型付きのソース識別子へ結合し、入力から効果までを同じCI実行で検証する。
