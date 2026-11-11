@@ -342,9 +342,9 @@ clean: sweep
 update-safe:
     {{RTK_CMD}}cargo update
 
-# Upgrade all dependency requirements, then update Cargo.lock
+# Upgrade all compatible dependency requirements, then update Cargo.lock
 update:
-    {{RTK_CMD}}cargo upgrade -i
+    {{RTK_CMD}}cargo upgrade --compatible allow --incompatible ignore
     {{RTK_CMD}}cargo update
 
 # Verify VERSION follows the published release line
