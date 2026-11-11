@@ -65,18 +65,29 @@ pub(super) fn generate_from_sources(
             leaves.len()
         ));
     }
-    let manifest = ContextMenuTargetManifest {
+    let manifest = manifest_with_leaves(root, context, leaves);
+    super::context_menu_manifest_validation::validate_manifest_shape(&manifest)?;
+    Ok(manifest)
+}
+
+fn manifest_with_leaves(
+    root: &ManifestRoot,
+    context: &str,
+    leaves: Vec<super::ContextMenuLeaf>,
+) -> ContextMenuTargetManifest {
+    let source_span_digest = span_digest(CONTEXT_MENU_SOURCE, context, "response.context_menu");
+    ContextMenuTargetManifest {
         schema_version: "1".into(),
         generated_by: GENERATED_BY.into(),
         katana_revision: root.katana_revision.clone(),
         profile_fingerprint: root.release_profile_matrix_fingerprint.clone(),
         source_closure_fingerprint: root.katana_tree_fingerprint.clone(),
         surface: ContextMenuSurface {
-            source_span_digest: span_digest(CONTEXT_MENU_SOURCE, context, "response.context_menu"),
+            source_span_digest: source_span_digest.clone(),
             role: ROLE_EDITOR.into(),
         },
         menu: ContextMenuMenu {
-            source_span_digest: span_digest(CONTEXT_MENU_SOURCE, context, "response.context_menu"),
+            source_span_digest,
             role: ROLE_MENU.into(),
             path_digest: path_digest("editor.text_surface/context_menu"),
         },
@@ -86,9 +97,7 @@ pub(super) fn generate_from_sources(
             ContextMenuRoute::ShiftF10,
             ContextMenuRoute::AccesskitInvoke,
         ],
-    };
-    super::context_menu_manifest_validation::validate_manifest_shape(&manifest)?;
-    Ok(manifest)
+    }
 }
 
 fn require_context_markers(source: &str) -> Result<(), String> {

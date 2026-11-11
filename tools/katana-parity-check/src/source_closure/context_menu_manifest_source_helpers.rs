@@ -5,6 +5,7 @@ mod context_menu_manifest_authoring;
 mod context_menu_manifest_io_helpers;
 use super::super::{CODE_BLOCK_SOURCE, ContextMenuLeaf, ROLE_LEAF};
 use super::LocaleSourceInput;
+use context_menu_manifest_authoring::add_authoring_leaves;
 use context_menu_manifest_io_helpers::{add_digest_leaf, locale_digests, snake_case};
 use std::path::Path;
 
@@ -40,38 +41,9 @@ pub(super) fn derive_leaves(
         "action.save",
         "always",
     )?;
-    add_leaf(
-        &mut leaves,
-        source,
-        locales,
-        "format",
-        "action.format_markdown_file",
-        "editable && extension_is_md_or_markdown",
-    )?;
-    for variant in authoring_ops {
-        let name = snake_case(variant);
-        let label_key = format!("search.command_author_{name}");
-        add_leaf_with_label_key(
-            &mut leaves,
-            source,
-            locales,
-            &name,
-            &format!("MarkdownAuthoringOp::{variant}"),
-            "selection_or_structural",
-            &label_key,
-        )?;
-    }
-    for variant in kinds {
-        let kind = snake_case(variant);
-        add_code_leaf(
-            &mut leaves,
-            code_block,
-            context_menu_manifest_io_helpers::code_block_label_digest(code_block, variant)?,
-            variant,
-            &format!("code_block/{kind}"),
-            "always",
-        )?;
-    }
+    add_format_leaf(&mut leaves, source, locales)?;
+    add_authoring_leaves(&mut leaves, source, locales, authoring_ops)?;
+    add_code_block_leaves(&mut leaves, code_block, kinds)?;
     add_leaf(
         &mut leaves,
         source,
@@ -89,6 +61,40 @@ pub(super) fn derive_leaves(
         "clipboard_image_available",
     )?;
     Ok(leaves)
+}
+
+fn add_format_leaf(
+    leaves: &mut Vec<ContextMenuLeaf>,
+    source: &str,
+    locales: &[(String, Vec<u8>)],
+) -> Result<(), String> {
+    add_leaf(
+        leaves,
+        source,
+        locales,
+        "format",
+        "action.format_markdown_file",
+        "editable && extension_is_md_or_markdown",
+    )
+}
+
+fn add_code_block_leaves(
+    leaves: &mut Vec<ContextMenuLeaf>,
+    code_block: &str,
+    kinds: &[String],
+) -> Result<(), String> {
+    for variant in kinds {
+        let kind = snake_case(variant);
+        add_code_leaf(
+            leaves,
+            code_block,
+            context_menu_manifest_io_helpers::code_block_label_digest(code_block, variant)?,
+            variant,
+            &format!("code_block/{kind}"),
+            "always",
+        )?;
+    }
+    Ok(())
 }
 
 fn add_leaf(

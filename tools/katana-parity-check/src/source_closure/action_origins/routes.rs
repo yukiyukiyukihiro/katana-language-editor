@@ -13,15 +13,8 @@ pub(super) fn dispatch_route_fact(arm: &DispatchArm, state: &ScanState) -> Strin
     let body_fact = handler_body_fact(handler_definition, &mut reasons);
     let terminal_candidate_fact = terminal_candidate_fact(handler_definition);
     let branch_outcome_fact = branch_outcome_fact(handler_definition);
-    let continuation_facts = handler_definition.map_or_else(Vec::new, |definition| {
-        continuation_route_facts(definition, state)
-    });
-    append_continuation_reasons(&continuation_facts, &mut reasons);
-    let continuation_routes = continuation_routes_text(&continuation_facts);
-    let call_fact = arm.handler_call_facts.first().map_or_else(
-        || "handler_call_fact=<none>".to_string(),
-        facts::handler_call_fact_text,
-    );
+    let continuation_routes = dispatch_continuation_routes(handler_definition, state, &mut reasons);
+    let call_fact = dispatch_call_fact(arm);
     let path_fact = path_resolution
         .unwrap_or_else(|| "handler_path_resolution=unresolved;candidate=<none>".to_string());
     render_dispatch_route(DispatchRouteSummary {
@@ -36,6 +29,25 @@ pub(super) fn dispatch_route_fact(arm: &DispatchArm, state: &ScanState) -> Strin
         continuation_routes: &continuation_routes,
         reasons: &reasons,
     })
+}
+
+fn dispatch_continuation_routes(
+    handler: Option<&MethodDefinition>,
+    state: &ScanState,
+    reasons: &mut Vec<String>,
+) -> String {
+    let continuation_facts = handler.map_or_else(Vec::new, |definition| {
+        continuation_route_facts(definition, state)
+    });
+    append_continuation_reasons(&continuation_facts, reasons);
+    continuation_routes_text(&continuation_facts)
+}
+
+fn dispatch_call_fact(arm: &DispatchArm) -> String {
+    arm.handler_call_facts.first().map_or_else(
+        || "handler_call_fact=<none>".to_string(),
+        facts::handler_call_fact_text,
+    )
 }
 
 struct DispatchRouteSummary<'a> {

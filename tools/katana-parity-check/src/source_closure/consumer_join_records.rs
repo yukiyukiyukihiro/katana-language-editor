@@ -40,8 +40,23 @@ impl ConsumerJoinRecords {
         if self.profiles.contains(profile_id) {
             return Err(format!("consumer profile was added twice: {profile_id}"));
         }
+        let pending = self.collect_profile_stages(profile_id, artifact.stages())?;
+        if !artifact.receipt_fingerprints().is_disjoint(&self.receipts) {
+            return Err("consumer receipt fingerprint is reused across profiles".into());
+        }
+        self.profiles.insert(profile_id.to_owned());
+        self.receipts
+            .extend(artifact.receipt_fingerprints().iter().cloned());
+        self.stages.extend(pending);
+        Ok(())
+    }
+
+    fn collect_profile_stages(
+        &self,
+        profile_id: &str,
+        stages: &[EvidenceStage],
+    ) -> Result<BTreeMap<(String, String), ConsumerStage>, String> {
         let mut pending = BTreeMap::new();
-        let stages: &[EvidenceStage] = artifact.stages();
         for stage in stages {
             self.validate_profile_leaf(profile_id, stage)?;
             let key = (stage.leaf_id.clone(), profile_id.to_owned());
@@ -56,14 +71,7 @@ impl ConsumerJoinRecords {
                 },
             );
         }
-        if !artifact.receipt_fingerprints().is_disjoint(&self.receipts) {
-            return Err("consumer receipt fingerprint is reused across profiles".into());
-        }
-        self.profiles.insert(profile_id.to_owned());
-        self.receipts
-            .extend(artifact.receipt_fingerprints().iter().cloned());
-        self.stages.extend(pending);
-        Ok(())
+        Ok(pending)
     }
 
     fn validate_profile_leaf(&self, profile_id: &str, stage: &EvidenceStage) -> Result<(), String> {

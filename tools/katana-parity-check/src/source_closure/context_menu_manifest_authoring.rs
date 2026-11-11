@@ -44,3 +44,26 @@ fn parse_author_button_variant(source: &str, start: usize) -> Result<(String, us
         .to_string();
     Ok((variant, body_end))
 }
+use super::{ContextMenuLeaf, add_leaf_with_label_key, snake_case};
+
+pub(super) fn add_authoring_leaves(
+    leaves: &mut Vec<ContextMenuLeaf>,
+    source: &str,
+    locales: &[(String, Vec<u8>)],
+    authoring_ops: &[String],
+) -> Result<(), String> {
+    for variant in authoring_ops {
+        let name = snake_case(variant);
+        let label_key = format!("search.command_author_{name}");
+        add_leaf_with_label_key(
+            leaves,
+            source,
+            locales,
+            &name,
+            &format!("MarkdownAuthoringOp::{variant}"),
+            "selection_or_structural",
+            &label_key,
+        )?;
+    }
+    Ok(())
+}
