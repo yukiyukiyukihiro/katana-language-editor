@@ -9,6 +9,8 @@ use crate::capability_manifest::capability_manifest_test_fixtures::FixtureBuilde
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+#[path = "validator_tests/leaf_profile_partition.rs"]
+mod leaf_profile_partition;
 #[path = "validator_tests/validator_artifact_boundary.rs"]
 mod validator_artifact_boundary;
 #[path = "validator_tests/validator_execution_kind.rs"]

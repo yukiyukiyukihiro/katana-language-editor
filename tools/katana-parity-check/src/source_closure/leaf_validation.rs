@@ -10,7 +10,7 @@ use super::validator_helpers::{
 #[path = "leaf_validation/profile_partition.rs"]
 mod profile_partition;
 
-use profile_partition::has_complete_profile_partition;
+use profile_partition::{has_complete_profile_partition, validate_required_profiles};
 
 pub(super) fn validate(
     actions: &ActionOriginsArtifact,
@@ -19,13 +19,15 @@ pub(super) fn validate(
     mode: ArtifactValidationMode,
     errors: &mut Vec<String>,
 ) -> BTreeSet<String> {
-    let leaf_ids = validate_leafs(manifest, mode, errors);
+    let leaf_ids = validate_leafs(actions, branches, manifest, mode, errors);
     validate_actions(actions, &leaf_ids, errors);
     validate_branches(branches, &leaf_ids, errors);
     leaf_ids
 }
 
 fn validate_leafs(
+    actions: &ActionOriginsArtifact,
+    branches: &BranchCatalogArtifact,
     manifest: &LeafManifestArtifact,
     mode: ArtifactValidationMode,
     errors: &mut Vec<String>,
@@ -35,12 +37,7 @@ fn validate_leafs(
         if leaf.leaf_id.trim().is_empty() || is_placeholder(leaf.leaf_id.as_str()) {
             errors.push("leaf-manifest has placeholder leaf id".to_string());
         }
-        if !is_canonical_profile_set_list(&leaf.required_profile_ids) {
-            errors.push(format!(
-                "leaf-manifest leaf {} has invalid/missing required profiles",
-                leaf.leaf_id
-            ));
-        }
+        validate_required_profiles(leaf, actions, branches, errors);
         if leaf.status.trim().is_empty()
             || is_placeholder(leaf.status.as_str())
             || !is_terminal_status(leaf.status.as_str())
