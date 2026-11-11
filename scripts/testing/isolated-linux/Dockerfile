@@ -1,3 +1,5 @@
+FROM python:3.14.3-bookworm@sha256:084a6aca614be8c886f856f671010adeb3658b1bf64b76bbcb81eeca28bf46e0 AS python
+
 FROM rust:1.99.1-bookworm@sha256:e12566d5abc17a0da741628782cdb504b68b8961f5bfcf677936bf3e8b32de29 AS builder
 
 RUN cargo install just --version '=1.59.0' --locked -j1
@@ -16,6 +18,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN rustup component add rustfmt clippy --toolchain 1.99.1
 
 COPY --from=builder /usr/local/cargo/bin/just /usr/local/bin/just
+
+COPY --from=python /usr/local/bin/python3.14 /usr/local/bin/python3.14
+COPY --from=python /usr/local/lib/libpython3.14.so.1.0 /usr/local/lib/libpython3.14.so.1.0
+COPY --from=python /usr/local/lib/python3.14/ /usr/local/lib/python3.14/
+RUN /sbin/ldconfig && ln -s python3.14 /usr/local/bin/python3 \
+    && python3 -c 'import unittest; assert hasattr(unittest.TestResult, "addDuration")'
 
 RUN set -eu; \
     case "$TARGETARCH" in \

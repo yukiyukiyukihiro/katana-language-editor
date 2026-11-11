@@ -99,6 +99,7 @@ run_container() {
         --read-only --cap-drop ALL --security-opt no-new-privileges \
         --user "$host_uid:$host_gid" --workdir /workspace \
         --tmpfs "/tmp:rw,exec,nosuid,nodev,size=2g,uid=$host_uid,gid=$host_gid" \
+        --tmpfs "/workspace/tmp:rw,exec,nosuid,nodev,size=2g,uid=$host_uid,gid=$host_gid" \
         --mount "type=bind,source=$docker_repo,target=/workspace,readonly" \
         --mount "type=bind,source=$docker_reference,target=/katana,readonly" \
         --mount "type=bind,source=$docker_target,target=/workspace/target" \

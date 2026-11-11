@@ -24,7 +24,7 @@ awk '$5 == "/workspace" && $6 ~ /(^|,)ro(,|$)/ { found=1 } END { exit !found }' 
 [[ ! -e /var/run/docker.sock && ! -L /var/run/docker.sock \
     && ! -e /run/docker.sock && ! -L /run/docker.sock ]] \
     || fail 'Docker socket must not be available'
-[[ -w /workspace/target && -w /cache ]] || fail 'isolated output mounts are not writable'
+[[ -w /workspace/target && -w /workspace/tmp && -w /cache ]] || fail 'isolated output mounts are not writable'
 [[ -d /katana && -r /katana/.git ]] \
     || fail 'fixed KatanA reference seed is unavailable'
 awk '$5 == "/katana" && $6 ~ /(^|,)ro(,|$)/ { found=1 } END { exit !found }' /proc/self/mountinfo \
