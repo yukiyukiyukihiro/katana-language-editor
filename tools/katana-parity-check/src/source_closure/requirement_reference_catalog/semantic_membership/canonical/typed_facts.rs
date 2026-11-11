@@ -1,14 +1,13 @@
 use super::super::super::model::{Catalog, FileIdentity};
 use super::{
-    admission_witness::CaptureWitnessEvidence,
+    admission_witness::{CaptureWitnessEvidence, reviewed_ui_inventory},
     capture::CurrentSourceContext,
     external_facts::{self, ExternalSourceWitness},
-    identity, reviewed_dirty_status, search_routes,
+    identity, reviewed_status_source, search_routes,
 };
 use crate::source_closure::{
     operational_input::FIXED_KATANA_REVISION,
     source_anchor::typed_context::{self, TypedAnchor},
-    user_mandated_replace_route::{REVIEWED_TREE_SHA256, inventory_sha256},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -19,6 +18,12 @@ pub(super) enum FactEvidence<T> {
     Captured { facts: Vec<T> },
     NotCaptured { reason: String },
 }
+impl<T> FactEvidence<T> {
+    fn captured(facts: Vec<T>) -> Self {
+        Self::Captured { facts }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TypedIdentity {
@@ -45,7 +50,9 @@ pub(super) struct TypedFacts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) replace_route_source_tree_sha256: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) dirty_status_source: Vec<reviewed_dirty_status::ReviewedRange>,
+    pub(super) dirty_status_source: Vec<reviewed_status_source::ReviewedRange>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) activity_status_source: Vec<reviewed_status_source::ReviewedRange>,
 }
 
 pub(super) fn build(
@@ -63,41 +70,22 @@ pub(super) fn build(
         .with_tab_constructions(external_facts::tab_filter_constructions(refs, external)?);
     let external_definition = external_facts::definitions(refs, witness, external)?;
     let external_invocation = external_facts::invocations(refs, &external_definition, &sources)?;
+    let reviewed_ui = reviewed_ui_inventory(witness);
     Ok(TypedFacts {
-        anchor: FactEvidence::Captured {
-            facts: collected.anchor,
-        },
-        enum_variant: FactEvidence::Captured {
-            facts: collected.enum_variant,
-        },
-        construction: FactEvidence::Captured {
-            facts: collected.construction,
-        },
-        test_declaration: FactEvidence::Captured {
-            facts: collected.test_declaration,
-        },
+        anchor: FactEvidence::captured(collected.anchor),
+        enum_variant: FactEvidence::captured(collected.enum_variant),
+        construction: FactEvidence::captured(collected.construction),
+        test_declaration: FactEvidence::captured(collected.test_declaration),
         external_definition,
         external_invocation,
         search_routes: search_routes::capture(refs, current.branches, &sources, witness)?,
-        replace_route_source_tree_sha256: reviewed_replace_inventory(witness),
-        dirty_status_source: reviewed_dirty_status::capture(witness),
+        activity_status_source: reviewed_status_source::capture_activity(
+            witness,
+            reviewed_ui.is_some(),
+        ),
+        replace_route_source_tree_sha256: reviewed_ui,
+        dirty_status_source: reviewed_status_source::capture_dirty(witness),
     })
-}
-
-pub(super) fn reviewed_replace_inventory(witness: &CaptureWitnessEvidence) -> Option<String> {
-    let CaptureWitnessEvidence::Captured { witness } = witness else {
-        return None;
-    };
-    let hash = inventory_sha256(
-        witness
-            .input
-            .root
-            .evidence
-            .katana_tree
-            .iter()
-            .map(|file| (file.source_path.as_str(), file.evidence.sha256.as_str())),
-    );
-    (hash == REVIEWED_TREE_SHA256).then_some(hash)
 }
 
 type SourceIndex<'a> = BTreeMap<&'a str, (&'a str, Vec<TypedAnchor>)>;

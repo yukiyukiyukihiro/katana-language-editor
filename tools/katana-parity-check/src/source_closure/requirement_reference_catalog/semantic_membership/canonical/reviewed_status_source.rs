@@ -1,4 +1,7 @@
 use super::admission_witness::CaptureWitnessEvidence;
+
+#[path = "reviewed_status_source/activity.rs"]
+mod activity;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -21,7 +24,7 @@ struct RangePin {
     excerpt_sha256: &'static str,
 }
 
-const RANGES: &[RangePin] = &[
+const DIRTY_RANGES: &[RangePin] = &[
     RangePin {
         role: "active_document_fields",
         path: "crates/katana-ui/src/state/document.rs",
@@ -88,18 +91,32 @@ const RANGES: &[RangePin] = &[
     },
 ];
 
-pub(super) fn capture(witness: &CaptureWitnessEvidence) -> Vec<ReviewedRange> {
+pub(super) fn capture_dirty(witness: &CaptureWitnessEvidence) -> Vec<ReviewedRange> {
+    capture(witness, DIRTY_RANGES)
+}
+
+pub(super) fn capture_activity(
+    witness: &CaptureWitnessEvidence,
+    complete_reviewed_ui: bool,
+) -> Vec<ReviewedRange> {
+    if !complete_reviewed_ui {
+        return Vec::new();
+    }
+    capture(witness, activity::RANGES)
+}
+
+fn capture(witness: &CaptureWitnessEvidence, pins: &[RangePin]) -> Vec<ReviewedRange> {
     let CaptureWitnessEvidence::Captured { witness } = witness else {
         return Vec::new();
     };
     let tree = &witness.input.root.evidence.katana_tree;
-    if !RANGES.iter().all(|pin| {
+    if !pins.iter().all(|pin| {
         tree.iter()
             .any(|file| file.source_path == pin.path && file.evidence.sha256 == pin.file_sha256)
     }) {
         return Vec::new();
     }
-    RANGES.iter().map(ReviewedRange::from).collect()
+    pins.iter().map(ReviewedRange::from).collect()
 }
 
 impl From<&RangePin> for ReviewedRange {
@@ -121,10 +138,10 @@ mod tests {
     use crate::source_closure::{fingerprint::sha256_hex, fixed_reference::SdkSourceRoot};
 
     #[test]
-    fn fixed_dirty_status_ranges_match_git_blobs() -> Result<(), String> {
+    fn fixed_status_ranges_match_git_blobs() -> Result<(), String> {
         let root = crate::source_closure::fixed_reference::fixed_reference_root()?;
         let sdk = SdkSourceRoot::open(root)?;
-        for pin in RANGES {
+        for pin in DIRTY_RANGES.iter().chain(activity::RANGES) {
             let source =
                 String::from_utf8(sdk.read(pin.path)?).map_err(|error| error.to_string())?;
             assert_eq!(sha256_hex(source.as_bytes()), pin.file_sha256);
@@ -140,6 +157,45 @@ mod tests {
                 pin.role
             );
         }
+        Ok(())
+    }
+
+    /* WHY: テストの初期化・観測を、生成や削除を行う本番経路と区別する。 */
+    const CLASSIFIED_FIELD_USES: [(&str, usize); 7] = [
+        ("app/export.rs", 1),
+        ("app/export_poll.rs", 3),
+        ("app/export_tests.rs", 1),
+        ("shell/mod.rs", 1),
+        ("shell/shell_tests.rs", 7),
+        ("shell/types.rs", 1),
+        ("views/app_frame/ui.rs", 1),
+    ];
+
+    #[test]
+    fn fixed_ui_export_activity_field_uses_are_exhaustively_classified() -> Result<(), String> {
+        let root = crate::source_closure::fixed_reference::fixed_reference_root()?;
+        let sdk = SdkSourceRoot::open(root)?;
+        let ui_root = "crates/katana-ui/src";
+        let mut uses = std::collections::BTreeMap::new();
+        for path in sdk
+            .directory_tree_paths(ui_root)?
+            .into_iter()
+            .filter(|path| path.ends_with(".rs"))
+        {
+            let text = String::from_utf8(sdk.read(&path)?).map_err(|error| error.to_string())?;
+            let count = text
+                .split(|c: char| !c.is_alphanumeric() && c != '_')
+                .filter(|word| *word == "export_tasks")
+                .count();
+            if count > 0 {
+                let short = path
+                    .strip_prefix("crates/katana-ui/src/")
+                    .ok_or_else(|| format!("fixed UI path outside source: {path}"))?;
+                uses.insert(short.to_owned(), count);
+            }
+        }
+        let reviewed = CLASSIFIED_FIELD_USES.map(|(path, count)| (path.to_owned(), count));
+        assert_eq!(uses, std::collections::BTreeMap::from(reviewed));
         Ok(())
     }
 }

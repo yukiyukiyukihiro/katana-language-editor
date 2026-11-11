@@ -7,7 +7,17 @@ use crate::source_closure::requirement_reference_catalog::model::{
 };
 
 const STATUS_FILE: &str = "crates/katana-ui/src/views/top_bar/status_bar.rs";
-const SOURCE_CELL: &str = " `top_bar/status_bar.rs`, `state` dirty source reached by closure ";
+const DIRTY_CELL: &str = " `top_bar/status_bar.rs`, `state` dirty source reached by closure ";
+
+const ACTIVITY_CELL: &str = " `top_bar/status_bar.rs`, source-spanned activity producer closure ";
+
+fn has_reviewed_source(row: &RequirementRow, typed: &TypedFacts) -> bool {
+    match (row.requirement_id.as_str(), row.source_cell.as_str()) {
+        ("status.dirty-indicator", DIRTY_CELL) => !typed.dirty_status_source.is_empty(),
+        ("status.activity", ACTIVITY_CELL) => !typed.activity_status_source.is_empty(),
+        _ => false,
+    }
+}
 
 pub(super) fn outcome(
     row: &RequirementRow,
@@ -15,9 +25,7 @@ pub(super) fn outcome(
     typed: &TypedFacts,
     contract: &CheckerRoleContract,
 ) -> Result<Option<MembershipState>, String> {
-    if row.requirement_id != "status.dirty-indicator"
-        || row.source_cell != SOURCE_CELL
-        || typed.dirty_status_source.is_empty()
+    if !has_reviewed_source(row, typed)
         || occurrence.ordinal == 0
         || row.occurrences.get(occurrence.ordinal) != Some(occurrence)
         || !(source_qualifier::bare_unsupported(occurrence) || state_alias(occurrence))

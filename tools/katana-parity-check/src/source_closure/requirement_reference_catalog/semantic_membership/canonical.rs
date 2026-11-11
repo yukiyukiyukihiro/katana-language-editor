@@ -20,8 +20,8 @@ mod publication_eligibility;
 mod publication_proof;
 #[path = "canonical/retained_action_diagnostics.rs"]
 mod retained_action_diagnostics;
-#[path = "canonical/reviewed_dirty_status.rs"]
-mod reviewed_dirty_status;
+#[path = "canonical/reviewed_status_source.rs"]
+mod reviewed_status_source;
 #[path = "canonical/role_contract.rs"]
 mod role_contract;
 #[path = "canonical/search_routes.rs"]
@@ -73,15 +73,18 @@ pub(in crate::source_closure) fn validate_view(
 fn validate_reviewed_source_witness(
     catalog: &model::CanonicalMembershipCatalog,
 ) -> Result<(), String> {
-    if catalog.typed_facts.replace_route_source_tree_sha256
-        != typed_facts::reviewed_replace_inventory(&catalog.workspace_admissions.capture_witness)
-    {
+    let witness = &catalog.workspace_admissions.capture_witness;
+    let reviewed_ui = admission_witness::reviewed_ui_inventory(witness);
+    if catalog.typed_facts.replace_route_source_tree_sha256 != reviewed_ui {
         return Err("reviewed Replace inventory differs from the capture witness".into());
     }
-    if catalog.typed_facts.dirty_status_source
-        != reviewed_dirty_status::capture(&catalog.workspace_admissions.capture_witness)
-    {
+    if catalog.typed_facts.dirty_status_source != reviewed_status_source::capture_dirty(witness) {
         return Err("reviewed dirty status source differs from the capture witness".into());
+    }
+    if catalog.typed_facts.activity_status_source
+        != reviewed_status_source::capture_activity(witness, reviewed_ui.is_some())
+    {
+        return Err("reviewed activity status source differs from the capture witness".into());
     }
     Ok(())
 }

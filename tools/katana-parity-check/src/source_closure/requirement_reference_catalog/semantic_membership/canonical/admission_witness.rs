@@ -7,8 +7,10 @@ mod root;
 
 use super::identity;
 use crate::source_closure::{
-    artifact_model::SourceClosureArtifact, fixed_reference::SdkSourceRoot,
+    artifact_model::SourceClosureArtifact,
+    fixed_reference::SdkSourceRoot,
     operational_input::SourceClosureInput,
+    user_mandated_replace_route::{REVIEWED_TREE_SHA256, inventory_sha256},
 };
 use evidence::EvidenceCheck;
 use serde::{Deserialize, Serialize};
@@ -78,6 +80,22 @@ pub(super) fn validate(
         }
     }
     Ok(())
+}
+
+pub(super) fn reviewed_ui_inventory(witness: &CaptureWitnessEvidence) -> Option<String> {
+    let CaptureWitnessEvidence::Captured { witness } = witness else {
+        return None;
+    };
+    let hash = inventory_sha256(
+        witness
+            .input
+            .root
+            .evidence
+            .katana_tree
+            .iter()
+            .map(|file| (file.source_path.as_str(), file.evidence.sha256.as_str())),
+    );
+    (hash == REVIEWED_TREE_SHA256).then_some(hash)
 }
 
 fn validate_input(
