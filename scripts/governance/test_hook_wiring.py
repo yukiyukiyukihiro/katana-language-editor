@@ -20,6 +20,12 @@ HOOK_FILES = (
     ".lefthook/pre-push/check-strict.sh",
     ".lefthook/pre-push/issue-and-dependency.sh",
 )
+ISOLATED_LINUX_FILES = (
+    "scripts/testing/run-isolated-linux.sh",
+    "scripts/testing/isolated-linux/Dockerfile",
+    "scripts/testing/isolated-linux/entrypoint.sh",
+    "scripts/testing/isolated-linux/runner-support.sh",
+)
 
 
 def run(root: Path, *args: str, input_text: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -63,7 +69,7 @@ class HookWiringIntegrationTests(unittest.TestCase):
         self.assertEqual(status.stdout, "", f"fixture must be clean before tests: {status.stdout}")
 
     def _copy_production_hooks(self):
-        for relative in ("lefthook.yml", *HOOK_FILES):
+        for relative in ("lefthook.yml", *HOOK_FILES, *ISOLATED_LINUX_FILES):
             destination = self.root / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, destination)

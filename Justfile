@@ -265,6 +265,10 @@ hooks-install:
 unit-test-isolated:
     bash scripts/testing/run-isolated-linux.sh unit
 
+# Run the unchanged full pre-push gate inside an isolated Linux container.
+pre-push-check-isolated:
+    bash scripts/testing/run-isolated-linux.sh pre-push
+
 # Synchronize the clean local default and remove only verified published release branches.
 release-cleanup-local:
     bash scripts/governance/release-cleanup.sh local --tag "{{VERSION}}"

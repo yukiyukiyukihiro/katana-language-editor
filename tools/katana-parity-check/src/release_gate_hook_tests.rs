@@ -155,7 +155,23 @@ fn guard_script_rejects_early_success_exit() {
 
 #[test]
 fn strict_script_rejects_noop() {
-    let script = PRE_PUSH_STRICT_HOOK.replace("exec just JOBS=2 pre-push-check", "exec true");
+    let anchor = "exec bash scripts/testing/run-isolated-linux.sh pre-push";
+    assert!(PRE_PUSH_STRICT_HOOK.contains(anchor));
+    let script = PRE_PUSH_STRICT_HOOK.replace(anchor, "exec true");
+    assert_eq!(
+        validate(LEFTHOOK, &script, PRE_PUSH_GUARD_HOOK),
+        Err(
+            "strict pre-push hook script must contain only its required fail-fast commands"
+                .to_string()
+        )
+    );
+}
+
+#[test]
+fn strict_script_rejects_native_pre_push_bypass() {
+    let anchor = "exec bash scripts/testing/run-isolated-linux.sh pre-push";
+    assert!(PRE_PUSH_STRICT_HOOK.contains(anchor));
+    let script = PRE_PUSH_STRICT_HOOK.replace(anchor, "exec just JOBS=2 pre-push-check");
     assert_eq!(
         validate(LEFTHOOK, &script, PRE_PUSH_GUARD_HOOK),
         Err(

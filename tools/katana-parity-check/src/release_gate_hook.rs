@@ -38,7 +38,7 @@ impl ReleaseGateHookAudit {
             &[
                 "#!/usr/bin/env bash",
                 "set -euo pipefail",
-                "exec just JOBS=2 pre-push-check",
+                "exec bash scripts/testing/run-isolated-linux.sh pre-push",
             ],
             "strict pre-push",
         )?;
