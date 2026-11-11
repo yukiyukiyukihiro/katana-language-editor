@@ -1,6 +1,7 @@
 use super::{
-    super::MembershipState, CheckerRoleContract, Occurrence, RequirementRow, SelectionOutcome,
-    Target, dependency_qualifier, search_data_qualifier, tab_source_qualifier,
+    super::MembershipState, CheckerRoleContract, Occurrence, RequirementRow, Role,
+    SelectionOutcome, Target, dependency_qualifier, search_data_qualifier, source_qualifier,
+    tab_source_qualifier,
 };
 use crate::source_closure::requirement_reference_catalog::model::{
     ReferenceForm, ReferenceKind, SemanticUnresolved,
@@ -20,31 +21,62 @@ pub(super) fn membership_outcome(
     {
         return Ok((MembershipState::ReferenceQualifier, Vec::new()));
     }
+    if !bound && before_reviewed_dependency(row, occurrence, contract)? {
+        return Ok((MembershipState::ReferenceSeparator, Vec::new()));
+    }
     Ok(outcome(row, occurrence, bound, targets))
 }
 
 fn between_references(row: &RequirementRow, item: &Occurrence) -> bool {
-    if !is_bare_separator(item) {
-        return false;
-    }
-    let Some(start) = item.ordinal.checked_sub(1) else {
-        return false;
+    separator_neighbors(row, item).is_some_and(|(before, after)| {
+        is_authenticated_reference(before) && is_authenticated_reference(after)
+    })
+}
+
+fn before_reviewed_dependency(
+    row: &RequirementRow,
+    item: &Occurrence,
+    contract: &CheckerRoleContract,
+) -> Result<bool, String> {
+    let Some((before, after)) = separator_neighbors(row, item) else {
+        return Ok(false);
     };
-    let Some([before, separator, after, ..]) = row.occurrences.get(start..) else {
-        return false;
-    };
-    if separator != item
-        || !is_authenticated_reference(before)
-        || !is_authenticated_reference(after)
+    if item.raw != ","
+        || after.raw != "locked"
+        || !dependency_qualifier::is_reviewed(row, after, contract)?
     {
-        return false;
+        return Ok(false);
     }
+    source_qualifier::has_reviewed_target(row, before, contract, |target| {
+        matches!(
+            target,
+            Target::File {
+                role: Role::File,
+                ..
+            }
+        )
+    })
+}
+
+fn separator_neighbors<'a>(
+    row: &'a RequirementRow,
+    item: &Occurrence,
+) -> Option<(&'a Occurrence, &'a Occurrence)> {
+    if !is_bare_separator(item) {
+        return None;
+    }
+    let start = item.ordinal.checked_sub(1)?;
+    let [before, separator, after, ..] = row.occurrences.get(start..)? else {
+        return None;
+    };
     let cell = &row.source_cell;
-    raw_matches(cell, before)
+    (separator == item
+        && raw_matches(cell, before)
         && raw_matches(cell, separator)
         && raw_matches(cell, after)
         && whitespace(cell, before.cell_span.end, item.cell_span.start)
-        && whitespace(cell, item.cell_span.end, after.cell_span.start)
+        && whitespace(cell, item.cell_span.end, after.cell_span.start))
+    .then_some((before, after))
 }
 
 fn is_bare_separator(item: &Occurrence) -> bool {
