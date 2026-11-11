@@ -79,43 +79,7 @@ fn main() -> Result<(), String> {
         return source_closure::run_cli(&arguments[1..]);
     }
     let mode = parse_validation_mode(&arguments)?;
-    let mut failures: Vec<String> = vec![];
-
-    let repo_root = source_inventory_repo::SourceInventoryRepo::resolve_katana_repo();
-    run_audit(
-        "source-closure artifact audit",
-        LeafCapabilityAudit::validate(&repo_root, mode),
-        &mut failures,
-    );
-    if mode == ArtifactValidationMode::Full {
-        run_audit(
-            "source-closure host E2E execution audit",
-            LeafCapabilityAudit::validate_host_e2e_execution(),
-            &mut failures,
-        );
-    }
-    run_audit(
-        "user-mandated replace source-route audit",
-        UserMandatedReplaceRouteAudit::validate(&repo_root),
-        &mut failures,
-    );
-    if mode == ArtifactValidationMode::Full {
-        run_audit(
-            "context-menu structural leaf contract audit",
-            ContextMenuContractAudit::validate(&repo_root),
-            &mut failures,
-        );
-    }
-    run_audit(
-        "requirements and baseline audit",
-        KatanaBaselineAudit::validate(),
-        &mut failures,
-    );
-    run_audit(
-        "release gate audit",
-        ReleaseGateAudit::validate(),
-        &mut failures,
-    );
+    let failures = collect_audit_failures(mode);
     if !failures.is_empty() {
         return Err(format!(
             "katana parity verification failed with {} blocker items:\n{}",
@@ -126,6 +90,50 @@ fn main() -> Result<(), String> {
 
     println!("katana {mode:?} parity verification completed through source closure");
     Ok(())
+}
+
+fn collect_audit_failures(mode: ArtifactValidationMode) -> Vec<String> {
+    let mut failures: Vec<String> = vec![];
+    collect_source_audit_failures(mode, &mut failures);
+    run_audit(
+        "requirements and baseline audit",
+        KatanaBaselineAudit::validate(),
+        &mut failures,
+    );
+    run_audit(
+        "release gate audit",
+        ReleaseGateAudit::validate(),
+        &mut failures,
+    );
+    failures
+}
+
+fn collect_source_audit_failures(mode: ArtifactValidationMode, failures: &mut Vec<String>) {
+    let repo_root = source_inventory_repo::SourceInventoryRepo::resolve_katana_repo();
+    run_audit(
+        "source-closure artifact audit",
+        LeafCapabilityAudit::validate(&repo_root, mode),
+        failures,
+    );
+    if mode == ArtifactValidationMode::Full {
+        run_audit(
+            "source-closure host E2E execution audit",
+            LeafCapabilityAudit::validate_host_e2e_execution(),
+            failures,
+        );
+    }
+    run_audit(
+        "user-mandated replace source-route audit",
+        UserMandatedReplaceRouteAudit::validate(&repo_root),
+        failures,
+    );
+    if mode == ArtifactValidationMode::Full {
+        run_audit(
+            "context-menu structural leaf contract audit",
+            ContextMenuContractAudit::validate(&repo_root),
+            failures,
+        );
+    }
 }
 
 fn parse_validation_mode(arguments: &[String]) -> Result<ArtifactValidationMode, String> {
@@ -153,16 +161,7 @@ mod tests {
     #[test]
     fn parity_entrypoint_uses_only_source_closure_for_leaf_acceptance() -> Result<(), String> {
         let source = include_str!("main.rs");
-        let file = syn::parse_file(source)
-            .map_err(|error| format!("main.rs must remain valid Rust: {error}"))?;
-        let declared_modules = file
-            .items
-            .iter()
-            .filter_map(|item| match item {
-                syn::Item::Mod(module) => Some(module.ident.to_string()),
-                _ => None,
-            })
-            .collect::<Vec<_>>();
+        let declared_modules = declared_modules(source)?;
         assert!(source.contains("LeafCapabilityAudit::validate(&repo_root, mode)"));
         assert!(source.contains("LeafCapabilityAudit::validate_host_e2e_execution"));
         assert!(source.contains("if mode == ArtifactValidationMode::Full"));
@@ -183,6 +182,19 @@ mod tests {
                 .any(|declared| declared == "source_closure")
         );
         Ok(())
+    }
+
+    fn declared_modules(source: &str) -> Result<Vec<String>, String> {
+        let file = syn::parse_file(source)
+            .map_err(|error| format!("main.rs must remain valid Rust: {error}"))?;
+        Ok(file
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                syn::Item::Mod(module) => Some(module.ident.to_string()),
+                _ => None,
+            })
+            .collect())
     }
 
     #[test]

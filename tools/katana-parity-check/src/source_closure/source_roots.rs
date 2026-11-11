@@ -23,10 +23,7 @@ pub(super) fn resolve(
     katana_root: &Path,
     source_universe_fingerprint: &str,
 ) -> Result<Vec<String>, String> {
-    let bytes = std::fs::read(manifest_path)
-        .map_err(|error| format!("failed to read source-root manifest: {error}"))?;
-    let manifest: SourceRootManifest = serde_json::from_slice(&bytes)
-        .map_err(|error| format!("invalid source-root manifest: {error}"))?;
+    let manifest = read_manifest(manifest_path)?;
     let source_universe = std::fs::read(source_universe_path)
         .map_err(|error| format!("failed to read source-universe input: {error}"))?;
     validate_source_universe_document(&source_universe)?;
@@ -53,6 +50,12 @@ pub(super) fn resolve(
     }
     super::source_roots_ledger::validate_documented_paths(&source_universe, katana_root, &paths)?;
     Ok(paths.into_iter().collect())
+}
+
+fn read_manifest(manifest_path: &Path) -> Result<SourceRootManifest, String> {
+    let bytes = std::fs::read(manifest_path)
+        .map_err(|error| format!("failed to read source-root manifest: {error}"))?;
+    serde_json::from_slice(&bytes).map_err(|error| format!("invalid source-root manifest: {error}"))
 }
 
 fn validate_manifest(
