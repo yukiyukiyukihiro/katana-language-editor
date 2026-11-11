@@ -5,10 +5,21 @@ pub(in crate::source_closure::requirement_diagnostic::file_command_route) fn uni
     owner: &str,
     method: &str,
 ) -> Result<&'a syn::ImplItemFn, String> {
+    unique_impl_method(file, owner, None, method)
+}
+
+pub(in crate::source_closure::requirement_diagnostic::file_command_route) fn unique_impl_method<
+    'a,
+>(
+    file: &'a File,
+    owner: &str,
+    trait_name: Option<&str>,
+    method: &str,
+) -> Result<&'a syn::ImplItemFn, String> {
     let methods = file
         .items
         .iter()
-        .filter_map(|item| inherent_items(item, owner))
+        .filter_map(|item| implementation_items(item, owner, trait_name))
         .flatten()
         .filter_map(|member| match member {
             ImplItem::Fn(function) if function.sig.ident == method => Some(function),
@@ -23,15 +34,23 @@ pub(in crate::source_closure::requirement_diagnostic::file_command_route) fn uni
     }
 }
 
-fn inherent_items<'a>(item: &'a Item, owner: &str) -> Option<&'a [ImplItem]> {
+fn implementation_items<'a>(
+    item: &'a Item,
+    owner: &str,
+    trait_name: Option<&str>,
+) -> Option<&'a [ImplItem]> {
     let Item::Impl(implementation) = item else {
         return None;
     };
     let Type::Path(path) = implementation.self_ty.as_ref() else {
         return None;
     };
-    (implementation.trait_.is_none() && path.path.is_ident(owner))
-        .then_some(implementation.items.as_slice())
+    let matches_trait = match (&implementation.trait_, trait_name) {
+        (None, None) => true,
+        (Some((path, _)), Some(name)) => path.is_ident(name),
+        _ => false,
+    };
+    (matches_trait && path.path.is_ident(owner)).then_some(implementation.items.as_slice())
 }
 
 pub(super) fn extension_statements(statements: &[Stmt]) -> Result<&[Stmt], String> {

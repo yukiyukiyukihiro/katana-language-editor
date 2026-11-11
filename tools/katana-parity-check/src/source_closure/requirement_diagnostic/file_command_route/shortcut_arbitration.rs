@@ -49,7 +49,7 @@ pub(super) struct ShortcutArbitration {
 }
 
 #[derive(Serialize)]
-struct ShortcutRule {
+pub(super) struct ShortcutRule {
     requirement_ids: &'static [&'static str],
     path: &'static str,
     file_sha256: String,
@@ -62,7 +62,7 @@ pub(super) fn capture(root: &Path, shortcuts: &str) -> Result<ShortcutArbitratio
     capture_text(&context, &keys, shortcuts)
 }
 
-fn fixed_text(root: &Path, path: &str) -> Result<String, String> {
+pub(super) fn fixed_text(root: &Path, path: &str) -> Result<String, String> {
     String::from_utf8(read_and_verify(root, path)?).map_err(|error| error.to_string())
 }
 
@@ -126,7 +126,7 @@ impl<'a> FixedSource<'a> {
     }
 }
 
-fn ordered_statements(
+pub(super) fn ordered_statements(
     source: &SourceText<'_>,
     block: &Block,
 ) -> Result<Vec<SyntaxEvidence>, String> {
@@ -137,7 +137,7 @@ fn ordered_statements(
         .collect()
 }
 
-fn rule(
+pub(super) fn rule(
     path: &'static str,
     text: &str,
     name: &str,
@@ -173,7 +173,7 @@ fn verify_statements(
     Ok(())
 }
 
-fn tokens(text: &str) -> Result<String, String> {
+pub(super) fn tokens(text: &str) -> Result<String, String> {
     text.parse::<TokenStream>()
         .map(|tokens| tokens.to_string())
         .map_err(|error| error.to_string())

@@ -5,6 +5,8 @@ use crate::source_closure::fingerprint::sha256_hex;
 
 #[path = "file_command_route/inventory.rs"]
 mod inventory;
+#[path = "file_command_route/save_dispatch.rs"]
+mod save_dispatch;
 #[path = "file_command_route/shortcut_arbitration.rs"]
 mod shortcut_arbitration;
 
@@ -23,6 +25,7 @@ pub(in crate::source_closure::requirement_diagnostic) struct FileCommandRouteDia
     anchors: Vec<Anchor>,
     command_inventory: inventory::CommandInventoryEvidence,
     shortcut_arbitration: shortcut_arbitration::ShortcutArbitration,
+    save_dispatch: save_dispatch::SaveDispatch,
 }
 
 #[derive(serde::Serialize)]
@@ -179,6 +182,7 @@ pub(super) fn audit(root: &std::path::Path) -> Result<FileCommandRouteDiagnostic
         anchors,
         command_inventory: inventory::capture(root, inventory)?,
         shortcut_arbitration: shortcut_arbitration::capture(root, shortcuts)?,
+        save_dispatch: save_dispatch::capture(root, update)?,
     })
 }
 
