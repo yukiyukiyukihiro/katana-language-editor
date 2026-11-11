@@ -1,5 +1,12 @@
-mod files;
+pub(super) mod files;
 mod model;
+mod plan_validation;
+#[cfg(test)]
+#[path = "consumer_artifact_intake/tests_fixture.rs"]
+mod tests_fixture;
+#[cfg(test)]
+#[path = "consumer_artifact_intake/tests_fixture_hash.rs"]
+mod tests_fixture_hash;
 mod validation;
 
 pub(crate) use model::EvidenceStage;
