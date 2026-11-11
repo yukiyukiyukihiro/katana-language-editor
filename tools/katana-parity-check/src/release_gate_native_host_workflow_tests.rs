@@ -37,7 +37,7 @@ fn native_host_contract_rejects_missing_mapping_input() {
 #[test]
 fn native_host_contract_rejects_missing_action_origins_mapping_input() {
     let workflow = SOURCE_CLOSURE_WORKFLOW.replace(
-        "            katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/action-origins.json\n",
+        "            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/action-origins.json\n",
         "",
     );
     let lines = workflow.lines().collect::<Vec<_>>();

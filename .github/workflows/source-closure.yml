@@ -230,6 +230,7 @@ jobs:
         run: >-
           cargo run --locked -p katana-parity-check -- source-closure validate-source-anchors
           --source-closure target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json
+          --katana-repo ../katana
           --catalog target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-anchor-catalog.json
 
       - name: Upload source anchor catalog

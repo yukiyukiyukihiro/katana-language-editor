@@ -1,4 +1,15 @@
 use crate::release_gate::ReleaseGateAudit;
+use crate::release_gate_source_closure_artifact::SOURCE_COLLECTION_DIRECTORY;
+
+const ANNOTATION_PATH: &str = "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json";
+const MAPPING_FILES: &[&str] = &[
+    "leaf-manifest.json",
+    "source-closure.json",
+    "branch-catalog.json",
+    "action-origins.json",
+    "source-derived-native-target.json",
+    "context-menu-target-manifest.json",
+];
 
 pub(crate) struct GenericInteractionAnnotationCatalogAudit;
 
@@ -20,13 +31,15 @@ fn validate_catalog_generation(assemble: &[&str]) -> Result<(), String> {
         .map(|line| line.trim())
         .collect::<Vec<_>>()
         .join(" ");
-    for expected in [
-        "source-closure emit-generic-annotation-catalog",
-        "--input artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json",
-        "--source-closure artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json",
-        "--branches artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json",
-        "--output target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json",
-    ] {
+    let inputs = [
+        format!("--input {SOURCE_COLLECTION_DIRECTORY}/leaf-manifest.json"),
+        format!("--source-closure {SOURCE_COLLECTION_DIRECTORY}/source-closure.json"),
+        format!("--branches {SOURCE_COLLECTION_DIRECTORY}/branch-catalog.json"),
+        format!("--output {ANNOTATION_PATH}"),
+    ];
+    for expected in std::iter::once("source-closure emit-generic-annotation-catalog")
+        .chain(inputs.iter().map(String::as_str))
+    {
         if !command.contains(expected) {
             return Err(format!(
                 "source-closure generic interaction annotation catalog step is missing `{expected}`"
@@ -76,18 +89,13 @@ fn validate_catalog_ordering(assemble: &[&str]) -> Result<(), String> {
 
 fn validate_mapping_input_upload(assemble: &[&str]) -> Result<(), String> {
     let upload = ReleaseGateAudit::step_section(assemble, "Upload source mapping input")?;
-    for expected in [
+    let paths = mapping_input_paths().map(|path| format!("katana-language-editor/{path}"));
+    let required = [
         "uses: actions/upload-artifact@v4",
         "name: source-closure-mapping-input-${{ github.run_id }}",
-        "katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json",
-        "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json",
-        "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json",
-        "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json",
-        "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/action-origins.json",
-        "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-derived-native-target.json",
-        "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/context-menu-target-manifest.json",
         "if-no-files-found: error",
-    ] {
+    ];
+    for expected in required.into_iter().map(str::to_owned).chain(paths) {
         if !upload.iter().any(|line| line.trim() == expected) {
             return Err(format!(
                 "source-closure mapping input upload is missing `{expected}`"
@@ -130,15 +138,7 @@ fn validate_mapping_input_guard(validation: &[&str]) -> Result<(), String> {
 }
 
 fn validate_mapping_input_paths(validation: &[&str]) -> Result<(), String> {
-    for expected in [
-        "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json",
-        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json",
-        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json",
-        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json",
-        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/action-origins.json",
-        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-derived-native-target.json",
-        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/context-menu-target-manifest.json",
-    ] {
+    for expected in mapping_input_paths() {
         let quoted = format!("\"{expected}\"");
         if !validation.iter().any(|line| {
             let line = line.trim();
@@ -158,4 +158,12 @@ fn step_index(lines: &[&str], step_name: &str) -> Result<usize, String> {
         .iter()
         .position(|line| line.trim() == expected)
         .ok_or_else(|| format!("source-closure `{step_name}` step is missing"))
+}
+
+fn mapping_input_paths() -> impl Iterator<Item = String> {
+    std::iter::once(ANNOTATION_PATH.to_owned()).chain(
+        MAPPING_FILES
+            .iter()
+            .map(|file| format!("{SOURCE_COLLECTION_DIRECTORY}/{file}")),
+    )
 }

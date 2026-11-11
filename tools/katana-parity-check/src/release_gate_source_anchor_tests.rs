@@ -78,7 +78,7 @@ fn reorder_catalog_steps(original: &str) -> Result<String, String> {
 fn source_anchor_workflow_rejects_authority_output_and_skip_mutations() -> Result<(), String> {
     let original = fixture();
     for mutated in [
-        original.replace("4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json", "other/source-closure.json"),
+        original.replace("source-collection/source-closure.json", "other/source-closure.json"),
         original.replace("source-anchor-catalog.json", "wrong-catalog.json"),
         original.replace("          cargo run --locked -p katana-parity-check -- source-closure validate-source-anchors", "          echo skip && cargo run --locked -p katana-parity-check -- source-closure validate-source-anchors"),
         original.replace("      - name: Validate source anchor catalog\n        working-directory:", "      - name: Validate source anchor catalog\n        if: always()\n        working-directory:"),
@@ -124,16 +124,19 @@ fn source_anchor_workflow_rejects_extra_shell_and_duplicate_fields() -> Result<(
 }
 
 #[test]
-fn membership_review_upload_is_scoped_to_failed_materialization() -> Result<(), String> {
+fn membership_review_upload_is_scoped_to_failed_source_collection() -> Result<(), String> {
     let workflow = fixture();
     let lines = workflow.lines().collect::<Vec<_>>();
     let assemble = ReleaseGateAudit::job_section(&lines, "assemble-validate-materialize")?;
-    let materialize = ReleaseGateAudit::step_section(assemble, "Materialize source closure")?;
+    let collection = ReleaseGateAudit::step_section(
+        assemble,
+        crate::release_gate_native_host_steps::COLLECTION_STEP,
+    )?;
     let review = ReleaseGateAudit::step_section(assemble, "Inspect source membership candidates")?;
     let upload = ReleaseGateAudit::step_section(assemble, "Upload source membership review")?;
-    ReleaseGateAudit::exact_trimmed_line(materialize, "id: source_closure_materialization")?;
+    ReleaseGateAudit::exact_trimmed_line(collection, "id: source_closure_materialization")?;
     assert!(
-        !materialize
+        !collection
             .iter()
             .any(|line| line.trim_start().starts_with("continue-on-error:"))
     );

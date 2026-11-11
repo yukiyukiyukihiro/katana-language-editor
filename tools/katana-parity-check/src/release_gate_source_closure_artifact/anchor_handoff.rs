@@ -1,43 +1,39 @@
 use crate::release_gate::ReleaseGateAudit;
 
-use super::CANONICAL_ARTIFACT_DIRECTORY;
+use super::SOURCE_COLLECTION_DIRECTORY;
+use crate::release_gate_native_host_steps::COLLECTION_STEP;
 
 impl ReleaseGateAudit {
     pub(super) fn validate_source_anchor_catalog_handoff(lines: &[&str]) -> Result<(), String> {
         let assemble = Self::job_section(lines, "assemble-validate-materialize")?;
-        let materialize = Self::step_section(assemble, "Materialize source closure")?;
         let emit = Self::step_section(assemble, "Emit source anchor catalog")?;
         let validate = Self::step_section(assemble, "Validate source anchor catalog")?;
         let upload = Self::step_section(assemble, "Upload source anchor catalog")?;
-        let annotation =
-            Self::step_section(assemble, "Emit generic interaction annotation catalog")?;
         validate_source_anchor_catalog_order(assemble)?;
-        validate_source_anchor_catalog_steps(materialize, emit, validate, upload, annotation)
+        validate_source_anchor_catalog_steps(emit, validate, upload)
     }
 }
 
 fn validate_source_anchor_catalog_order(assemble: &[&str]) -> Result<(), String> {
-    let materialize_index = step_index(assemble, "Materialize source closure")?;
+    let collection_index = step_index(assemble, COLLECTION_STEP)?;
     let emit_index = step_index(assemble, "Emit source anchor catalog")?;
     let validate_index = step_index(assemble, "Validate source anchor catalog")?;
     let upload_index = step_index(assemble, "Upload source anchor catalog")?;
     let annotation_index = step_index(assemble, "Emit generic interaction annotation catalog")?;
-    if !(materialize_index < emit_index
+    if !(collection_index < emit_index
         && emit_index < validate_index
         && validate_index < upload_index
         && upload_index < annotation_index)
     {
-        return Err("source anchor catalog steps must be ordered materialize < emit < validate < upload < generic annotation".into());
+        return Err("source anchor catalog steps must be ordered collection < emit < validate < upload < generic annotation".into());
     }
     Ok(())
 }
 
 fn validate_source_anchor_catalog_steps(
-    _materialize: &[&str],
     emit: &[&str],
     validate: &[&str],
     upload: &[&str],
-    _annotation: &[&str],
 ) -> Result<(), String> {
     validate_source_anchor_emit_step(emit)?;
     validate_source_anchor_validation_step(validate)?;
@@ -45,7 +41,7 @@ fn validate_source_anchor_catalog_steps(
 }
 
 fn validate_source_anchor_emit_step(emit: &[&str]) -> Result<(), String> {
-    let canonical = format!("--source-closure {CANONICAL_ARTIFACT_DIRECTORY}/source-closure.json");
+    let staged = format!("--source-closure {SOURCE_COLLECTION_DIRECTORY}/source-closure.json");
     let output = "--output target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-anchor-catalog.json";
     validate_exact_step(
         emit,
@@ -54,7 +50,7 @@ fn validate_source_anchor_emit_step(emit: &[&str]) -> Result<(), String> {
             "working-directory: katana-language-editor",
             "run: >-",
             "cargo run --locked -p katana-parity-check -- source-closure emit-source-anchors",
-            &canonical,
+            &staged,
             "--katana-repo ../katana",
             output,
         ],
@@ -63,7 +59,7 @@ fn validate_source_anchor_emit_step(emit: &[&str]) -> Result<(), String> {
 }
 
 fn validate_source_anchor_validation_step(validate: &[&str]) -> Result<(), String> {
-    let canonical = format!("--source-closure {CANONICAL_ARTIFACT_DIRECTORY}/source-closure.json");
+    let staged = format!("--source-closure {SOURCE_COLLECTION_DIRECTORY}/source-closure.json");
     let catalog =
         "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-anchor-catalog.json";
     let catalog_argument = format!("--catalog {catalog}");
@@ -74,7 +70,8 @@ fn validate_source_anchor_validation_step(validate: &[&str]) -> Result<(), Strin
             "working-directory: katana-language-editor",
             "run: >-",
             "cargo run --locked -p katana-parity-check -- source-closure validate-source-anchors",
-            &canonical,
+            &staged,
+            "--katana-repo ../katana",
             &catalog_argument,
         ],
         "validate",

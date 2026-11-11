@@ -65,9 +65,7 @@ fn validate_native_source_evidence(
         native,
     )?;
     crate::release_gate_native_host_steps::NativeHostStepAudit::validate_full_editor_parity_gate_step(native)?;
-    crate::release_gate_native_host_steps::NativeHostStepAudit::validate_materialize_step(
-        assemble,
-    )?;
+    crate::release_gate_native_host_steps::NativeHostStepAudit::validate_collection_step(assemble)?;
     crate::release_gate_generic_interaction_annotation_catalog::GenericInteractionAnnotationCatalogAudit::validate(assemble)?;
     ReleaseGateAudit::validate_source_closure_input_recipes()?;
     ReleaseGateAudit::validate_source_closure_materialize_recipe()

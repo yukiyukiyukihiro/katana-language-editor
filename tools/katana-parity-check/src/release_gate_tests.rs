@@ -62,13 +62,41 @@ fn source_closure_native_host_contract_is_present() -> Result<(), String> {
 }
 
 #[test]
-fn source_closure_native_host_contract_rejects_unsupported_materialize_option() -> Result<(), String>
+fn source_closure_native_host_contract_rejects_unsupported_collection_option() -> Result<(), String>
 {
-    let lines = source_closure_workflow_fixture()
-        .replace("--canonical-root artifacts", "--artifact-dir artifacts");
+    let lines = source_closure_workflow_fixture().replace(
+        "source-closure stage-source-closure\n",
+        "source-closure stage-source-closure --artifact-dir artifacts\n",
+    );
     let lines = lines.lines().collect::<Vec<_>>();
     let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
-    assert_error_contains(result, "--canonical-root artifacts")
+    assert_error_contains(result, "--artifact-dir")
+}
+
+#[test]
+fn source_closure_native_host_contract_rejects_early_publication() -> Result<(), String> {
+    let lines = source_closure_workflow_fixture().replace(
+        "source-closure stage-source-closure\n",
+        "source-closure materialize-closure\n",
+    );
+    let lines = lines.lines().collect::<Vec<_>>();
+    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
+    assert_error_contains(result, "stage-source-closure")
+}
+
+#[test]
+fn source_closure_join_rejects_a_noncanonical_output_directory() -> Result<(), String> {
+    use crate::release_gate_source_closure_artifact::CANONICAL_ARTIFACT_DIRECTORY;
+
+    let output = format!("--output-dir {CANONICAL_ARTIFACT_DIRECTORY}");
+    let fixture = source_closure_workflow_fixture();
+    if !fixture.contains(&output) {
+        return Err("missing canonical output in workflow fixture".into());
+    }
+    let changed = fixture.replace(&output, "--output-dir target/source-collection");
+    let lines = changed.lines().collect::<Vec<_>>();
+    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
+    assert_error_contains(result, &output)
 }
 
 #[test]

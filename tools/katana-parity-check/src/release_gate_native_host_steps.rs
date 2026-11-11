@@ -3,6 +3,8 @@ use crate::release_gate::ReleaseGateAudit;
 const NATIVE_HOST_LAYOUT_ARTIFACT: &str =
     "source-closure-native-host-e2e-${{ github.run_id }}-${{ github.run_attempt }}";
 
+pub(crate) const COLLECTION_STEP: &str = "Stage source closure for execution evidence";
+
 pub(crate) struct NativeHostStepAudit;
 
 impl NativeHostStepAudit {
@@ -61,29 +63,30 @@ impl NativeHostStepAudit {
         Ok(())
     }
 
-    pub(crate) fn validate_materialize_step(lines: &[&str]) -> Result<(), String> {
-        let step = ReleaseGateAudit::step_section(lines, "Materialize source closure")?;
-        let command = step
+    pub(crate) fn validate_collection_step(lines: &[&str]) -> Result<(), String> {
+        let step = ReleaseGateAudit::step_section(lines, COLLECTION_STEP)?;
+        let actual = step
             .iter()
             .map(|line| line.trim())
-            .collect::<Vec<_>>()
-            .join(" ");
-        for expected in [
-            "source-closure materialize-closure",
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect::<Vec<_>>();
+        if actual
+            .iter()
+            .any(|line| line.contains("--artifact-dir") || line.contains("--canonical-root"))
+        {
+            return Err("source-closure collection step uses unsupported --artifact-dir or --canonical-root".into());
+        }
+        let expected = [
+            "- name: Stage source closure for execution evidence",
+            "id: source_closure_materialization",
+            "working-directory: katana-language-editor",
+            "run: >-",
+            "cargo run --locked -p katana-parity-check -- source-closure stage-source-closure",
             "--input target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/assembled/source-closure-input.json",
             "--katana-repo ../katana",
-            "--canonical-root artifacts",
-        ] {
-            if !command.contains(expected) {
-                return Err(format!(
-                    "source-closure materialize step is missing `{expected}`"
-                ));
-            }
-        }
-        if command.contains("--artifact-dir") {
-            return Err(
-                "source-closure materialize step uses unsupported `--artifact-dir`".to_string(),
-            );
+        ];
+        if actual != expected {
+            return Err("source-closure collection step must run stage-source-closure with the fixed input and checkout".into());
         }
         Ok(())
     }

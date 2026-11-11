@@ -2,7 +2,10 @@ use crate::release_gate::ReleaseGateAudit;
 
 mod anchor_handoff;
 
-const CANONICAL_ARTIFACT_DIRECTORY: &str =
+pub(crate) const SOURCE_COLLECTION_DIRECTORY: &str =
+    "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection";
+
+pub(crate) const CANONICAL_ARTIFACT_DIRECTORY: &str =
     "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts";
 
 impl ReleaseGateAudit {
