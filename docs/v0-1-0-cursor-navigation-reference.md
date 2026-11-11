@@ -93,8 +93,33 @@ archiveとbytesのsource identityを認証しただけで、呼出し先の意�
 しない。epaintのbegin/end、行頭末尾、左右1文字、上下1行の8targetは、固定KatanAの
 Cargo.lockで指定された`epaint 0.36.1`のcrate archive SHA-256、tar member、展開済み
 source bytesを照合して`authenticated_epaint_member_source_identity_only`として記録した。
-target名の意味、再帰探索・分岐到達性・KUC比較・native実入力は未実施である。
-再帰探索・分岐到達性・KUC比較・native実入力は未実施である。
+
+### 固定依存の再帰呼出し
+
+Rust Analyzer 1.97.1で、上の3起点から固定Cargo.lockの依存ソースを再帰照会した。
+照会結果の定義位置と抜粋を各registry archiveのmember bytesで照合し、197件の
+呼出しを記録した。
+
+| 固定依存 | 照合した関数 |
+| --- | ---: |
+| egui | 24 |
+| epaint | 23 |
+| unicode-segmentation | 6 |
+| emath | 10 |
+| ahash | 9 |
+| lock_api | 12 |
+
+境界37件のうち33件は標準ライブラリの定義位置だった。公式Rust 1.97.1の
+`rust-src`アーカイブにある15ファイルについて、位置とソースのSHA-256を照合した。
+残る4件の内訳は、関数として確定できない3件と、`rotate_left`の定義候補が競合した
+1件である。標準ライブラリ内のさらなる呼出し、マクロ展開、実行時dispatch、各OSの
+分岐到達性が残っている。
+
+実診断は`target/acceptance/goal-turn35-locked-cursor-transitive-verified/diagnostic.json`。
+SHA-256は`bd22c635a5922797beac6397d54afdfb030f19e32a7fe220e83a9342492649c4`。
+標準ライブラリの照合に使ったアーカイブのSHA-256は
+`e9a1e616d04c6845895c827a178b9227f7c7199f3f4a80af81ab3aff7b80156b`。
+[公式rust-srcアーカイブ](https://static.rust-lang.org/dist/2026-07-16/rust-src-1.97.1.tar.xz)
 
 ### Modifier参照
 
