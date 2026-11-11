@@ -16,6 +16,7 @@ pub(super) struct EdgeVisitor {
     pub(super) file_sha256: String,
     pub(super) symbols: Vec<String>,
     pub(super) edges: Vec<ExternalUiInvocationEdge>,
+    pub(super) qualified_calls: Option<Vec<QualifiedCall>>,
     pub(super) dynamic: bool,
     pub(super) macro_ambiguity: bool,
     pub(super) invocation_ambiguities: Vec<String>,
@@ -29,6 +30,12 @@ pub(super) struct EdgeVisitor {
     pub(super) closure_depth: usize,
     pub(super) shortcut_closure_depth: usize,
 }
+pub(super) struct QualifiedCall {
+    pub(super) target: String,
+    pub(super) span: Span,
+    pub(super) owner: Vec<String>,
+}
+
 impl EdgeVisitor {
     pub(super) fn reset_file(&mut self, path: &str, source: &str, imports: BTreeSet<String>) {
         self.file = path.into();
@@ -62,6 +69,19 @@ impl EdgeVisitor {
             katana_symbol: self.symbol(),
             dependency_symbol: dependency_symbol.into(),
         });
+    }
+
+    pub(super) fn record_call(&mut self, symbol: &str, dependency: &str, span: Span) {
+        self.add("call", dependency, span);
+        if symbol.strip_prefix("egui::") == Some(dependency)
+            && let Some(calls) = &mut self.qualified_calls
+        {
+            calls.push(QualifiedCall {
+                target: dependency.into(),
+                span,
+                owner: self.symbols.clone(),
+            });
+        }
     }
 
     pub(super) fn path_symbol(path: &syn::Path) -> String {

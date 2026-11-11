@@ -47,9 +47,15 @@ pub(super) fn build(
     witness: &CaptureWitnessEvidence,
     external: Option<&ExternalSourceWitness>,
 ) -> Result<TypedFacts, String> {
-    let index = build_source_index(current)?;
+    let sources = current.scopes.validated_source_bytes(
+        current.source,
+        current.source_bytes,
+        current.branches,
+    )?;
+    let index = build_source_index(&sources)?;
     let collected = collect_row_facts(refs, &index)?;
     let external_definition = external_facts::definitions(refs, witness, external)?;
+    let external_invocation = external_facts::invocations(refs, &external_definition, &sources)?;
     Ok(TypedFacts {
         anchor: FactEvidence::Captured {
             facts: collected.anchor,
@@ -64,24 +70,17 @@ pub(super) fn build(
             facts: collected.test_declaration,
         },
         external_definition,
-        external_invocation: FactEvidence::NotCaptured {
-            reason: "external_invocation_authority_unavailable".into(),
-        },
+        external_invocation,
     })
 }
 
 type SourceIndex<'a> = BTreeMap<&'a str, (&'a str, Vec<TypedAnchor>)>;
 
 fn build_source_index<'a>(
-    current: &'a CurrentSourceContext<'_>,
+    sources: &[(&'a str, &'a str, &'a str)],
 ) -> Result<SourceIndex<'a>, String> {
-    let sources = current.scopes.validated_source_bytes(
-        current.source,
-        current.source_bytes,
-        current.branches,
-    )?;
     let mut index = BTreeMap::new();
-    for (path, hash, text) in sources {
+    for &(path, hash, text) in sources {
         index.insert(path, (hash, typed_context::collect(text)?));
     }
     Ok(index)

@@ -226,3 +226,18 @@ fn macro_and_dynamic_invocations_keep_their_exact_source_spans() {
     assert!(reasons.iter().any(|reason|
         reason == "dynamic call target unresolved: katana:src/editor.rs:3:4-3:17"));
 }
+
+#[test]
+fn qualified_calls_keep_exact_call_and_function_syntax() -> Result<(), String> {
+    let source = "mod editor { fn render(buffer: &mut String) { let _ = egui::TextEdit::multiline(buffer); let _ = TextEdit::multiline(buffer); let _ = mock::egui::TextEdit::multiline(buffer); } }";
+    let anchors = super::qualified_call_anchors("src/editor.rs", source)?;
+    assert_eq!(anchors.len(), 1);
+    let anchor = &anchors[0];
+    assert_eq!(anchor.name, "TextEdit::multiline");
+    assert_eq!(anchor.syntax.raw, "egui::TextEdit::multiline(buffer)");
+    assert_eq!(anchor.owner_paths, vec![vec!["editor", "render"]]);
+    let owner = anchor.ancestors.last().ok_or("missing function syntax")?;
+    assert_eq!(owner.name.as_deref(), Some("render"));
+    assert!(owner.evidence.raw.starts_with("fn render("));
+    Ok(())
+}

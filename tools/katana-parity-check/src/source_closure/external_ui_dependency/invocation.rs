@@ -2,7 +2,10 @@ use std::collections::BTreeSet;
 #[cfg(test)]
 use std::fs;
 
+#[path = "invocation/typed_calls.rs"]
+mod typed_calls;
 mod visitor;
+pub(in crate::source_closure) use typed_calls::qualified_call_anchors;
 
 #[cfg(test)]
 mod tests;

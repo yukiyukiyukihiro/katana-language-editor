@@ -61,7 +61,7 @@ impl<'ast> Visit<'ast> for EdgeVisitor {
                 .iter()
                 .find(|required| symbol.ends_with(**required));
             if let Some(dependency) = dependency {
-                self.add("call", dependency, node.span());
+                self.record_call(&symbol, dependency, node.span());
             }
         } else {
             self.dynamic = true;

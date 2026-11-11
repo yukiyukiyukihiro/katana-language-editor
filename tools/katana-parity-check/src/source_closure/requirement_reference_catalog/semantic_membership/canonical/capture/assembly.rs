@@ -59,8 +59,7 @@ pub(in crate::source_closure) fn assemble(
     mut raw: RawCanonicalCapture,
     context: &ValidationContext,
 ) -> Result<CanonicalMembershipEvidence, String> {
-    let role_contract = role_contract::checker_owned();
-    role_contract::verify(&role_contract)?;
+    let role_contract = role_contract::checker_owned_with_facts(&raw.typed_facts)?;
     let membership_view = projection::build(&raw.references, &raw.typed_facts, &role_contract)?;
     let open_obligations = collect_open_obligations(&mut raw, &membership_view);
     let catalog = build_catalog(CatalogParts {
@@ -83,9 +82,13 @@ fn collect_open_obligations(
         typed_facts::FactEvidence::Captured { .. } => "external_definition_membership_unreviewed",
         typed_facts::FactEvidence::NotCaptured { reason } => reason,
     };
+    let invocation_obligation = match &raw.typed_facts.external_invocation {
+        typed_facts::FactEvidence::Captured { .. } => "external_invocation_coverage_incomplete",
+        typed_facts::FactEvidence::NotCaptured { reason } => reason,
+    };
     let mut open_obligations = vec![
         definition_obligation.into(),
-        "external_invocation_authority_unavailable".into(),
+        invocation_obligation.into(),
         "behavior_and_execution_not_proven".into(),
     ];
     if membership_view.has_unreviewed_occurrences() {

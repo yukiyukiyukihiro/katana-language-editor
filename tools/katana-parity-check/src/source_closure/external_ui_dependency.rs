@@ -14,6 +14,7 @@ mod archive_layout_tests;
 use super::actual_reference::ActualReferenceBinding;
 use super::edge_model::{ExternalUiDependency, ExternalUiInvocationEdge};
 use super::source_anchor::typed_context::TypedAnchor;
+pub(super) use invocation::qualified_call_anchors;
 use invocation::{katana_edges, scan_katana_sources};
 use lock::{LockPackage, parse_lock, resolve_package_archive, resolve_package_root};
 use output::finish;

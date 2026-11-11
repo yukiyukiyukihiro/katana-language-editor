@@ -12,6 +12,10 @@ use crate::source_closure::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+#[path = "external_invocations.rs"]
+mod external_invocations;
+pub(super) use external_invocations::invocations;
+
 const LOCK_PATH: &str = "provenance/external-ui/KatanA-Cargo.lock";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

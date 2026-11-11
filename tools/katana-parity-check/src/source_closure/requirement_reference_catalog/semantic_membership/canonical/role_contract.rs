@@ -1,11 +1,14 @@
 use super::super::super::model::Candidate;
-use super::identity;
+use super::{identity, typed_facts::TypedFacts};
 use crate::source_closure::{
     fingerprint::sha256_hex,
     operational_input::FIXED_KATANA_REVISION,
     source_requirement_alias_ledger::{ALIAS_LEDGER, REQUIREMENTS},
 };
 use serde::{Deserialize, Serialize};
+
+#[path = "reviewed_external_roles.rs"]
+mod reviewed_external_roles;
 
 #[path = "reviewed_file_roles.rs"]
 mod reviewed_file_roles;
@@ -49,6 +52,26 @@ pub(super) fn checker_owned() -> CheckerRoleContract {
     }
 }
 
+pub(super) fn checker_owned_with_facts(typed: &TypedFacts) -> Result<CheckerRoleContract, String> {
+    let mut contract = checker_owned();
+    contract
+        .entries
+        .extend(reviewed_external_roles::entries(typed)?);
+    Ok(contract)
+}
+
+pub(super) fn verify_with_facts(
+    contract: &CheckerRoleContract,
+    typed: &TypedFacts,
+) -> Result<(), String> {
+    identity::same(
+        "checker-owned reviewed role contract",
+        &checker_owned_with_facts(typed)?,
+        contract,
+    )
+}
+
+#[cfg(test)]
 pub(super) fn verify(contract: &CheckerRoleContract) -> Result<(), String> {
     /* WHY: 入力成果物が自分で選んだ参照を承認済みとして扱えないようにする。 */
     identity::same(

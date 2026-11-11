@@ -86,7 +86,7 @@ pub(super) fn build(
     typed: &TypedFacts,
     contract: &CheckerRoleContract,
 ) -> Result<MemberView, String> {
-    role_contract::verify(contract)?;
+    role_contract::verify_with_facts(contract, typed)?;
     let mut rows = Vec::new();
     let mut consumed_entries = 0usize;
     for row in &refs.rows {
