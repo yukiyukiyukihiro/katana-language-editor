@@ -107,6 +107,24 @@ pub(super) fn run_cli(args: &[String]) -> Result<(), String> {
             options.reject_unknown(&["catalog", "source-closure", "katana-repo"])?;
             super::source_anchor::validate(&options)
         }
+        "emit-requirement-references" => {
+            options.reject_unknown(&[
+                "source-closure",
+                "anchor-catalog",
+                "katana-repo",
+                "output",
+            ])?;
+            super::requirement_reference_catalog::emit(&options)
+        }
+        "validate-requirement-references" => {
+            options.reject_unknown(&[
+                "catalog",
+                "source-closure",
+                "anchor-catalog",
+                "katana-repo",
+            ])?;
+            super::requirement_reference_catalog::validate(&options)
+        }
         _ => Err(format!(
             "unknown source-closure operation: {operation}
 {}",

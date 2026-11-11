@@ -174,6 +174,51 @@ modal-tab, query/filter/history/result branch individually. A document-search
 root, a generic SearchStrip fixture, or an aggregate workspace-search counter
 does not cover this directory.
 
+### Workspace Search Core Sources
+
+The Markdown tab invokes the fixed core search and query-history implementation.
+Capturing the modal alone does not cover the matching/noise/limit/history branches.
+The following production files are required explicit source-closure roots:
+
+```text
+crates/katana-core/src/search/mod.rs
+crates/katana-core/src/search/types.rs
+crates/katana-core/src/workspace/mod.rs
+crates/katana-core/src/workspace/types.rs
+```
+
+`WorkspaceSearchOps::search_workspace` defines literal/regex, case/word,
+line-local UTF-8 ranges, noise filtering and the global result limit.
+`SearchHistory` defines trim-empty rejection, exact-term deduplication,
+front insertion, truncation, removal and clear. `Workspace`/`TreeEntry` define
+the explicit Markdown candidate-tree contract; they do not authorize a new
+recursive filesystem traversal in KLE core.
+The reusable matching algorithm belongs to UI-free KLE core. Workspace/path/
+disk/query-history state belongs to the independent nonpublished host; UI and
+geometry remain KUC-owned. A core-only differential is not full workspace UI
+or same-run native evidence.
+
+### Filename Collector Sources
+
+The filename tab calls the public collector through these explicit roots;
+the mixed `shell_logic` directory is not included wholesale:
+
+```text
+crates/katana-ui/src/shell_logic/mod.rs
+crates/katana-ui/src/shell_logic/logic.rs
+```
+
+`ShellLogicOps::collect_matches` preserves tree order and duplicate file paths,
+recurses into directory children without returning directories, and has no
+50-result cap. Invalid query regex disables only the query predicate, while
+include/exclude match the relative path with case-sensitive OR lists and
+exclude priority. `SearchUtilsOps::build_regexes` in the already-required
+search-tabs directory splits comma-separated regex segments, trims them,
+retains valid segments and reports invalid segments. A valid-segment collector
+oracle does not authenticate this private parser or host cache/empty-state logic.
+Other export/hash/tooltip methods in `logic.rs` still require source-spanned
+classification; including the file does not classify them all as editor leaves.
+
 ## Slideshow Modal Sources
 
 The slideshow overlay has native-window and editor-visible interaction branches

@@ -81,7 +81,9 @@ mod profile_validation;
 mod qualified_action_tests;
 pub(crate) mod requirement_binding;
 mod requirement_diagnostic;
-pub(crate) mod requirement_source_inventory;
+pub(crate) mod requirement_reference_catalog;
+mod requirement_reference_occurrences;
+mod requirement_source_inventory;
 mod requirement_source_inventory_build;
 mod requirement_source_inventory_scan;
 #[cfg(test)]
