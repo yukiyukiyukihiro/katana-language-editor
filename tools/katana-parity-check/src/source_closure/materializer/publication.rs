@@ -32,7 +32,37 @@ pub(super) fn write_artifacts(
     validated: &semantic::ValidatedMembership,
     context: &semantic::ValidationContext,
 ) -> Result<PathBuf, String> {
-    let bytes = StagedBytes::validate(prepared, validated, context)?;
+    let (bytes, checked) = StagedBytes::validate(prepared, validated, context)?;
+    let proof = bytes.issue_publication_proof(prepared, &checked)?;
+    write_transaction(artifact_dir, prepared, &bytes, |paths| {
+        publish_prepared_artifacts(paths, &proof)
+    })
+}
+
+pub(super) fn write_collection_artifacts(
+    artifact_dir: &Path,
+    prepared: &super::PreparedArtifacts,
+    validated: &semantic::ValidatedMembership,
+    context: &semantic::ValidationContext,
+) -> Result<PathBuf, String> {
+    let (bytes, checked) = StagedBytes::validate(prepared, validated, context)?;
+    let proof = bytes.issue_collection_proof(prepared, &checked)?;
+    fs::create_dir(artifact_dir).map_err(|error| {
+        format!("failed to create immutable collection staging directory: {error}")
+    })?;
+    write_transaction(artifact_dir, prepared, &bytes, |paths| {
+        let (source, branches, leaf) = read_staged_membership_bytes(paths)?;
+        proof.verify_bytes(&source, &branches, &leaf)?;
+        rename::publish_transaction(paths)
+    })
+}
+
+fn write_transaction(
+    artifact_dir: &Path,
+    prepared: &super::PreparedArtifacts,
+    bytes: &StagedBytes,
+    finalize: impl FnOnce(&PublicationPaths<'_>) -> Result<(), String>,
+) -> Result<PathBuf, String> {
     fs::create_dir_all(artifact_dir)
         .map_err(|error| format!("failed to create source-closure artifact directory: {error}"))?;
     ensure_outputs_absent(artifact_dir)?;
@@ -40,7 +70,7 @@ pub(super) fn write_artifacts(
     locations.require_absent()?;
     let paths = locations.as_publication_paths();
     bytes.write(prepared, &paths)?;
-    publish_prepared_artifacts(&paths, &bytes.proof)?;
+    finalize(&paths)?;
     Ok(locations.source_output())
 }
 
@@ -52,12 +82,19 @@ pub(super) fn publish_prepared_artifacts(
     paths: &PublicationPaths<'_>,
     proof: &semantic::SemanticPublicationProof,
 ) -> Result<(), String> {
-    proof.verify_bytes(
-        &fs::read(paths.source_temp).map_err(|e| e.to_string())?,
-        &fs::read(paths.branch_temp).map_err(|e| e.to_string())?,
-        &fs::read(paths.leaf_temp).map_err(|e| e.to_string())?,
-    )?;
+    let (source, branches, leaf) = read_staged_membership_bytes(paths)?;
+    proof.verify_bytes(&source, &branches, &leaf)?;
     rename::publish_transaction(paths)
+}
+
+type MembershipBytes = (Vec<u8>, Vec<u8>, Vec<u8>);
+
+fn read_staged_membership_bytes(paths: &PublicationPaths<'_>) -> Result<MembershipBytes, String> {
+    Ok((
+        fs::read(paths.source_temp).map_err(|e| e.to_string())?,
+        fs::read(paths.branch_temp).map_err(|e| e.to_string())?,
+        fs::read(paths.leaf_temp).map_err(|e| e.to_string())?,
+    ))
 }
 
 #[cfg(test)]
@@ -75,6 +112,10 @@ mod semantic_tests {
         let prepared = open_artifacts(&fixture, manifest)?;
         assert!(
             matches!(write_artifacts(&root, &prepared, &validated, &context), Err(e) if e.contains("reviewed_selection_absent"))
+        );
+        assert!(!root.exists());
+        assert!(
+            matches!(write_collection_artifacts(&root, &prepared, &validated, &context), Err(e) if e.contains("reviewed_selection_absent"))
         );
         assert!(!root.exists());
         Ok(())

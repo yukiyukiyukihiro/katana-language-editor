@@ -33,10 +33,10 @@ pub(in crate::source_closure) use capture::{
     CurrentSourceContext, SdkInputs, assemble, capture_raw, validate_embedded, validate_sdk,
 };
 pub(in crate::source_closure) use model::CanonicalMembershipEvidence;
-pub(in crate::source_closure) use publication_eligibility::{
-    ValidatedMembership, semantic_publication_errors,
+pub(in crate::source_closure) use publication_eligibility::ValidatedMembership;
+pub(in crate::source_closure) use publication_proof::{
+    SemanticCollectionProof, SemanticPublicationProof,
 };
-pub(in crate::source_closure) use publication_proof::SemanticPublicationProof;
 pub(in crate::source_closure) use search_routes::{ReviewedSearchRoute, reviewed_search_links};
 pub(in crate::source_closure) use validation_context::ValidationContext;
 

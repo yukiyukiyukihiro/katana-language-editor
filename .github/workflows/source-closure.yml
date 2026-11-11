@@ -190,14 +190,13 @@ jobs:
           cargo run --locked -p katana-parity-check -- source-closure validate-input
           --input target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/assembled/source-closure-input.json
 
-      - name: Materialize source closure
+      - name: Stage source closure for execution evidence
         id: source_closure_materialization
         working-directory: katana-language-editor
         run: >-
-          cargo run --locked -p katana-parity-check -- source-closure materialize-closure
+          cargo run --locked -p katana-parity-check -- source-closure stage-source-closure
           --input target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/assembled/source-closure-input.json
           --katana-repo ../katana
-          --canonical-root artifacts
 
       - name: Inspect source membership candidates
         if: ${{ failure() && steps.source_closure_materialization.outcome == 'failure' }}
@@ -222,7 +221,7 @@ jobs:
         working-directory: katana-language-editor
         run: >-
           cargo run --locked -p katana-parity-check -- source-closure emit-source-anchors
-          --source-closure artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json
+          --source-closure target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json
           --katana-repo ../katana
           --output target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-anchor-catalog.json
 
@@ -230,7 +229,7 @@ jobs:
         working-directory: katana-language-editor
         run: >-
           cargo run --locked -p katana-parity-check -- source-closure validate-source-anchors
-          --source-closure artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json
+          --source-closure target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json
           --catalog target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-anchor-catalog.json
 
       - name: Upload source anchor catalog
@@ -246,9 +245,9 @@ jobs:
         working-directory: katana-language-editor
         run: >-
           cargo run --locked -p katana-parity-check -- source-closure emit-generic-annotation-catalog
-          --input artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json
-          --source-closure artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json
-          --branches artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json
+          --input target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/leaf-manifest.json
+          --source-closure target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json
+          --branches target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/branch-catalog.json
           --output target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json
 
       - name: Upload generic interaction annotation catalog
@@ -265,12 +264,12 @@ jobs:
         run: |
           for required in \
             "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/action-origins.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-derived-native-target.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/context-menu-target-manifest.json"; do
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/leaf-manifest.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/branch-catalog.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/action-origins.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-derived-native-target.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/context-menu-target-manifest.json"; do
             if [[ ! -f "$required" || -L "$required" || ! -s "$required" ]]; then
               printf 'Missing or invalid source mapping input: %s\n' "$required" >&2
               exit 1
@@ -283,12 +282,12 @@ jobs:
           name: source-closure-mapping-input-${{ github.run_id }}
           path: |
             katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json
-            katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json
-            katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json
-            katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json
-            katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/action-origins.json
-            katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-derived-native-target.json
-            katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/context-menu-target-manifest.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/leaf-manifest.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/branch-catalog.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/action-origins.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-derived-native-target.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/context-menu-target-manifest.json
           if-no-files-found: error
           retention-days: 14
           overwrite: true
@@ -298,12 +297,12 @@ jobs:
         run: |
           for required in \
             "docs/v0-1-0-generic-interaction-mapping.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/action-origins.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-derived-native-target.json" \
-            "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/context-menu-target-manifest.json"; do
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/leaf-manifest.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/branch-catalog.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/action-origins.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-derived-native-target.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/context-menu-target-manifest.json"; do
             if [[ ! -f "$required" || -L "$required" || ! -s "$required" ]]; then
               printf 'Missing or invalid source mapping input: %s\n' "$required" >&2
               exit 1
@@ -313,12 +312,12 @@ jobs:
           test ! -e "$mapping_review"
           mkdir -p "$mapping_review"
           install -m 0644 docs/v0-1-0-generic-interaction-mapping.json "$mapping_review/generic-interaction-mapping.json"
-          install -m 0644 artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json "$mapping_review/leaf-manifest.json"
-          install -m 0644 artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json "$mapping_review/source-closure.json"
-          install -m 0644 artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json "$mapping_review/branch-catalog.json"
-          install -m 0644 artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/action-origins.json "$mapping_review/action-origins.json"
-          install -m 0644 artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-derived-native-target.json "$mapping_review/source-derived-native-target.json"
-          install -m 0644 artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/context-menu-target-manifest.json "$mapping_review/context-menu-target-manifest.json"
+          install -m 0644 target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/leaf-manifest.json "$mapping_review/leaf-manifest.json"
+          install -m 0644 target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json "$mapping_review/source-closure.json"
+          install -m 0644 target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/branch-catalog.json "$mapping_review/branch-catalog.json"
+          install -m 0644 target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/action-origins.json "$mapping_review/action-origins.json"
+          install -m 0644 target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-derived-native-target.json "$mapping_review/source-derived-native-target.json"
+          install -m 0644 target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/context-menu-target-manifest.json "$mapping_review/context-menu-target-manifest.json"
           mkdir -p "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/mapping-validation"
           KATANA_REPO=../katana \
             cargo run --locked -p katana-parity-check -- source-closure emit-consumer-plan \
@@ -346,8 +345,8 @@ jobs:
           native_root="target/source-closure/native-host-e2e"
           test ! -e "${native_root}"
           mkdir -p "${native_root}/artifacts" "${native_root}/profiles/macos-latest"
-          install -m 0644 artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-derived-native-target.json "${native_root}/artifacts/source-derived-native-target.json"
-          install -m 0644 artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/context-menu-target-manifest.json "${native_root}/artifacts/context-menu-target-manifest.json"
+          install -m 0644 target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-derived-native-target.json "${native_root}/artifacts/source-derived-native-target.json"
+          install -m 0644 target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/context-menu-target-manifest.json "${native_root}/artifacts/context-menu-target-manifest.json"
           install -m 0644 "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/profiles/macos-latest/probe.json" "${native_root}/profiles/macos-latest/probe.json"
 
       - name: Upload native host E2E layout

@@ -48,6 +48,11 @@ pub(super) const SOURCE_COMMANDS: &[Command] = &[
         operational_input_assembly::materialize_closure,
     ),
     command(
+        "stage-source-closure",
+        &["input", "katana-repo"],
+        operational_input_assembly::stage_source_closure,
+    ),
+    command(
         "inspect-canonical-memberships",
         &["input", "katana-repo"],
         operational_input_assembly::inspect_canonical_memberships,

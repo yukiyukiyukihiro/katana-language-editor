@@ -5,7 +5,7 @@ pub(super) const PROFILE_SOURCE_PREFIX: &str = "profiles";
 pub(super) const PROVENANCE_PREFIX: &str = "provenance";
 
 pub(super) fn usage() -> &'static str {
-    "usage: katana-parity-check source-closure <capture-profile|capture-provenance|assemble-input|validate-input|materialize-closure|inspect-canonical-memberships|inspect-reviewed-search-mapping|emit-generic-annotation-catalog|enrich-leaf-manifest|emit-consumer-plan|emit-host-effect-plan|validate-host-effect-plan|validate-host-effect-binding|emit-host-effect-binding|validate-consumer-artifact|validate-functional-frames|functional-source-binding|join-consumer-artifacts|audit-requirement-bindings|emit-source-anchors|validate-source-anchors|emit-requirement-references|validate-requirement-references|emit-requirement-memberships|validate-requirement-memberships> [options]"
+    "usage: katana-parity-check source-closure <capture-profile|capture-provenance|assemble-input|validate-input|materialize-closure|stage-source-closure|inspect-canonical-memberships|inspect-reviewed-search-mapping|emit-generic-annotation-catalog|enrich-leaf-manifest|emit-consumer-plan|emit-host-effect-plan|validate-host-effect-plan|validate-host-effect-binding|emit-host-effect-binding|validate-consumer-artifact|validate-functional-frames|functional-source-binding|join-consumer-artifacts|audit-requirement-bindings|emit-source-anchors|validate-source-anchors|emit-requirement-references|validate-requirement-references|emit-requirement-memberships|validate-requirement-memberships> [options]"
 }
 
 pub(super) struct CliOptions {

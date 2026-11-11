@@ -385,3 +385,5 @@ profile mapping subject to the release validator.
 | 履歴を消去する | `crates/katana-ui/src/views/modals/search_tabs/md_tab.rs:56-62` | `tools/kle-storybook-host/src/workspace_markdown_dialog/history/model.rs:117-120` |
 
 macOSで公開 KUC 0.6.1 を使用したファイル名フィルター40件、Markdown検索履歴7件、履歴表示条件1件の自動テストを確認した。結果クリックから文書を選ぶ経路は別の要件に対応する。三OSでの同一run実入力の証跡は未取得。
+
+CIは `stage-source-closure` で静的な照合を終えたソースを同一実行の `source-collection` に保存し、実行計画と入力証跡の収集に使用する。要件の未確認、ソースの未解決、継承した未解決項目があれば収集用の出力も拒否する。公開用の生成は実行証跡の判定を経て行う。

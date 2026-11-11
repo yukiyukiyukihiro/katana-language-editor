@@ -21,6 +21,19 @@ pub(in crate::source_closure) fn materialize_closure(options: &CliOptions) -> Re
     Ok(())
 }
 
+pub(in crate::source_closure) fn stage_source_closure(options: &CliOptions) -> Result<(), String> {
+    let input_path = Path::new(options.one("input")?);
+    let katana_root = canonical_dir(options.one("katana-repo")?, "KatanA")?;
+    let (staging, verified) = verified_materialization_input(input_path)?;
+    let output = SourceClosureMaterializer::stage_for_collection(
+        &verified,
+        &katana_root,
+        &staging.join("source-collection"),
+    )?;
+    println!("staged source closure for collection {}", output.display());
+    Ok(())
+}
+
 pub(in crate::source_closure) fn inspect_canonical_memberships(
     options: &CliOptions,
 ) -> Result<(), String> {

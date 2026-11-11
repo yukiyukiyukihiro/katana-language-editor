@@ -12,21 +12,7 @@ impl SemanticPublicationProof {
         branches: &[u8],
         leaf: &[u8],
     ) -> Result<Self, String> {
-        let manifest: crate::source_closure::artifact_model::LeafManifestArtifact =
-            serde_json::from_slice(leaf)
-                .map_err(|e| format!("publication leaf bytes invalid: {e}"))?;
-        identity::same(
-            "publication final membership",
-            evidence,
-            &manifest.canonical_binding.semantic_memberships,
-        )?;
-        manifest.canonical_binding.check_revision()?;
-        if let CanonicalMembershipEvidence::Captured { catalog } = evidence
-            && (catalog.source_closure_sha256 != sha256_hex(source)
-                || catalog.branch_catalog_sha256 != sha256_hex(branches))
-        {
-            return Err("semantic publication validated source/branch identity mismatch".into());
-        }
+        let manifest = read_checked_manifest(evidence, source, branches, leaf)?;
         validated.require_publication(&manifest.canonical_binding.semantic_memberships)?;
         Ok(Self {
             bytes: PreparedBytesIdentity::capture(source, branches, leaf),
@@ -40,6 +26,58 @@ impl SemanticPublicationProof {
     ) -> Result<(), String> {
         self.bytes.verify(source, branches, leaf)
     }
+}
+
+pub(in crate::source_closure) struct SemanticCollectionProof {
+    bytes: PreparedBytesIdentity,
+}
+
+impl SemanticCollectionProof {
+    pub(in crate::source_closure) fn issue(
+        validated: &ValidatedMembership,
+        evidence: &CanonicalMembershipEvidence,
+        source: &[u8],
+        branches: &[u8],
+        leaf: &[u8],
+    ) -> Result<Self, String> {
+        let manifest = read_checked_manifest(evidence, source, branches, leaf)?;
+        validated.require_collection_ready(&manifest.canonical_binding.semantic_memberships)?;
+        Ok(Self {
+            bytes: PreparedBytesIdentity::capture(source, branches, leaf),
+        })
+    }
+
+    pub(in crate::source_closure) fn verify_bytes(
+        &self,
+        source: &[u8],
+        branches: &[u8],
+        leaf: &[u8],
+    ) -> Result<(), String> {
+        self.bytes.verify(source, branches, leaf)
+    }
+}
+
+fn read_checked_manifest(
+    evidence: &CanonicalMembershipEvidence,
+    source: &[u8],
+    branches: &[u8],
+    leaf: &[u8],
+) -> Result<crate::source_closure::artifact_model::LeafManifestArtifact, String> {
+    let manifest: crate::source_closure::artifact_model::LeafManifestArtifact =
+        serde_json::from_slice(leaf).map_err(|e| format!("publication leaf bytes invalid: {e}"))?;
+    identity::same(
+        "publication final membership",
+        evidence,
+        &manifest.canonical_binding.semantic_memberships,
+    )?;
+    manifest.canonical_binding.check_revision()?;
+    if let CanonicalMembershipEvidence::Captured { catalog } = evidence
+        && (catalog.source_closure_sha256 != sha256_hex(source)
+            || catalog.branch_catalog_sha256 != sha256_hex(branches))
+    {
+        return Err("semantic publication validated source/branch identity mismatch".into());
+    }
+    Ok(manifest)
 }
 
 struct PreparedBytesIdentity {

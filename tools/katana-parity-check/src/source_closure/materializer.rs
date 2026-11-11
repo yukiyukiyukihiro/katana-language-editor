@@ -74,6 +74,19 @@ impl SourceClosureMaterializer {
         )
     }
 
+    pub(super) fn stage_for_collection(
+        verified: &VerifiedSourceClosureInput,
+        katana_root: &Path,
+        staging_dir: &Path,
+    ) -> Result<PathBuf, String> {
+        publication::ensure_outputs_absent(staging_dir)?;
+        let context = semantic::ValidationContext::new()?;
+        let prepared =
+            preparation::prepare(verified, katana_root, EvidenceCapture::FixedGit, &context)?;
+        let validated = prepared.validate_memberships(&context)?;
+        publication::write_collection_artifacts(staging_dir, &prepared, &validated, &context)
+    }
+
     pub(super) fn inspect_memberships(
         verified: &VerifiedSourceClosureInput,
         katana_root: &Path,

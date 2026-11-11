@@ -31,11 +31,10 @@ impl ValidatedMembership {
         evidence: &CanonicalMembershipEvidence,
     ) -> Result<(), String> {
         self.require_identity(evidence)?;
-        let errors = semantic_publication_errors(self);
-        if errors.is_empty() {
+        if self.errors.is_empty() {
             Ok(())
         } else {
-            Err(errors.join("; "))
+            Err(self.errors.join("; "))
         }
     }
     pub(in crate::source_closure) fn require_collection_ready(
@@ -51,12 +50,6 @@ impl ValidatedMembership {
         }
     }
 }
-pub(in crate::source_closure) fn semantic_publication_errors(
-    validated: &ValidatedMembership,
-) -> Vec<String> {
-    validated.errors.clone()
-}
-
 pub(super) fn evidence_errors(evidence: &CanonicalMembershipEvidence) -> Vec<String> {
     evidence_errors_allowing(evidence, false)
 }

@@ -7,7 +7,6 @@ pub(super) struct StagedBytes {
     source: Vec<u8>,
     branch: Vec<u8>,
     leaf: Vec<u8>,
-    pub(super) proof: semantic::SemanticPublicationProof,
 }
 
 impl StagedBytes {
@@ -15,7 +14,7 @@ impl StagedBytes {
         prepared: &PreparedArtifacts,
         validated: &semantic::ValidatedMembership,
         context: &semantic::ValidationContext,
-    ) -> Result<Self, String> {
+    ) -> Result<(Self, semantic::ValidatedMembership), String> {
         let source_bytes = prepared.source.publication_bytes()?;
         let branch_bytes = json_bytes(&prepared.branches).map_err(|e| e.to_string())?;
         let leaf_bytes = json_bytes(&prepared.leaf).map_err(|e| e.to_string())?;
@@ -27,23 +26,42 @@ impl StagedBytes {
             context,
         )?;
         validated.require_identity(&binding.semantic_memberships)?;
-        let semantic_errors = semantic::semantic_publication_errors(&checked);
-        if !semantic_errors.is_empty() {
-            return Err(semantic_errors.join("; "));
-        }
-        let proof = semantic::SemanticPublicationProof::issue(
-            &checked,
-            &binding.semantic_memberships,
-            &source_bytes,
-            &branch_bytes,
-            &leaf_bytes,
-        )?;
-        Ok(Self {
-            source: source_bytes,
-            branch: branch_bytes,
-            leaf: leaf_bytes,
-            proof,
-        })
+        Ok((
+            Self {
+                source: source_bytes,
+                branch: branch_bytes,
+                leaf: leaf_bytes,
+            },
+            checked,
+        ))
+    }
+
+    pub(super) fn issue_publication_proof(
+        &self,
+        prepared: &PreparedArtifacts,
+        checked: &semantic::ValidatedMembership,
+    ) -> Result<semantic::SemanticPublicationProof, String> {
+        semantic::SemanticPublicationProof::issue(
+            checked,
+            &prepared.leaf.canonical_binding.semantic_memberships,
+            &self.source,
+            &self.branch,
+            &self.leaf,
+        )
+    }
+
+    pub(super) fn issue_collection_proof(
+        &self,
+        prepared: &PreparedArtifacts,
+        checked: &semantic::ValidatedMembership,
+    ) -> Result<semantic::SemanticCollectionProof, String> {
+        semantic::SemanticCollectionProof::issue(
+            checked,
+            &prepared.leaf.canonical_binding.semantic_memberships,
+            &self.source,
+            &self.branch,
+            &self.leaf,
+        )
     }
 
     pub(super) fn write(
