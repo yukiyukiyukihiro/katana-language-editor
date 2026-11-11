@@ -5,6 +5,9 @@ use super::{
 use crate::SelectionIntent;
 use std::path::{Path, PathBuf};
 
+#[cfg(test)]
+mod workspace_owner_regressions;
+
 mod group;
 mod membership;
 use membership::PendingMembership;

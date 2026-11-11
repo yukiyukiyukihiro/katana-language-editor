@@ -7,10 +7,16 @@ use katana_language_editor::HostProjectionProvider;
 mod checks;
 #[path = "root_drag/collapsed.rs"]
 mod collapsed;
+#[path = "root_drag/group_transfer.rs"]
+mod group_transfer;
 #[path = "root_drag/multipass.rs"]
 mod multipass;
 #[path = "root_drag/pinned.rs"]
 mod pinned;
+#[path = "root_drag/same_slot_noop.rs"]
+mod same_slot_noop;
+#[path = "root_drag/same_slot_ungroup.rs"]
+mod same_slot_ungroup;
 #[path = "root_drag/snapshot.rs"]
 mod snapshot;
 #[path = "root_drag/virtual_tabs.rs"]

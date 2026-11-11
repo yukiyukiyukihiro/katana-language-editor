@@ -38,6 +38,9 @@ mod root_close;
 #[path = "root_restore.rs"]
 mod root_restore;
 
+#[path = "root_membership/restart.rs"]
+mod restart;
+
 #[path = "root_membership/root_drag.rs"]
 mod root_drag;
 

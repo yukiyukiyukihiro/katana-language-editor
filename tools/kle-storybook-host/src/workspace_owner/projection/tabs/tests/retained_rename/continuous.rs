@@ -23,6 +23,21 @@ fn retained_editor_applies_continuous_unicode_and_empty_changes_on_next_provider
     let resumed_frame = normal_frame(&mut scenario)?;
     assert_editor(&resumed_frame, "追加入力", true)?;
     assert_eq!(std::fs::read(&scenario.path)?, scenario.bytes);
+    assert_persisted_group_name(&scenario, "追加入力")?;
+    assert_restarted_group(scenario)?;
+    Ok(())
+}
+
+fn assert_persisted_group_name(scenario: &Scenario, name: &str) -> TestResult {
+    let root = scenario.path.parent().ok_or("fixture root missing")?;
+    let state_path = scenario
+        .owner
+        .borrow()
+        .context
+        .store
+        .workspace_state_path(root)?;
+    let state: serde_json::Value = serde_json::from_slice(&std::fs::read(state_path)?)?;
+    assert_eq!(state["groups"][0]["name"], name);
     Ok(())
 }
 
@@ -52,7 +67,28 @@ fn apply_empty_rename(scenario: &mut Scenario) -> TestResult {
     assert_group_name(scenario, "日本語⭐️");
     assert_eq!(std::fs::read(&scenario.path)?, scenario.bytes);
     assert_next_apply(scenario, "日本語⭐️", "")?;
+    assert_persisted_group_name(scenario, "")?;
     assert_eq!(std::fs::read(&scenario.path)?, scenario.bytes);
+    Ok(())
+}
+
+fn assert_restarted_group(scenario: Scenario) -> TestResult {
+    let expected = scenario.owner.borrow().view().groups.groups().to_vec();
+    let Scenario {
+        _directory: directory,
+        path,
+        bytes,
+        owner,
+        provider,
+        root: editor,
+        ..
+    } = scenario;
+    drop((editor, provider, owner));
+    let root = path.parent().ok_or("fixture root missing")?;
+    let restarted = super::super::restart::restore_from_saved_session(root)?;
+    assert_eq!(restarted.owner.view().groups.groups(), expected);
+    assert_eq!(std::fs::read(path)?, bytes);
+    drop(directory);
     Ok(())
 }
 

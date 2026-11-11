@@ -119,12 +119,13 @@ impl WorkspaceAppOwner {
         path: PathBuf,
         authority: Option<MembershipAuthority>,
     ) -> Result<WorkspaceTabOutcome, WorkspaceOwnerFault> {
-        if !self
-            .context
-            .groups
-            .groups()
-            .iter()
-            .any(|current| current.id == group && !current.is_demo())
+        if authority.is_some()
+            && !self
+                .context
+                .groups
+                .groups()
+                .iter()
+                .any(|current| current.id == group && !current.is_demo())
         {
             return Ok(WorkspaceTabOutcome::Rejected(
                 WorkspaceTabRejection::UnknownTarget,
