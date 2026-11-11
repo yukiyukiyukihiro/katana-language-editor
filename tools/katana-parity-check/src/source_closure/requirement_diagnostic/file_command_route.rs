@@ -5,6 +5,8 @@ use crate::source_closure::fingerprint::sha256_hex;
 mod anchor;
 #[path = "file_command_route/command_dispatch.rs"]
 mod command_dispatch;
+#[path = "file_command_route/document_search.rs"]
+mod document_search;
 #[path = "file_command_route/inventory.rs"]
 mod inventory;
 #[path = "file_command_route/save_dispatch.rs"]
@@ -29,6 +31,7 @@ pub(in crate::source_closure::requirement_diagnostic) struct FileCommandRouteDia
     command_dispatch: Vec<command_dispatch::CommandDispatch>,
     shortcut_arbitration: shortcut_arbitration::ShortcutArbitration,
     save_dispatch: save_dispatch::SaveDispatch,
+    document_search: Vec<shortcut_arbitration::ShortcutRule>,
 }
 
 #[derive(serde::Serialize)]
@@ -63,6 +66,7 @@ pub(super) fn audit(root: &std::path::Path) -> Result<FileCommandRouteDiagnostic
         command_inventory,
         shortcut_arbitration: shortcut_arbitration::capture(root, shortcuts)?,
         save_dispatch: save_dispatch::capture(root, update)?,
+        document_search: document_search::capture(root)?,
     })
 }
 

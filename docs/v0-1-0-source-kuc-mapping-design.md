@@ -289,6 +289,12 @@ Fixed KatanA revision: `4f6a6287c650a38633c7baeb544a92e739c68567`.
 
 The source audit links each of the 47 command registrations to its terminal action arm. Routes through the secondary and tertiary dispatchers include the forwarding arm at each preceding stage. Actual input and resulting effects still require the corresponding execution evidence.
 
+| Requirement | Fixed source | Reviewed behavior |
+| --- | --- | --- |
+| `search.open-focus`, `search.query-filter` | `crates/katana-ui/src/views/app_frame/tab_toolbar.rs:100-109`, `crates/katana-ui/src/views/top_bar/search.rs:59-65` | The toolbar renders the search bar while open. The input response goes to the search handler, and the toolbar queues any action returned by the bar. |
+| `search.open-focus`, `search.escape-lost-focus-close`, `search.escape-focused-no-close` | `crates/katana-ui/src/views/top_bar/search_logic.rs:13-43` | The newly opened flag requests focus once. Enter and Shift+Enter select next and previous, and the arrow keys require input focus. An edited query takes precedence over navigation in the same frame. Escape closes only when the response reports lost focus. |
+| `search.query-empty`, `search.query-filter`, `search.query-nonempty-no-result`, `search.editor-scroll` | `crates/katana-ui/src/app/action/process_helpers.rs:22-34`, `crates/katana-ui/src/app/doc_search.rs:7-12,28-79` | A query refresh reads the active document and resets the active match index. The matcher uses a case-insensitive literal query on Markdown text and code events, and returns sorted, unique character ranges. The query-change handler requests a scroll only when a first match exists. |
+
 The input and host effects still require same-attempt evidence. The table
 records the source review for these routes and leaves the full inventory and
 profile mapping subject to the release validator.

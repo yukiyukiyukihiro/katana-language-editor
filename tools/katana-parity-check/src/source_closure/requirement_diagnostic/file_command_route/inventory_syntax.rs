@@ -50,7 +50,15 @@ fn implementation_items<'a>(
         (Some((path, _)), Some(name)) => path.is_ident(name),
         _ => false,
     };
-    (matches_trait && path.path.is_ident(owner)).then_some(implementation.items.as_slice())
+    let matches_owner = path.qself.is_none()
+        && path.path.leading_colon.is_none()
+        && path.path.segments.len() == 1
+        && path
+            .path
+            .segments
+            .first()
+            .is_some_and(|name| name.ident == owner);
+    (matches_trait && matches_owner).then_some(implementation.items.as_slice())
 }
 
 pub(super) fn extension_statements(statements: &[Stmt]) -> Result<&[Stmt], String> {
