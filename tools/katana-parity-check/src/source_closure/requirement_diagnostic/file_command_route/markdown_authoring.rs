@@ -12,6 +12,8 @@ use crate::source_closure::{
     requirement_reference_catalog::{model::SyntaxEvidence, source_text::SourceText},
 };
 
+#[path = "markdown_authoring_effects.rs"]
+mod effects;
 #[path = "markdown_authoring_source.rs"]
 mod expected;
 #[path = "markdown_authoring_patterns.rs"]
@@ -29,6 +31,7 @@ pub(super) struct MarkdownAuthoring {
     apply_path: &'static str,
     apply_file_sha256: String,
     operations: Vec<Operation>,
+    edit_effects: Vec<ShortcutRule>,
 }
 
 #[derive(Serialize)]
@@ -51,6 +54,7 @@ pub(super) fn capture(
         apply_path: APPLY,
         apply_file_sha256: sha256_hex(apply.as_bytes()),
         operations: connect_inventory(inventory, operations.arms)?,
+        edit_effects: effects::capture(root)?,
     })
 }
 
