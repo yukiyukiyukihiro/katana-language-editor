@@ -12,6 +12,7 @@ const TEXT_EDIT_SEEDS: [&str; 3] = [
 
 mod closure_callback;
 mod context_receiver;
+mod ime_events;
 mod index;
 mod method_call;
 mod reference_receiver;
@@ -28,9 +29,15 @@ pub(super) fn collect(sources: &[(String, syn::File)]) -> Vec<ExternalUiDirectSe
     let mut edges = reference_receiver::collect(sources);
     edges.extend(closure_callback::collect(sources));
     edges.extend(context_receiver::collect(sources));
+    edges.extend(ime_events::collect(sources));
     for (path, file) in sources {
         collect_file_edges(path, file, &indexes, &mut edges);
     }
+    sort_edges(&mut edges);
+    edges
+}
+
+fn sort_edges(edges: &mut Vec<ExternalUiDirectSemanticEdge>) {
     edges.sort_by(|left, right| {
         (
             left.source_file.as_str(),
@@ -52,7 +59,6 @@ pub(super) fn collect(sources: &[(String, syn::File)]) -> Vec<ExternalUiDirectSe
             && left.span == right.span
             && left.target_symbol == right.target_symbol
     });
-    edges
 }
 
 struct SemanticIndexes {
