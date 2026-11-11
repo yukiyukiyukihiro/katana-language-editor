@@ -364,11 +364,11 @@ kle-rc-check: check
 
 # Sweep old build artifacts locally (older than 7 days)
 sweep:
-    @{{CARGO}} sweep --time 7 || true
+    @bash scripts/testing/isolated-linux/target-maintenance.sh sweep {{CARGO}}
 
 # Remove build artifacts
-clean: sweep
-    {{CARGO}} clean
+clean:
+    bash scripts/testing/isolated-linux/target-maintenance.sh clean {{CARGO}}
 
 # Update dependency crates to latest compatible versions
 update-safe:

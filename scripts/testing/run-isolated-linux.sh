@@ -30,7 +30,8 @@ reference_manifest="$repo_root/docs/v0-1-0-source-closure-roots.json"
 reference_source=${KATANA_REPO:-$repo_root/../katana}
 cd "$repo_root"
 source scripts/testing/isolated-linux/runner-support.sh
-initialize_runner_state "$mode" "$repo_root/target/isolated-linux/runner.lock"
+runner_lock=$(target_lock_dir) || fail 'cannot locate isolated Linux runner lock'
+initialize_runner_state "$mode" "$runner_lock"
 trap 'cleanup "$?"' EXIT
 trap 'handle_interrupt 130' INT
 trap 'handle_interrupt 143' TERM
@@ -45,11 +46,10 @@ run_owned_phase validate python3 -B "$context_dir/reference_seed.py" validate \
 output_dir="$repo_root/target/isolated-linux"
 build_target_dir="$output_dir/build-target"
 cache_dir="$output_dir/cargo-home"
-lock_dir="$output_dir/runner.lock"
+acquire_runner_lock || fail "cannot acquire isolated Linux runner lock: $lock_dir"
 make_output_dir "$repo_root/target"
 make_output_dir "$repo_root/tmp"
 make_output_dir "$output_dir"
-acquire_runner_lock || fail "cannot acquire isolated Linux runner lock: $lock_dir"
 make_output_dir "$build_target_dir"
 make_output_dir "$cache_dir"
 

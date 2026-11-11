@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 
+# WHY: Cargo の掃除で検査の所有記録が消えない場所を使う。
+target_lock_dir() {
+    local git_dir
+    git_dir=$(git rev-parse --absolute-git-dir) || return 1
+    printf '%s/kle-isolated-linux.lock\n' "$git_dir"
+}
+
 initialize_owned_state() {
     lock_dir=$1
     pending_signal=0
