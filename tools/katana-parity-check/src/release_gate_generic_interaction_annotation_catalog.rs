@@ -6,6 +6,7 @@ impl GenericInteractionAnnotationCatalogAudit {
     pub(crate) fn validate(assemble: &[&str]) -> Result<(), String> {
         validate_catalog_generation(assemble)?;
         validate_catalog_upload(assemble)?;
+        validate_mapping_input_files(assemble)?;
         validate_mapping_input_upload(assemble)?;
         validate_catalog_ordering(assemble)
     }
@@ -56,16 +57,18 @@ fn validate_catalog_upload(assemble: &[&str]) -> Result<(), String> {
 fn validate_catalog_ordering(assemble: &[&str]) -> Result<(), String> {
     let catalog_index = step_index(assemble, "Emit generic interaction annotation catalog")?;
     let upload_index = step_index(assemble, "Upload generic interaction annotation catalog")?;
+    let files_index = step_index(assemble, "Validate source mapping input files")?;
     let mapping_input_index = step_index(assemble, "Upload source mapping input")?;
-    let validation_index = step_index(assemble, "Validate KLE release parity")?;
+    let mapping_index = step_index(assemble, "Validate reviewed source mapping")?;
     if catalog_index < upload_index
-        && upload_index < mapping_input_index
-        && mapping_input_index < validation_index
+        && upload_index < files_index
+        && files_index < mapping_input_index
+        && mapping_input_index < mapping_index
     {
         Ok(())
     } else {
         Err(
-            "source-closure must upload the immutable mapping inputs before release parity validation"
+            "source-closure must upload the immutable mapping inputs before reviewed mapping validation"
                 .to_string(),
         )
     }
@@ -80,11 +83,69 @@ fn validate_mapping_input_upload(assemble: &[&str]) -> Result<(), String> {
         "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json",
         "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json",
         "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json",
+        "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/action-origins.json",
+        "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-derived-native-target.json",
+        "katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/context-menu-target-manifest.json",
         "if-no-files-found: error",
     ] {
         if !upload.iter().any(|line| line.trim() == expected) {
             return Err(format!(
                 "source-closure mapping input upload is missing `{expected}`"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_mapping_input_files(assemble: &[&str]) -> Result<(), String> {
+    let validation =
+        ReleaseGateAudit::step_section(assemble, "Validate source mapping input files")?;
+    validate_mapping_input_guard(validation)?;
+    validate_mapping_input_paths(validation)
+}
+
+fn validate_mapping_input_guard(validation: &[&str]) -> Result<(), String> {
+    for expected in [
+        "run: |",
+        "if [[ ! -f \"$required\" || -L \"$required\" || ! -s \"$required\" ]]; then",
+        "printf 'Missing or invalid source mapping input: %s\\n' \"$required\" >&2",
+        "exit 1",
+    ] {
+        if !validation.iter().any(|line| line.trim() == expected) {
+            return Err(format!(
+                "source-closure mapping input validation is missing `{expected}`"
+            ));
+        }
+    }
+    if validation.iter().any(|line| {
+        let line = line.trim();
+        line.starts_with("if:") || line.starts_with("continue-on-error:")
+    }) {
+        return Err(
+            "source-closure mapping input validation must not be conditional or non-failing"
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
+fn validate_mapping_input_paths(validation: &[&str]) -> Result<(), String> {
+    for expected in [
+        "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json",
+        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json",
+        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json",
+        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json",
+        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/action-origins.json",
+        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-derived-native-target.json",
+        "artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/context-menu-target-manifest.json",
+    ] {
+        let quoted = format!("\"{expected}\"");
+        if !validation.iter().any(|line| {
+            let line = line.trim();
+            line.starts_with(&quoted) && (line.ends_with('\\') || line.ends_with("; do"))
+        }) {
+            return Err(format!(
+                "source-closure mapping input validation is missing active path `{expected}`"
             ));
         }
     }

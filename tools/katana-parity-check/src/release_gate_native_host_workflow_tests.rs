@@ -4,7 +4,7 @@ use crate::release_gate_sources::SOURCE_CLOSURE_WORKFLOW;
 #[test]
 fn native_host_contract_rejects_missing_same_run_layout_artifact() {
     let workflow = SOURCE_CLOSURE_WORKFLOW.replace(
-        "source-closure-native-host-e2e-${{ github.run_id }}",
+        "source-closure-native-host-e2e-${{ github.run_id }}-${{ github.run_attempt }}",
         "source-closure-native-host-e2e-stale-run",
     );
     let lines = workflow.lines().collect::<Vec<_>>();
@@ -13,10 +13,10 @@ fn native_host_contract_rejects_missing_same_run_layout_artifact() {
 }
 
 #[test]
-fn native_host_contract_rejects_attempt_qualified_layout_artifact() {
+fn native_host_contract_rejects_layout_artifact_without_attempt() {
     let workflow = SOURCE_CLOSURE_WORKFLOW.replace(
-        "source-closure-native-host-e2e-${{ github.run_id }}",
         "source-closure-native-host-e2e-${{ github.run_id }}-${{ github.run_attempt }}",
+        "source-closure-native-host-e2e-${{ github.run_id }}",
     );
     let lines = workflow.lines().collect::<Vec<_>>();
     let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
@@ -35,6 +35,28 @@ fn native_host_contract_rejects_missing_mapping_input() {
 }
 
 #[test]
+fn native_host_contract_rejects_missing_action_origins_mapping_input() {
+    let workflow = SOURCE_CLOSURE_WORKFLOW.replace(
+        "            katana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/action-origins.json\n",
+        "",
+    );
+    let lines = workflow.lines().collect::<Vec<_>>();
+    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
+    assert!(matches!(result, Err(error) if error.contains("action-origins.json")));
+}
+
+#[test]
+fn native_host_contract_rejects_missing_mapping_input_runtime_guard() {
+    let workflow = SOURCE_CLOSURE_WORKFLOW.replace(
+        "            if [[ ! -f \"$required\" || -L \"$required\" || ! -s \"$required\" ]]; then\n",
+        "",
+    );
+    let lines = workflow.lines().collect::<Vec<_>>();
+    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
+    assert!(matches!(result, Err(error) if error.contains("if [[ ! -f \"$required\"")));
+}
+
+#[test]
 fn source_closure_reruns_keep_capture_identity_and_replace_artifacts() -> Result<(), String> {
     assert!(SOURCE_CLOSURE_WORKFLOW.contains("SOURCE_CLOSURE_RUN_ID: ${{ github.run_id }}"));
     assert!(
@@ -44,8 +66,8 @@ fn source_closure_reruns_keep_capture_identity_and_replace_artifacts() -> Result
     for artifact in [
         "source-closure-generic-interaction-annotations-${{ github.run_id }}",
         "source-closure-mapping-input-${{ github.run_id }}",
-        "source-closure-assembled-${{ github.run_id }}",
-        "source-closure-native-host-e2e-${{ github.run_id }}",
+        "source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}",
+        "source-closure-native-host-e2e-${{ github.run_id }}-${{ github.run_attempt }}",
     ] {
         assert_upload_is_replaced(artifact)?;
     }

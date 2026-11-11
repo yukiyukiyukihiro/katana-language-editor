@@ -63,7 +63,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: HiroyukiFuruno/katana-ui-core
-          ref: v0.4.2
+          ref: v0.6.1
           path: katana-ui-core
 
       - name: Checkout fixed KatanA reference
@@ -115,7 +115,7 @@ jobs:
       - name: Download validated source-closure evidence
         uses: actions/download-artifact@v4
         with:
-          name: source-closure-assembled-${{ github.run_id }}
+          name: source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}
           path: katana-language-editor
 
       - name: Release check

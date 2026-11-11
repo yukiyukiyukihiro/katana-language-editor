@@ -1,6 +1,7 @@
 use crate::release_gate::ReleaseGateAudit;
 
-const NATIVE_HOST_LAYOUT_ARTIFACT: &str = "source-closure-native-host-e2e-${{ github.run_id }}";
+const NATIVE_HOST_LAYOUT_ARTIFACT: &str =
+    "source-closure-native-host-e2e-${{ github.run_id }}-${{ github.run_attempt }}";
 
 pub(crate) struct NativeHostStepAudit;
 
@@ -9,13 +10,18 @@ impl NativeHostStepAudit {
         assemble: &[&str],
         native: &[&str],
     ) -> Result<(), String> {
+        Self::validate_native_host_layout_upload(assemble)?;
+        Self::validate_native_host_layout_download(native)
+    }
+
+    fn validate_native_host_layout_upload(assemble: &[&str]) -> Result<(), String> {
         let required_assemble = [
             "- name: Prepare native host E2E layout",
             "target/source-closure/native-host-e2e",
             "artifacts/source-derived-native-target.json",
             "artifacts/context-menu-target-manifest.json",
             "profiles/macos-latest/probe.json",
-            "name: source-closure-native-host-e2e-${{ github.run_id }}",
+            "name: source-closure-native-host-e2e-${{ github.run_id }}-${{ github.run_attempt }}",
         ];
         for needle in required_assemble {
             if !assemble
@@ -27,9 +33,13 @@ impl NativeHostStepAudit {
                 ));
             }
         }
+        Ok(())
+    }
+
+    fn validate_native_host_layout_download(native: &[&str]) -> Result<(), String> {
         let required_native = [
             "- name: Download native host E2E layout",
-            "name: source-closure-native-host-e2e-${{ github.run_id }}",
+            "name: source-closure-native-host-e2e-${{ github.run_id }}-${{ github.run_attempt }}",
             "path: katana-language-editor/target/source-closure",
         ];
         for needle in required_native {

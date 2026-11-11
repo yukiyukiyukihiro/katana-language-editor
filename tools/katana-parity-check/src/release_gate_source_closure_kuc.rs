@@ -10,6 +10,8 @@ const KUC_CHECKOUT_EVIDENCE: &[&str] = &[
 const SOURCE_CLOSURE_KUC_JOBS: &[&str] = &[
     "capture-profile",
     "assemble-validate-materialize",
+    "produce-consumer-profile",
+    "validate-joined-consumer",
     "native-host-e2e",
 ];
 
@@ -48,20 +50,30 @@ fn validate_kuc_checkout(lines: &[&str], job_name: &str) -> Result<(), String> {
 }
 
 fn expected_kuc_dependency_ref() -> Result<String, String> {
-    let manifest: toml::Value = toml::from_str(WORKSPACE_MANIFEST)
-        .map_err(|error| format!("failed to parse workspace manifest: {error}"))?;
-    let version = manifest
-        .get("workspace")
-        .and_then(toml::Value::as_table)
-        .and_then(|table| table.get("dependencies"))
-        .and_then(toml::Value::as_table)
-        .and_then(|table| table.get("katana-ui-core"))
-        .and_then(toml::Value::as_table)
-        .and_then(|table| table.get("version"))
-        .and_then(toml::Value::as_str)
-        .ok_or_else(|| "workspace katana-ui-core dependency version is missing".to_string())?;
-    let release_version = version.strip_prefix('=').unwrap_or(version);
-    Ok(format!("ref: v{release_version}"))
+    let version = ReleaseGateAudit::workspace_kuc_version()?;
+    Ok(format!("ref: v{version}"))
+}
+
+impl ReleaseGateAudit {
+    pub(crate) fn workspace_kuc_version() -> Result<String, String> {
+        let manifest: toml::Value = toml::from_str(WORKSPACE_MANIFEST)
+            .map_err(|error| format!("failed to parse workspace manifest: {error}"))?;
+        let version = manifest
+            .get("workspace")
+            .and_then(toml::Value::as_table)
+            .and_then(|table| table.get("dependencies"))
+            .and_then(toml::Value::as_table)
+            .and_then(|table| table.get("katana-ui-core"))
+            .and_then(toml::Value::as_table)
+            .and_then(|table| table.get("version"))
+            .and_then(toml::Value::as_str)
+            .ok_or_else(|| "workspace katana-ui-core dependency version is missing".to_string())?;
+        version
+            .strip_prefix('=')
+            .filter(|version| !version.is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| "workspace katana-ui-core dependency must be exact-pinned".to_string())
+    }
 }
 
 fn matches_checkout_evidence(line: &str, expected: &str) -> bool {
