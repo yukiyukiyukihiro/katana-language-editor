@@ -31,6 +31,16 @@ fn archive_selection_requires_matching_layout_version_and_regular_file()
         Some(archive)
     );
     assert!(unresolved.is_empty());
+    rejects_unknown_layouts(&registry, &lock, &mut unresolved)?;
+    rejects_non_regular_archive(&registry, &lock, &mut unresolved)?;
+    Ok(())
+}
+
+fn rejects_unknown_layouts(
+    registry: &std::path::Path,
+    lock: &LockPackage,
+    unresolved: &mut Vec<String>,
+) -> Result<(), Box<dyn std::error::Error>> {
     for (path, reason) in [
         (
             registry.join("src/registry-id/egui-0.36.2"),
@@ -46,16 +56,24 @@ fn archive_selection_requires_matching_layout_version_and_regular_file()
         ),
     ] {
         unresolved.clear();
-        assert!(resolve_package_archive(&path, &lock, &mut unresolved).is_none());
+        assert!(resolve_package_archive(&path, lock, unresolved).is_none());
         assert!(
             unresolved.iter().any(|item| item.contains(reason)),
             "{unresolved:?}"
         );
     }
+    Ok(())
+}
+
+fn rejects_non_regular_archive(
+    registry: &std::path::Path,
+    lock: &LockPackage,
+    unresolved: &mut Vec<String>,
+) -> Result<(), Box<dyn std::error::Error>> {
     let other_root = registry.join("src/other-registry/egui-0.36.1");
     fs::create_dir_all(registry.join("cache/other-registry/egui-0.36.1.crate"))?;
     unresolved.clear();
-    assert!(resolve_package_archive(&other_root, &lock, &mut unresolved).is_none());
+    assert!(resolve_package_archive(&other_root, lock, unresolved).is_none());
     assert!(
         unresolved
             .iter()

@@ -184,22 +184,7 @@ fn reordered_t2_and_t3_rebuilds_have_stable_identity() -> Result<(), String> {
         &facts.requirements,
         &first_actions,
     )?;
-    let mut entries = entries().to_vec();
-    entries.reverse();
-    let mut reordered_branches = branches;
-    reordered_branches.branches.reverse();
-    let requirements =
-        RequirementBindingResult::build(&entries, &facts.source, &reordered_branches)?;
-    let mut state = facts.state;
-    state.action_constructions.reverse();
-    state.dispatch_arms.reverse();
-    let actions = SourceActionBindingReport::build(&state, &facts.source, &requirements)?;
-    let second = StructuredLeafCandidatesReport::build(
-        &facts.source,
-        &reordered_branches,
-        &requirements,
-        &actions,
-    )?;
+    let second = reordered_report(facts, branches)?;
     assert_eq!(first.fingerprint, second.fingerprint);
     assert_eq!(
         first.candidates[0].identity_fingerprint,
@@ -208,25 +193,28 @@ fn reordered_t2_and_t3_rebuilds_have_stable_identity() -> Result<(), String> {
     Ok(())
 }
 
+fn reordered_report(
+    facts: fixture::FixtureFacts,
+    mut branches: super::super::model::BranchCatalogArtifact,
+) -> Result<StructuredLeafCandidatesReport, String> {
+    let mut entries = entries().to_vec();
+    entries.reverse();
+    branches.branches.reverse();
+    let requirements = RequirementBindingResult::build(&entries, &facts.source, &branches)?;
+    let mut state = facts.state;
+    state.action_constructions.reverse();
+    state.dispatch_arms.reverse();
+    let actions = SourceActionBindingReport::build(&state, &facts.source, &requirements)?;
+    StructuredLeafCandidatesReport::build(&facts.source, &branches, &requirements, &actions)
+}
+
 #[test]
 fn all_root_fields_are_checked() -> Result<(), String> {
     let facts = fixture::actual_fixture().map_err(|error| error.to_string())?;
     let branches = branches(&facts)?;
     let actions =
         SourceActionBindingReport::build(&facts.state, &facts.source, &facts.requirements)?;
-    let rejects = |mutate: fn(&mut super::super::model::ManifestRoot)| {
-        let mut changed = branches.clone();
-        mutate(&mut changed.root);
-        assert!(
-            StructuredLeafCandidatesReport::build(
-                &facts.source,
-                &changed,
-                &facts.requirements,
-                &actions
-            )
-            .is_err()
-        );
-    };
+    let rejects = |mutate| assert_root_change_rejected(&facts, &branches, &actions, mutate);
     rejects(|root| root.schema_version = "other".into());
     rejects(|root| root.katana_revision = "other".into());
     rejects(|root| root.katana_tree_fingerprint = "other".into());
@@ -242,6 +230,25 @@ fn all_root_fields_are_checked() -> Result<(), String> {
     rejects(|root| root.static_leaf_count = Some(1));
     rejects(|root| root.expected_leaf_ids = Some(vec!["other".into()]));
     Ok(())
+}
+
+fn assert_root_change_rejected(
+    facts: &fixture::FixtureFacts,
+    branches: &super::super::model::BranchCatalogArtifact,
+    actions: &SourceActionBindingReport,
+    mutate: fn(&mut super::super::model::ManifestRoot),
+) {
+    let mut changed = branches.clone();
+    mutate(&mut changed.root);
+    assert!(
+        StructuredLeafCandidatesReport::build(
+            &facts.source,
+            &changed,
+            &facts.requirements,
+            actions
+        )
+        .is_err()
+    );
 }
 
 #[test]

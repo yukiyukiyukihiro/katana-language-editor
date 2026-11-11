@@ -1,17 +1,17 @@
 use super::super::super::REQUIRED;
+#[path = "visits/method_call.rs"]
+mod method_call;
 use super::{
     EdgeVisitor,
     bindings::{context_imports_for_items, register_typed_binding},
     event::is_paste_path,
-    shortcut::input_mut_shortcut_span,
     text_edit::{is_multiline_builder_chain, plain_binding_name},
 };
-use crate::source_closure::ast_resolution::span_to_text;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{
-    Expr, ExprCall, ExprMethodCall, ExprPath, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, Macro,
-    Pat, PatTupleStruct,
+    ExprCall, ExprMethodCall, ExprPath, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, Macro, Pat,
+    PatTupleStruct,
 };
 const CALL_REQUIRED_COUNT: usize = 4;
 
@@ -83,44 +83,7 @@ impl<'ast> Visit<'ast> for EdgeVisitor {
     }
 
     fn visit_expr_method_call(&mut self, node: &'ast ExprMethodCall) {
-        if node.method == "input_mut" {
-            match self.receiver_context(node.receiver.as_ref()) {
-                Some(true) => match input_mut_shortcut_span(node) {
-                    Ok(span) => {
-                        self.add("method", "InputState::consume_shortcut", span);
-                        self.shortcut_closure_depth += 1;
-                        syn::visit::visit_expr_method_call(self, node);
-                        self.shortcut_closure_depth -= 1;
-                        return;
-                    }
-                    Err(reason) => self.receiver_ambiguities.push(format!(
-                        "egui::Context::input_mut shortcut provenance rejected: {reason}: {}",
-                        span_to_text(&self.file, &node.span())
-                    )),
-                },
-                Some(false) => self.receiver_ambiguities.push(format!(
-                    "input_mut receiver is not egui::Context: {}",
-                    span_to_text(&self.file, &node.span())
-                )),
-                None => self.receiver_ambiguities.push(format!(
-                    "input_mut receiver provenance is ambiguous: {}",
-                    span_to_text(&self.file, &node.span())
-                )),
-            }
-        } else if node.method == "consume_shortcut" && self.shortcut_closure_depth == 0 {
-            self.receiver_ambiguities.push(format!(
-                "consume_shortcut must be called on the immediate input_mut closure binding: {}",
-                span_to_text(&self.file, &node.span())
-            ));
-        } else if node.method == "show"
-            && matches!(node.receiver.as_ref(), Expr::Path(path)
-                if path.path.segments.len() == 1
-                    && self.text_edit_bindings.get(&EdgeVisitor::path_symbol(&path.path))
-                        == Some(&self.closure_depth))
-        {
-            self.add("method", "TextEdit::show", node.span());
-        }
-        syn::visit::visit_expr_method_call(self, node);
+        method_call::visit(self, node);
     }
 
     fn visit_local(&mut self, node: &'ast syn::Local) {

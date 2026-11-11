@@ -21,6 +21,12 @@ fn aliases_require_exact_requirement_classification_and_source_root_coverage()
 -> Result<(), Box<dyn std::error::Error>> {
     RequirementSourceAliasLedger::validate_coverage(REQUIREMENTS, UNIVERSE, MANIFEST, VALID)
         .map_err(std::io::Error::other)?;
+    assert_missing_source_classification_rejected()?;
+    assert_omitted_source_root_rejected();
+    Ok(())
+}
+
+fn assert_missing_source_classification_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut missing: serde_json::Value = serde_json::from_str(VALID)?;
     missing["entries"]
         .as_array_mut()
@@ -35,6 +41,10 @@ fn aliases_require_exact_requirement_classification_and_source_root_coverage()
         ),
         Err(error) if error.contains("unclassified requirement source: editor.one:ui.rs")
     ));
+    Ok(())
+}
+
+fn assert_omitted_source_root_rejected() {
     let direct_universe = "crates/katana-ui/src/views/panels/editor/text_edit.rs\ncrates/katana-ui/src/views/panels/editor/ui.rs\n";
     let omitted_root = MANIFEST.replace(
         "crates/katana-ui/src/views/panels/editor",
@@ -49,7 +59,6 @@ fn aliases_require_exact_requirement_classification_and_source_root_coverage()
         ),
         Err(error) if error.contains("absent from source-root manifest")
     ));
-    Ok(())
 }
 
 #[test]
@@ -65,6 +74,12 @@ fn checked_in_alias_entries_are_structured_and_deterministic()
     let entries =
         RequirementSourceAliasLedger::verified_alias_entries().map_err(std::io::Error::other)?;
     assert_eq!(entries.len(), 70);
+    assert_checked_in_entry_endpoints(&entries);
+    assert_alias_entries_sorted(&entries);
+    Ok(())
+}
+
+fn assert_checked_in_entry_endpoints(entries: &[AliasEntry]) {
     assert_eq!(
         entries.first(),
         Some(&AliasEntry {
@@ -81,6 +96,9 @@ fn checked_in_alias_entries_are_structured_and_deterministic()
             source_path: "crates/katana-ui/src/views/panels/editor/toolbar_popup.rs".into(),
         })
     );
+}
+
+fn assert_alias_entries_sorted(entries: &[AliasEntry]) {
     assert!(entries.windows(2).all(|window| {
         (
             &window[0].requirement_id,
@@ -92,7 +110,6 @@ fn checked_in_alias_entries_are_structured_and_deterministic()
             &window[1].source_path,
         )
     }));
-    Ok(())
 }
 
 #[test]
@@ -102,6 +119,18 @@ fn fixture_alias_entries_are_independent_of_input_order_and_exclude_external_ref
         "`text_edit.rs`, `ui.rs`",
         "`text_edit.rs`, `ui.rs`, `external.rs`",
     );
+    let mut input = fixture_with_external_reference()?;
+    let original_entries = fixture_validated_entries(&requirements, &input)?;
+    input["entries"]
+        .as_array_mut()
+        .ok_or("entries must be an array")?
+        .reverse();
+    let entries = fixture_validated_entries(&requirements, &input)?;
+    assert_fixture_alias_results(&entries, &original_entries);
+    Ok(())
+}
+
+fn fixture_with_external_reference() -> Result<serde_json::Value, serde_json::Error> {
     let mut input: serde_json::Value = serde_json::from_str(VALID)?;
     input["non_katana_references"] = serde_json::json!([{
         "requirement_id": "editor.one",
@@ -109,24 +138,23 @@ fn fixture_alias_entries_are_independent_of_input_order_and_exclude_external_ref
         "owner": "KUC",
         "reason": "owned outside KatanA"
     }]);
-    let original_entries = RequirementSourceAliasLedger::validated_entries(
+    Ok(input)
+}
+
+fn fixture_validated_entries(
+    requirements: &str,
+    input: &serde_json::Value,
+) -> Result<Vec<AliasEntry>, Box<dyn std::error::Error>> {
+    RequirementSourceAliasLedger::validated_entries(
         &requirements,
         UNIVERSE,
         MANIFEST,
         &serde_json::to_string(&input)?,
     )
-    .map_err(std::io::Error::other)?;
-    input["entries"]
-        .as_array_mut()
-        .ok_or("entries must be an array")?
-        .reverse();
-    let entries = RequirementSourceAliasLedger::validated_entries(
-        &requirements,
-        UNIVERSE,
-        MANIFEST,
-        &serde_json::to_string(&input)?,
-    )
-    .map_err(std::io::Error::other)?;
+    .map_err(|error| Box::<dyn std::error::Error>::from(std::io::Error::other(error)))
+}
+
+fn assert_fixture_alias_results(entries: &[AliasEntry], original_entries: &[AliasEntry]) {
     assert_eq!(entries, original_entries);
     assert_eq!(entries.len(), 2);
     assert!(
@@ -145,7 +173,6 @@ fn fixture_alias_entries_are_independent_of_input_order_and_exclude_external_ref
             &window[1].source_path,
         )
     }));
-    Ok(())
 }
 
 #[test]
@@ -179,6 +206,12 @@ fn aliases_reject_stale_schema_and_revision() -> Result<(), Box<dyn std::error::
 #[test]
 fn aliases_reject_duplicate_entries_and_cross_collection_classifications()
 -> Result<(), Box<dyn std::error::Error>> {
+    assert_duplicate_alias_rejected()?;
+    assert_cross_collection_alias_rejected()?;
+    Ok(())
+}
+
+fn assert_duplicate_alias_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut duplicate: serde_json::Value = serde_json::from_str(VALID)?;
     let first_entry = duplicate["entries"]
         .as_array()
@@ -198,7 +231,10 @@ fn aliases_reject_duplicate_entries_and_cross_collection_classifications()
         ),
         Err(error) if error.contains("duplicate alias classification")
     ));
+    Ok(())
+}
 
+fn assert_cross_collection_alias_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut cross_collection_duplicate: serde_json::Value = serde_json::from_str(VALID)?;
     cross_collection_duplicate["non_katana_references"] = serde_json::json!([{
         "requirement_id": "editor.one",

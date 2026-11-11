@@ -60,22 +60,12 @@ impl RequirementSourceAliasLedger {
         let mut classified = BTreeSet::new();
         for entry in &ledger.entries {
             let key = (entry.requirement_id.clone(), entry.short_reference.clone());
-            if !classified.insert(key.clone()) {
-                return Err(format!(
-                    "duplicate alias classification: {}:{}",
-                    key.0, key.1
-                ));
-            }
+            insert_classification(&mut classified, &key)?;
             Self::validate_source_path(&entry.source_path, source_universe, manifest)?;
         }
         for entry in &ledger.non_katana_references {
             let key = (entry.requirement_id.clone(), entry.short_reference.clone());
-            if !classified.insert(key.clone()) {
-                return Err(format!(
-                    "duplicate alias classification: {}:{}",
-                    key.0, key.1
-                ));
-            }
+            insert_classification(&mut classified, &key)?;
             if entry.owner.trim().is_empty()
                 || entry.reason.trim().is_empty()
                 || entry.short_reference.starts_with(SOURCE_PREFIX)
@@ -94,15 +84,7 @@ impl RequirementSourceAliasLedger {
         source_universe: &str,
         manifest: &SourceRootManifest,
     ) -> Result<(), String> {
-        if !source_path.starts_with(SOURCE_PREFIX)
-            || !source_path.ends_with(RUST_SUFFIX)
-            || source_path.contains("..")
-            || source_path.contains('\\')
-        {
-            return Err(format!(
-                "alias source path is not a normalized KatanA UI source: {source_path}"
-            ));
-        }
+        validate_normalized_source_path(source_path)?;
         let in_universe = source_universe.contains(source_path)
             || manifest.directory_roots.iter().any(|root| {
                 source_path.starts_with(&format!("{root}/"))
@@ -145,4 +127,30 @@ impl RequirementSourceAliasLedger {
             _ => "requirement source alias classifications do not match requirements".into(),
         })
     }
+}
+
+fn insert_classification(
+    classified: &mut BTreeSet<(String, String)>,
+    key: &(String, String),
+) -> Result<(), String> {
+    if classified.insert(key.clone()) {
+        return Ok(());
+    }
+    Err(format!(
+        "duplicate alias classification: {}:{}",
+        key.0, key.1
+    ))
+}
+
+fn validate_normalized_source_path(source_path: &str) -> Result<(), String> {
+    if !source_path.starts_with(SOURCE_PREFIX)
+        || !source_path.ends_with(RUST_SUFFIX)
+        || source_path.contains("..")
+        || source_path.contains('\\')
+    {
+        return Err(format!(
+            "alias source path is not a normalized KatanA UI source: {source_path}"
+        ));
+    }
+    Ok(())
 }

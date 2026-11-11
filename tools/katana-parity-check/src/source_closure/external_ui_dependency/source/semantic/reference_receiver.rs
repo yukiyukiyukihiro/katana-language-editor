@@ -2,11 +2,13 @@ use std::collections::BTreeSet;
 
 use syn::spanned::Spanned;
 use syn::visit::Visit;
-use syn::{Expr, FnArg, ImplItem, Item, Pat, Stmt, Type};
+use syn::{Expr, FnArg, ImplItem, Item, Pat, Type};
 
 use super::super::super::super::edge_model::ExternalUiDirectSemanticEdge;
 
 mod definition;
+#[path = "reference_receiver/function.rs"]
+mod function;
 #[cfg(test)]
 mod tests;
 
@@ -42,47 +44,7 @@ fn collect_impl(path: &str, item: &syn::ItemImpl, edges: &mut Vec<ExternalUiDire
         {
             continue;
         }
-        collect_function(path, function, edges);
-    }
-}
-
-fn collect_function(
-    path: &str,
-    function: &syn::ImplItemFn,
-    edges: &mut Vec<ExternalUiDirectSemanticEdge>,
-) {
-    let mut bindings = reference_parameters(&function.sig);
-    for statement in &function.block.stmts {
-        let mut hazards = Hazards::default();
-        hazards.visit_stmt(statement);
-        let unsupported_item = match statement {
-            Stmt::Item(Item::Const(item)) => bindings.contains(&item.ident.to_string()),
-            Stmt::Item(_) => true,
-            _ => false,
-        };
-        if hazards.has_macro || unsupported_item {
-            break;
-        }
-        let expression = match statement {
-            Stmt::Local(local) => local.init.as_ref().map(|init| init.expr.as_ref()),
-            Stmt::Expr(expression, _) => Some(expression),
-            _ => None,
-        };
-        if let Some(expression) = expression {
-            Calls {
-                path,
-                bindings: &bindings,
-                edges,
-            }
-            .visit_expr(expression);
-        }
-        if let Stmt::Local(local) = statement {
-            let mut names = BoundNames::default();
-            names.visit_pat(&local.pat);
-            for name in names.0 {
-                bindings.remove(&name);
-            }
-        }
+        self::function::collect_function(path, function, edges);
     }
 }
 

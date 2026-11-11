@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use serde::{Deserialize, Serialize};
 
 use super::artifact_model::{BranchCatalogArtifact, SourceClosureArtifact};
@@ -11,12 +9,11 @@ use super::source_action_binding::{
     SourceActionBindingReport, SourceActionRouteCandidate, SourceActionUnresolved,
 };
 
+mod join;
 mod validation;
 
-use validation::{
-    binding_index, branch_index, candidate, route_identity, route_order, source_file_index,
-    verify_route_facts,
-};
+use join::JoinedCandidates;
+use validation::{binding_index, branch_index, source_file_index};
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -48,6 +45,20 @@ impl StructuredLeafCandidatesReport {
         requirements: &RequirementBindingResult,
         actions: &SourceActionBindingReport,
     ) -> Result<Self, String> {
+        Self::verify_inputs(source, branches, requirements, actions)?;
+        let source_files = source_file_index(source)?;
+        let branches = branch_index(branches, &source_files)?;
+        let bindings = binding_index(requirements, &branches, &source_files)?;
+        let joined = JoinedCandidates::collect(actions, &source_files, &bindings)?;
+        Self::from_join(source, requirements, actions, joined)
+    }
+
+    fn verify_inputs(
+        source: &SourceClosureArtifact,
+        branches: &BranchCatalogArtifact,
+        requirements: &RequirementBindingResult,
+        actions: &SourceActionBindingReport,
+    ) -> Result<(), String> {
         RequirementBindingResult::ensure_same_root(&source.root, &branches.root)?;
         RequirementBindingResult::ensure_same_root(&source.root, &requirements.root)?;
         RequirementBindingResult::ensure_same_root(&source.root, &actions.root)?;
@@ -58,66 +69,20 @@ impl StructuredLeafCandidatesReport {
             return Err("source action binding parent fingerprint mismatch".into());
         }
 
-        let source_files = source_file_index(source)?;
-        let branches = branch_index(branches, &source_files)?;
-        let bindings = binding_index(requirements, &branches, &source_files)?;
-        let mut candidates = Vec::new();
-        let mut referenced = BTreeSet::new();
-        let mut zero_reference_routes = Vec::new();
-        let mut route_ids = BTreeSet::new();
-        let mut candidate_ids = BTreeSet::new();
+        Ok(())
+    }
 
-        for route in &actions.candidates {
-            verify_route_facts(route, &source_files)?;
-            if !route_ids.insert(route_identity(route)?) {
-                return Err("duplicate source action route candidate".into());
-            }
-            if route.requirement_binding_ids.is_empty() {
-                zero_reference_routes.push(route.clone());
-                continue;
-            }
-            let mut route_references = BTreeSet::new();
-            for id in &route.requirement_binding_ids {
-                if !route_references.insert(id.as_str()) {
-                    return Err(format!("duplicate requirement binding reference: {id}"));
-                }
-                let binding = bindings
-                    .get(id)
-                    .ok_or_else(|| format!("unknown requirement binding reference: {id}"))?;
-                if !SourceActionBindingReport::route_construction_is_within_binding(route, binding)?
-                {
-                    return Err(format!(
-                        "route construction is outside requirement binding branch span: {id}"
-                    ));
-                }
-                referenced.insert(id.clone());
-                let candidate = candidate((*binding).clone(), route.clone())?;
-                if !candidate_ids.insert(candidate.identity_fingerprint.clone()) {
-                    return Err(format!(
-                        "duplicate structured leaf candidate identity: {}",
-                        candidate.identity_fingerprint
-                    ));
-                }
-                candidates.push(candidate);
-            }
-        }
-        candidates.sort_by(|left, right| {
-            (
-                &left.identity_fingerprint,
-                &left.requirement_binding.requirement_id,
-            )
-                .cmp(&(
-                    &right.identity_fingerprint,
-                    &right.requirement_binding.requirement_id,
-                ))
-        });
-        zero_reference_routes.sort_by(route_order);
-
+    fn from_join(
+        source: &SourceClosureArtifact,
+        requirements: &RequirementBindingResult,
+        actions: &SourceActionBindingReport,
+        joined: JoinedCandidates,
+    ) -> Result<Self, String> {
         let mut unmatched_requirement_binding_ids = requirements
             .bindings
             .iter()
             .map(SourceActionBindingReport::binding_id)
-            .filter(|id| !referenced.contains(id))
+            .filter(|id| !joined.referenced.contains(id))
             .collect::<Vec<_>>();
         unmatched_requirement_binding_ids.sort();
         if actions.unmatched_requirement_binding_ids != unmatched_requirement_binding_ids {
@@ -128,9 +93,9 @@ impl StructuredLeafCandidatesReport {
             root: source.root.clone(),
             requirement_binding_fingerprint: requirements.fingerprint.clone(),
             source_action_binding_fingerprint: actions.fingerprint.clone(),
-            candidates,
+            candidates: joined.candidates,
             unmatched_requirement_binding_ids,
-            zero_reference_routes,
+            zero_reference_routes: joined.zero_reference_routes,
             requirement_unresolved: requirements.unresolved.clone(),
             unbound_branches: requirements.unbound_branches.clone(),
             source_action_unresolved: actions.unresolved.clone(),

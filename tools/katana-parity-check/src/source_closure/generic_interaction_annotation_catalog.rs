@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use super::artifact_model::BranchCatalogArtifact;
+use super::artifact_model::{BranchCatalogArtifact, LeafStatusRecord};
 use super::canonical_leaf_binding::CanonicalLeafBindingEvidence;
+use super::structured_leaf_candidates::StructuredLeafCandidate;
 
 pub(crate) const SCHEMA: &str = "generic-interaction-annotation-catalog.v1";
 
@@ -51,22 +52,7 @@ impl GenericInteractionAnnotationCatalog {
                 let candidate = candidates
                     .get(leaf.source_candidate_fingerprint.as_str())
                     .ok_or_else(|| "projected leaf has no structured candidate".to_string())?;
-                let branch_id = singleton(&leaf.source_branches, "source branch")?;
-                let action_origin_id = singleton(&leaf.action_origin_ids, "action origin")?;
-                let binding = &candidate.requirement_binding;
-                Ok(GenericInteractionAnnotationEntry {
-                    leaf_id: leaf.leaf_id,
-                    source_candidate_fingerprint: leaf.source_candidate_fingerprint,
-                    requirement_origin_span: leaf.requirement_origin.span,
-                    source_branch_id: branch_id.to_owned(),
-                    action_origin_id: action_origin_id.to_owned(),
-                    required_profile_ids: leaf.required_profile_ids,
-                    source_path: binding.source_path.clone(),
-                    source_sha256: binding.source_sha256.clone(),
-                    branch_span_start_line: binding.span_start_line,
-                    branch_span_end_line: binding.span_end_line,
-                    branch_excerpt_sha256: binding.source_excerpt_sha256.clone(),
-                })
+                annotation_entry(leaf, candidate)
             })
             .collect::<Result<Vec<_>, String>>()?;
         entries.sort_by(|left, right| left.leaf_id.cmp(&right.leaf_id));
@@ -75,6 +61,28 @@ impl GenericInteractionAnnotationCatalog {
             entries,
         })
     }
+}
+
+fn annotation_entry(
+    leaf: LeafStatusRecord,
+    candidate: &StructuredLeafCandidate,
+) -> Result<GenericInteractionAnnotationEntry, String> {
+    let branch_id = singleton(&leaf.source_branches, "source branch")?;
+    let action_origin_id = singleton(&leaf.action_origin_ids, "action origin")?;
+    let binding = &candidate.requirement_binding;
+    Ok(GenericInteractionAnnotationEntry {
+        leaf_id: leaf.leaf_id,
+        source_candidate_fingerprint: leaf.source_candidate_fingerprint,
+        requirement_origin_span: leaf.requirement_origin.span,
+        source_branch_id: branch_id.to_owned(),
+        action_origin_id: action_origin_id.to_owned(),
+        required_profile_ids: leaf.required_profile_ids,
+        source_path: binding.source_path.clone(),
+        source_sha256: binding.source_sha256.clone(),
+        branch_span_start_line: binding.span_start_line,
+        branch_span_end_line: binding.span_end_line,
+        branch_excerpt_sha256: binding.source_excerpt_sha256.clone(),
+    })
 }
 
 fn singleton<'a>(values: &'a [String], name: &str) -> Result<&'a str, String> {

@@ -60,40 +60,56 @@ pub(super) fn binding_index<'a>(
 ) -> Result<BTreeMap<String, &'a RequirementBinding>, String> {
     let mut bindings = BTreeMap::new();
     for binding in &requirements.bindings {
-        let source_sha = source_files.get(&binding.source_path).ok_or_else(|| {
-            format!(
-                "requirement binding source path is absent from closure: {}",
-                binding.source_path
-            )
-        })?;
-        if source_sha != &binding.source_sha256 {
-            return Err(format!(
-                "requirement binding source SHA mismatch: {}",
-                binding.source_path
-            ));
-        }
-        let branch = branches.get(&binding.branch_id).ok_or_else(|| {
-            format!(
-                "requirement binding branch is absent from catalog: {}",
-                binding.branch_id
-            )
-        })?;
-        if branch.file != &binding.source_path
-            || branch.start_line != binding.span_start_line
-            || branch.end_line != binding.span_end_line
-            || branch.source_excerpt_sha256 != &binding.source_excerpt_sha256
-        {
-            return Err(format!(
-                "requirement binding branch facts mismatch: {}",
-                binding.branch_id
-            ));
-        }
+        verify_binding_source(binding, source_files)?;
+        verify_binding_branch(binding, branches)?;
         let id = SourceActionBindingReport::binding_id(binding);
         if bindings.insert(id.clone(), binding).is_some() {
             return Err(format!("duplicate requirement binding id: {id}"));
         }
     }
     Ok(bindings)
+}
+
+fn verify_binding_source(
+    binding: &RequirementBinding,
+    source_files: &BTreeMap<String, String>,
+) -> Result<(), String> {
+    let source_sha = source_files.get(&binding.source_path).ok_or_else(|| {
+        format!(
+            "requirement binding source path is absent from closure: {}",
+            binding.source_path
+        )
+    })?;
+    if source_sha != &binding.source_sha256 {
+        return Err(format!(
+            "requirement binding source SHA mismatch: {}",
+            binding.source_path
+        ));
+    }
+    Ok(())
+}
+
+fn verify_binding_branch(
+    binding: &RequirementBinding,
+    branches: &BTreeMap<String, BranchFacts<'_>>,
+) -> Result<(), String> {
+    let branch = branches.get(&binding.branch_id).ok_or_else(|| {
+        format!(
+            "requirement binding branch is absent from catalog: {}",
+            binding.branch_id
+        )
+    })?;
+    if branch.file != &binding.source_path
+        || branch.start_line != binding.span_start_line
+        || branch.end_line != binding.span_end_line
+        || branch.source_excerpt_sha256 != &binding.source_excerpt_sha256
+    {
+        return Err(format!(
+            "requirement binding branch facts mismatch: {}",
+            binding.branch_id
+        ));
+    }
+    Ok(())
 }
 
 pub(super) fn verify_route_facts(

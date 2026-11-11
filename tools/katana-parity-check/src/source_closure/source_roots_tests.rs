@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::source_roots;
@@ -9,27 +9,16 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 #[test]
 fn manifest_expands_only_declared_directories_and_files() -> TestResult {
     let root = fixture_root("expands")?;
-    write(&root, "direct/nested/direct.rs", "fn direct() {}")?;
-    write(&root, "direct/other.txt", "not Rust")?;
-    write(&root, "mixed/included.rs", "fn included() {}")?;
-    write(&root, "mixed/unrelated.rs", "fn unrelated() {}")?;
+    write_directory_and_file_sources(&root)?;
     let manifest = root.join("roots.json");
     let source_universe = root.join("source-universe.md");
     let source_universe_bytes = source_universe_bytes();
     fs::write(&source_universe, &source_universe_bytes)?;
-    fs::write(
+    write_root_manifest(
         &manifest,
-        format!(
-            r#"{{
-  "schema_version": "1",
-  "katana_revision": "{}",
-  "source_universe_sha256": "{}",
-  "directory_roots": ["direct"],
-  "file_roots": ["mixed/included.rs"]
-}}"#,
-            super::operational_input::FIXED_KATANA_REVISION,
-            super::fingerprint::sha256_hex(&source_universe_bytes)
-        ),
+        "direct",
+        "mixed/included.rs",
+        &super::fingerprint::sha256_hex(&source_universe_bytes),
     )?;
 
     let resolved = source_roots::resolve(
@@ -49,6 +38,14 @@ fn manifest_expands_only_declared_directories_and_files() -> TestResult {
     Ok(())
 }
 
+fn write_directory_and_file_sources(root: &Path) -> TestResult {
+    write(root, "direct/nested/direct.rs", "fn direct() {}")?;
+    write(root, "direct/other.txt", "not Rust")?;
+    write(root, "mixed/included.rs", "fn included() {}")?;
+    write(root, "mixed/unrelated.rs", "fn unrelated() {}")?;
+    Ok(())
+}
+
 #[test]
 fn manifest_rejects_a_missing_declared_file_root() -> TestResult {
     let root = fixture_root("missing-file")?;
@@ -57,19 +54,11 @@ fn manifest_rejects_a_missing_declared_file_root() -> TestResult {
     let source_universe = root.join("source-universe.md");
     let source_universe_bytes = source_universe_bytes();
     fs::write(&source_universe, &source_universe_bytes)?;
-    fs::write(
+    write_root_manifest(
         &manifest,
-        format!(
-            r#"{{
-  "schema_version": "1",
-  "katana_revision": "{}",
-  "source_universe_sha256": "{}",
-  "directory_roots": ["direct"],
-  "file_roots": ["mixed/missing.rs"]
-}}"#,
-            super::operational_input::FIXED_KATANA_REVISION,
-            super::fingerprint::sha256_hex(&source_universe_bytes)
-        ),
+        "direct",
+        "mixed/missing.rs",
+        &super::fingerprint::sha256_hex(&source_universe_bytes),
     )?;
 
     let rejected = matches!(
@@ -93,20 +82,7 @@ fn manifest_rejects_source_universe_fingerprint_drift() -> TestResult {
     let source_universe = root.join("source-universe.md");
     let source_universe_bytes = source_universe_bytes();
     fs::write(&source_universe, &source_universe_bytes)?;
-    fs::write(
-        &manifest,
-        format!(
-            r#"{{
-  "schema_version": "1",
-  "katana_revision": "{}",
-  "source_universe_sha256": "{}",
-  "directory_roots": ["direct"],
-  "file_roots": ["mixed/included.rs"]
-}}"#,
-            super::operational_input::FIXED_KATANA_REVISION,
-            "0".repeat(64)
-        ),
-    )?;
+    write_root_manifest(&manifest, "direct", "mixed/included.rs", &"0".repeat(64))?;
 
     let rejected = matches!(
         source_roots::resolve(
@@ -125,17 +101,7 @@ fn manifest_rejects_source_universe_fingerprint_drift() -> TestResult {
 #[test]
 fn manifest_rejects_a_documented_source_path_omission() -> TestResult {
     let root = fixture_root("documented-omission")?;
-    write(&root, "crates/katana-ui/src/direct/root.rs", "fn root() {}")?;
-    write(
-        &root,
-        "crates/katana-ui/src/mixed/included.rs",
-        "fn included() {}",
-    )?;
-    write(
-        &root,
-        "crates/katana-ui/src/views/documented.rs",
-        "fn documented() {}",
-    )?;
+    write_documented_omission_sources(&root)?;
     let manifest = root.join("roots.json");
     let source_universe = root.join("source-universe.md");
     let source_universe_bytes = format!(
@@ -144,19 +110,11 @@ fn manifest_rejects_a_documented_source_path_omission() -> TestResult {
     )
     .into_bytes();
     fs::write(&source_universe, &source_universe_bytes)?;
-    fs::write(
+    write_root_manifest(
         &manifest,
-        format!(
-            r#"{{
-  "schema_version": "1",
-  "katana_revision": "{}",
-  "source_universe_sha256": "{}",
-  "directory_roots": ["crates/katana-ui/src/direct"],
-  "file_roots": ["crates/katana-ui/src/mixed/included.rs"]
-}}"#,
-            super::operational_input::FIXED_KATANA_REVISION,
-            super::fingerprint::sha256_hex(&source_universe_bytes)
-        ),
+        "crates/katana-ui/src/direct",
+        "crates/katana-ui/src/mixed/included.rs",
+        &super::fingerprint::sha256_hex(&source_universe_bytes),
     )?;
 
     let rejected = matches!(
@@ -170,6 +128,38 @@ fn manifest_rejects_a_documented_source_path_omission() -> TestResult {
     );
     let _ = fs::remove_dir_all(root);
     assert!(rejected);
+    Ok(())
+}
+
+fn write_documented_omission_sources(root: &Path) -> TestResult {
+    write(root, "crates/katana-ui/src/direct/root.rs", "fn root() {}")?;
+    write(
+        root,
+        "crates/katana-ui/src/mixed/included.rs",
+        "fn included() {}",
+    )?;
+    write(
+        root,
+        "crates/katana-ui/src/views/documented.rs",
+        "fn documented() {}",
+    )?;
+    Ok(())
+}
+
+fn write_root_manifest(path: &Path, directory: &str, file: &str, sha256: &str) -> TestResult {
+    fs::write(
+        path,
+        format!(
+            r#"{{
+  "schema_version": "1",
+  "katana_revision": "{}",
+  "source_universe_sha256": "{sha256}",
+  "directory_roots": ["{directory}"],
+  "file_roots": ["{file}"]
+}}"#,
+            super::operational_input::FIXED_KATANA_REVISION,
+        ),
+    )?;
     Ok(())
 }
 
