@@ -14,6 +14,8 @@ pub(super) const ARMS: &[&str] = &[
         }
     }",
     "AppAction::DocSearchQueryChanged => self.handle_action_doc_search_changed(),",
+    "AppAction::DocSearchNext => self.handle_action_doc_search_next(ctx),",
+    "AppAction::DocSearchPrev => self.handle_action_doc_search_prev(ctx),",
 ];
 
 pub(super) const TOOLBAR: &[&str] = &[

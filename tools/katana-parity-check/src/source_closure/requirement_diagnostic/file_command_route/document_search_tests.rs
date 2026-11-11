@@ -5,7 +5,7 @@ use crate::source_closure::fixed_reference::fixed_reference_root;
 fn captures_document_search_input_and_query_routes() -> Result<(), String> {
     let root = fixed_reference_root()?;
     let routes = capture(root)?;
-    assert_eq!(routes.len(), METHODS.len() + 1);
+    assert_eq!(routes.len(), METHODS.len() + 9);
     Ok(())
 }
 

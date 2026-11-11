@@ -11,25 +11,29 @@ use crate::source_closure::requirement_reference_catalog::source_text::SourceTex
 
 #[path = "document_search_source.rs"]
 mod expected;
+#[path = "document_search_navigation.rs"]
+mod navigation;
 
 const DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch_secondary.rs";
 const ARM_PATTERNS: &[&str] = &[
     "AppAction::OpenDocSearch",
     "AppAction::ToggleDocSearch",
     "AppAction::DocSearchQueryChanged",
+    "AppAction::DocSearchNext",
+    "AppAction::DocSearchPrev",
 ];
 
-struct SearchMethod {
+struct SearchMethod<'a> {
     path: &'static str,
     owner: &'static str,
     implementation_trait: Option<&'static str>,
     method: &'static str,
     requirements: &'static [&'static str],
-    statements: &'static [&'static str],
+    statements: &'a [&'a str],
     suffix: bool,
 }
 
-const METHODS: &[SearchMethod] = &[
+const METHODS: &[SearchMethod<'static>] = &[
     SearchMethod {
         path: "crates/katana-ui/src/views/app_frame/tab_toolbar.rs",
         owner: "TabToolbar",
@@ -117,6 +121,7 @@ pub(super) fn capture(root: &Path) -> Result<Vec<ShortcutRule>, String> {
     for method in METHODS {
         routes.push(capture_method(method, &fixed_text(root, method.path)?)?);
     }
+    routes.extend(navigation::capture(root)?);
     Ok(routes)
 }
 
@@ -146,11 +151,13 @@ fn dispatch(text: &str) -> Result<ShortcutRule, String> {
             "search.toggle-open",
             "search.toggle-close",
             "search.query-filter",
+            "search.next-wrap",
+            "search.previous-wrap",
         ],
     )
 }
 
-fn capture_method(spec: &SearchMethod, text: &str) -> Result<ShortcutRule, String> {
+fn capture_method(spec: &SearchMethod<'_>, text: &str) -> Result<ShortcutRule, String> {
     let syntax = syn::parse_file(text).map_err(|error| error.to_string())?;
     let source = SourceText::new(text, &syntax)?;
     let method = unique_impl_method(&syntax, spec.owner, spec.implementation_trait, spec.method)?;
