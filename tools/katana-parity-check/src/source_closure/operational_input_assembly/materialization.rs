@@ -74,6 +74,16 @@ pub(in crate::source_closure) fn inspect_reviewed_text_edit_mapping(
     write_inspection("text edit mapping", &evidence)
 }
 
+pub(in crate::source_closure) fn inspect_reviewed_tab_popup_mapping(
+    options: &CliOptions,
+) -> Result<(), String> {
+    let input_path = Path::new(options.one("input")?);
+    let katana_root = canonical_dir(options.one("katana-repo")?, "KatanA")?;
+    let (_, verified) = verified_materialization_input(input_path)?;
+    let evidence = SourceClosureMaterializer::inspect_tab_popup_mapping(&verified, &katana_root)?;
+    write_inspection("tab popup mapping", &evidence)
+}
+
 fn write_inspection(kind: &str, evidence: &impl serde::Serialize) -> Result<(), String> {
     let mut output = std::io::stdout().lock();
     serde_json::to_writer(&mut output, evidence)

@@ -2,7 +2,9 @@ use std::path::Path;
 
 use super::checkout::read_and_verify;
 use super::reviewed_source::{RoutePin, SourceEvidence, SourcePin, inspect_sources};
-use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidatesReport;
+use crate::source_closure::structured_leaf_candidates::{
+    StructuredLeafCandidate, StructuredLeafCandidatesReport,
+};
 
 const REQUIREMENT: &str = "document.tab-operation-family";
 const POPUP: &str = "crates/katana-ui/src/views/top_bar/tab_bar/group_header_popup.rs";
@@ -103,6 +105,23 @@ struct PopupAction {
     handler_path: &'static str,
     state_assignment: usize,
     save_call: usize,
+}
+
+pub(in crate::source_closure) fn reviewed_popup_candidates<'a>(
+    report: &'a StructuredLeafCandidatesReport,
+    sources: &[(&str, &str, &str)],
+) -> Result<Vec<&'a StructuredLeafCandidate>, String> {
+    inspect_sources(SOURCES, |path| {
+        sources
+            .iter()
+            .find(|(candidate, _, _)| *candidate == path)
+            .map(|(_, _, text)| text.as_bytes().to_vec())
+            .ok_or_else(|| format!("reviewed group popup source is missing: {path}"))
+    })?;
+    ACTIONS
+        .iter()
+        .map(|pin| pin.route.candidate(report))
+        .collect()
 }
 
 pub(super) fn audit(

@@ -16,6 +16,7 @@ mod root;
 mod source_scan;
 mod tab_drag_route;
 mod tab_group_popup_route;
+pub(super) use tab_group_popup_route::reviewed_popup_candidates;
 mod task_toggle_route;
 pub(super) mod toggle_collapse;
 mod workspace_search_route;

@@ -2,6 +2,7 @@ use super::requirement_reference_catalog::semantic_membership::canonical as sema
 mod evidence;
 mod preparation;
 pub(crate) mod publication;
+mod reviewed_mapping;
 mod scan;
 mod source_candidate_inspection;
 
@@ -113,55 +114,6 @@ impl SourceClosureMaterializer {
             &prepared.branches.branches,
             &prepared.source,
             &context,
-        )
-    }
-
-    pub(super) fn inspect_search_mapping(
-        verified: &VerifiedSourceClosureInput,
-        katana_root: &Path,
-    ) -> Result<super::generic_interaction_mapping::ReviewedSearchMapping, String> {
-        let context = semantic::ValidationContext::new()?;
-        let prepared =
-            preparation::prepare(verified, katana_root, EvidenceCapture::FixedGit, &context)?;
-        prepared.validate_memberships(&context)?;
-        let binding = &prepared.leaf.canonical_binding;
-        let source_bytes = prepared.source.publication_bytes()?;
-        let sources = binding.branch_scopes.validated_source_bytes(
-            &prepared.source,
-            &source_bytes,
-            &prepared.branches,
-        )?;
-        super::generic_interaction_mapping::inspect_reviewed_search(
-            binding,
-            &prepared.branches,
-            &prepared.actions,
-            &sources,
-        )
-    }
-
-    pub(super) fn inspect_text_edit_mapping(
-        verified: &VerifiedSourceClosureInput,
-        katana_root: &Path,
-    ) -> Result<
-        super::generic_interaction_mapping::reviewed_text_edit::ReviewedTextEditMapping,
-        String,
-    > {
-        let context = semantic::ValidationContext::new()?;
-        let prepared =
-            preparation::prepare(verified, katana_root, EvidenceCapture::FixedGit, &context)?;
-        prepared.validate_memberships(&context)?;
-        let binding = &prepared.leaf.canonical_binding;
-        let source_bytes = prepared.source.publication_bytes()?;
-        let sources = binding.branch_scopes.validated_source_bytes(
-            &prepared.source,
-            &source_bytes,
-            &prepared.branches,
-        )?;
-        super::generic_interaction_mapping::reviewed_text_edit::inspect_reviewed_text_edit(
-            binding,
-            &prepared.branches,
-            &prepared.actions,
-            &sources,
         )
     }
 

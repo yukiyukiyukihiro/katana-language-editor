@@ -73,6 +73,11 @@ pub(super) const SOURCE_COMMANDS: &[Command] = &[
         operational_input_assembly::inspect_reviewed_text_edit_mapping,
     ),
     command(
+        "inspect-reviewed-tab-popup-mapping",
+        &["input", "katana-repo"],
+        operational_input_assembly::inspect_reviewed_tab_popup_mapping,
+    ),
+    command(
         "audit-requirement-bindings",
         &["katana-repo", "output"],
         requirement_diagnostic::audit_requirement_bindings,
