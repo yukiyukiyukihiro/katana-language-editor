@@ -352,21 +352,34 @@ release-target-check:
     bash scripts/release/verify-version.sh "{{VERSION}}"
     python3 scripts/release/verify-release-target.py --target-version "{{VERSION}}" --repo "{{RELEASE_REPO}}"
 
+# Verify both publishable packages include the repository LICENSE unchanged.
+release-package-license-check:
+    set -o pipefail; \
+    for package in katana-language-editor katana-language-editor-egui; do \
+        package_dir="crates/$package"; \
+        if ! cmp -s LICENSE "$package_dir/LICENSE"; then \
+            printf 'package %s LICENSE is missing or differs from the repository LICENSE\n' "$package" >&2; \
+            exit 1; \
+        fi; \
+        if ! {{CARGO_RAW}} package -p "$package" --locked --allow-dirty --list | awk '$0 == "LICENSE" { found++ } END { exit found != 1 }'; then \
+            printf 'package %s does not contain exactly one LICENSE entry\n' "$package" >&2; \
+            exit 1; \
+        fi; \
+    done
+
 # Verify package metadata and dry-run the first publishable crate
-release-verify: check coverage
+release-verify: check coverage release-package-license-check
     bash scripts/release/verify-version.sh "{{VERSION}}"
     bash scripts/release/verify-internal-dependencies.sh "{{VERSION}}"
-    {{CARGO}} package -p katana-language-editor --locked --allow-dirty
-    {{CARGO}} package -p katana-language-editor-egui --locked --allow-dirty --list >/dev/null
+    {{CARGO}} package -p katana-language-editor -p katana-language-editor-egui --locked --allow-dirty
     {{CARGO}} publish -p katana-language-editor --dry-run --locked --allow-dirty
 
 # Run every release prerequisite that does not require the separately generated
 # three-OS source-closure artifact.
-release-preflight-check: release-target-check pre-push-check coverage
+release-preflight-check: release-target-check pre-push-check coverage release-package-license-check
     bash scripts/release/verify-version.sh "{{VERSION}}"
     bash scripts/release/verify-internal-dependencies.sh "{{VERSION}}"
-    {{CARGO}} package -p katana-language-editor --locked --allow-dirty
-    {{CARGO}} package -p katana-language-editor-egui --locked --allow-dirty --list >/dev/null
+    {{CARGO}} package -p katana-language-editor -p katana-language-editor-egui --locked --allow-dirty
     {{CARGO}} publish -p katana-language-editor --dry-run --locked --allow-dirty
     bash scripts/release/assert-crates-not-published.sh "{{VERSION}}"
 
