@@ -1,4 +1,8 @@
-use super::*;
+use super::{
+    BranchCatalogArtifact, BranchPin, BranchRecord, FileIdentity, FileLineRangeIdentity, RoutePin,
+    SearchBranch, SnippetPin, SourceSnippet, Sources, Span, SyntaxEvidence, line_ranges,
+    sha256_hex,
+};
 
 pub(super) fn capture_branches(
     pin: &RoutePin,
