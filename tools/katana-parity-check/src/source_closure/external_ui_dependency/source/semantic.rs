@@ -16,6 +16,7 @@ mod ime_events;
 mod index;
 mod method_call;
 mod reference_receiver;
+mod tab_filter;
 mod visitor;
 
 use index::{
@@ -30,11 +31,22 @@ pub(super) fn collect(sources: &[(String, syn::File)]) -> Vec<ExternalUiDirectSe
     edges.extend(closure_callback::collect(sources));
     edges.extend(context_receiver::collect(sources));
     edges.extend(ime_events::collect(sources));
+    edges.extend(tab_filter::collect(sources));
     for (path, file) in sources {
         collect_file_edges(path, file, &indexes, &mut edges);
     }
     sort_edges(&mut edges);
     edges
+}
+
+fn unique_file<'a>(sources: &'a [(String, syn::File)], path: &str) -> Option<&'a syn::File> {
+    let mut matches = sources.iter().filter(|(source, _)| source == path);
+    let (_, found) = matches.next()?;
+    matches.next().is_none().then_some(found)
+}
+
+fn expression_ident(expr: &syn::Expr, name: &str) -> bool {
+    matches!(expr, syn::Expr::Path(path) if path.qself.is_none() && path.path.is_ident(name))
 }
 
 fn sort_edges(edges: &mut Vec<ExternalUiDirectSemanticEdge>) {

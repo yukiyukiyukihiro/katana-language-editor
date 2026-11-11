@@ -6,7 +6,8 @@ use super::super::super::super::edge_model::ExternalUiDirectSemanticEdge;
 
 #[path = "ime_registry.rs"]
 mod ime_registry;
-use ime_registry::{event_has_ime_payload, unique_file, variants};
+use super::{expression_ident, unique_file};
+use ime_registry::{event_has_ime_payload, variants};
 
 const BUILDER: &str = "src/widgets/text_edit/builder.rs";
 const EVENT: &str = "src/data/input/event.rs";
@@ -84,10 +85,6 @@ fn ime_match(owner: &Arm) -> Option<&ExprMatch> {
         return None;
     };
     expression_ident(&node.expr, EVENT_BINDING).then_some(node)
-}
-
-fn expression_ident(expr: &Expr, name: &str) -> bool {
-    matches!(expr, Expr::Path(path) if path.qself.is_none() && path.path.is_ident(name))
 }
 
 fn two_part(path: &Path, owner: &str) -> Option<String> {

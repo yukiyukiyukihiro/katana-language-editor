@@ -2,12 +2,6 @@ use std::collections::BTreeSet;
 
 use syn::{File, Item};
 
-pub(super) fn unique_file<'a>(sources: &'a [(String, File)], path: &str) -> Option<&'a File> {
-    let mut matches = sources.iter().filter(|(source, _)| source == path);
-    let (_, found) = matches.next()?;
-    matches.next().is_none().then_some(found)
-}
-
 pub(super) fn event_has_ime_payload(file: &File) -> bool {
     let Some(event) = unique_enum(file, "Event") else {
         return false;
