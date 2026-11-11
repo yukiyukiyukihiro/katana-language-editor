@@ -205,9 +205,12 @@ class KdvPresetFollowupTests(unittest.TestCase):
             )
 
     def run_followup(
-        self, repository: Path, output: Path, *, without_rg: bool = False
+        self, repository: Path, output: Path, *, without_rg: bool = False,
+        caller_target: Path | None = None,
     ) -> str:
         environment = os.environ.copy()
+        if caller_target is not None:
+            environment["CARGO_TARGET_DIR"] = str(caller_target)
         command = [shell_bash(), str(SCRIPT), "v0.1.0", str(repository), str(output)]
         lockfile = repository / "Cargo.lock"
         lockfile_before = lockfile.read_bytes()
@@ -332,7 +335,10 @@ class KdvPresetFollowupTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            result = self.run_followup(repository, output)
+            caller_target = root / "caller-shared-target"
+            caller_target.write_text("owned by the calling runner", encoding="utf-8")
+            result = self.run_followup(repository, output, caller_target=caller_target)
+            self.assertEqual(caller_target.read_text(encoding="utf-8"), "owned by the calling runner")
 
             self.assertIn("status: follow-up required", result)
             self.assertIn("## missing required markers\n- `locale::en_ltr()`", result)

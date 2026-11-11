@@ -99,6 +99,17 @@ def write_consumer(
     return root / "Cargo.toml"
 
 
+def check_consumer(manifest: Path) -> subprocess.CompletedProcess[str]:
+    # 呼び出し元の共有targetを使うと別のprobeの診断が再利用される。
+    return subprocess.run(
+        ["cargo", "check", "--quiet", "--manifest-path", str(manifest),
+         "--target-dir", str(manifest.parent / "target")],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
 def editor_types_dependency_spec(editor_types: dict[str, object]) -> str:
     source = editor_types.get("source")
     if source is None:
@@ -173,12 +184,7 @@ def main() -> int:
                 )
             except ValueError:
                 continue
-            result = subprocess.run(
-                ["cargo", "check", "--quiet", "--manifest-path", str(consumer_manifest)],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            result = check_consumer(consumer_manifest)
             if result.returncode == 0:
                 return 0
             failures.append(result)
@@ -189,12 +195,7 @@ def main() -> int:
                         probe_manifest = write_consumer(
                             Path(probe_directory), package, editor_types, [required_api]
                         )
-                        probe = subprocess.run(
-                            ["cargo", "check", "--quiet", "--manifest-path", str(probe_manifest)],
-                            capture_output=True,
-                            text=True,
-                            check=False,
-                        )
+                        probe = check_consumer(probe_manifest)
                     api_results.append(probe.returncode == 0)
                 package_results.append(api_results)
 
