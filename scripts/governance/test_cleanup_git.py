@@ -28,13 +28,25 @@ class GitCleanupFactsTests(unittest.TestCase):
             git(repo, "config", "tag.gpgSign", "false")
             (repo / "tracked").write_text("fixture\n", encoding="utf-8")
             git(repo, "add", "tracked")
-            git(repo, "commit", "-qm", "fixture")
-            git(repo, "tag", "v0.1.0")
+            git(repo, "commit", "-qm", "A")
             git(repo, "remote", "add", "origin", str(bare))
+            git(repo, "push", "-q", "-u", "origin", "main")
+            commit_a = git(repo, "rev-parse", "HEAD").strip()
+            git(repo, "commit", "--allow-empty", "-qm", "B")
+            commit_b = git(repo, "rev-parse", "HEAD").strip()
+            self.assertNotEqual(commit_a, commit_b)
+            git(repo, "tag", "v0.1.0")
             git(repo, "push", "-q", "origin", "main", "--tags")
+
+            # 同期しない実装では通らないよう、古い追跡refと未取得tagから開始する。
+            git(repo, "update-ref", "refs/remotes/origin/main", commit_a)
+            git(repo, "tag", "-d", "v0.1.0")
+            self.assertEqual(git(repo, "rev-parse", "refs/remotes/origin/main").strip(), commit_a)
+            self.assertEqual(git(repo, "tag", "--list", "v0.1.0").strip(), "")
+
             sync_graph(repo, "v0.1.0")
-            self.assertTrue(git(repo, "rev-parse", "refs/remotes/origin/main").strip())
-            self.assertTrue(git(repo, "rev-parse", "refs/tags/v0.1.0").strip())
+            self.assertEqual(git(repo, "rev-parse", "refs/remotes/origin/main").strip(), commit_b)
+            self.assertEqual(git(repo, "rev-parse", "refs/tags/v0.1.0").strip(), commit_b)
 
     def test_local_branch_records_keep_real_shas(self):
         with tempfile.TemporaryDirectory() as directory:
