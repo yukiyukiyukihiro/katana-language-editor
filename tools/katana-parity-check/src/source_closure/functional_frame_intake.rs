@@ -6,7 +6,7 @@ mod validation;
 use super::operational_cli::CliOptions;
 pub(super) use binding_cli::bind;
 pub(super) use binding_cli::checked_binding_bytes;
-pub(super) use source_binding::matches_active_collapse_binding;
+pub(super) use source_binding::{matches_active_collapse_binding, matches_text_commit_binding};
 use std::path::Path;
 
 #[derive(serde::Deserialize)]

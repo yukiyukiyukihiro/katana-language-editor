@@ -1,13 +1,13 @@
 use super::{
-    Anchor, COLLAPSE_ACTIVE_CASE, COLLAPSE_ACTIVE_FALLBACK_ANCHOR, DeferredSourceBinding,
-    FIXED_KATANA_REVISION, HEADER_ANCHOR, SCHEMA, SourceAnchor,
+    Anchor, COLLAPSE_ACTIVE_CASE, COLLAPSE_ACTIVE_FALLBACK_ANCHOR, FIXED_KATANA_REVISION,
+    FunctionalSourceBinding, HEADER_ANCHOR, SCHEMA, SourceAnchor,
 };
 
 pub(in crate::source_closure) fn matches_active_collapse_binding(
     bytes: &[u8],
     planned_header: (&str, usize, usize, &str),
 ) -> Result<bool, String> {
-    let binding: DeferredSourceBinding =
+    let binding: FunctionalSourceBinding =
         serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
     let Some(header) = unique_anchor(&binding.source, &HEADER_ANCHOR) else {
         return Ok(false);

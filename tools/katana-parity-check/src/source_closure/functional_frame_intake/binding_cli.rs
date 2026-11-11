@@ -1,10 +1,13 @@
 use super::super::consumer_artifact_intake::files::{read_json, safe_file, safe_root};
 use super::source_binding::{
-    CLEAR_ACTIVE_CASE, COLLAPSE_ACTIVE_CASE, DeferredSourceBinding, EXPANSION_SKIP_CASE,
-    PRESERVE_OUTSIDE_ACTIVE_CASE,
+    CLEAR_ACTIVE_CASE, COLLAPSE_ACTIVE_CASE, EXPANSION_SKIP_CASE, FunctionalSourceBinding,
+    PRESERVE_OUTSIDE_ACTIVE_CASE, build_text_commit,
 };
-use super::validation::{DeferredIndex, Intake};
-use super::{CliOptions, IndexHeader, decode};
+use super::validation::{DeferredIndex, Intake, validate_text_commit};
+use super::{
+    CliOptions, IndexHeader, decode,
+    model::{self, StageIndex},
+};
 use std::{fs, path::Path};
 
 const INDEX: &str = "functional-stage-index.json";
@@ -20,7 +23,7 @@ pub(in crate::source_closure) fn bind(options: &CliOptions) -> Result<(), String
     if operation == "emit" {
         return write(&root, &binding);
     }
-    let saved: DeferredSourceBinding = read_json(&root, BINDING, "functional source binding")?;
+    let saved: FunctionalSourceBinding = read_json(&root, BINDING, "functional source binding")?;
     if saved != binding {
         return Err("functional source binding differs from authenticated source or media".into());
     }
@@ -31,7 +34,7 @@ pub(in crate::source_closure) fn checked_binding_bytes(root: &Path) -> Result<Ve
     let root = safe_root(root)?;
     let path = safe_file(&root, BINDING, "functional source binding")?;
     let bytes = fs::read(&path).map_err(|error| error.to_string())?;
-    let saved: DeferredSourceBinding = serde_json::from_slice(&bytes)
+    let saved: FunctionalSourceBinding = serde_json::from_slice(&bytes)
         .map_err(|error| format!("functional source binding is invalid: {error}"))?;
     if saved != checked_binding(&root)? {
         return Err("functional source binding differs from checked source or media".into());
@@ -42,10 +45,13 @@ pub(in crate::source_closure) fn checked_binding_bytes(root: &Path) -> Result<Ve
     Ok(bytes)
 }
 
-fn checked_binding(root: &Path) -> Result<DeferredSourceBinding, String> {
+fn checked_binding(root: &Path) -> Result<FunctionalSourceBinding, String> {
     let path = safe_file(root, INDEX, "deferred tab index")?;
     let bytes = fs::read(&path).map_err(|error| error.to_string())?;
     let header: IndexHeader = decode(&bytes)?;
+    if header.schema == model::INDEX {
+        return checked_text_commit(root, &path, &bytes);
+    }
     if !matches!(
         header.schema.as_str(),
         DeferredIndex::SCHEMA_WITH_EFFECT
@@ -61,12 +67,37 @@ fn checked_binding(root: &Path) -> Result<DeferredSourceBinding, String> {
         Intake::stage_id(stage)?;
     }
     let case = deferred_case(&header.schema);
-    let binding = DeferredSourceBinding::build(root, index.stage_ids(), case)?;
+    let binding = FunctionalSourceBinding::build(root, index.stage_ids(), case)?;
     intake.validate_deferred(&index)?;
     if fs::read(path).map_err(|error| error.to_string())? != bytes
-        || DeferredSourceBinding::build(root, index.stage_ids(), case)? != binding
+        || FunctionalSourceBinding::build(root, index.stage_ids(), case)? != binding
     {
         return Err("functional source binding inputs changed during validation".into());
+    }
+    Ok(binding)
+}
+
+fn checked_text_commit(
+    root: &Path,
+    path: &Path,
+    bytes: &[u8],
+) -> Result<FunctionalSourceBinding, String> {
+    let index: StageIndex = decode(bytes)?;
+    let stages = index
+        .stage_pairs
+        .iter()
+        .flat_map(|pair| [&pair.input_stage, &pair.settled_stage])
+        .cloned()
+        .collect::<Vec<_>>();
+    for stage in &stages {
+        Intake::stage_id(stage)?;
+    }
+    let binding = build_text_commit(root, stages.iter().map(String::as_str))?;
+    validate_text_commit(root, index)?;
+    if fs::read(path).map_err(|error| error.to_string())? != bytes
+        || build_text_commit(root, stages.iter().map(String::as_str))? != binding
+    {
+        return Err("functional text commit inputs changed during validation".into());
     }
     Ok(binding)
 }
@@ -83,7 +114,7 @@ fn deferred_case(schema: &str) -> &'static str {
     }
 }
 
-fn write(root: &Path, binding: &DeferredSourceBinding) -> Result<(), String> {
+fn write(root: &Path, binding: &FunctionalSourceBinding) -> Result<(), String> {
     let mut bytes = serde_json::to_vec_pretty(binding).map_err(|error| error.to_string())?;
     bytes.push(b'\n');
     use std::io::Write;

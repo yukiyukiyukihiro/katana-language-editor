@@ -65,6 +65,22 @@ pub(super) const BRANCHES: &[BranchPin] = &[
     },
 ];
 
+pub(in crate::source_closure) fn matches_reviewed_host_update(
+    fingerprint: &str,
+    branch_ids: &[String],
+    anchor: (&str, &str, (usize, usize), &str),
+) -> bool {
+    let (path, sha, lines, excerpt) = anchor;
+    path == EDITOR_PATH
+        && sha == EDITOR_SHA
+        && BRANCHES.iter().any(|pin| {
+            pin.fingerprint == fingerprint
+                && branch_ids == [pin.id]
+                && pin.lines == lines
+                && pin.excerpt == excerpt
+        })
+}
+
 pub(super) fn verify_candidate(
     candidate: &StructuredLeafCandidate,
     branches: &[BranchRecord],

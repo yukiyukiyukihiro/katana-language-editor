@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, fs, path::Path};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct DeferredSourceBinding {
+pub(super) struct FunctionalSourceBinding {
     schema: String,
     case: String,
     katana_revision: String,
@@ -64,7 +64,10 @@ const HEADER_ANCHOR: Anchor = Anchor {
 };
 
 mod active_case;
+mod text_commit;
 pub(in crate::source_closure) use active_case::matches_active_collapse_binding;
+pub(super) use text_commit::build as build_text_commit;
+pub(in crate::source_closure) use text_commit::matches_text_commit_binding;
 const ANCHORS: &[Anchor] = &[
     HEADER_ANCHOR,
     Anchor {
@@ -90,7 +93,7 @@ fn case_anchors(case: &str) -> Result<&'static [Anchor], String> {
     }
 }
 
-impl DeferredSourceBinding {
+impl FunctionalSourceBinding {
     pub(super) fn build<'a>(
         root: &Path,
         stages: impl IntoIterator<Item = &'a str>,
@@ -111,7 +114,7 @@ impl DeferredSourceBinding {
             case: case.into(),
             katana_revision: FIXED_KATANA_REVISION.into(),
             source,
-            artifacts: artifact_hashes(root, stages)?,
+            artifacts: artifact_hashes(root, stages, WORKSPACE_ARTIFACTS)?,
         })
     }
 
@@ -137,10 +140,13 @@ impl Anchor {
         let lines = text.split_inclusive('\n').collect::<Vec<_>>();
         let excerpt = lines
             .get(self.start_line - 1..self.end_line)
-            .ok_or_else(|| format!("fixed tab route span missing: {}", self.path))?
+            .ok_or_else(|| format!("fixed functional route span missing: {}", self.path))?
             .concat();
         if !excerpt.contains(self.marker) {
-            return Err(format!("fixed tab route marker missing: {}", self.path));
+            return Err(format!(
+                "fixed functional route marker missing: {}",
+                self.path
+            ));
         }
         Ok(SourceAnchor {
             path: self.path.into(),
@@ -152,18 +158,21 @@ impl Anchor {
     }
 }
 
+const WORKSPACE_ARTIFACTS: &[&str] = &[
+    "workspace-before.json",
+    "workspace-after.json",
+    "workspace-effect.json",
+];
+
 fn artifact_hashes<'a>(
     root: &Path,
     stages: impl IntoIterator<Item = &'a str>,
+    extra: &[&str],
 ) -> Result<BTreeMap<String, String>, String> {
-    let mut paths = [
-        "functional-stage-index.json",
-        "workspace-before.json",
-        "workspace-after.json",
-        "workspace-effect.json",
-    ]
-    .map(str::to_owned)
-    .to_vec();
+    let mut paths = std::iter::once("functional-stage-index.json")
+        .chain(extra.iter().copied())
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
     for stage in stages {
         for suffix in ["manifest.json", "forwarding.json", "png"] {
             paths.push(format!("{stage}.{suffix}"));
@@ -182,8 +191,8 @@ fn artifact_hashes<'a>(
 #[cfg(test)]
 mod tests {
     use super::{
-        CLEAR_ACTIVE_CASE, COLLAPSE_ACTIVE_CASE, DeferredSourceBinding, EXPANSION_SKIP_CASE,
-        FIXED_KATANA_REVISION, HEADER_ANCHOR, LIFECYCLE, PRESERVE_OUTSIDE_ACTIVE_CASE,
+        CLEAR_ACTIVE_CASE, COLLAPSE_ACTIVE_CASE, EXPANSION_SKIP_CASE, FIXED_KATANA_REVISION,
+        FunctionalSourceBinding, HEADER_ANCHOR, LIFECYCLE, PRESERVE_OUTSIDE_ACTIVE_CASE,
         SourceAnchor, case_anchors, matches_active_collapse_binding,
     };
     use std::collections::BTreeMap;
@@ -198,8 +207,8 @@ mod tests {
         }
     }
 
-    fn binding(source: Vec<SourceAnchor>) -> DeferredSourceBinding {
-        DeferredSourceBinding {
+    fn binding(source: Vec<SourceAnchor>) -> FunctionalSourceBinding {
+        FunctionalSourceBinding {
             schema: "kle.functional-source-binding-diagnostic.v2".into(),
             case: "case".into(),
             katana_revision: "revision".into(),
@@ -208,7 +217,7 @@ mod tests {
         }
     }
 
-    fn collapse_route_diagnostic() -> DeferredSourceBinding {
+    fn collapse_route_diagnostic() -> FunctionalSourceBinding {
         let mut continuation = anchor();
         continuation.path = LIFECYCLE.into();
         continuation.start_line = 81;
@@ -232,7 +241,7 @@ mod tests {
             "sha256:file",
         );
         let mut diagnostic = collapse_route_diagnostic();
-        let bytes = |data: &DeferredSourceBinding| {
+        let bytes = |data: &FunctionalSourceBinding| {
             serde_json::to_vec(data).map_err(|error| error.to_string())
         };
         assert!(matches_active_collapse_binding(&bytes(&diagnostic)?, plan)?);

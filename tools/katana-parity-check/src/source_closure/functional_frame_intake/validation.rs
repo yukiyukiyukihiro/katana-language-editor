@@ -3,6 +3,8 @@ mod frame;
 mod png;
 mod receipt;
 mod search;
+mod text_commit;
+pub(super) use text_commit::validate as validate_text_commit;
 
 use super::model::{INDEX, Pair, StageIndex};
 pub(super) use deferred::DeferredIndex;

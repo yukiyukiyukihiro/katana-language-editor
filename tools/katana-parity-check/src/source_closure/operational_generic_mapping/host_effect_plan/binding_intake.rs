@@ -1,7 +1,10 @@
 use std::path::Path;
 
-use super::super::super::functional_frame_intake::{
-    checked_binding_bytes, matches_active_collapse_binding,
+use super::super::super::{
+    functional_frame_intake::{
+        checked_binding_bytes, matches_active_collapse_binding, matches_text_commit_binding,
+    },
+    generic_interaction_mapping::reviewed_text_edit::matches_reviewed_host_update,
 };
 use super::{CliOptions, build_plan, compare_plan_bytes, identity_binding, sha256_hex};
 
@@ -44,7 +47,11 @@ fn construct_record(
     let [stage] = matches.as_slice() else {
         return Err("host effect binding requires exactly one matching in-process stage".into());
     };
-    validate_collapse_route(stage, binding)?;
+    if stage.source_action_route.action_variant == "UpdateBuffer" {
+        validate_text_update_route(stage, binding)?;
+    } else {
+        validate_collapse_route(stage, binding)?;
+    }
     let record = BindingRecord {
         schema: "kle.host-effect-binding-diagnostic.v1".into(),
         run_id: plan.planned_run_id.clone(),
@@ -105,6 +112,34 @@ fn validate_collapse_route(stage: &super::HostEffectStage, binding: &[u8]) -> Re
     }
     Ok(())
 }
+fn validate_text_update_route(
+    stage: &super::HostEffectStage,
+    binding: &[u8],
+) -> Result<(), String> {
+    let anchor = &stage.requirement_binding;
+    let lines = (anchor.span_start_line, anchor.span_end_line);
+    if stage.effect_kind != "in_process_host_effect"
+        || stage.action_origin_ids != ["katana:AppAction::UpdateBuffer"]
+        || !matches_reviewed_host_update(
+            &stage.source_candidate_fingerprint,
+            &stage.source_branch_ids,
+            (
+                &anchor.source_path,
+                &anchor.source_sha256,
+                lines,
+                &anchor.source_excerpt_sha256,
+            ),
+        )
+        || !matches_text_commit_binding(
+            binding,
+            (&anchor.source_path, lines.0, lines.1, &anchor.source_sha256),
+        )?
+    {
+        return Err("unsupported host effect binding: functional text commit differs from the reviewed UpdateBuffer route".into());
+    }
+    Ok(())
+}
+
 fn read_record(options: &CliOptions) -> Result<BindingRecord, String> {
     let bytes = std::fs::read(options.one("record")?)
         .map_err(|error| format!("failed to read host effect binding record: {error}"))?;

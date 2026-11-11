@@ -21,6 +21,7 @@ use crate::source_closure::{
 mod image_routes;
 #[path = "reviewed_text_edit_source.rs"]
 mod source;
+pub(in crate::source_closure) use source::matches_reviewed_host_update;
 
 const REQUIREMENT: &str = "text.editable";
 const ACTION: &str = "UpdateBuffer";
