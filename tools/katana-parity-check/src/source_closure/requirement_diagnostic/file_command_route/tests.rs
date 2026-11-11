@@ -1,4 +1,4 @@
-use super::{FILE_COMMANDS, INVENTORY, SHORTCUTS, UPDATE, verify};
+use super::{FILE_COMMANDS, INVENTORY, SHORTCUTS, UPDATE, anchor::verify};
 use crate::source_closure::fixed_reference::SdkSourceRoot;
 
 const SOURCE_COUNT: usize = 4;

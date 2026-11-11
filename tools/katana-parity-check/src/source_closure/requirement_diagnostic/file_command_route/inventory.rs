@@ -36,6 +36,21 @@ pub(super) struct CommandInventoryEvidence {
     registrations: Vec<Registration>,
 }
 
+impl CommandInventoryEvidence {
+    pub(super) fn actions(&self) -> impl Iterator<Item = Result<(&str, &str), String>> {
+        self.registrations
+            .iter()
+            .flat_map(|registration| &registration.commands)
+            .map(|command| {
+                let action = command
+                    .fields
+                    .get("action")
+                    .ok_or("missing command action")?;
+                Ok((command.id.as_str(), action.raw.as_str()))
+            })
+    }
+}
+
 #[derive(Serialize)]
 struct Registration {
     path: String,

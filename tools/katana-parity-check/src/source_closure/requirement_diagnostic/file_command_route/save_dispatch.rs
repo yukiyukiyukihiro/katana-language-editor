@@ -1,10 +1,11 @@
 use std::path::Path;
 
 use serde::Serialize;
-use syn::{Expr, Pat, Stmt, spanned::Spanned};
+use syn::{Pat, spanned::Spanned};
 
 use super::{
     UPDATE,
+    command_dispatch::match_action,
     inventory::syntax::{unique_impl_method, unique_method},
     shortcut_arbitration::{ShortcutRule, fixed_text, ordered_statements, rule, tokens},
 };
@@ -110,13 +111,7 @@ fn action_methods(text: &str) -> Result<(ShortcutRule, ShortcutRule), String> {
 fn save_arm(text: &str) -> Result<ShortcutRule, String> {
     let name = "dispatch_action";
     let syntax = syn::parse_file(text).map_err(|error| error.to_string())?;
-    let method = unique_method(&syntax, OWNER, name)?;
-    let [Stmt::Expr(Expr::Match(dispatch), None)] = method.block.stmts.as_slice() else {
-        return Err("dispatcher is not one top-level match".into());
-    };
-    if !matches!(dispatch.expr.as_ref(), Expr::Path(path) if path.path.is_ident("action")) {
-        return Err("dispatcher does not match the supplied action".into());
-    }
+    let dispatch = match_action(&syntax, name)?;
     let source = SourceText::new(text, &syntax)?;
     let pattern = tokens(SAVE_PATTERN)?;
     let mut arms = Vec::new();
