@@ -60,12 +60,14 @@ pub(in crate::source_closure) fn assemble(
     role_contract::verify(&role_contract)?;
     let membership_view = projection::build(&raw.references, &raw.typed_facts, &role_contract)?;
     let mut open_obligations = vec![
-        "reviewed_selection_absent".into(),
         "external_definition_authority_unavailable".into(),
         "external_invocation_authority_unavailable".into(),
         "inherited_unresolved_retained".into(),
         "behavior_and_execution_not_proven".into(),
     ];
+    if membership_view.has_unreviewed_occurrences() {
+        open_obligations.push("reviewed_selection_absent".into());
+    }
     open_obligations.append(&mut raw.capture_open);
     let catalog = build_catalog(CatalogParts {
         raw,

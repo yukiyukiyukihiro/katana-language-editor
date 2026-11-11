@@ -7,6 +7,14 @@ use crate::source_closure::{
 };
 use serde::{Deserialize, Serialize};
 
+#[path = "reviewed_file_roles.rs"]
+mod reviewed_file_roles;
+
+#[cfg(test)]
+pub(super) fn reviewed_source_paths() -> impl Iterator<Item = &'static str> {
+    reviewed_file_roles::source_paths()
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CheckerRoleContract {
@@ -37,14 +45,14 @@ pub(super) fn checker_owned() -> CheckerRoleContract {
         fixed_revision: FIXED_KATANA_REVISION.into(),
         requirements_sha256: sha256_hex(REQUIREMENTS.as_bytes()),
         alias_ledger_sha256: sha256_hex(ALIAS_LEDGER.as_bytes()),
-        entries: Vec::new(),
+        entries: reviewed_file_roles::entries(),
     }
 }
 
 pub(super) fn verify(contract: &CheckerRoleContract) -> Result<(), String> {
-    /* WHY: 実SDKのidentityが親レビューで採用されるまでは空契約を閉じたまま保つ。 */
+    /* WHY: 入力成果物が自分で選んだ参照を承認済みとして扱えないようにする。 */
     identity::same(
-        "checker-owned closed-empty role contract",
+        "checker-owned reviewed role contract",
         &checker_owned(),
         contract,
     )

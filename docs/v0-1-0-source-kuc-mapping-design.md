@@ -289,6 +289,8 @@ Fixed KatanA revision: `4f6a6287c650a38633c7baeb544a92e739c68567`.
 
 The source audit links each of the 47 command registrations to its terminal action arm. Routes through the secondary and tertiary dispatchers include the forwarding arm at each preceding stage. Actual input and resulting effects still require the corresponding execution evidence.
 
+The checker pins five reviewed source-reference occurrences across `text.cursor-restore`, `document.dirty-refresh`, and `search.open-focus`. Each pin binds the requirement row, the exact occurrence, and every file digest in that occurrence. The reviewed file roles are an input to the semantic membership check. The total interaction mapping and same-run execution evidence remain required for release.
+
 | Requirement | Fixed source | Reviewed behavior |
 | --- | --- | --- |
 | `shortcut.command-inventory-family` | `crates/katana-ui/src/state/command_inventory/edit_commands.rs:22-150`, `crates/katana-ui/src/app/action/dispatch_secondary.rs:53-54`, `crates/katana-ui/src/views/panels/editor/authoring.rs:14-76` | The 14 authoring registrations preserve their individual operation constructors and match arms. The code-block shortcut supplies `CodeBlockKind::Text`. |

@@ -20,6 +20,16 @@ use target_validation::validate_target;
 pub(super) struct MemberView {
     pub(super) rows: Vec<MemberRow>,
 }
+
+impl MemberView {
+    pub(super) fn has_unreviewed_occurrences(&self) -> bool {
+        self.rows
+            .iter()
+            .flat_map(|row| &row.occurrences)
+            .any(|item| !matches!(item.membership_state, MembershipState::RoleContractBound))
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct MemberRow {

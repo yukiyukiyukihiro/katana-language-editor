@@ -50,7 +50,11 @@ impl OpenFixture {
         context: &ValidationContext,
         extra_paths: &[&str],
     ) -> Result<Self, String> {
-        let fixture = sdk_fixture::Fixture::load_with_paths(extra_paths)?;
+        let mut paths = extra_paths.to_vec();
+        for path in super::role_contract::reviewed_source_paths() {
+            paths.push(path);
+        }
+        let fixture = sdk_fixture::Fixture::load_with_paths(&paths)?;
         let mut source = fixture.closure;
         let root = fixed_reference_root()?;
         let state = scan_fixture_sources(&source, &fixture.sdk, root)?;

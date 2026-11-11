@@ -1,18 +1,48 @@
 use super::*;
 
 #[test]
-fn checker_closed_empty_contract_rejects_self_authored_authority() -> Result<(), String> {
+fn checker_requires_the_pinned_role_contract() -> Result<(), String> {
     let original = super::super::role_contract::checker_owned();
     super::super::role_contract::verify(&original)?;
-    assert!(original.entries.is_empty());
+    assert_eq!(original.entries.len(), 5);
     let mut value = serde_json::to_value(&original).map_err(|e| e.to_string())?;
     value["reviewed"] = serde_json::json!(true);
     assert!(
         serde_json::from_value::<super::super::role_contract::CheckerRoleContract>(value).is_err()
     );
     let mut changed = original;
+    changed.entries.clear();
+    assert!(super::super::role_contract::verify(&changed).is_err());
     changed.fixed_revision = "different".into();
     assert!(super::super::role_contract::verify(&changed).is_err());
+    Ok(())
+}
+
+#[test]
+fn reviewed_file_references_bind_without_claiming_execution() -> Result<(), String> {
+    let context = ValidationContext::new()?;
+    let fixture = OpenFixture::load(&context)?;
+    let catalog = captured(&fixture.binding.semantic_memberships)?;
+    let occurrences = catalog
+        .membership_view
+        .rows
+        .iter()
+        .flat_map(|row| &row.occurrences);
+    let bound = occurrences
+        .filter(|item| {
+            matches!(
+                item.membership_state,
+                super::super::projection::MembershipState::RoleContractBound
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(bound.len(), 5);
+    assert!(bound.iter().all(|item| {
+        item.open_obligations
+            .iter()
+            .any(|value| value == "behavior_and_execution_not_proven")
+    }));
+    assert!(catalog.diagnostic_only && !catalog.execution_performed && !catalog.passing_claimed);
     Ok(())
 }
 
@@ -62,8 +92,7 @@ fn fully_formed_external_role_entry_cannot_self_authorize() -> Result<(), String
 }
 
 #[test]
-fn replace_occurrences_keep_both_trait_and_impl_and_never_bind_empty_contract() -> Result<(), String>
-{
+fn unreviewed_replace_occurrences_keep_both_trait_and_impl_open() -> Result<(), String> {
     let context = ValidationContext::new()?;
     let f = OpenFixture::load(&context)?;
     let c = captured(&f.binding.semantic_memberships)?;

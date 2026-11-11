@@ -82,8 +82,10 @@ fn evidence_errors_allowing(
     if let Err(error) = super::role_contract::verify(&catalog.role_contract) {
         errors.push(format!("semantic publication denied: {error}"));
     }
-    /* WHY: 契約はcheckerが採用した実identityだけ。現在のclosed-emptyは公開許可にならない。 */
-    if catalog.role_contract.entries.is_empty() {
+    /* WHY: 契約はcheckerが採用した実identityだけ。未採用の契約は公開許可にならない。 */
+    if catalog.role_contract.entries.is_empty()
+        || catalog.membership_view.has_unreviewed_occurrences()
+    {
         errors.push("semantic publication denied: reviewed_selection_absent".into());
     }
     if has_open_checker_coverage(catalog, allow_collection_only_obligation) {
