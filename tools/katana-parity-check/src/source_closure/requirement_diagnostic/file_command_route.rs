@@ -178,7 +178,7 @@ pub(super) fn audit(root: &std::path::Path) -> Result<FileCommandRouteDiagnostic
         sources: fixed_sources(&paths, &bytes),
         anchors,
         command_inventory: inventory::capture(root, inventory)?,
-        shortcut_arbitration: shortcut_arbitration::capture(root)?,
+        shortcut_arbitration: shortcut_arbitration::capture(root, shortcuts)?,
     })
 }
 

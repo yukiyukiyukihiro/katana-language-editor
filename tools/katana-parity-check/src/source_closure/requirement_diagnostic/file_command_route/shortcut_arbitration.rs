@@ -2,13 +2,16 @@ use std::path::Path;
 
 use proc_macro2::TokenStream;
 use serde::Serialize;
-use syn::{File, spanned::Spanned};
+use syn::{Block, File, spanned::Spanned};
 
 use super::{inventory::syntax::unique_method, read_and_verify};
 use crate::source_closure::{
     fingerprint::sha256_hex,
     requirement_reference_catalog::{model::SyntaxEvidence, source_text::SourceText},
 };
+
+#[path = "shortcut_dispatch.rs"]
+mod shortcut_dispatch;
 
 pub(super) const CONTEXT: &str = "crates/katana-ui/src/state/shortcut_context.rs";
 pub(super) const KEYS: &str = "crates/katana-ui/src/shell_ui/shortcut_keys.rs";
@@ -42,6 +45,7 @@ pub(super) struct ShortcutArbitration {
     context_priority: ShortcutRule,
     context_eligibility: ShortcutRule,
     editor_reservation: ShortcutRule,
+    dispatch: shortcut_dispatch::ShortcutDispatch,
 }
 
 #[derive(Serialize)]
@@ -52,17 +56,17 @@ struct ShortcutRule {
     ordered_statements: Vec<SyntaxEvidence>,
 }
 
-pub(super) fn capture(root: &Path) -> Result<ShortcutArbitration, String> {
+pub(super) fn capture(root: &Path, shortcuts: &str) -> Result<ShortcutArbitration, String> {
     let context = fixed_text(root, CONTEXT)?;
     let keys = fixed_text(root, KEYS)?;
-    capture_text(&context, &keys)
+    capture_text(&context, &keys, shortcuts)
 }
 
 fn fixed_text(root: &Path, path: &str) -> Result<String, String> {
     String::from_utf8(read_and_verify(root, path)?).map_err(|error| error.to_string())
 }
 
-fn capture_text(context: &str, keys: &str) -> Result<ShortcutArbitration, String> {
+fn capture_text(context: &str, keys: &str, shortcuts: &str) -> Result<ShortcutArbitration, String> {
     let context = FixedSource::parse(CONTEXT, context, "ShortcutContextResolver")?;
     let keys = FixedSource::parse(KEYS, keys, "ShortcutKeyOps")?;
     Ok(ShortcutArbitration {
@@ -80,6 +84,7 @@ fn capture_text(context: &str, keys: &str) -> Result<ShortcutArbitration, String
                 "shortcut.image-paste-exception",
             ],
         )?,
+        dispatch: shortcut_dispatch::capture(shortcuts)?,
     })
 }
 
@@ -109,20 +114,44 @@ impl<'a> FixedSource<'a> {
     ) -> Result<ShortcutRule, String> {
         let source = SourceText::new(self.text, &self.syntax)?;
         let method_source = unique_method(&self.syntax, self.owner, method)?;
-        let ordered_statements = method_source
-            .block
-            .stmts
-            .iter()
-            .map(|statement| source.evidence(statement.span()))
-            .collect::<Result<Vec<_>, _>>()?;
-        verify_statements(self.path, method, &ordered_statements, expected)?;
-        Ok(ShortcutRule {
+        let statements = ordered_statements(&source, &method_source.block)?;
+        rule(
+            self.path,
+            self.text,
+            method,
+            statements,
+            expected,
             requirement_ids,
-            path: self.path,
-            file_sha256: sha256_hex(self.text.as_bytes()),
-            ordered_statements,
-        })
+        )
     }
+}
+
+fn ordered_statements(
+    source: &SourceText<'_>,
+    block: &Block,
+) -> Result<Vec<SyntaxEvidence>, String> {
+    block
+        .stmts
+        .iter()
+        .map(|statement| source.evidence(statement.span()))
+        .collect()
+}
+
+fn rule(
+    path: &'static str,
+    text: &str,
+    name: &str,
+    ordered_statements: Vec<SyntaxEvidence>,
+    expected: &[&str],
+    requirement_ids: &'static [&'static str],
+) -> Result<ShortcutRule, String> {
+    verify_statements(path, name, &ordered_statements, expected)?;
+    Ok(ShortcutRule {
+        requirement_ids,
+        path,
+        file_sha256: sha256_hex(text.as_bytes()),
+        ordered_statements,
+    })
 }
 
 fn verify_statements(
