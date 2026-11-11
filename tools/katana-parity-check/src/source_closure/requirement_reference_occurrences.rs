@@ -4,6 +4,7 @@ mod scanner;
 mod syntax;
 
 use syntax::classify;
+pub(super) use syntax::line_range_selector;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CandidateKind {
@@ -11,6 +12,7 @@ pub enum CandidateKind {
     Directory,
     SymbolCandidate,
     FileAndSymbol,
+    FileLineRange,
     Unknown,
 }
 

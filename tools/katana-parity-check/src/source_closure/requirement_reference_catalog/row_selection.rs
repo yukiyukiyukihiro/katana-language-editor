@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::{
+    line_ranges,
     model::{Occurrence, ReferenceKind, RequirementRow, SelectionOutcome, SemanticUnresolved},
     reference_selector::ReferenceSelector,
     rows, selection, sources,
@@ -75,7 +76,8 @@ fn select_occurrence(
             let file = sources
                 .get(path)
                 .ok_or("authenticated file missing from index")?;
-            selection::select(occurrence, path, &file.sha256, &file.declarations);
+            let lines = selector.line_range();
+            select_file(occurrence, path, file, lines);
         }
         Err(reason) => {
             occurrence.selection = SelectionOutcome::Unsupported;
@@ -83,4 +85,18 @@ fn select_occurrence(
         }
     }
     Ok(())
+}
+
+fn select_file(
+    occurrence: &mut Occurrence,
+    path: &str,
+    file: &sources::AuthenticatedFile,
+    lines: Option<(usize, usize)>,
+) {
+    match lines {
+        Some((first, last)) => {
+            line_ranges::select(occurrence, path, file, first, last);
+        }
+        None => selection::select(occurrence, path, &file.sha256, &file.declarations),
+    }
 }

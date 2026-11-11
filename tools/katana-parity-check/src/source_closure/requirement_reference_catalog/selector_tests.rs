@@ -17,6 +17,7 @@ fn nested_rust_suffix_directories_keep_terminal_file_and_full_owner() -> Result<
         index.insert(
             path.into(),
             AuthenticatedFile {
+                source_utf8: String::new(),
                 sha256: hash.clone(),
                 declarations: candidates,
             },
@@ -73,6 +74,7 @@ fn nested_file_queries_never_search_suffixes_or_implicit_prefixes() -> Result<()
     index.insert(
         "crates/src/cache.rs/helpers.rs".into(),
         AuthenticatedFile {
+            source_utf8: String::new(),
             sha256: "hash".into(),
             declarations: Vec::new(),
         },

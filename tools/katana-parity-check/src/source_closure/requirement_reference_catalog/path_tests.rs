@@ -11,6 +11,7 @@ fn direct_canonical_files_are_independent_of_alias_catalog_and_short_files_are_n
         index.insert(
             path.into(),
             AuthenticatedFile {
+                source_utf8: String::new(),
                 sha256: "hash".into(),
                 declarations: Vec::new(),
             },
@@ -55,6 +56,7 @@ fn assert_admitted_abbreviation(reference: &str, canonical: &str) {
     index.insert(
         canonical.into(),
         AuthenticatedFile {
+            source_utf8: String::new(),
             sha256: "hash".into(),
             declarations: Vec::new(),
         },
@@ -70,6 +72,7 @@ fn abbreviated_reference_rejects_traversal_or_suffix_inference() {
     let index = SourceIndex::from([(
         "crates/katana-ui/src/state/app_state_impl.rs".into(),
         AuthenticatedFile {
+            source_utf8: String::new(),
             sha256: "hash".into(),
             declarations: Vec::new(),
         },

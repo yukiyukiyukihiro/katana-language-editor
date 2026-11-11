@@ -100,6 +100,9 @@ fn candidate_identities(o: &Occurrence) -> Result<Vec<String>, String> {
 }
 
 fn syntactic_targets(o: &Occurrence, identities: &[String]) -> Result<Vec<Target>, String> {
+    if o.selection == SelectionOutcome::FileLineRange {
+        return line_range_targets(o);
+    }
     let mut targets = Vec::new();
     match o.selection {
         SelectionOutcome::FileOnly | SelectionOutcome::FileSet => {
@@ -124,6 +127,17 @@ fn syntactic_targets(o: &Occurrence, identities: &[String]) -> Result<Vec<Target
         _ => {}
     }
     Ok(targets)
+}
+
+fn line_range_targets(occurrence: &Occurrence) -> Result<Vec<Target>, String> {
+    let identity = occurrence
+        .line_range
+        .clone()
+        .ok_or("line range occurrence lacks source evidence")?;
+    Ok(vec![Target::LineRange {
+        role: Role::SourceLineRange,
+        identity,
+    }])
 }
 
 type RoleEntryBinding = (Option<Vec<Target>>, usize, bool);

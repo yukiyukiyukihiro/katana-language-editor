@@ -68,6 +68,10 @@ pub(super) enum Target {
         role: Role,
         identity: FileIdentity,
     },
+    LineRange {
+        role: Role,
+        identity: super::super::super::model::FileLineRangeIdentity,
+    },
     Local {
         role: Role,
         candidate_index: usize,

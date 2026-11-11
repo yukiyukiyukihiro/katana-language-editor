@@ -38,6 +38,7 @@ fn classifies_file_directory_symbols_and_composites() {
         ("src/module/**", CandidateKind::Directory),
         ("crate::module::Thing", CandidateKind::SymbolCandidate),
         ("src/lib.rs::Thing", CandidateKind::FileAndSymbol),
+        ("src/lib.rs:104-110", CandidateKind::FileLineRange),
     ];
     for (source, expected) in values {
         assert_eq!(

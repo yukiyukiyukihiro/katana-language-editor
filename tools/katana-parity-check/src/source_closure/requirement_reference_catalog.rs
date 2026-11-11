@@ -6,6 +6,8 @@ mod declarations;
 mod embedded_inputs;
 #[path = "requirement_reference_catalog/generation.rs"]
 mod generation;
+#[path = "requirement_reference_catalog/line_ranges.rs"]
+mod line_ranges;
 #[path = "requirement_reference_catalog/model.rs"]
 pub(in crate::source_closure) mod model;
 #[path = "requirement_reference_catalog/reference_selector.rs"]

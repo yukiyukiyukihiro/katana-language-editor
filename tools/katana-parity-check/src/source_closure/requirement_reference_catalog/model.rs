@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 
+pub(super) use super::line_ranges::FileLineRangeIdentity;
+
 pub(super) const SCHEMA: &str = "kle.requirement-reference-catalog.v2";
-pub(super) const RULE_REVISION: &str = "local-declaration-occurrence-v5";
+pub(super) const RULE_REVISION: &str = "local-declaration-occurrence-v6";
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -10,6 +12,7 @@ pub(super) enum ReferenceKind {
     Directory,
     Symbol,
     FileAndSymbol,
+    FileLineRange,
     Unknown,
 }
 
@@ -24,6 +27,7 @@ pub(super) enum ReferenceForm {
 #[serde(rename_all = "snake_case")]
 pub(super) enum SelectionOutcome {
     FileOnly,
+    FileLineRange,
     FileSet,
     UniqueSyntacticCandidate,
     NoCandidate,
@@ -42,6 +46,7 @@ pub(super) enum SemanticUnresolved {
     ExecutionEffect,
     ExternalMeaning,
     UnsupportedSyntax,
+    LineRangeOutOfBounds,
     PathNotAuthenticated,
     AmbiguousPath,
     NoDeclaration,
@@ -95,6 +100,8 @@ pub(super) struct Occurrence {
     pub(super) file: Option<FileIdentity>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) files: Vec<FileIdentity>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) line_range: Option<FileLineRangeIdentity>,
     pub(super) candidates: Vec<Candidate>,
     pub(super) selection: SelectionOutcome,
     pub(super) unresolved: Vec<SemanticUnresolved>,

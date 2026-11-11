@@ -78,6 +78,7 @@ fn selection_membership(
                 .ok_or("file-only occurrence lacks file identity")?,
             sdk,
         )?],
+        SelectionOutcome::FileLineRange => vec![line_range_membership(item, sdk)?],
         SelectionOutcome::FileSet => item
             .authenticated_files()
             .map(|file| file_membership(file, sdk))
@@ -112,6 +113,35 @@ fn file_membership(
         basis: Basis::AuthenticatedFileSourceOnly,
         target: Target::File {
             identity: file.clone(),
+        },
+    })
+}
+
+fn line_range_membership(item: &Occurrence, sdk: &SdkSourceRoot) -> Result<Membership, String> {
+    let range = item
+        .line_range
+        .as_ref()
+        .ok_or("line range occurrence lacks source evidence")?;
+    let bytes = sdk.read(&range.file.path)?;
+    let source = std::str::from_utf8(&bytes).map_err(|error| error.to_string())?;
+    if item.file.as_ref() != Some(&range.file)
+        || crate::source_closure::fingerprint::sha256_hex(&bytes) != range.file.sha256
+        || super::super::line_ranges::capture(
+            &range.file,
+            source,
+            range.first_line,
+            range.last_line,
+        )
+        .as_ref()
+            != Some(range)
+    {
+        return Err("line range membership differs from fixed SDK".into());
+    }
+    Ok(Membership {
+        role: Role::SourceLineRange,
+        basis: Basis::AuthenticatedLineRange,
+        target: Target::LineRange {
+            identity: range.clone(),
         },
     })
 }

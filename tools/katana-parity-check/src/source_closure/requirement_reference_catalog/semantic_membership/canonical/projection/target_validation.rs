@@ -12,6 +12,7 @@ pub(super) fn validate_target(
             role,
             identity: file,
         } => validate_file(role, file, occurrence),
+        Target::LineRange { role, identity } => validate_line_range(role, identity, occurrence),
         Target::Local {
             role,
             candidate_index,
@@ -43,6 +44,20 @@ fn validate_file(
             .any(|identity| identity == file)
     {
         return Err("file role target differs from authenticated occurrence".into());
+    }
+    Ok(())
+}
+
+fn validate_line_range(
+    role: &Role,
+    range: &crate::source_closure::requirement_reference_catalog::model::FileLineRangeIdentity,
+    occurrence: &crate::source_closure::requirement_reference_catalog::model::Occurrence,
+) -> Result<(), String> {
+    if *role != Role::SourceLineRange
+        || occurrence.line_range.as_ref() != Some(range)
+        || occurrence.file.as_ref() != Some(&range.file)
+    {
+        return Err("line range target differs from authenticated occurrence".into());
     }
     Ok(())
 }

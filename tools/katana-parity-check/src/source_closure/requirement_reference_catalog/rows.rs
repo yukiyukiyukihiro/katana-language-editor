@@ -121,6 +121,7 @@ fn make_occurrence(
         candidates: Vec::new(),
         file: None,
         files: Vec::new(),
+        line_range: None,
         selection: SelectionOutcome::Unsupported,
         unresolved: vec![SemanticUnresolved::UnsupportedSyntax],
     })
@@ -161,6 +162,7 @@ fn map_kind(kind: CandidateKind) -> ReferenceKind {
         CandidateKind::Directory => ReferenceKind::Directory,
         CandidateKind::SymbolCandidate => ReferenceKind::Symbol,
         CandidateKind::FileAndSymbol => ReferenceKind::FileAndSymbol,
+        CandidateKind::FileLineRange => ReferenceKind::FileLineRange,
         CandidateKind::Unknown => ReferenceKind::Unknown,
     }
 }

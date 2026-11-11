@@ -56,6 +56,8 @@ pub(super) struct Membership {
 pub(super) enum Basis {
     AuthenticatedFileSourceOnly,
     UniqueSyntacticSourceOnly,
+    #[serde(rename = "authenticated_line_range_source_only")]
+    AuthenticatedLineRange,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -63,6 +65,9 @@ pub(super) enum Basis {
 pub(super) enum Target {
     File {
         identity: FileIdentity,
+    },
+    LineRange {
+        identity: super::super::model::FileLineRangeIdentity,
     },
     Local {
         candidate_index: usize,
@@ -74,6 +79,8 @@ pub(super) enum Target {
 pub(super) enum Role {
     #[serde(rename = "file_membership")]
     File,
+    #[serde(rename = "source_line_range_membership")]
+    SourceLineRange,
     #[serde(rename = "signature_membership")]
     Signature,
     #[serde(rename = "implementation_membership")]

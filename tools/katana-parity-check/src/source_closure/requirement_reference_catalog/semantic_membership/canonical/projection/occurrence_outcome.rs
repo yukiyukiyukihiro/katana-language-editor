@@ -45,6 +45,7 @@ fn is_authenticated_reference(item: &Occurrence) -> bool {
     matches!(
         item.selection,
         SelectionOutcome::FileOnly
+            | SelectionOutcome::FileLineRange
             | SelectionOutcome::FileSet
             | SelectionOutcome::UniqueSyntacticCandidate
             | SelectionOutcome::MultipleCandidates

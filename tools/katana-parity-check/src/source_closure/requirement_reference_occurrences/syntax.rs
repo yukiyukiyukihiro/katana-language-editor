@@ -11,6 +11,9 @@ pub(super) fn classify(source: &str) -> CandidateKind {
             CandidateKind::Unknown
         };
     }
+    if line_range_selector(source).is_some() {
+        return CandidateKind::FileLineRange;
+    }
     if let Some(boundary) = source.find(".rs:") {
         return classify_file_symbol(source, boundary + ".rs".len());
     }
@@ -25,6 +28,25 @@ pub(super) fn classify(source: &str) -> CandidateKind {
         };
     }
     CandidateKind::Unknown
+}
+
+pub(in crate::source_closure) fn line_range_selector(source: &str) -> Option<(&str, usize, usize)> {
+    let boundary = source.find(".rs:")? + ".rs".len();
+    let (path, suffix) = source.split_at(boundary);
+    let (first, last) = suffix.strip_prefix(':')?.split_once('-')?;
+    if !valid_path(path) || path.contains(['{', '}', ',']) {
+        return None;
+    }
+    let first = parse_line(first)?;
+    let last = parse_line(last)?;
+    (first <= last).then_some((path, first, last))
+}
+
+fn parse_line(value: &str) -> Option<usize> {
+    if value.starts_with('0') || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    value.parse().ok()
 }
 
 fn classify_file_symbol(source: &str, file_end: usize) -> CandidateKind {

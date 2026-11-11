@@ -13,6 +13,7 @@ use crate::source_closure::{
 pub(super) struct AuthenticatedFile {
     pub(super) sha256: String,
     pub(super) declarations: Vec<Candidate>,
+    pub(super) source_utf8: String,
 }
 
 pub(super) type SourceIndex = BTreeMap<String, AuthenticatedFile>;
@@ -50,6 +51,7 @@ pub(super) fn authenticate(
     Ok(AuthenticatedFile {
         sha256,
         declarations,
+        source_utf8: text.into(),
     })
 }
 

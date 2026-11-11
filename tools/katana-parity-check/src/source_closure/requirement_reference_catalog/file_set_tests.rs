@@ -64,6 +64,7 @@ fn tab_reference(
 
 fn test_file() -> AuthenticatedFile {
     AuthenticatedFile {
+        source_utf8: String::new(),
         sha256: "test".into(),
         declarations: Vec::new(),
     }
