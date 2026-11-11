@@ -1,5 +1,7 @@
 #[path = "canonical/admission_witness.rs"]
 mod admission_witness;
+#[path = "canonical/branch_anchors.rs"]
+mod branch_anchors;
 #[path = "canonical/capture.rs"]
 mod capture;
 #[path = "canonical/carry_forward.rs"]

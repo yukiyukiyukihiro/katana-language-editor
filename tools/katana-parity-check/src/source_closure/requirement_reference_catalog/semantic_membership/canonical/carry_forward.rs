@@ -119,13 +119,14 @@ fn project_obligation(
     current: &CurrentRecords<'_>,
 ) -> CarryForwardObligation {
     let original_reasons = &context.retained_reasons[set_ordinal][record_ordinal];
+    let kind = KINDS[set_ordinal];
     let (mapping_state, current_locator) =
-        current.locate(KINDS[set_ordinal], record, original_reasons.is_empty());
+        locate_current(context, record, kind, original_reasons.is_empty(), current);
     CarryForwardObligation {
         baseline_actual_bytes_sha256: context.baseline.actual_bytes_sha256.clone(),
         set_ordinal,
         record_ordinal,
-        set_kind: KINDS[set_ordinal].into(),
+        set_kind: kind.into(),
         pointer: record.pointer.clone(),
         id: record.id.clone(),
         record_sha256: record.record_sha256.clone(),
@@ -133,4 +134,23 @@ fn project_obligation(
         mapping_state,
         current_locator,
     }
+}
+
+fn locate_current(
+    context: &ValidationContext,
+    record: &super::super::retention::Record,
+    kind: &str,
+    no_historical_reasons: bool,
+    current: &CurrentRecords<'_>,
+) -> (MappingState, Option<String>) {
+    let located = current.locate(kind, record, no_historical_reasons);
+    if located.1.is_none()
+        && matches!(kind, "branches" | "unclassified_branch_ids" | "t2_unbound")
+        && let Some(anchor) = context.baseline_branch_anchors.get(record.id.as_str())
+        && let Some(locator) = current.locate_source_anchor(anchor)
+    {
+        /* WHY: 同じ固定ソースを指しても、旧分岐の実行や到達性は確定しない。 */
+        return (MappingState::MappedOpen, Some(locator));
+    }
+    located
 }

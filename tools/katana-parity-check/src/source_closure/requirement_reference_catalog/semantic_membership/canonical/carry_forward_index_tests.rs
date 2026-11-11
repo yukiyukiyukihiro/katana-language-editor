@@ -80,3 +80,16 @@ fn even_an_exact_match_keeps_unresolved_incoming_edges_open() -> Result<(), Stri
     );
     Ok(())
 }
+
+#[test]
+fn source_anchor_requires_exactly_one_current_branch() {
+    let mut records = CurrentRecords::default();
+    records.source_anchors.insert("shared".into(), vec![3]);
+    assert_eq!(
+        records.locate_source_anchor("shared").as_deref(),
+        Some("/branch_catalog/branches/3")
+    );
+    records.source_anchors.insert("shared".into(), vec![3, 7]);
+    assert!(records.locate_source_anchor("shared").is_none());
+    assert!(records.locate_source_anchor("missing").is_none());
+}

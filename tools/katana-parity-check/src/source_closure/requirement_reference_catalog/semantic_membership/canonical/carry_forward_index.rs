@@ -18,6 +18,7 @@ struct SourceRecord {
 #[derive(Default)]
 pub(super) struct CurrentRecords<'a> {
     branches: BTreeMap<&'a str, Vec<(usize, String)>>,
+    source_anchors: BTreeMap<String, Vec<usize>>,
     files: BTreeMap<&'a str, Vec<SourceRecord>>,
 }
 
@@ -26,7 +27,10 @@ impl<'a> CurrentRecords<'a> {
         source: &'a SourceClosureArtifact,
         branches: &'a BranchCatalogArtifact,
     ) -> Result<Self, String> {
-        let mut records = Self::default();
+        let mut records = Self {
+            source_anchors: super::super::branch_anchors::current(source, branches)?,
+            ..Self::default()
+        };
         for (ordinal, branch) in branches.branches.iter().enumerate() {
             records
                 .branches
@@ -97,6 +101,13 @@ impl<'a> CurrentRecords<'a> {
             state,
             Some(format!("/source_closure/files/{}", current.ordinal)),
         )
+    }
+
+    pub(super) fn locate_source_anchor(&self, anchor: &str) -> Option<String> {
+        match self.source_anchors.get(anchor).map(Vec::as_slice)? {
+            [ordinal] => Some(format!("/branch_catalog/branches/{ordinal}")),
+            _ => None,
+        }
     }
 
     fn locate_branch(&self, record: &Record) -> Option<String> {
