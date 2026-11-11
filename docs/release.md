@@ -17,9 +17,9 @@ GitHub のブランチ保護（branch protection）では、KML と同じ形で�
 
 ## リリース前検査
 
-`release-preflight` は通常の取り込み依頼（Pull Request）で `just check` を実行する。
-これは `v0.1.0-rc.N` のための KLE/KUC gate であり、KatanA host E2E を成功扱いにしない。
-`release/v...` の final branch では追加で `just VERSION=vX.Y.Z release-check` を実行する。
+`release-preflight` は Pull Request で `just pre-push-check` と独立した macOS ネイティブ検査を実行する。
+`release/v...` では `just VERSION=vX.Y.Z release-preflight-check` も実行する。
+マージ後の Release ワークフローで同一実行の証跡を取得し、`just VERSION=vX.Y.Z release-check` を実行する。
 `release-check` は公開前の品質ゲートであり、公開完了の証明ではない。
 公開後は必ず `just VERSION=vX.Y.Z release-completion-audit` を実行し、tag / GitHub Release / crates.io を別に確認する。
 公開前後の残 blocker を一覧したい場合は、fail-fast ではない read-only 診断として `just VERSION=vX.Y.Z release-blocker-audit` を使う。
@@ -27,28 +27,36 @@ GitHub のブランチ保護（branch protection）では、KML と同じ形で�
 
 - 整形確認（format）、静的検査（lint）、単体テスト（unit test）、抽象構文木検査（AST lint）
 - KUC contract、full KLE Storybook manifest、KLE 自身の source-derived public-input 検証
+- 固定KatanA実Markdown処理との`katana-authoring-oracle-check`と、KUC実挙動の`kuc-functional-release-check`。後者の既知不合格を回避して公開しない
 - final では `kle-release-parity-check` による source-derived 全 leaf、三 OS profile、KUC opaque receipt の結合検証
 - カバレッジ（coverage）。現状の下限は行カバレッジ（line coverage）64%
 - `Cargo.toml` の版番号（version）とブランチ版番号（branch version）の一致
 - 作業領域（workspace）内部依存の版番号（version）一致
 - 対象版番号（version）が公開済み release line から自然な次版であること
 - 対象版番号（version）が crates.io に未公開であること
-- `katana-language-editor` の梱包（package）と公開の事前実行（publish dry-run）
-- `katana-language-editor-egui` の梱包（package）収録対象確認
+- 両パッケージの `LICENSE` と固定ロックを使った梱包・検証ビルド
+- `katana-language-editor` の公開事前実行（publish dry-run）
 
-`katana-language-editor-egui` は `katana-language-editor` を先に公開しないと crates.io 上で依存解決できない。
-そのため取り込み依頼（Pull Request）時点では `katana-language-editor` を事前実行（dry-run）し、`katana-language-editor-egui` は収録対象確認までに留める。
+梱包検証は2パッケージを同時に指定してローカルで行う。crates.io へは先に
+`katana-language-editor` を公開し、取得できることを確認してから egui パッケージを公開する。
 
 ## 公開順序
+
+KUC release setの検証は`publish-crates.sh`と`verify-release-blockers.sh`から
+`scripts/release/kuc_release_set.py`へ共通化する。承認済み公開版 `0.6.1` への exact pin、必要な
+`egui`/`text-raster` feature、crates.io sourceと各workspace consumerのexact requirementを
+検証し、指定manifestを実Cargo metadataへ明示する。任意のexact版を自動承認しない。
+次のKUC版を採用する場合はこの承認値とmanifest/lock/contract/CI参照を一緒に更新し再検証する。
+このpolicyの成功だけでKUC実挙動や三OS受入を合格にはしない。
 
 `release/vX.Y.Z` の取り込み（merge）後に `Release` ワークフロー（workflow）が動く。
 手動実行（workflow_dispatch）でも `publish_crates=false` の部分 release は許可しない。
 手動実行で `publish_crates=false` が指定された場合、tag / GitHub Release の作成前に失敗させる。
 順序は次の通り。
 
-1. KUC 側で `katana-ui-core@0.3.17` を公開し、KLE 外部 package resolution が同 crate の `egui` / `text-raster` / `storybook-artifacts` feature を選ぶことを確認する。この KUC release は KLE tag / GitHub Release / KLE crate publish より先でなければならない。
+1. `Cargo.lock` の公開済みKUC版と必要featureを確認する。修正が必要な場合は、公開レジストリに反映されたKUCを採用し、KLEの検査を再実行する。
 2. 同一の Release run から reusable `source-closure` を三 OS で実行し、assemble 済み artifact を Release job へ download する。release job はこの run の artifact 以外を参照しない
-3. `just VERSION=vX.Y.Z release-check`。KLE の公開前 evidence を fail-closed で検証する
+3. 同一run・attempt・checkoutのmacOSネイティブ証跡を照合し、`just VERSION=vX.Y.Z release-check` で公開前の証跡と品質条件を検証する。
 4. リリースタグ（release tag）作成。既存 tag がある場合は current HEAD と一致する場合だけ続行
 5. GitHub リリース（GitHub Release）作成
 6. `katana-language-editor` を crates.io に公開
@@ -79,7 +87,7 @@ gh secret set CARGO_REGISTRY_TOKEN
 
 トークン（token）は秘匿値として扱い、リポジトリ（repository）に保存しない。
 
-なお、`release-preflight.yml` / `release.yml` は KUC v0.3.17 の Unicode と variable-viewport motion evidence contract を再実行するため、`KLE` ワークスペースと上流 KUC checkout を含む CI 作業ディレクトリを前提にしています。KLE の Cargo 依存は crates.io から解決し、checkout を path dependency として使用しません。
+なお、`release-preflight.yml` / `release.yml` は解決された公開KUC版のUnicodeとvariable-viewport motion evidence contractを再実行するため、`KLE`ワークスペースと対応する上流KUC checkoutを含むCI作業ディレクトリを前提にします。KLEのCargo依存はcrates.ioから解決し、checkoutをpath dependencyとして使用しません。
 
 - `$GITHUB_WORKSPACE/katana-language-editor`
 - `$GITHUB_WORKSPACE/katana-ui-core`
