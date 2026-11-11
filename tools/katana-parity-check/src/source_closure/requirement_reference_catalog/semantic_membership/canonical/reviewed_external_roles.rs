@@ -22,6 +22,7 @@ struct ExternalRole {
     occurrence: &'static str,
     definition: &'static str,
     invocation: &'static str,
+    file_reference: bool,
 }
 
 /* WHY: 固定ソースの参照・呼び出しを採用し、動作の証跡は別に検証する。 */
@@ -32,6 +33,7 @@ const REVIEWED: &[ExternalRole] = &[
         occurrence: "sha256:a3c103920472674533a6835cb85172c30f32b87c7768e3414f2a892542b7aaf5",
         definition: "sha256:b3d0f3b31b20fecd9d1dc786d6fc472241d98ad9bd55d4cecc493ffb6b989593",
         invocation: "sha256:5cc8fbd98321edd6a284cd3abb1fc55ca8f83e361949cc64a4f73d52b944fbee",
+        file_reference: true,
     },
     ExternalRole {
         requirement: "text.ime-commit",
@@ -39,6 +41,15 @@ const REVIEWED: &[ExternalRole] = &[
         occurrence: "sha256:5e32c4a595890033da9424913fd3891d987766a3b6dd0be9579083e9259d34ce",
         definition: "sha256:1525596d7863c961b6b219844c44f36bfda99c29e2014e4a62e0a2337b659df3",
         invocation: "sha256:16f390b64f62804508e12d54cece2fa0b92e37eb99e85fbe37aa2d9665baa362",
+        file_reference: true,
+    },
+    ExternalRole {
+        requirement: "text.tab-not-editor-indent",
+        row: "sha256:705a45b7d8bab67d436075f94f3bf9d42988c174df161643ce9200997cfb9205",
+        occurrence: "sha256:26b177826b036f2525641d93b6ca5bce8d0d0f2adb8f88cb8058aec009a151e1",
+        definition: "sha256:c3aba3c3cca42fafb4c8b087ea3d721033fe4f896e71e2ad16b2fb23bca7bb02",
+        invocation: "sha256:388271bb914e59037235f70d63b477631e5fdb68f5fbd24b584caadb2464dfc6",
+        file_reference: false,
     },
 ];
 
@@ -79,10 +90,6 @@ fn entry(
     invocations: &[TypedIdentity],
 ) -> Result<RoleEntry, String> {
     let (definition, invocation) = reviewed_facts(reviewed, definitions, invocations)?;
-    let file = FileIdentity {
-        path: invocation.path.clone(),
-        sha256: invocation.file_sha256.clone(),
-    };
     Ok(RoleEntry {
         row_identity: reviewed.row.into(),
         requirement_id: reviewed.requirement.into(),
@@ -90,15 +97,30 @@ fn entry(
         ordinal: invocation.occurrence_ordinal,
         ordered_candidate_set_sha256: NO_LOCAL_CANDIDATES.into(),
         expected_candidates: Vec::new(),
-        targets: vec![
-            Target::File {
-                role: Role::File,
-                identity: file,
-            },
-            typed_target(Role::ExternalDefinition, definition, reviewed.definition),
-            typed_target(Role::ExternalInvocation, invocation, reviewed.invocation),
-        ],
+        targets: invocation_targets(reviewed, definition, invocation),
     })
+}
+
+fn invocation_targets(
+    reviewed: &ExternalRole,
+    definition: &TypedIdentity,
+    invocation: &TypedIdentity,
+) -> Vec<Target> {
+    let mut targets = Vec::new();
+    if reviewed.file_reference {
+        targets.push(Target::File {
+            role: Role::File,
+            identity: FileIdentity {
+                path: invocation.path.clone(),
+                sha256: invocation.file_sha256.clone(),
+            },
+        });
+    }
+    targets.extend([
+        typed_target(Role::ExternalDefinition, definition, reviewed.definition),
+        typed_target(Role::ExternalInvocation, invocation, reviewed.invocation),
+    ]);
+    targets
 }
 
 fn reviewed_facts<'a>(

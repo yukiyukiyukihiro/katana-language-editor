@@ -2,6 +2,7 @@ use super::super::typed_facts::{FactEvidence, TypedIdentity};
 use super::{explicit_symbol, identity};
 use crate::source_closure::{
     external_ui_dependency::qualified_call_anchors,
+    fingerprint::sha256_hex,
     operational_input::FIXED_KATANA_REVISION,
     requirement_reference_catalog::model::{
         Catalog, FileIdentity, Occurrence, ReferenceKind, RequirementRow,
@@ -37,7 +38,7 @@ fn append_row(
 ) -> Result<(), String> {
     let row_identity = identity::digest("kle.stage-b.row-full-identity.v1", row)?;
     for occurrence in &row.occurrences {
-        let Some((symbol, file)) = referenced_call_source(occurrence) else {
+        let Some((symbol, file)) = referenced_call_source(row, occurrence) else {
             continue;
         };
         let occurrence_identity = occurrence_identity(occurrence)?;
@@ -66,11 +67,46 @@ fn append_row(
     Ok(())
 }
 
-fn referenced_call_source(occurrence: &Occurrence) -> Option<(&str, &FileIdentity)> {
-    if occurrence.kind != ReferenceKind::FileAndSymbol {
+fn referenced_call_source<'a>(
+    row: &'a RequirementRow,
+    occurrence: &'a Occurrence,
+) -> Option<(&'a str, &'a FileIdentity)> {
+    let file = match occurrence.kind {
+        ReferenceKind::FileAndSymbol => occurrence.file.as_ref(),
+        ReferenceKind::Symbol => reviewed_tab_source(row, occurrence),
+        _ => None,
+    };
+    explicit_symbol(occurrence).zip(file)
+}
+
+const TAB_REQUIREMENT: &str = "text.tab-not-editor-indent";
+const TAB_ROW_SHA256: &str =
+    "sha256:aeb7d4ffa1840f766e6945d210241bd619569efd06af8000f4123c35a571765d";
+const TAB_CALL_ORDINAL: usize = 4;
+const TAB_FILE_ORDINAL: usize = 1;
+const TAB_FILE: &str = "crates/katana-ui/src/views/panels/editor/text_edit.rs";
+const TAB_FILE_SHA256: &str =
+    "sha256:e7de8b50b6026e9bd1b02018c95c7b2d5a42be0319f00c3b5d19b294e0b2bf71";
+
+fn reviewed_tab_source<'a>(
+    row: &'a RequirementRow,
+    occurrence: &Occurrence,
+) -> Option<&'a FileIdentity> {
+    if row.requirement_id != TAB_REQUIREMENT
+        || sha256_hex(row.raw_row.as_bytes()) != TAB_ROW_SHA256
+        || occurrence.ordinal != TAB_CALL_ORDINAL
+        || occurrence.content != "TextEdit::multiline"
+        || row.occurrences.get(TAB_CALL_ORDINAL) != Some(occurrence)
+    {
         return None;
     }
-    explicit_symbol(occurrence).zip(occurrence.file.as_ref())
+    let anchor = row.occurrences.get(TAB_FILE_ORDINAL)?;
+    let file = anchor.file.as_ref()?;
+    (anchor.kind == ReferenceKind::File
+        && anchor.content == "text_edit.rs"
+        && file.path == TAB_FILE
+        && file.sha256 == TAB_FILE_SHA256)
+        .then_some(file)
 }
 
 fn occurrence_identity(occurrence: &Occurrence) -> Result<String, String> {
@@ -119,3 +155,7 @@ fn invocation_identity(
         anchor: anchor.clone(),
     }
 }
+
+#[cfg(test)]
+#[path = "external_invocations_tests.rs"]
+mod tests;
