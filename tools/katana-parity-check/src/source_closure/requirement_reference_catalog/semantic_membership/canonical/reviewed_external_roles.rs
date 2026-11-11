@@ -192,6 +192,7 @@ mod tests {
             replace_route_source_tree_sha256: None,
             dirty_status_source: Vec::new(),
             activity_status_source: Vec::new(),
+            toc_scroll_source: Vec::new(),
             external_invocation: FactEvidence::NotCaptured {
                 reason: String::new(),
             },

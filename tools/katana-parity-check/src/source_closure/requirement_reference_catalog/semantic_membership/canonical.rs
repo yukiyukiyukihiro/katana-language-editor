@@ -20,8 +20,12 @@ mod publication_eligibility;
 mod publication_proof;
 #[path = "canonical/retained_action_diagnostics.rs"]
 mod retained_action_diagnostics;
+#[path = "canonical/reviewed_source_ranges.rs"]
+mod reviewed_source_ranges;
 #[path = "canonical/reviewed_status_source.rs"]
 mod reviewed_status_source;
+#[path = "canonical/reviewed_toc_source.rs"]
+mod reviewed_toc_source;
 #[path = "canonical/role_contract.rs"]
 mod role_contract;
 #[path = "canonical/search_routes.rs"]
@@ -85,6 +89,9 @@ fn validate_reviewed_source_witness(
         != reviewed_status_source::capture_activity(witness, reviewed_ui.is_some())
     {
         return Err("reviewed activity status source differs from the capture witness".into());
+    }
+    if catalog.typed_facts.toc_scroll_source != reviewed_toc_source::capture(witness) {
+        return Err("reviewed TOC scroll source differs from the capture witness".into());
     }
     Ok(())
 }

@@ -9,6 +9,8 @@ use crate::source_closure::requirement_reference_catalog::{
 
 #[path = "dependency_qualifier.rs"]
 mod dependency_qualifier;
+#[path = "fixed_source_qualifier.rs"]
+mod fixed_source_qualifier;
 #[path = "occurrence_outcome.rs"]
 mod occurrence_outcome;
 #[path = "replace_source_qualifier.rs"]
@@ -17,8 +19,6 @@ mod replace_source_qualifier;
 mod search_data_qualifier;
 #[path = "source_qualifier.rs"]
 mod source_qualifier;
-#[path = "status_source_qualifier.rs"]
-mod status_source_qualifier;
 #[path = "tab_source_qualifier.rs"]
 mod tab_source_qualifier;
 

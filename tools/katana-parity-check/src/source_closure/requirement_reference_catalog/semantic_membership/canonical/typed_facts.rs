@@ -3,7 +3,9 @@ use super::{
     admission_witness::{CaptureWitnessEvidence, reviewed_ui_inventory},
     capture::CurrentSourceContext,
     external_facts::{self, ExternalSourceWitness},
-    identity, reviewed_status_source, search_routes,
+    identity,
+    reviewed_source_ranges::ReviewedRange,
+    reviewed_status_source, reviewed_toc_source, search_routes,
 };
 use crate::source_closure::{
     operational_input::FIXED_KATANA_REVISION,
@@ -50,9 +52,11 @@ pub(super) struct TypedFacts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) replace_route_source_tree_sha256: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) dirty_status_source: Vec<reviewed_status_source::ReviewedRange>,
+    pub(super) dirty_status_source: Vec<ReviewedRange>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(super) activity_status_source: Vec<reviewed_status_source::ReviewedRange>,
+    pub(super) activity_status_source: Vec<ReviewedRange>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) toc_scroll_source: Vec<ReviewedRange>,
 }
 
 pub(super) fn build(
@@ -85,6 +89,7 @@ pub(super) fn build(
         ),
         replace_route_source_tree_sha256: reviewed_ui,
         dirty_status_source: reviewed_status_source::capture_dirty(witness),
+        toc_scroll_source: reviewed_toc_source::capture(witness),
     })
 }
 

@@ -6,16 +6,29 @@ use crate::source_closure::requirement_reference_catalog::model::{
     ReferenceForm, ReferenceKind, SelectionOutcome, SemanticUnresolved,
 };
 
-const STATUS_FILE: &str = "crates/katana-ui/src/views/top_bar/status_bar.rs";
+const STATUS_FILES: &[&str] = &["crates/katana-ui/src/views/top_bar/status_bar.rs"];
+const TOC_FILES: &[&str] = &[
+    "crates/katana-ui/src/views/panels/toc/mod.rs",
+    "crates/katana-ui/src/views/panels/toc/render.rs",
+];
 const DIRTY_CELL: &str = " `top_bar/status_bar.rs`, `state` dirty source reached by closure ";
 
 const ACTIVITY_CELL: &str = " `top_bar/status_bar.rs`, source-spanned activity producer closure ";
 
-fn has_reviewed_source(row: &RequirementRow, typed: &TypedFacts) -> bool {
+const TOC_CELL: &str = " `views/panels/toc/{mod,render}.rs`, Toc state closure ";
+
+fn reviewed_files(row: &RequirementRow, typed: &TypedFacts) -> Option<&'static [&'static str]> {
     match (row.requirement_id.as_str(), row.source_cell.as_str()) {
-        ("status.dirty-indicator", DIRTY_CELL) => !typed.dirty_status_source.is_empty(),
-        ("status.activity", ACTIVITY_CELL) => !typed.activity_status_source.is_empty(),
-        _ => false,
+        ("status.dirty-indicator", DIRTY_CELL) if !typed.dirty_status_source.is_empty() => {
+            Some(STATUS_FILES)
+        }
+        ("status.activity", ACTIVITY_CELL) if !typed.activity_status_source.is_empty() => {
+            Some(STATUS_FILES)
+        }
+        ("preview.toc.active-auto-scroll", TOC_CELL) if !typed.toc_scroll_source.is_empty() => {
+            Some(TOC_FILES)
+        }
+        _ => None,
     }
 }
 
@@ -25,27 +38,42 @@ pub(super) fn outcome(
     typed: &TypedFacts,
     contract: &CheckerRoleContract,
 ) -> Result<Option<MembershipState>, String> {
-    if !has_reviewed_source(row, typed)
-        || occurrence.ordinal == 0
+    let Some(files) = reviewed_files(row, typed) else {
+        return Ok(None);
+    };
+    if occurrence.ordinal == 0
         || row.occurrences.get(occurrence.ordinal) != Some(occurrence)
         || !(source_qualifier::bare_unsupported(occurrence) || state_alias(occurrence))
     {
         return Ok(None);
     }
-    let Some(reference) = row.occurrences.first() else {
-        return Ok(None);
-    };
-    let selected = source_qualifier::has_reviewed_target(
-        row,
-        reference,
-        contract,
-        |target| matches!(target, Target::File { role: Role::File, identity } if identity.path == STATUS_FILE),
-    )?;
+    let selected = reviewed_file_targets(row, contract, files)?;
     Ok(selected.then_some(if occurrence.raw == "," {
         MembershipState::ReferenceSeparator
     } else {
         MembershipState::ReferenceQualifier
     }))
+}
+
+fn reviewed_file_targets(
+    row: &RequirementRow,
+    contract: &CheckerRoleContract,
+    paths: &[&str],
+) -> Result<bool, String> {
+    let Some(reference) = row.occurrences.first() else {
+        return Ok(false);
+    };
+    for path in paths {
+        if !source_qualifier::has_reviewed_target(
+            row,
+            reference,
+            contract,
+            |target| matches!(target, Target::File { role: Role::File, identity } if identity.path == *path),
+        )? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn state_alias(occurrence: &Occurrence) -> bool {
