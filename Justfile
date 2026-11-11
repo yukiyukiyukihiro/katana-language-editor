@@ -25,6 +25,7 @@ KUC_MANIFEST := env_var_or_default("KUC_MANIFEST", "../katana-ui-core/Cargo.toml
 KUC_REPO := env_var_or_default("KUC_REPO", "../katana-ui-core")
 KATANA_REPO := env_var_or_default("KATANA_REPO", "")
 KATANA_HOST_E2E_TARGET := env_var_or_default("KATANA_HOST_E2E_TARGET", "/tmp/katana-host-e2e-target")
+KATANA_AUTHORING_ORACLE_TARGET := env_var_or_default("KATANA_AUTHORING_ORACLE_TARGET", REPO_ROOT + "/target")
 KDV_REPO := env_var_or_default("KDV_REPO", "../katana-document-viewer")
 SOURCE_CLOSURE_ROOT := env_var_or_default("SOURCE_CLOSURE_ROOT", "target/source-closure")
 SOURCE_CLOSURE_RUN_ID := env_var_or_default("SOURCE_CLOSURE_RUN_ID", "")
@@ -90,6 +91,18 @@ kuc-contract-check:
 # Verify actual KUC behavior required for functional editor publication.
 kuc-functional-release-check:
     {{CARGO}} run --locked -p kle-kuc-contract-check
+
+# Compare history with the selected compatible egui without the KatanA UI graph.
+katana-history-oracle-check:
+    CARGO_TARGET_DIR="{{KATANA_AUTHORING_ORACLE_TARGET}}" {{CARGO}} test --manifest-path tools/katana-authoring-oracle/history/Cargo.toml --locked
+
+# Compare shared history scenarios with the fixed KatanA lock's egui family.
+katana-locked-history-oracle-check:
+    CARGO_TARGET_DIR="{{KATANA_AUTHORING_ORACLE_TARGET}}" {{CARGO}} test --manifest-path tools/katana-authoring-oracle/history-locked/Cargo.toml --locked
+
+# Verify shared formatting fixtures with the actual fixed KML release.
+katana-formatting-reference-check:
+    CARGO_TARGET_DIR="{{KATANA_AUTHORING_ORACLE_TARGET}}" {{CARGO}} test --manifest-path tools/katana-authoring-oracle/formatting-reference/Cargo.toml --locked
 
 # Verify a KatanA-style host can use only the neutral interface crate
 katana-interface-check:
