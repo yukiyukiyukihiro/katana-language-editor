@@ -2927,9 +2927,9 @@ dependencies = [
 
 [[package]]
 name = "ignore"
-version = "0.4.33"
+version = "0.4.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00b69833ed729dc5aa7d19541d96d6cf8e9137194207a04916d658e43168402f"
+checksum = "484be5657551d7868d67587df967fb4fcbe9d266a761cc855aaa148fda0b3cc7"
 dependencies = [
  "crossbeam-deque",
  "globset",
@@ -3146,9 +3146,9 @@ dependencies = [
 
 [[package]]
 name = "katana-ast-lint"
-version = "0.5.3"
+version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43ca579031d22ca86595782a6c054d6a38204a79f0af812b02ed16d91244863b"
+checksum = "899e8507050d6125143bd305fc6a9b75b67fca087e882a3aee9a3646aaf7f9ce"
 dependencies = [
  "chrono",
  "ignore",
