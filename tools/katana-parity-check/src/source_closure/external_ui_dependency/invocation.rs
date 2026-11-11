@@ -13,6 +13,7 @@ use super::super::actual_reference::ActualReferenceBinding;
 use super::super::edge_model::ExternalUiInvocationEdge;
 
 type KatanaSource = (String, String);
+type InvocationScan = (Vec<ExternalUiInvocationEdge>, Vec<String>);
 type KatanaSourceRead = (Vec<KatanaSource>, Vec<String>);
 
 pub(super) fn katana_edges(
