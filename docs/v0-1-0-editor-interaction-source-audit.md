@@ -1,5 +1,26 @@
 # KLE v0.1.0 Editor Interaction Source Audit
 
+## 現行設計との関係
+
+この文書の固定source解析結果と、当時の移管方針を区別する。
+以下のsource file、route、条件、一般Replace UIが存在しないという観測は保持するが、
+表の旧「KLEにsemantic transformを持たせない」「replace-allを独自実装してはならない」は
+2026-10-20のユーザー承認により失効した移管方針であり、現行の禁止事項ではない。
+現行の一次情報は`v0-1-0-functional-storybook-host-design.md`とOpenSpecの
+`tasks.md`冒頭である。
+
+- KLE core: UIを持たない再利用可能な編集、Markdown、検索・置換、履歴の意味処理。
+- 独立した非公開host: アプリ文書状態、外部I/O、core/KUCとの接続。
+- KUC: 汎用UI部品、キー・focus・IME、文字/emojiの表示・計測・hit test。
+- launcher/adapter: KUC部品の構成と薄い転送。独立した編集engineやUI実装は置かない。
+
+一般Replace/Replace Allは明示されたv0.1.0要件として実装・自動検証する。
+固定KatanAに検索置換UIが存在したという証拠へすり替えず、`ReplaceText`の既存意味処理と
+追加する検索UIの操作契約を別々に検証する。KatanA自体への機能追加を承認待ち条件にしない。
+公開前は独立KLE hostを通るsource leaf・KUC stage・実効果・媒体の結合で受け入れを行う。
+本表に残る実KatanAホストでの採用/E2EはKatanA #336の公開後フォローアップであり、
+KLE公開前の循環待ちへ戻さない。これは既存の三OS実入力等の品質条件を外す意味ではない。
+
 ## 監査条件
 
 - 参照対象: `/tmp/katana-fixed-source-closure-20260821`
@@ -8,7 +29,7 @@
 - sourceの存在は、対応済みの証拠ではない。各行のrequired evidenceを満たすまで、KLE v0.1.0の完了とは扱わない。
 - 行番号は上記固定sourceに対する `nl -ba` の行番号である。
 
-## 境界判定
+## 旧移管方針（現行の境界は冒頭を参照）
 
 | 責務 | owner | KLE v0.1.0での扱い |
 |---|---|---|
@@ -55,7 +76,7 @@
 | clipboard image/file URL ingest | `views/panels/editor/paste.rs:14-66,89-143`、`app/action/clipboard_image.rs:14-62` | focused editorでpaste key/Event::Paste。arboard image/file list/file URL/macOS pasteboardを順に読む。 | paste eventをinterceptし、`IngestClipboardImage` -> `read_image_payload` -> `process_image_ingest`。ordinary text pasteは通す。 | editor focus、clipboard payloadがsupported image。 | unsupported/no payloadは通常pasteまたはno-op。payload read errorはstatus error。intercept時はtext eventを除去。 | KUC clipboard/input boundary + KatanA ingest/file IO | image bytes -> asset/link/dirty/Explorer refresh、ordinary textは変化なし。 | real host clipboard contractをbackend別に検証。raw image/file list/file URL/payload-none/error/read-only、Japanese/VS16 text coexistenceをmock-onlyでなくhost E2Eへ分離。 |
 | transform semantics | `markdown_authoring_op.rs:76-96`、`views/panels/editor/authoring.rs:14-88`、`authoring_utils.rs:5-195` | toolbar/context/command actionからのみ。 | `handle_action_author_markdown` -> active doc guard -> cursor range -> `MarkdownAuthoringOps::apply` -> `handle_update_buffer` -> pending cursor。 | active doc、not reference。cursor absent時はbuffer末尾。selectionはbyte boundaryへ変換。 | reference/active docなしはno-op。transform後cursorを次frameへ復元。 | KatanA host transform。KLE/KUCはsemantic transformを持たない。 | exact resulting buffer, dirty/preview/undo, cursor range。 | 14 operations（inline 4、block/structure 8、reference 2）と17 code kinds、no-selection/selection/reference/UTF-8をreal hostで全件検証。 |
 
-## Current KLE gap and release interpretation
+## 当時のKLE gapと公開判定（現行の境界は冒頭を参照）
 
 - KLEの現状は、固定KatanAの上記route全体をreal hostへ接続した証拠になっていない。KUC root/library unit test、source marker、Storybook表示だけでは代替できない。
 - Document Replace/Replace Allは固定KatanA sourceに一般UI routeがない。`ReplaceText`の存在だけで実装済みと判定しない。KLEで独自実装するのもowner境界違反である。

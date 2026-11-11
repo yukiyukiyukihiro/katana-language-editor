@@ -1,5 +1,14 @@
 ## Why
 
+### 2026-10-20 承認済み境界の更新
+
+再利用可能なMarkdown編集、検索/置換、undo/redoはUI非依存のKLE本体へ置く。
+アプリ固有の文書状態とKUCへの接続は独立した非公開Storybook hostへ置き、
+汎用UI部品、文字/emoji描画、IME、座標/hit testはKUCに一本化する。
+このユーザー承認は以下の歴史的な「Markdown処理は全てhost」記述に優先する。
+詳細はdesign.mdと`docs/v0-1-0-functional-storybook-host-design.md`に従い、
+adapterのopaque relay制約と全機能互換・三OS・公開の完了条件は変更しない。
+
 editor 実装を独立した crate として確立する。`katana-language-editor` は言語非依存の汎用テキストエディタ widget として設計する。KatanA は Markdown に特化した `SyntaxHighlighter` 実装を注入して使うが、`katana-language-editor` 自体はどの言語かを知らない。
 
 加えて、v0.1.0 段階で **neutral interface 全体の DI 契約**（テーマ・i18n・タイポグラフィ・host 制御 API・設定・診断/装飾）を確定し、KatanA editor の source-derived 機能を KUC-backed egui binding で完全に提供する。将来の Floem 実装は neutral 層の追加 consumer であり、v0.1.0 の機能、OS 依存 emoji/IME、または host 制御 API を未実装のままにする理由にはならない。

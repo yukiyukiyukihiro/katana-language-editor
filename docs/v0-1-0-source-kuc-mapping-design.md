@@ -81,6 +81,61 @@ leaf IDs and mapped generic interaction classes to the KLE producer.  KUC alone
 creates numbered PNGs, frame/accessibility/unicode evidence, receipts, and
 stage IDs.
 
+The producer reserves each profile output directory exclusively. An existing
+directory is never reused. It creates the evidence manifest only after every
+stage succeeds; partial stage files without that manifest are not join inputs.
+
+On each matching OS, use `just source-closure-consumer-profile SOURCE_ARTIFACTS
+MAPPING PROFILE_ID PLAN OUTPUT` with the same explicit
+`SOURCE_CLOSURE_RUN_ID`. The plan parent must exist, and the plan file and
+artifact directory must not exist. This emits the verified plan, runs the KUC
+producer, and validates its output against the same source and mapping.
+Then use `just source-closure-consumer-join SOURCE_ARTIFACTS MAPPING MACOS
+WINDOWS LINUX OUTPUT` with the same run ID to join the three profile outputs.
+These entrypoints require a reviewed total mapping; they do not generate one
+or establish native IME or downstream host acceptance.
+
+The pre-parity CI mapping-input artifact includes the annotation catalog and
+all six materialized source files needed to reconstruct and join the evidence.
+This artifact is for mapping review and production inputs only. It is not the
+assembled artifact uploaded after release parity validation.
+
+### CI Execution Order
+
+1. Materialize the canonical source files once, from all three source profiles.
+   Upload the mapping-review inputs before requiring a reviewed mapping, so a
+   missing mapping does not hide its source candidates.
+2. Require the checked-in total mapping from the same KLE commit. Validate it
+   with the canonical inputs before scheduling the three consumer jobs. A
+   missing or rejected mapping must fail release admission, not skip it.
+3. On each matching runner, download the same immutable source files, run
+   plan generation, the registry-backed Storybook producer, and profile
+   validation. Upload only the successfully validated profile directory.
+4. Require all three successful profile jobs before joining. Download one
+   artifact per expected OS from this workflow attempt; reject missing,
+   duplicated, or previous-attempt evidence. The join must still validate the
+   run identity and source/mapping binding independently of artifact names.
+5. Validate the joined output with the existing `kle-release` gate before
+   publishing the assembled artifact. Keep mapping-review artifacts and
+   failed or partial producer output outside the release evidence path.
+
+Use the original source bytes throughout. Do not regenerate a source file on
+a producer runner, overlay partial output on the canonical input directory, or
+replace native input evidence or downstream host E2E with this workflow.
+
+Raw profiles, validated profiles, joined release evidence, and native host
+layout transfers are named by both workflow run ID and attempt. A rerun must
+include the upstream producers; rerunning only failed downstream jobs cannot
+fall back to the previous attempt. The logical run ID embedded in the artifact
+schemas remains unchanged.
+
+The per-profile CI entrypoint is
+`.github/actions/source-closure-consumer-profile/action.yml`. It requires an
+explicit repository working directory, canonical source directory, reviewed
+mapping, profile, run ID, and fresh plan and artifact paths. The caller owns
+the download, attempt identity, upload, and job ordering; the action itself
+does not publish evidence or satisfy the release gate.
+
 The final join accepts a producer artifact only when its root/run provenance,
 profile, leaf ID, interaction class, stage ID, frame ID, media hash, and
 receipt are unique and match the enriched leaf manifest.  It then writes
@@ -99,6 +154,67 @@ execution entries. KLE release artifacts may contain only consumer executions
 with complete leaf/profile coverage; downstream full parity counts only host
 executions and must never accept consumer stages as host-effect proof. The
 separate source completeness and consumer evidence integrity gates still apply.
+
+The reviewed mapping is keyed to stable source candidate identity and exact
+source evidence, not to a CI run. The generated plans and execution records
+remain bound to a particular run and source-closure snapshot. Reusing a
+reviewed mapping for unchanged source facts does not authorize reuse of its
+plans, receipts, or media from an earlier run.
+
+The current consumer-only join rejects any mapping that declares a host effect,
+even when the mapping is otherwise total. A tab-group action that persists a
+workspace must not be relabeled as a retained UI effect to pass this gate.
+Completing that branch requires a separate, source-bound host effect record
+alongside the KUC input and stage record. Storybook host regressions establish
+local behavior; they are not native input provenance or KatanA #336 evidence.
+
+For the first tab-group collapse host-effect record, capture the operation's
+before/after owner projections, the applied save stage and outcome, and the
+session bytes re-read after saving. Bind the observations to the queued,
+applied, and settled frame identities, the reviewed source leaf, and the
+producer run. The verifier must reject a mismatched owner transition, a failed
+or missing save, a session snapshot inconsistent with the applied state, and
+records swapped between frames or runs. The current diagnostic counts
+successful writes; it does not establish those bindings. Even a consistent
+record must not be promoted without authentic producer provenance, and
+synthetic RawInput remains distinct from native input.
+
+The local tab-group diagnostic copies the before/after workspace session
+bytes read from storage without JSON reserialization and records their
+digests in its effect record. The producer checks that the stored tab order,
+pin flags, active path, and group fields match the live owner at both capture
+points. Verification must parse the same bytes that it
+hashes. This detects a mismatched snapshot within a
+bundle; it does not authenticate the producer or defend against coordinated
+replacement of both the snapshot and its digest.
+
+### Tab-Group Mapping Review
+
+Fixed KatanA revision: `4f6a6287c650a38633c7baeb544a92e739c68567`.
+The common visible origin is `views/top_bar/tab_bar/group_header.rs:28-30`,
+which emits `ToggleCollapseTabGroup` and reaches
+`app/action/dispatch_tertiary.rs:109-111`. The handler in
+`app/action/process_group_lifecycle.rs:52-69` toggles the flag and saves.
+These are source review entries, not generated candidate IDs or a total
+`generic-interaction-mapping-v2` document.
+
+| Fixed source branch | Required host outcome | KLE evidence and remaining gap |
+| --- | --- | --- |
+| `process_group_lifecycle.rs:81-87`, nonmember found | Collapse and select the first nonmember in document order; save both effects. | `collapse_click_media_and_settled_save_share_storybook_run`: queued/applied/settled frames and exact saved transition. |
+| `process_group_lifecycle.rs:81-87`, no nonmember | Collapse and clear the active selection; save both effects. | `storybook_root_all_member_collapse_emits_clear_active_media`: root and accessibility transition, exact saved state, and fresh reopen. |
+| `process_group_lifecycle.rs:77-80`, active already outside group | Collapse, preserve the active path, and save the changed flag. | `storybook_root_collapse_preserves_outside_active_media`: source-bound diagnostic with queued/applied/settled PNG and accessibility evidence, unchanged active binding and document bytes, and only the collapsed flag changed in the saved workspace. Not native release evidence. |
+| `process_group_lifecycle.rs:62-69`, expand | Expand without running the collapse selection helper; save the changed flag. | `storybook_root_expansion_emits_three_stage_media_and_snapshots` covers an active nonmember; `all_members_collapse_and_expand_keeps_no_active_selection_and_ax_body` covers no active tab, without retained expansion media for that case. |
+| `process_group_lifecycle.rs:73-76`, active slot absent | The selection helper returns without changing the raw active slot. | Do not infer this branch from clear-active; require a source-reviewed reachability classification and its own evidence when reachable. |
+
+The save-bearing rows require `in_process_host_effect`, not
+`kuc_retained_ui_effect`. The retained Storybook bundles use synthetic
+input, even though they exercise the real KUC root and filesystem. Do not use
+them as native receipts or reuse one branch's stage for another. Popup rename
+arbitration and workspace-tree dispatch depend on different KUC contracts
+([#127](https://github.com/HiroyukiFuruno/katana-ui-core/issues/127) and
+[#142](https://github.com/HiroyukiFuruno/katana-ui-core/issues/142)); neither
+changes the fixed collapse paths above. KatanA #336 is post-publication and
+does not gate KLE publication.
 
 ## Consumer Release Bundle
 

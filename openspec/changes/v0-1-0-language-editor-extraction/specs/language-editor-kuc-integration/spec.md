@@ -49,12 +49,16 @@ KUC へ追加または再利用した UI contract は、KUC 側の contract test
 ### Requirement: Command chrome は KUC の additive wrapper contract のみを利用しなければならない
 
 KLE SHALL compose KUC CommandChrome contracts and SHALL NOT render a generic command control locally.
-KLE の authoring toolbar、code-block dropdown、document find/replace は、KUC
-`kuc-command-chrome-runtime` の `CommandChrome` / `FloatingCommandToolbar` /
-`CommandChromeSearchStrip` / SVG raster / egui adapter を compose しなければならない（MUST）。
-KLE は既存 KUC `ToolbarAction` / `SearchControlStripAction` の public enum/struct を拡張する前提を
-置いてはならず（MUST NOT）、KLE-owned `egui::Area`、button inventory、popup placement、SVG parser、
-icon glyph fallback、検索 form state を実装してはならない（MUST NOT）。
+
+#### Scenario: 汎用command部品はKUCの公開compositionを利用する
+
+- **WHEN** KLEがauthoring/search controlを構成する
+- **THEN** KLE の authoring toolbar、code-block dropdown、document find/replace は、KUC
+  `kuc-command-chrome-runtime` の `CommandChrome` / `FloatingCommandToolbar` /
+  `CommandChromeSearchStrip` / SVG raster / egui adapter を compose しなければならない（MUST）。
+  KLE は既存 KUC `ToolbarAction` / `SearchControlStripAction` の public enum/struct を拡張する前提を
+  置いてはならず（MUST NOT）、KLE-owned `egui::Area`、button inventory、popup placement、SVG parser、
+  icon glyph fallback、検索 form state を実装してはならない（MUST NOT）。
 
 #### Scenario: KLE authoring/search binding は KUC typed event だけを map する
 
@@ -90,12 +94,16 @@ release evidence にならない（MUST NOT）。KLE は KUC implementation 後�
 ### Requirement: Generic editor text surface は KUC TextSurface adapter だけを利用しなければならない
 
 KLE SHALL consume the KUC TextSurface composition and SHALL NOT implement a generic text surface in its own crate.
-KLE egui binding は、multiline text、selection/caret、IME preedit/commit、generic gutter、range annotation、
-scroll viewport、ContextMenu、DiagnosticsList、accessibility tree の実描画を KUC `TextSurface` と shared
-`katana-ui-core-egui-adapter` の composition として利用しなければならない（MUST）。KLE は editor-domain
-DTO/semantic range/host action を KUC props/event に map するだけであり（MUST）、local
-`PlatformTextSurface`、`LineGutterModel`、egui texture/font/input renderer、manual hit-test、generic overlay
-geometry を残してはならない（MUST NOT）。
+
+#### Scenario: 汎用text surfaceの描画と入力はKUCの公開compositionを利用する
+
+- **WHEN** KLEがgeneric editor text surfaceを表示する
+- **THEN** KLE egui binding は、multiline text、selection/caret、IME preedit/commit、generic gutter、range annotation、
+  scroll viewport、ContextMenu、DiagnosticsList、accessibility tree の実描画を KUC `TextSurface` と shared
+  `katana-ui-core-egui-adapter` の composition として利用しなければならない（MUST）。KLE は editor-domain
+  DTO/semantic range/host action を KUC props/event に map するだけであり（MUST）、local
+  `PlatformTextSurface`、`LineGutterModel`、egui texture/font/input renderer、manual hit-test、generic overlay
+  geometry を残してはならない（MUST NOT）。
 
 #### Scenario: KLE local text surface が release path に残る
 
@@ -116,3 +124,57 @@ but it MUST NOT derive row state or geometry from source text、cursor offset、
 - **THEN** KLE は returned KUC gutter frame と AccessKit/artifact facts を neutral gutter DTO/action に map する
 - **THEN** `LineGutterModel`、newline enumeration、local row geometry、local active/hover/diagnostic renderer は
   release path に存在しない
+
+### Requirement: UI復元成功は真正な要求所有者と排他的root借用に結合する
+
+KLE egui adapter SHALL create an owned restore receipt only after the real KUC restore operation succeeds.
+The receipt SHALL retain an exclusive borrow of the actual retained root and the exact owned request.
+The neutral KLE crate SHALL NOT expose KUC request, snapshot, or receipt types.
+
+#### Scenario: 正しい復元要求だけを後続処理へ結合する
+
+- **WHEN** a prepared adapter guard receives an Rc-owned genuine KUC selection restore request
+- **THEN** it invokes KUC once and returns a non-Clone receipt only on success
+- **THEN** receipt matching uses Rc identity, not snapshot equality, bool, caller-provided Ok, or serialized metadata
+- **THEN** a different request does not match even if it was generated from the same saved snapshot
+- **THEN** duplicate requests and requests from another actual root remain KUC errors
+
+#### Scenario: 復元後から文書確定までrootを再操作しない
+
+- **WHEN** the restore receipt remains live while host source/session/IO conditions are checked
+- **THEN** Rust borrow checking prevents another mutable use of the same adapter root
+- **THEN** the receipt cannot be duplicated or consumed twice
+- **THEN** receipt presence alone does not authorize document commit, source rebind, or external IO
+
+### Requirement: source所有leaseによるUI復元同期を分離する
+
+KLE egui adapter SHALL accept a caller-owned KUC projection lease to synchronize the existing
+retained root before selection restoration without invoking its configured projection provider.
+This synchronization SHALL NOT authorize document commit, source rebind, session mutation, or IO.
+
+#### Scenario: source借用中に既存rootへ同期する
+
+- **WHEN** a source owner retains its real state borrow and supplies an owned KUC lease
+- **THEN** the adapter synchronizes the existing retained root and returns the existing prepared restore guard
+- **THEN** the configured projection provider is not invoked by this explicit-lease entry point
+- **THEN** the caller can perform the actual KUC restoration while retaining the source borrow
+
+### Requirement: 文書復元は既存WorkspaceのKUC子投影を欠落させない
+
+The private Storybook host SHALL compose the existing KUC Workspace child leases into both
+candidate and rollback projections. A document-only restore entry SHALL NOT accept arbitrary
+Workspace projection providers. Generic widgets and retained UI state remain owned by KUC.
+
+#### Scenario: 履歴確定後にも同じrootのタブが残る
+
+- **WHEN** an observed document Undo or Redo succeeds in an actual Workspace editor root
+- **THEN** the Workspace owner remains exclusively borrowed through preparation and completion
+- **THEN** candidate child leases retain the genuine session identity, correlation and real proposal ports
+- **THEN** rendering the current root without provider synchronization still exposes the document tab in AccessKit
+
+#### Scenario: 復元拒否後のrollbackでも子投影を保持する
+
+- **WHEN** KUC refuses a restore request and the host restores the original document projection and UI snapshot
+- **THEN** the rollback projection includes the same existing child composition
+- **THEN** current-root rendering without a repairing provider synchronization still exposes the document tab
+- **THEN** snapshot preparation does not invalidate or refresh the existing retained tab session

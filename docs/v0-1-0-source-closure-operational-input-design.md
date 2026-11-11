@@ -242,10 +242,9 @@ target/source-closure/<run-id>/
 
 profile artifact の展開直後に staging validator は次を検査する。
 
-1. workflow run から取得した artifact 集合は、正確に
-   `source-closure-profile-macos-latest`、
-   `source-closure-profile-windows-latest`、
-   `source-closure-profile-ubuntu-latest` の三つだけである。未知の artifact、
+1. 現在の workflow run / attempt から取得した artifact 集合は、正確に
+   `source-closure-profile-<profile>-<run-id>-<run-attempt>` の三つだけである。
+   profile は `macos-latest`、`windows-latest`、`ubuntu-latest`。未知の artifact、
    欠落、同名の複数取得、余分な profile は reject する。
 2. 各 artifact の root は一つの profile directory だけを含み、directory 名、
    `profile.json.id`、embedded run ID、artifact metadata の profile/run identity

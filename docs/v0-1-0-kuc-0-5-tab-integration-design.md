@@ -1,0 +1,743 @@
+# KUC 0.5のタブ・グループ接続設計
+
+## 根拠と完了条件
+
+固定KatanA `4f6a6287c650a38633c7baeb544a92e739c68567` の
+`views/top_bar/tab_bar/{group_header,drag}.rs` と既存のsource universeを基準とする。
+KUC0.5の公開`TabStripProjectionLease`/typed proposalを使い、現在の
+`WorkspaceLeaseProvider`が本文だけを投影する不足を埋める。
+同じrootで全対象操作・原本の状態変化・保存・失敗・連続操作を自動検証するまで未完了。
+
+## 所有境界
+
+- KUC: 配置、混在順序の描画、scroll、menu、inline renameのdraft/focus、drag geometry、AX。
+- 非公開host: 実文書とgroup、意味上の操作対象、採否、保存、操作の開始と終端の対応。
+- KLE core: 文書の編集意味処理。KUCのtarget、UI座標やportを持たせない。
+- adapter/launcher: 既存lease/root/一回限り配送の中継。タブやmenuを描き直さない。
+
+診断もこの境界を守る。タブ固有のtyped outcome、保存結果、binding faultの分類は
+非公開hostが所有する。launcherへは内容を再解釈せず保持できる診断receiptと汎用severityを
+渡し、既存FIFO・一次fault・失敗保存の保持を維持する。単なる型名変更でタブ分類を
+launcherに残さない。KUC rootを描画して実入力する回帰はlauncherのUI接続テストとし、
+hostは公開providerと意味状態を提供する。host内の既存厳格test driverを使う場合は
+canonical input/AX observationの閉じた検査対象であることを明示する。
+
+保存失敗の判定は既存`WorkspaceSaveReport`の読取専用methodへ集約し、選択結果の
+severity判定はhostの`WorkspaceReportSeverity`に一つだけ置く。タブreceiptと起動・poll診断は
+同じ判定を使い、launcher側にはseverityから表示用dispositionへの変換だけを残す。
+新しい文書store、UI部品、errorの文字列解析、保存副作用は追加しない。
+
+## Identityと投影
+
+`WorkspaceOwnerView.tab_order`の既存順序だけを入力とする。
+group headerとそのmemberを一つのKUC group descriptorへまとめ、pinned文書、group、
+非所属文書のroot出現順を維持する。collapsedや空groupを消さず、複数membershipの
+同じ文書の出現も原本どおり保持する。
+
+targetは表示名や可変indexへ逆変換しない。hostが発行したopaque targetと、raw PathBuf/
+group ID/表示出現を対応させる。別の非Unicode pathが同じdisplay文字列となる場合も区別する。
+lease更新や並べ替えでも同じ出現のidentityを保ち、文書の削除・再生成は別identityとする。
+第二の文書/group storeを作らず、既存recordのidentityを利用又はそこへ付与する。
+このidentityを本文の`text_state_id`にも結び、文書切替後に旧文書のUI snapshotを復元させない。
+
+本文の先行接続では、既存`FunctionalEditorHost`に既存uuid依存のUUIDを一度だけ付与する。
+hostのclone、再投影、編集用Stateの複製では同じ文書identityを維持し、独立生成や閉じて再度
+読み込んだhostには新しいidentityを与える。raw path、本文、表示名、revisionから生成しない。
+空表示のidentityとも分離する。この段階ではtab出現identityやUndo snapshot配送の完了としない。
+
+次の接続では既存registryの各RecordにもUUIDを持たせる。生成をRecordのconstructorへ集約し、
+loaded/unloadedにかかわらず新Recordごとに一度だけ生成する。loadedのhost cloneを二つの
+Recordへ渡す既存fixtureがあり、host UUID継承では出現を区別できないためである。
+loadedならconstructor内でそのhost値へRecord UUIDを渡す。materializeは
+ロード成功後だけ同じRecord UUIDをhostへ渡す。失敗時はidentityとcontentを維持する。
+通常の並べ替え/pin/group変更はRecord自体を移動させるためUUIDを維持し、close/reopenは
+新Recordになるので新しいUUIDになる。bootstrapの同一raw path重複も別Recordとして区別する。
+identityは実行中の対象識別用であり、既存の永続設定schemaやpath/group保存形式は変更しない。
+未ロード文書のbinding clockもpathだけで同一視せずRecord UUIDを比較する。同じpathの別recordへ
+activeが変わる場合や、閉じたrecordを同じpathで作り直す場合は旧scopeを継承しない。
+同じrecordの並べ替えやpin変更だけでは不要なepoch更新を起こさない。
+loadedのbindingも既存Rc二つに加えてhostに投影するRecord UUIDを比較する。host cloneを
+別Recordへ登録することと、同じRecordのhostをcloneして再投影することを区別する。
+constructorはhostの意味状態や共有Rcを作り直さず、渡されたhost値の識別子だけを付与する。
+
+## 操作の配送
+
+通常操作は最新projection/correlationとtargetの実在をIO前に照合する。
+受理した対象は既存ownerのselect/close/bulk close/pin/restore/group lifecycle/reorderへ渡す。
+desired pin/collapsedは現在値と比較し、異なるときだけ既存toggleを呼ぶ。
+無効targetや強制された未提供操作を成功no-opへしない。
+
+固定tab_item/mod.rsは非active labelから`SelectDocument(raw_path)`を発行し、
+app/action/process_document.rsのhandle_action_select_documentは成功/失敗にかかわらず
+全体検索modalを閉じる。app/document.rsは同じraw pathの最初の文書を選ぶ。
+したがってUUID照合を、重複pathの別slotを新たに直接選択する仕様変更へ使わない。
+target生存確認後は既存select_document(Foreground)へ渡し、このapp側modal効果も接続する。
+Backgroundの内部open/pending処理へmodal closeを広げない。
+
+tab trailing controlは固定tab_item/mod.rsのとおり、pinnedではunpin、その他ではclose要求。
+KUC0.5のtab_strip_route_table/build.rsはこの分岐を既に提供しており、独自buttonを追加しない。
+右click menuのCloseはpinnedでも原本どおり提供し、既存ownerのPinned reportで変更なしを保持する。
+closeableはmenu routeも制約するためtrueとし、末尾controlのunpin分岐とは区別する。
+menuはClose/Others/All/Right/Left、区切り、Pin、group操作、履歴がある場合だけ区切りとRestoreの順。
+group操作が未接続の段階をfull menu互換とは扱わない。
+
+固定tab_context_menu.rs/process_groups.rs/state/document.rsに従い、tabのgroup操作は
+非virtualかつ非pinnedだけに提供する。virtual判定は原本のraw pathのlossy文字列に対する
+`Katana://` prefix一致をhost境界で行い、KUCへ製品固有path規則を持ち込まない。
+追加先はid != demoかつそのraw pathのlossy文字列をまだ含まないgroupとする。
+group popupのname != demoとは別条件であり、名前がdemoの通常groupも追加先にできる。
+解除は全groupのmembershipから除去する既存RemoveMemberへ、追加は既存
+add_group_and_openへ委譲し、元groupの空掃除/保存/未ロード文書の扱いを重複実装しない。
+group追加reportのsave_before_open/first/enqueued/to_openをtyped outcomeとして保持し、
+非公開hostで内部faultと保存失敗を分類する。launcherはその診断receiptを保持・転送する。
+新規作成後のinline renameはKUC #114と
+接続を継続し、既存groupへの移動と解除をその待ちへ巻き込まない。
+catalogの提供条件とcallback時の現在条件を両方照合する。未知/失効target、virtual、
+pinned、demo追加先、既所属追加先、非所属からの解除を成功no-opとして扱わない。
+
+新規作成の固定初期値は空名、`#4A90D9`、選択されたraw path一件である。
+原本menuは、非demo groupなし・未所属のときだけCreate New Groupを平置きする。
+それ以外はAdd to Group submenuにCreateを先頭に置き、追加可能な既存groupが
+ある場合だけ区切りと候補を続ける。候補が空でもCreateのsubmenuは消さない。
+menuの投影はこの条件に従い、公開CreateGroup通知を既存ownerの作成処理へ接続する。
+作成reportのgroup ID/dispatch/Undeliveredをtyped outcomeとして保持し、未配送renameを
+完全成功と分類しない。epoch/内部選択faultはFatalを優先し、それ以外の未配送はKnownFailure。
+メニューと作成の実root/保存回帰と、後続renameの配送・次update適用の受入は分離する。
+
+公開0.5は`renamable(true)`とpopupの`rename_placeholder`/
+`request_inline_rename(true)`で作成後のgroupにrename開始を要求できる。
+Createとrenameの同時APIがないことを追加の上流blockerにしてはならない。
+既存coordinatorの`InlineRenameDelivery::Undelivered`は現接続の未実装結果であり、
+公開KUCに開始APIがない証拠ではない。hostは作成reportのgroup IDを次の投影へ結合し、
+KUCにdraft/focusを所有させる。再投影での一回消費と、requestを外した後の再armを保つ。
+ただし変更時・空名の通知互換は#114の別要件であり、Submitのみを原本互換にしない。
+
+先行接続では既存`WorkspaceAppOwner::create_group_and_open`が得たgroup IDを、ownerの
+単一の未配送rename開始要求として保持する。これは原本のlayout側group IDに対応する
+意味上の要求であり、draft文字列、focus、popup状態や描画座標は持たない。
+作成成功後のsave/open失敗を理由に消さず、既存reportの全結果を保持する。
+次の作成は要求を上書きする。元のcoordinatorだけを直接呼ぶ経路は引き続きUndeliveredである。
+ownerのclear入口は期待group IDが現在要求と一致するときだけ要求を消す。
+本文、group、保存、binding epochへ波及させない。要求の保持やclearをKUCでの配送/描画成功と
+報告せず、coordinatorのUndelivered reportをDeliveredへ置き換えない。
+実popupへの要求投影・確定frameでのclear接続と、#114の通知policy採用は残す。
+
+要求投影ではcatalogにownerの未配送group IDとの一致を読み取り専用で結合する。
+KUCへrequest_inline_renameを渡す条件は、対象が生存し、rename_offeredがtrueで、
+group名がdemoでなく、そのgroupへの開始要求があることのANDとする。
+通常0.5.0のrename_offered=falseは維持するため、開始要求だけで未提供の入力機能を有効にしない。
+要求をprojectionへ載せただけでownerの要求をclearしたり、Undeliveredを成功へ変更しない。
+閉じたroot record全体の成功hashだけから、特定group editorが開いたと推測もしない。
+既存overlayがある場合の開始時点と、実表示/確定passに結びつけた解除は別に検査・接続する。
+
+公開0.5.0のactive root frame/record、interaction locator、root event receipt、
+tab-strip proposal/leaseの確認範囲では、対象の改名欄が開いたことの成立通知は見つからない。
+paint.rsはoverlay Closed時だけ要求を消費するので、別menuがある状態でも成功し得る
+root recordのhashを、対象要求の成立通知として使うことはできない。
+この点は既存KUC #114へ開始成立/保留/解除/再要求の公開契約として追記した。
+API監査に基づくhandoffであり、実入力で再現済みとはしない。新しいUI状態をhostへ持たない。
+KLEの実root回帰には、保持要求の再投影で閉じた欄を再開しないこと、明示解除と再要求で
+同じrootを再利用することを検査する。既存tab menu中の開始を保留するという旧条件は、
+0.5.0の実装制約を互換要件へ混入させた解析誤りであり、2026-10-28に訂正した。
+固定KatanA `4f6a6287c650a38633c7baeb544a92e739c68567` の
+`group_header.rs::handle_popup`は一致する非demo groupへの要求時に、既存menuの有無を
+調べず`Popup::open_id`と`ClearInlineRename`を設定する。固定egui 0.36.1と互換0.36.2の
+実API回帰各2件（cut85）でも、この呼出しが同一viewportの旧popupを閉じることを確認した。
+現行0.6.0の通常lease回帰は、既存tab menuを開いた後に要求し、旧menu不在・対象入力欄の
+一意性/初期値/focus・確定開始receiptでの一度の要求消費・再投影での再消費なしを要求する。
+旧失敗を除外せず、原本と逆だった期待をこの原本由来の状態遷移へ置換する。
+競合操作が同じtab_action枠を上書きする場合は別の仲裁回帰で扱う。
+明示clearを行う回帰は、自動成立通知や本番clear接続の実装済み根拠とはしない。
+
+名前変更のsemantic受け口は、公開`TabStripText::as_str()`で確定値を受け取り、既存の
+`GroupLifecycleAction::Rename`だけを呼ぶ。空名もそのまま渡す。ただしraw popup通知は
+原本apply_changesの比較どおり、現在名と同じならUnchangedとし保存しない。
+明示的なowner Rename commandは、同名でもhandle_action_rename_tab_groupどおり保存する。
+入力時のdraftをhostへコピーせず、
+開始要求の解除はこの通知の副作用にしない（原本はpopupを開いたframeで解除する）。
+catalogのgroupごとにrenameの提供可否を一つだけ保持し、KUC capabilityとport admissionの
+双方で同じ値を使う。公開0.5.0は変更時/空名の通知policyを満たさないため既定はfalse。
+falseのまま強制されたRenameGroupは保存前に拒否し、未提供機能を裏口から実行しない。
+正のsemantic単体回帰ではこの提供条件だけを明示して既存owner/実ファイルを検査する。
+この単体条件をKUC実入力の互換性証明に使わず、#114対応版の投影/正式root回帰が通るまで
+通常catalogの提供可否をtrueへ変更しない。独自のRawInput監視や代替入力欄は追加しない。
+
+原本の`name != demo`はpopupを開く条件であり、既に開いたpopup内の名前変更を
+禁止する条件ではない。group_header_popupは名前がdemoになった後も入力と変更通知を
+継続できる。従ってrename受け口は生存targetと提供済みrename capabilityを検査し、
+変更後の名前がdemoであることだけで拒否しない。閉じたdemo groupへrenameを新たに
+提供しないこととは分離する。通常catalog falseの既定と強制通知拒否は維持する。
+将来のpopup再投影時は、この開始時の許可と入力継続をKUCの保持状態へ結び、
+hostへpopupのopen/focus状態を複製しない。他popup操作の原本到達性も別途実rootで確認する。
+
+2026-10-27の再解析では、この開始条件は名前変更以外のpopup操作にも共通である。
+固定group_header::handle_popupはnameがdemoに変わっても既存popupをshowし続け、
+process_groupsのrecolor、dispatch_tertiaryのungroup、process_group_lifecycleのcloseも
+nameの拒否条件を持たない。旧editable_groupのcatalog名/現在名による意味操作拒否は過剰だった。
+「demoで開けない」を「demoには意味操作を適用できない」へ拡張した旧テストも修正対象とする。
+
+KUC0.5ではpaint.rsのsecondary openingだけがmenu_availableを検査し、lease_state.rsの
+同期は生存group targetへ既存overlayを移し、render_overlayはpopup descriptorを使う。
+したがってhostはpopup/swatchesと操作capabilityを生存groupへ常備し、新規opening可否だけを
+menu_available(name != demo)で投影する。semantic portは生存target/提供swatchを照合する。
+normal rename_offered=falseの通知policy制限と、新規inline開始のname条件は別に維持する。
+root上でclosed demoの二次clickが操作controlを作らないこと、通常groupで開いたpopupを
+demoへ改名・再投影した後も操作できることを両方検査し、否定側を削って成功にしない。
+直接semantic requestは原本の明示AppActionと同じ位置付けであり、実UI入力の証拠ではない。
+hostにpopup-open flag/geometry/counterを追加せず、このための新KUC blockerも作らない。
+
+popupのframe単位の採用順も別の受入条件とする。原本apply_changesは単一の
+Option<AppAction>へRename、Recolor、Ungroup、Closeの順で代入し、同frameでは後の操作が
+優先される。個々の通知を即時に全件保存しただけでは、この順序の完全互換を証明できない。
+汎用KUCは通知を生成する責務を保ち、製品固有の一frame一操作の採用は非公開hostへ置く。
+意味上の単体受け口の成功と、確定frameでの複数操作採用/保存/実効果の回帰を分離する。
+
+先に非公開hostへ`GroupPopupActionSelection`を置く。UI frameを生成/認証する型ではなく、
+既存GroupLifecycleActionのうちRename/Recolor/Ungroup/Closeを一つへ選択する意味処理である。
+順不同の通知でもこの優先順、同種が複数なら最後の値を残す。RemoveMember/ToggleCollapseは
+popup由来ではないため型付きエラーで値を返し、それまでの選択を変更しない。
+selectorの消費後にownerの既存apply_group_lifecycleを一回だけ呼び、未選択なら操作しない。
+保存失敗で別の候補へfallbackせず、選ばれた操作のreportをそのまま返す。
+文書/group storeやUI stateを複製せず、KUC型をこの意味選択へ持ち込まない。
+selector単体の段階では、portの即時処理を置換済みとはしない。
+2026-10-27のsource接続では、Rename/Recolor/Ungroup/Closeをこの待機経路へ渡す。
+受付のGroupQueuedは候補のpayloadだけを保持し、適用成功を表さない。
+次UI passのadvanceが一つを消費して元Group/Faultを記録する。選択されなかった候補も
+受付の診断として残す。selectorが拒否したpayloadはGroupQueueRejectedへ保持し、受付を失敗にする。
+実rootの連続入力/再pass/破棄/一回適用の実行回帰までframe互換は未完了である。
+
+selectorに渡すのはraw UI通知でなく、原本apply_changesの変更比較を通したAppAction相当の
+候補だけとする。同名入力や選択済み色のclickは原本では候補を作らないため、上位rankの
+no-op候補として本来の名前変更を消してはならない。明示Rename commandを同名で呼ぶと
+saveするhandler契約と、UIからそのcommandを候補にする条件を区別する。
+この通知正規化も非公開hostのframe接続で検査し、KUCへ原本固有の採用policyを入れない。
+
+### 原本の操作適用時点
+
+#### 2026-10-29 外部色変更の対象継続と認可更新
+
+外部の明示Recolorでメニューを閉じる原因は、ownerが更新前にretained sessionを
+無条件失効し、次投影で対象opaque IDも変えることにある。KUC 0.6.0の
+`tab_strip_retained/lease_state.rs::synchronize_lease`は既存対象を新投影で解決できれば
+overlayを保持するため、KLEにopen状態を追加する必要はない。
+
+実装前の境界として、sessionの操作認可identityと投影対象generationを分離する。
+明示Recolorの直前に有効なsessionを取得し、旧認可は従来どおり失効させる。
+更新後のnavigation bindingとcatalogが、更新前の期待値の指定色だけを置換した値へ
+完全一致する場合に限り、新しい認可identity・correlation・nonce受け口を発行する。
+その新sessionだけが旧対象generationを引き継ぐ。旧portと既に予約された旧操作の認可は
+復活させず、旧通知の拒否で新sessionも失効させない。pending操作の移植・再認可はしない。
+
+保存失敗は元reportで保持する。メモリの意味状態が指定色だけ変化した場合でも、
+保存成功を偽装しない。失敗で状態が違う、対象がない、構造・名前・active・binding等が
+変わった場合は対象継続を許可しない。既存queued Recolorの扱いは別経路として維持する。
+
+外部Renameにはこの継続を適用しない。KUCの未同期draftが新portで旧名を再送する
+既知の危険を解消しないまま認可を更新してはならない。KUC127の制御draft整合と正式rootの
+負例検証が成立した後に拡張する。これはrename失敗の除外や互換要件の縮小ではない。
+
+回帰は、通常rootで外部Recolor後も全controlが残ること、旧四操作の予約/portが拒否される
+こと、拒否後も新認可が有効で操作が一回だけ適用できることを要求する。対象削除・再生成・
+名前変更・binding変更は旧対象を継承しない。draft/focus/座標のhost複製は追加しない。
+
+実装前Highレビューでは、色だけの変更でも旧draftが新portから通知される危険が残るP1、
+認可なしのqueued経路が外部入口を共有しているP1を受けた。この案は未承認の設計候補であり
+本番へ採用しない。旧Rename予約→外部Recolor→旧予約拒否→新規入力なしの複数passで
+再通知・旧draft表示がないことと、外部専用入口の区別を先に証明する。既存の古いport拒否を
+追加検証しつつ、メニュー保持だけを理由に認可を緩める修正は行わない。
+
+2026-10-29の継続実装は、この未証明の案を公開経路の合格として採用する工程ではなく、
+次の反証可能な実装・回帰の一組とする。対象IDと認可を分離した候補へ、外部専用入口、
+旧予約の拒否、新portでの無入力複数pass、通常rootのメニュー保持を接続する。
+色以外のcatalog差分・別root・binding変更・対象再生成では継承を拒否する。
+無認可queued入口から外部専用の継承処理へ到達させない。旧draftに起因する再通知、
+二重適用、または元のstale拒否回帰の退行を実検査が検出した場合は不合格のままとし、
+対象を安定化したことだけをメニュー保持完了の根拠にしない。
+draftの表示値・focus・編集制御は引き続きKUCが所有する。
+
+#### 2026-10-29 古い予約の拒否通知と内部異常の分離
+
+古い予約の拒否でアプリ更新を停止させず、既知の操作失敗として既存診断consumerへ
+一度配送する。ただし現在の`matches_owner`はbinding/catalogエラーもboolのfalseへ
+畳み込むため、`Fault(TabProjectionChanged)`を一律に軽微分類する修正は行わない。
+
+queued group専用のchecked認可で、現在bindingとcatalogの取得失敗を型付きで伝播する。
+認可が正常に計算でき、identity/binding/catalogが一致しない場合だけ、失効した予約として
+既知の拒否へ変換する。epoch overflowとcatalog構築失敗は別の内部異常としてFatalを
+維持し、元の型とerror sourceを失わない。既存dragのbool経路には今回の変更を広げない。
+WorkspaceOwnerFaultのCopy/Eq契約と原本保持対象のprojection/types.rsは維持し、必要なら
+private hostのqueued操作結果に型付き内部異常を分離して載せる。テスト専用getterは増やさない。
+
+拒否時のpending消費は既存どおり一回限りとし、新sessionの認可・別のpending・本文・
+設定・外部保存を変更しない。旧通知が新sessionを失効させない既存16組合せも維持する。
+診断consumerでは元の拒否内容とFIFO順を保持し、二度目のdrainは空、後続の正規操作は
+一回成功することを確認する。配送I/O失敗と本当の内部異常は引き続きFatalを優先する。
+これはメニュー表示の保持やKUCのdraft同期の完成とは別の受入条件である。
+
+追加の配送順回帰では、新sessionで操作を予約した後に旧portの通知を配送する。
+旧Rename/Recolor/Ungroup/Closeと新四操作の全組合せで、旧通知はOldProjectionとなり、
+新しい単一pending枠・認可・本文・設定を変更しない。その後、新操作だけを一回適用する。
+これは意味portの寿命検査であり、KUCのdraft同期や外部属性変更時のpopup保持の
+完了証明にはしない。通常rootのピン留め済みタブ移動も、実入力からdeferred適用・
+raw順序・active・pin保持・永続設定・本文不変を照合する。pin専用描画はKLEへ追加しない。
+
+collapsed回帰はraw列[a,missing,b]のaだけを折り畳みgroupへ入れ、active bから
+最初の可視missingの前へ実pointerで移動する。期待するraw列は[a,b,missing]、activeは1、
+折り畳み状態とaの所属は不変である。入力位置は公開AXの実boundsから作り、
+hidden aを可視drop列へ混入させない。可視行をraw indexへ置換するだけの自己比較ではなく、
+固定drag.rsのvisual_to_physicalとresolve_group_atに沿う独立期待値・保存JSONを検査する。
+
+virtual回帰は原本document.rsのWelcome.md/Guide.md/ChangeLogとDemo prefixを区別する。
+実registryへread-onlyのvirtual文書hostを置き、通常rootの押下/移動/解放を使う。
+nonDemoは末尾へ移動し、virtual pathを実FS配下へ変換しない。DemoはStartも予約も
+発生せず、モデル・設定・本文・既存ファイルを維持する。描画UIやvirtual入力専用の
+製品APIを追加せず、既存registry fixtureとKUC rootを組み合わせる。
+111の実回帰で保存期待の解析漏れを発見した。固定`app/workspace/manage.rs`の
+`save_workspace_state`はsettings.open_tabsとV2.tabsからvirtualを除外する一方、
+active_tab_idxはraw index、V2.active_pathはvirtualも含むraw pathを保持する。
+この二つの一覧とactiveを独立して照合する。KLEの保存実装に合わせた緩和ではなく、
+同じ固定原本の明示filterに基づく期待値の是正であり、実装は変更しない。
+
+#### 2026-10-29 本文同期とフォーカスの別契約
+
+固定原本の`process_authoring.rs`は変換後カーソルを予約し、editorの
+`logic.rs::apply_pending_cursor`はカーソルを保存するがfocusを要求しない。
+`toolbar_popup.rs`もtoolbarへのfocus移動後にpopupを継続する。
+従って見出しボタン後のBeforeInput同期検査に暗黙の本文focus復帰を要求した旧fixtureは
+原本の根拠を欠く。本文同期の回帰は既存toolbarの実変換を保持し、旧snapshotの
+DifferentDocument拒否と、新しいBeforeInput snapshotの文書照合を分ける。
+現公開hostに外部変換commandがないため、検査専用APIや偽TextSurfaceEventは追加しない。
+afterがUnfocusedなら新snapshotの復元は正確なUnavailable(Unfocused)を要求する。
+KUCの検証順が文書照合→availabilityであることを根拠とし、任意の失敗を成功へ変換しない。
+その後に実入力で本文focusを取得し、新しい確定snapshotの復元成功と本文不変を検査する。
+focusを直接操作する商用コードは追加しない。
+
+#### 2026-10-29 drag開始leaseの一度限り認可
+
+公開KUC 0.6.0が開始側portへDragTerminalを戻す契約を使用する。旧revisionを単に許すのでなく、
+leaseごとに一意なcutを持つ独立hostの意味状態機械で開始と終端を結合する。
+最初の実装単位は`TabDragAdmission<Checkpoint>`とし、UI型・座標・owner参照・保存を持たない。
+発行時のcheckpointと現在値が一致する開始一回だけを許可し、成功後の再開始は拒否する。
+開始拒否でもそのcutを終端済みにし、後から値だけを戻して再利用させない。
+
+checkpointの呼出し側には、開始occurrence/record UUID、全raw順序/path/pin/group意味状態、
+root/navigation/requestと意味変更世代を含める。単なるcatalog値一致だけではABAを防げない。
+この接続は後続単位で実装し、generic状態機械だけをUI admission完成と扱わない。
+
+Finishは同じcutのStartedだけを一度消費する。現在checkpointなし・不一致ならRevokedを返し、
+文書操作は作らず、終端cleanupだけを完了する。一致時だけReady(checkpoint)を返す。
+別cutのFinish/Cancelは現在の状態を一切変更しない。同cutのCancelはownerがなくても文書変更
+なしで終端にでき、終端済みCancelもcleanup済みとして扱う。重複FinishはReadyを再発行しない。
+nonce集合はKUCの責務のままにし、nonce大小を開始系列の代用にしない。
+
+状態機械の回帰は一回開始/終端、拒否後再開始、別cut、同値に見える別世代、owner消失相当、
+旧Cancelと新cut、重複Finishを対象にする。適用queue/順位/実pointer/nearest検証は別途必須。
+
+ABA検査の次の単位として、ownerの`run_bound`で操作前後の構造keyを比較し、変更があれば
+再利用しないUUID世代へ更新する。keyは可視catalogでなく、全raw slotのrecord UUID/path/pin、
+raw active index、順序付き全group値を含む。失敗reportでもメモリが変われば世代を変える。
+拒否・同値操作・単なる投影発行では変えない。各公開owner操作がrun_boundを通ることと、
+queued属性専用経路も通ることを照合する。generation単体で既存メニューを失効させず、
+後続のdrag checkpointへ結合する。現在モデルが戻るABAは世代だけ異なることを回帰する。
+本文編集のUI状態やdirty/revisionを構造keyへ複製しない。navigation/requestは既存の別stampを使う。
+
+次に`WorkspaceTabDragCheckpoint`で実ownerの構造key/世代、navigation stamp、root UUID、
+inline request世代、発行元raw slotとrecord UUID、意味上の出現番号を一つへ結合する。
+出現番号はcatalogが検証した同文書の別出現の識別であり、geometryや座標ではない。
+ownerのcaptureはslotが存在しないとNone、binding faultはErrとし、別pathへのfallbackをしない。
+このcheckpointの等値比較はdomain/root/request/source/model/世代を全て含み、既存bindingの
+同一navigation比較を使用する。現在ownerに対する再検証も同じ条件を満たす必要がある。
+これを単独のgeneric admissionへ渡すことで、同じ本文や同じpathだけでの旧終端復活を防ぐ。
+root・出現番号の実port対応は後続接続の責務であり、このcapture単体で検証済みとはしない。
+
+複数lease間の排他も後続port接続で必須とする。各leaseが単独のAdmissionを持つだけでは、
+新しいStartの後に旧lease自身のFinishがReadyになることを防げない。ownerに最後に受理した
+開始cutを意味上の認可世代として保持し、正しいStartの成功時だけ更新する。
+Finishと予約済み計画の適用はこのcut一致も要求する。新Startで旧計画は失効する。
+旧Cancelは自身のAdmissionだけを終端にし、新cutや新queueを消さない。
+この開始cutは発行時checkpointの値へ混ぜない。Start成功で自身のcheckpointを失効させる
+自己矛盾を避け、モデル世代と開始系列の認可世代を別々に検証する。
+
+port接続batchでは以下を固定する。
+
+- leaseは不変のtarget→record UUID/raw slot/出現番号、collapsedを除いた可視出現列と、
+  発行時model世代を保持する。Startの最初の試行で使用済みにし、所有者借用を含む失敗でも
+  再開始を許可しない。全検査後に実checkpointを一度捕捉してAdmissionを開始し、成功時だけ
+  ownerの開始cutを更新する。通常SharedPortの既存drag拒否経路へ渡して成功扱いしない。
+- nonceは既存のlease外側handleとretained session共通KUC handleの両方で消費する。
+  dragだけ共通handleを迂回する案は、再投影や操作種別を跨ぐ再利用を許すため採用しない。
+  共通handleの配送先は実proposalを一件だけ保持するrelayへ分離し、同じproposalを取り出して
+  通常操作は現在WorkspaceTabPort、dragは発行leaseの専用処理へ渡す。値・nonce・相関・起点を
+  別イベントへ書き換えず、独自のnonce集合/大小判定も作らない。relayは効果成功を表さず、
+  外側forwardは実処理の結果まで返す。失敗でも消費済みnonceは戻さない。
+  relayの二重占有・借用拒否・再入は型付き拒否にし、前のproposalを次呼出しへ残さない。
+  同nonce拒否、異なるnonceの二重Start/Finish、旧leaseと新lease・通常操作とdrag間の
+  nonce再利用を別々に検査する。公開KUC0.6.0の実StartはTabBody、終端はDragTerminalである。
+  旧originなしという解析は誤りで、通常rootの実拒否とinteraction.rsの
+  forward_proposal→forward_proposal_with_originを照合して訂正した。開始の通知元欠落や
+  Navigation/GroupPopup/DragTerminal等は拒否し、拒否後のStart権を復活させない。
+  KUCは操作の借用参照を公開しないため、共通guardを分類より先に通す。relayから回収した
+  実proposalのmetadataを取得し、into_operationで一度消費して単一dispatcherで分類する。
+  通常操作はWorkspaceTabPortの既存処理を共通helperへ切り出して委譲する。
+  同じoperation値の受け渡しであり、偽イベントや別kindへの置換は行わない。
+  通常のowner/projection検査はその実処理前に維持する。共通nonce消費がその検査より前へ
+  移るため、古いprojection等で失敗したnonceも共通guardで再利用不可になる。
+  これは配送の一回性の強化であり、失敗した操作の効果成功や再認可を意味しない。
+- Cancelは正しい発行correlation/起点を検査し自身の状態だけ終了する。Finishはowner消失や
+  認可失効ならtyped Revokedを記録してcleanupをackする。一時的なborrow失敗や相関不一致を
+  消失としてackしない。borrow拒否は状態を消費せず、後続の新nonceで再試行可能とする。
+- 既存単一pendingへcheckpoint/cut/session認可/root付きReorderを追加する。適用直前にも
+  再検査し、失効はOldProjection、構造faultは元faultとして返す。新sessionを失効させない。
+  有効操作だけ既存apply_document_reorderへ渡し、保存失敗や無変更reportを隠さない。
+- queued/applied/started/cancelled/revokedをtyped outcomeで区別し、RevokedはKnownFailure、
+  正常受付/cleanupはObserved、保存・epochの分類は元reportから決める。launcherは解釈しない。
+- `FinishDrag + DragTerminal`だけDrag順位へ追加する。Cancel/no-op/rejection/低順位で
+  先行枠を壊さず、新しい開始後の旧計画を再認可しない。
+- capabilityとport admissionで同じcatalogの提供値を使う。最初のcomponent batchでは
+  通常catalogの提供をfalseのまま維持し、正例は明示的なcomponent提供条件で検査する。
+  component成功を通常rootの成功へ昇格しない。続くbatchで通常提供を有効化して実pointer、
+  discard/multipass、原本nearest比較を必須で回収するまで、タブdrag機能を完了にしない。
+- 固定原本のdrag不可は`Katana://Demo/`のみ。pinnedや他virtualを一律禁止しない。
+  geometry/clip/hover判定はKUCへ残し、InGroup/NewGroupは未提供のため型付き拒否とする。
+
+固定4f6a6287のTabToolbar::showはTabBarの戻り値をapp.pending_actionへ代入する。
+shell_ui/mod.rs::uiは、描画より前にpoll_and_prepareを呼び、その末尾でtake_action→
+process_actionを呼ぶ。take_actionはmem::replace(..., AppAction::None)で一件を消費する。
+従って原本は次のUI更新冒頭で適用する二段階であり、generic rootの描画中に全提案を
+即時適用していた旧popup portとは異なる。UI更新はContext全体の最終pass完了と同義ではない。
+「必ずContext最終pass後に保存する」という独自条件を原本の仕様と断定しない。
+同一frameの再pass、discard、window終了におけるpendingの消費時点は原本oracleと比較する。
+最終passの媒体採取・同一run結合を要求することと、意味操作の適用時点を分離する。
+
+ownerへ単一のpending popup selectorを保持し、正規化済みの意味候補の受付と、その消費を
+分ける。queue時は文書/group/保存を変更せず、明示した次updateの消費入口でmem::takeし、
+既存apply_selected_group_popup_actionへ渡す。失敗時も消費済みとしてreportを返し、
+次updateで暗黙に再実行しない。空ならowner operation/保存を実行しない。
+これは原本のpending_actionに相当する意味要求であり、draft/focus/popup/geometryを持たない。
+実portの受付・既存update fenceとのcadence・diagnosticでのQueued/Appliedの区別への接続と、
+実rootの連続入力・再pass・保存失敗回帰は別に残す。空のqueueやcounterを完了証拠にしない。
+
+接続前の確認点は次のとおりである。
+
+2026-10-27に固定原本のshell_ui/mod.rs、shell_ui_update.rs、action/mod.rsと、
+registry egui/eframeの0.36.1/0.36.2を再照合した。両版ともContextの各loopで
+begin_pass→run_ui→end_pass、eframe callbackでapp.logic→app.uiを呼ぶ。
+discardの次loopでもApp::uiが再呼出しされるため、pending消費はUI pass冒頭へ置く。
+既存pending-openのContext frame fenceとは分離し、fenceがfalseでも消費入口を呼ぶ。
+これはsourceに基づく設計決定であり、両版の実行oracle/終了回帰の合格ではない。
+
+消費経路は非公開hostのWorkspaceLeaseProvider::advance_workspace_updateに集約する。
+既存ownerのapply_pendingを呼び、Group/Faultの元typed outcomeを既存TabLogへ保持する。
+launcherは汎用の更新入口を呼び、opaque診断receiptを描画前に配送するだけとする。
+空なら保存/診断追加なし、借用拒否ならqueueを残し、適用後の保存失敗は消費済みとする。
+受付側portの遅延化とQueued/Appliedの区別、全popup操作の正式回帰は別に完了させる。
+
+折り畳みもgroup_header::showがToggleCollapseTabGroupをtab_actionへ代入するため、
+次UI pass冒頭へ遅延させる。受付時に既存target/capability/現在値を照合し、
+変更が必要な場合だけ既存単一selectorへToggleCollapseを置く。文書や保存は触らない。
+専用のheader入口とし、popup入口でToggleCollapseを許可する変更にはしない。
+header到着時は既存候補を置き換え、続くpopup内ではRename→Recolor→Ungroup→Closeの
+原本優先順を保つ。これは受け取った意味候補の順序に関する段階的な接続であり、
+複数group/全navigation/drag/closeを含む描画順との完全一致は別に未完了とする。
+GroupQueuedは折り畳みでも受付候補であり、advanceの元Group/Faultだけが適用結果となる。
+既存の同一値拒否/現在値no-op、保存失敗report、空の再advanceでの無変更は維持する。
+
+タブ選択と左右移動は、既存ownerの単一待機枠を意味操作のenumへ拡張して接続する。
+Group(selector)とSelectDocument(raw PathBuf)のどちらか一つだけを保持し、別queueは置かない。
+既存group専用APIはそのvariantだけを扱い、未提供popup候補の拒否で選択要求を消さない。
+通常selectは現在のprojection/target/非active条件、左右移動はraw順/active有無を受付時に検査し、
+原本のSelectDocumentと同じraw pathを記録する。重複pathの別slot選択へ仕様変更しない。
+次UI passのadvanceはenumを先に消費し、既存select_document(Foreground)又はgroup適用へ渡す。
+選択失敗でも元reportとmodal効果を保持し、暗黙retryはしない。受付はSelectionQueued、
+適用結果は元Selection/Faultとして区別する。group/selectionの既存snapshotへ双方の待機値を加え、
+slot競合・受付前後不変・一回適用・失敗・原本path選択を検査する。
+順序は現在の意味候補の受信順であり、全原本描画phaseの優先順が揃ったとの主張はしない。
+
+pinは固定process_tabs::handle_action_toggle_pin(idx)の意味操作として、同じ単一enum枠へ
+TogglePin(受付raw slotと既存record identity)を保持する。受付時に既存target/virtual/提供されたdesired値と現在値を
+照合し、変更候補だけをPinQueuedとして記録する。保存・membership解除・安定sortは次UI passで
+既存owner.toggle_pinへ委譲し、元Pin reportと保存失敗を保持する。
+受付後の状態からdesired値を作り直したり、別pathへ置換しない。
+現在値no-opと未提供値拒否は待機候補を置換しない。group/selectionと並列のpin queueは作らない。
+レビューで、遅延中の別操作によるslot移動が別文書への誤適用を起こすと判明した。
+受付位置だけでなく既存record identityを保持し、適用時は同じidentityの現在slotを解決する。
+消失/作り直しはUnknownTargetで拒否し、queueだけを消費、文書/保存へ触れない。
+原本のraw idx handlerを直接呼んだ場合の範囲外saveは既存owner APIの契約として維持するが、
+受理済みKUC targetの遅延適用で別recordへ転用する根拠にはしない。
+通常の原本入力経路の効果と、追加のhost interleavingでの対象寿命保護を区別して検査する。
+全phase優先順の受入は別に残す。
+
+RestoreClosedも同じ単一enum枠へ引数なしの意味要求として保持する。受付時は既存catalogの
+履歴提供条件を検査し、RestoreQueuedだけを記録して履歴をpopしない。適用時に既存
+restore_closed_documentを一回呼び、原本process_tabs::handle_action_restore_closed_documentと
+同じく、その時点で最新の履歴を使う。受付時のpathやsaved-pinを別storeへ複製しない。
+履歴がその間に空になった場合も、元のRestore(None)を保持し保存しない。
+読込失敗は履歴消費とsaved-pin/最終保存の元reportを保持し、暗黙に再試行しない。
+snapshotには要求の有無だけでなく履歴列も含め、受付時の未消費、他候補との単一枠競合、
+適用時の履歴変化、失敗と一回適用、公開rootの実menu接続を検査する。
+
+CreateGroupは固定tab_context_menu.rs:128-132のCreateTabGroupと同じく、受理した初期memberの
+raw PathBufを単一待機枠に保持する。受付はCreationQueued(path)で、group ID生成・保存・
+文書open・inline rename開始要求はまだ行わない。次UI passで既存create_group_and_openへ
+空名/#4A90D9/初期member一件を渡し、元Creation reportとUndeliveredを保持する。
+原本はrecord添字でなくraw pathをcommandへ渡すため、この要求をpinのrecord UUIDへ変換しない。
+受付後に文書が閉じた場合も既存openの実結果/失敗を報告し、別pathへ転用しない。
+他の受付候補に置換された作成を実行しない。失敗でもqueueを先に消費して暗黙retryしない。
+
+既存groupへの追加は受理済みgroup IDと初期member raw path、解除はraw pathを、
+同じ単一枠のMembership意味要求として保持する。popup専用selectorへRemoveMemberを
+許可する変更ではなく、専用の受付経路とする。受付では現行のvirtual/pin/demo/既所属/生存の
+検査を維持し、MembershipQueued又はMembershipRemovalQueuedだけを記録する。
+次UI passで既存add_group_and_open又はapply_group_lifecycle(RemoveMember)へ渡し、
+元のMembership/Group/Fault、save-before-open/first/enqueued/保存失敗を保持する。
+追加先groupが遅延中に消失した場合はUnknownTargetでqueueだけを消費し、元のprepare_addが
+先に他groupのmemberを除去する処理へ進ませない。既存IDは同じgroupの意味identityとして扱う。
+pathは原本のAddToTabGroup/RemoveTabFromGroupの意味対象であり、別record indexへ変換しない。
+入力済みmemberを適用時に再正規化して黙ってno-op化せず、元commandのsave/open結果を保持する。
+
+- 公開KUCのtab_strip_retained/interaction.rs::forward_proposalはshow中にtyped portを呼ぶ。
+  rootのopaque event transportだけを保留しても、タブの保存効果は遅延できない。
+- KLE KucRootBinding::show_frameはroot.show→forward_events_once→receiptの順である。
+  これはKLEの既存relayの順序であり、KUCにframeを後からforwardするAPIがない証拠ではない。
+- 現functional_run::show_functional_pass_implはAppUpdateFenceで同Context frameのpollを
+  一回に制御する。固定原本のpoll_and_prepareはApp::uiの呼出し冒頭であるため、
+  再pass時のcadenceを既存fenceだけで同じと断定しない。原本lock 0.36.1と現0.36.2の
+  実経路比較を先に回収し、fenceの削除や新しいpost-frame保存へ短絡しない。
+- 閉じたframeの媒体採取と、名前入力snapshotのcommitは別契約である。
+  Unfocusedでsnapshotがないpopupをselection commitで代用認証しない。
+
+raw indexが必要な既存APIには、callback実行時のregistryでraw PathBufを照合してから渡す。
+左右closeの基準は原本のregistry順であり、UI表示順と混同しない。
+文書dragのplacementはKUCのopaque before/after/group/endを既存reorderの意図へ変換する。
+固定drag.rsの挿入位置調整、隣接groupの判定、virtual文書のgroup解除、順序不変時の
+membership変更を維持する。group自体のdragは固定group_header.rsでは発行されておらず、
+原本対応がない汎用proposalを新しい必須機能や互換成功の根拠にすり替えない。
+
+groupの名前・色・demo例外・新規groupの初期値とinline rename要求は固定sourceで確定する。
+popupや色選択UIをhostへ再実装せず、KUCのpresentation/capabilityへ投影する。
+操作前後の保存失敗も既存reportのまま扱い、model変更があったのに全rollbackと報告しない。
+dirty close確認の意味上のpending対象を照合し、別targetへ確認結果を転用しない。
+
+固定group_header.rsのpopup新規opening可否はidではなく`name != "demo"`である。
+primary collapseはこの例外でも有効。解除/close/色変更の意味操作と既存popup継続へ
+このopening制約を再適用しない。UI到達性の否定は実rootで別途検査する。
+paletteは固定group_header_popup.rsの7色を同じ順序で投影する。hostはopaque swatch targetを
+定義済みhexへ結合し、受信表示文字列や色値から保存先を推測しない。
+改名は原本が入力変化時に空名も保存するのに対し、公開KUC0.5はSubmitかつ非空のみ通知する。
+独自draftやRawInput解析で補完せずKUC #114で汎用ポリシーを依頼し、対応版接続まで改名の
+full互換は未達とする。その他のgroup操作をこの待ちへ巻き込まない。
+headerの色marker/背景や所属tabの色表示も、公開0.5のgroup descriptor/render_groupに
+表示色の投影契約が見当たらない。popupの7候補を増やしたfake swatchや独自paintでは補わず、
+KUC #115へ候補と独立した汎用RGBA投影を依頼する。palette選択の実効果・保存と、headerの
+実描画互換は別の未完了条件として扱う。#114/#115は公開source/APIの診断であり実行再現ではない。
+
+## 継続操作
+
+左右navigationは固定nav.rsとShellUtilsのraw document順で循環する。描画順やcollapsed groupの
+可視member列から次を選ばない。原本はdocument数>1で両buttonを有効にし、activeがNoneなら
+clickしても文書操作を発行しない。同じpathの複数RecordもSelectDocument(path)の先頭一致を維持する。
+復元は既存owner.restore_closed_documentへ委譲し、pop/open/保存pin再設定/並べ替え/最終保存の
+reportを保持する。失敗をAppliedへ潰さず、通常選択と同じmodal効果を推測で付け加えない。
+tab menuのRestore availabilityは最近閉じた履歴の有無を投影する。タブが全てない場合の
+復元入口やshortcutは別途原本経路と公開KUC compositionで検証し、menu接続だけで完了にしない。
+
+KUC0.5はdrag開始時のport/correlationへ、lease更新後も終端を返す。
+開始時のhost admissionとsource targetを終端まで保持する。これは意味上の操作寿命であり、
+pointer位置、hover geometry、rename draftなどのKUC UI状態は保存しない。
+通常操作用の最新projection guardで旧drag終端を一律拒否しない。
+別文書・対象削除・開始port失効・重複終端・取消・非commitを個別に処理し、
+取消は文書やgroupを変更しない。採用できないleaseの同期でhost状態を先に確定しない。
+
+2026-10-27の固定logic.rs/tab_item/drag.rsと公開KUC0.5 interaction.rsの照合により、
+drop位置policyの差を確認した。原本はghost中心から先頭left/隣接gap中央/末尾rightへの
+最近接を選ぶ（同距離は先の候補）。KUC0.5はpointerがtabの左右25%内ならBefore/After、
+groupならInGroup、strip末尾ならEndで、中央50%/gapには挿入先がない。
+hostはgeometryやghost位置を再計算せず、KUCへ汎用nearest-insertion/drag anchor policyを依頼する。
+対応前に現policyのdragを有効化し完全互換とはしない。
+
+独立してKLEはopaque Before/After/Endの意味変換を実装する。catalogの可視tab出現順を
+使い（collapsed memberとheaderは挿入列へ入れない）、Afterはraw index+1ではなく次の
+可視tabのraw indexへ、末尾ならregistry.lenへ変換する。隣接両文書が属する最初のgroupを
+原本group順に選び、列端は所属解除。virtual sourceも必ず所属解除にする。
+from==to又はfrom+1==toのときは原本maybe_group_change_actionに従い、同じ所属なら
+追加保存せず、所属変更だけならto=fromとして既存reorderへ渡す。demo sourceは原本UIで
+drag不可。InGroup/NewGroupは原本のtab境界情報を持たないため勝手に意味変換しない。
+このresolver単体はUI admission/drag寿命/正式root受入を証明しない。
+
+### 2026-10-29: 独立実装する境界の意味変換
+
+現sourceを検索し、上記resolverは設計のみで実体がないことを確認した。既存reorder modelと
+混同しない。固定`views/top_bar/tab_bar/drag.rs`のvisual_to_physical/resolve_group_at/
+build_action/maybe_group_change_actionを根拠に、private hostへ純粋な計画関数を追加する。
+
+入力は文書raw path列・原本順のgroup列・可視tabのraw index列・source raw index・可視列の
+挿入境界番号・source virtual属性とする。UI座標、pointer、ghost、KUC内部状態は受け取らない。
+境界番号は将来KUCのopaque Before/After/Endを検証して変換する入口と区別する。
+出力は既存apply_document_reorderへ渡せるfrom/to/new_group_idの計画又はNoChange。
+本関数はworkspace/履歴/設定/保存へ一切作用せず、UIのdrag capabilityも有効化しない。
+
+空の可視列はNoChangeとする。source/可視index/境界の範囲外、非空列でsourceが不可視の
+入力はtyped errorとし、無効値を末尾挿入へ丸めない。可視列の重複indexや同pathは除去しない。
+有効な境界を次の可視tabのraw indexへ変換し、列末尾だけdocument.lenを使う。内側は隣接
+両pathをmembersに含む最初のgroupを選び、列端とvirtual sourceは明示所属解除とする。
+同位置又は直後境界なら、原本と同じ所属判定で必要な場合だけto=fromの所属変更を返す。
+同ID groupが複数ある場合の所属判定も原本のfirst-matchを維持する。
+
+private hostから中立な関数/計画/errorだけを公開し、published KLE crateのAPIは変えない。
+回帰は可視→物理の非連続列、collapsed相当の省略、重複出現/同path、原本group順、列端、
+virtual、同位置の所属変更/NoChangeと不正indexを対象にする。pointer実入力、nearest policy、
+開始port寿命、同frame仲裁、保存効果は後続接続の未完了条件として残す。
+
+## 未保存closeの対象寿命
+
+固定process_documentはdirty+policyでpending indexを設定し、dispatchのForceCloseDocumentは
+pendingを消してforce closeする。固定tree全体のpending_close_confirm/close_confirm_discardを
+照合したが、状態設定/解除/shortcut抑止と翻訳以外に確認画面の描画経路は見つかっていない。
+公開KUCのselection dialogもFile/Searchであり、確認画面の実装済み根拠にはしない。
+確認UI接続は引き続き未完了とし、File pickerに確認文を入れる代替や独自modal描画はしない。
+
+既存の要件である「別targetへの確認転用を防ぐ」をhost側で先に実装する。pendingは
+可変indexではなくrequest UUIDとRecord UUIDの組で操作対象を保持する。
+公開viewの`pending_close_confirm`は現registryから解決した現在位置とする。
+requestは再発行ごとに別UUIDとし、同じ文書への古い確認も再利用させない。
+hostのconfirm/cancel入口はopaque request一致を先に検査する。confirmはRecord UUIDから
+現在のraw indexを解決し既存force_close_modelへ渡す。Record削除・同path再生成・別owner・
+別request・重複応答はtyped errorで拒否し、文書/設定/現在のpendingを変更しない。
+cancelは一致したpendingだけを消し、文書・保存には触れない。既存の明示的
+force_close_document(index)の原本互換経路は残し、pendingを解除する挙動も維持する。
+このrequestはhostの意味上の操作寿命であり、KUCのmodal/focus/UI stateを複製しない。
+confirm/cancel入口の実装を確認UI接続や元sourceの画面再現成功とは扱わない。
+
+### 2026-10-29: 原本のraw pending値と安全な対象解決の分離
+
+固定版の通常closeは、確認要求後にpolicyをfalseへ変更して対象を閉じても、以前の
+`pending_close_confirm`数値を残す。86のliteral matrixではこの原本値Some(1)に対し、
+現在のUUID解決位置は対象削除によりNoneとなった。期待をNoneへ緩めて解決しない。
+
+private hostのopaque requestへ発行時のraw indexを追加し、request UUID/Record UUIDと
+一体で保持する。viewへ`pending_close_raw_index`を追加して原本の状態観測に使う。
+既存`pending_close_confirm`の現在位置という契約は変更しない。raw値は移動後・削除後に
+別レコードや範囲外を指し得るため、confirm/cancel/selection/closeの操作対象に使用しない。
+確認適用は既存request一致とRecord UUIDからの現位置解決を維持し、旧番号へfallbackしない。
+これはKUCのUI状態ではなく、hostの意味上の要求データと原本互換の観測値である。
+
+実装順は、(1) opaque requestの発行時番号とview投影、(2) literal matrixの原本値を新raw
+観測へ結合、(3) reorder/前方削除/対象削除/同path再生成/再要求/重複/force/bulkの回帰、
+(4) strict AST/Clippy/host全件の再検証とする。既存現在位置の回帰を消さず、元のSome(1)と
+別文書誤閉鎖拒否を同時に検査する。UI表示・確認画面の接続完了とは報告しない。
+
+## UI選択履歴への公開adapter入口
+
+KUC0.5のui_selection_before_input/restore_ui_selection_onceと最終frameのafter observationを
+既存KLE adapterから利用可能にする。KucRootBinding/HostProjectionBinding/Editorは不透明な
+observation/requestをそのまま中継し、snapshot内部やUI selectionの方向/affinity/希望columnを
+解釈・再構築しない。保存済みsnapshotはKUCが所有する同一root/文書identity/contentの検証を保つ。
+
+HostProjectionBindingとEditorのrestore入口は、hostで文書Undo/Redoを確定した後に呼ぶ。
+providerから新leaseを一回取得し、root projection同期が成功した後にだけKUCへrestoreを渡す。
+これにより旧文書を見たまま誤って復元成功とすることを防ぐ。同期も復元もinput/render/event
+配送を実行せず、provider/同期/KUC restoreの失敗は個別の型で返す。
+KucRootBindingのrestoreは低水準のKUC委譲で、host同期は呼出し側の責務とする。
+
+この入口自体はUndo/Redoとsnapshotの履歴結合を完了しない。複数passのcommit、不在/IME中の
+snapshot、同一frame複数編集、Undo後分岐、文書切替、保存失敗のatomic適用は、意味上の履歴へ
+結合する次の段階で別途検証する。KLE coreへKUC型やUI状態を持ち込まない。
+
+履歴backendには既存の中立`EditingTimeline<S>`を使う。時間grouping・checkpoint・分岐を
+別のentry ID方式で再構成せず、hostが本文/意味selection/KUC opaque snapshotを一つのpayloadへ
+結ぶ。本文revisionや配送metadataをpayloadの同値性へ混ぜない既存設計を維持する。
+段数を表示する既存host契約へ接続できるよう、timelineに現在stateから利用可能な
+Undo/Redo段数のread-only参照を追加する。Undo段数は保存point数から現在と同値の末尾pointを
+除き、Redo段数は末尾pointが現在と同値の場合だけ保持redo数を返す。問い合わせでflux/point/
+redos/時刻を変更しない。既存has_undo/has_redoと同じ可否を表すこと、100 point上限・未確定
+current・Undo後分岐・cloneで検査する。この参照をsnapshotと履歴の結合完了とはしない。
+
+## 実装と検証の順序
+
+### Component検査とUI driver検査の境界（2026-10-29）
+
+通常rootへのdrag接続はcomponent31件の実通過後に行う。既存Scenario/driveと公開AXの
+label boundsを使って押下・別frameの移動・解放を送る。末尾への入力は最後の可視tabの
+公開boundsより右を選ぶテスト入力であり、KLE製品側にnearest境界やghostの計算を持たせない。
+Start/Queuedの型付き通知、適用前不変、advance後の固定raw順
+`[missing.md,b.md,a.md]`・active=2・group解除・本文不変・実保存内容・二度目適用なしを
+照合する。境界locator不足を未実行のblockerと断定せず、実入力結果から判定する。
+discard/multipassの配送一回性とcollapsed/pinned/virtualの可視/raw差は別の必須回帰とし、
+一つの成功だけでfull drag又はnative三OSの証明にしない。
+
+ドラッグ提供時はtabのdraggableだけでなくsurfaceのtab_drop_at_end_availableも同じ
+drag_offeredから設定する。KUC公開nearest-dropは末尾を最短候補に選んでも、後者がfalseなら
+候補を破棄する。原本の末尾移動を、表示上のdrag開始だけで提供済みにしない。
+
+### 全pass検査とキャンセル（2026-10-29）
+
+通常rootの末尾移動は105で実通過した。次はEscapeとdiscard時の受理/適用一回性を検査する。
+既存renderの最後のpassだけを残すOption代入は、先行RootErrを隠し得るため共通harnessで
+全pass結果を保持する。既存の引数・戻り値・KUC Root.show描画経路は変えない。
+
+共通renderの形を`let mut frame = PassResults::default()`、既存run_ui/Panel内の
+`frame.record(root.show(ui))`、texture delta clear、
+`let frame = frame.finish(output.platform_output.num_completed_passes)?`、既存Ok tupleの
+5文に限定する。PassResultsの正規importは
+`crate::search_navigation::rendered_root_tests::support::pass_results::PassResults`とする。
+sinkは評価済みResultだけを順に持つ中立なtest helperで、Ui/Context/root/closureを受け取らず
+描画・配送しない。記録数0・completedとの不一致・いずれかのErrを失敗にし、全Errのpass番号と
+詳細を保持する。全成功時だけ最後の実frameを返す。Err→Okも成功へ変えない。
+
+ASTは上記constructor/sink/finishの同一binding、正規origin、唯一の型付きRoot.show、同じ
+outputのpass数を構造で検査する。別sink・shadow・任意helper・余分な式・二度show・別Widget・
+Uiの外部渡しは拒否する。既存の通常input driver文法は維持し、shared renderだけを強化する。
+sink単体の全失敗順序/0件/件数不一致/成功と、ASTの各否定例を実行する。file/fn制限や
+検査対象を外さない。全passの成功と受理結果一回性を、raw port総呼出回数の直接計測とは呼ばない。
+
+Escapeは実Key event→release→再描画を送り、Started/Cancelled各1、queue/report/rejection0、
+owner/全本文/設定不変とupdateなしを要求する。閉じたinput-data文法へEscapeだけを追加する。
+discardは実Context.on_end_passから対象stepで一度要求し、max_passes=2、要求1、completed=2、
+全Root結果成功を確認する。開始・Escape・releaseの各stepを独立に検査し、末尾確定releaseの
+discardでも既存の厳密な保存・本文・一回適用を要求する。疑似portや追加UI部品で代替しない。
+
+dragのproposal/owner/実ファイルを検査するcomponentは、実UI入力driverではない。
+外側の`cfg(test)`を維持し、純粋componentの重複した内側属性は除く。ただし移動先の
+一般host guardを先に強化し、KUC由来でもContext/widget/Root.showの持ち込みとmacro内への
+UI隠蔽を拒否する。macro引数は構造化tokenとして再帰検査し、文字列内の説明はUI実装と
+誤認しない。local macro定義による隠蔽も拒否する。中立なProposal/Placementの構築は
+componentだけで許可し、strict UI driverの捏造Proposal禁止は変えない。各拒否条件と
+中立な構築の正例を回帰テストにし、既存の全AST検査を再実行する。component結果を
+pointer/IME/native入力証明に昇格させない。
+
+属性を削ればUI driverが通るというレビュー仮説は、Proposalだけのcomponent例と実描画を
+区別して検証する。実Root.showを含む既存driverから属性だけを除いた反例を追加し、一般
+guardのshow禁止で拒否されることを必須とする。これはstrict側へのProposal許可追加ではない。
+
+実mountの途中段階でも、portはownerをWeakで保持し、correlation/最新projection/同じnavigation
+binding/実在UUIDとraw pathを操作前に照合する。KUC nonceの一回配送を重複実装しない。
+既存owner操作が返すSelection/Close/Pin/Groupの型付きreportをFIFOへそのまま残し、保存失敗や
+dirty確認待ちを単なるAppliedに潰さない。モデル反映後の保存失敗をrollbackと報告しない。
+提示していないproposalや未接続操作は明示Rejectedにし、full機能の検査を合格へ変えない。
+新FIFOは実効果の観測であり、文書・group・UI状態の第二storeではない。
+非active/空本文のleaseにも同じTabStripを付け、未ロード文書を選ぶ入口を失わない。
+本文とtabの診断logは各channelのFIFOであり、集約順を全操作の実行時系列やnative receiptへ
+昇格させない。source leafとexecution/mediaの同一run結合は別の未完了gateとして回収する。
+
+1. 既存owner recordの安定identityと、opaque targetからraw対象への対応を実装・単体検証する。
+2. 原本の全操作を既存ownerへ結合し、stale/保存失敗/dirty/virtual/同値toggleを検証する。
+3. 本文あり・なし両方のleaseへ同じKUC TabStrip projection/portを取り付ける。
+4. KUC公開rootのpointer/keyboard/AXで操作し、混在順序・rename・drag終端・状態/FSを照合する。
+5. source leafと同じrunのexecution/mediaへ結合し、三OSと全体gateを回収する。
+
+中間の表示だけをfull Storybookとして公開せず、既存guardや原本要件を削って通さない。
+
+### タブからのグループ作成予約
+
+KUCのタブメニューから受理した作成予約には、発行時のレコード識別子と
+raw pathを保持する。次の更新で同一レコードが残り、グループ化可能である場合だけ
+原典の作成処理へ渡す。閉じた後に同じパスを開き直したレコードは別物として
+拒否し、保存やインライン改名要求を発生させない。ホストが直接発行する
+パスベースの作成やファイルツリー由来の一括作成にはこのUI発行条件を課さない。
+
+グループへの追加・解除にも同じタブレコードの再検証を適用する。
+タブが別レコードに置き換わった場合やピン留めされた場合、予約は一度だけ拒否し、
+追加・解除や保存には進まない。UI由来の予約はグループ構成の変更世代も保持し、
+グループが編集後に同じ値へ戻った場合でも、旧予約を新しい構成へ適用しない。
+アクティブタブだけの変更では予約を失効させない。ホストが直接発行する
+パスベースの追加・解除は原典の処理を維持する。

@@ -1,5 +1,71 @@
 ## ADDED Requirements
 
+### Requirement: 独立したStorybook hostがKLE engineとKUC UIを接続しなければならない
+
+2026-10-20のユーザー承認に基づき、独立した`publish=false` host MUST own
+アプリ固有の文書状態、revision、選択、KLE engine/historyの保持とcommand接続を担う。
+再利用する編集処理はKLE coreを呼び、全UI部品と文字描画はKUCを使う。
+以前のStorybook文書状態禁止はlauncherに適用し、この独立hostの状態保管を禁止しない。
+host/launcher MUST NOT implement widget、glyph fallback、座標/hit test又は
+KLEのMarkdown/検索/置換/履歴アルゴリズムの複製を持つ。
+
+#### Scenario: 実際の編集結果を次frameへ反映する
+
+- **WHEN** ユーザーがKUCの入力、検索/置換又はMarkdown補助を操作する
+- **THEN** hostはKLE coreの結果を一度だけ文書へ適用し、次revisionをKUCへ同期する
+- **AND** 自動検査は本文、選択、検索結果、dirty、undo/redoの効果を照合する
+- **AND** canned session、no-op callback、dispatch counterを動作の代用にしない
+
+#### Scenario: authoring配置と検索の開閉を実操作で検証する
+
+- **WHEN** 本文を選択して補助ツールバーを操作する
+- **THEN** floatingはinline 4、heading 3、list/quote 3、code dropdown 1、image 1の12 triggerをKUC部品で提供する
+- **AND** Link/Table/Horizontal ruleはKUC context menuから利用でき、code submenuの17種を実操作で検査する
+- **AND** 常設primaryは履歴と検索を提供し、全authoring操作を重複表示しない
+- **WHEN** 初期状態からSearchを開き、入力後に閉じて再度開く
+- **THEN** query、option、replacementを保持し、非表示の間は検索controlを操作できない
+- **AND** 幅960で実操作を検証し、広いwindowへ変更するだけで狭幅の失敗を免除しない
+
+#### Scenario: context menuのcommandとlifecycleを分離する
+
+- **WHEN** KUCが現在rootのcontext commandを選択する
+- **THEN** hostはtoolbarと同じcore経路へ一度だけ渡し、未知のcommandを拒否する
+- **AND** root順序Save/Format?/Edit/Ingest、Edit直下14操作、code submenu 17種を維持する
+- **AND** 開閉、highlight、submenu、type-ahead、無効項目拒否で文書や履歴を変更しない
+- **AND** KUC context targetをhostが座標又はgraphemeからbyte選択へ再計算しない
+- **AND** 未接続の保存・formatter・画像取得を成功扱いせず、disabled状態を公開合格にしない
+
+#### Scenario: 通常clipboardを実host I/Oへ接続する
+
+- **WHEN** KUCが現在文書のCopy/Cut/Paste要求と論理byte選択を通知する
+- **THEN** hostは境界と現在selectionを検証し、native hostだけで実OS clipboardを取得/書込みする
+- **AND** Cut/Pasteの本文変更はKLE coreのtransactionを呼び、空Pasteは範囲を削除しない
+- **AND** readonly/未接続/取得失敗/書込み失敗/staleでは本文と履歴をcommitしない
+- **AND** Copy/Cut書込みはbatch検証後に遅延し、未知commandの後に外部書込みを残さない
+- **AND** 保存とclipboard書込みの複合batchを原子的に処理できない場合は、外部書込み前に型付き拒否して未達として記録する
+- **AND** synthetic入力やpending値のunitを実OS clipboard又は全機能互換の証拠にしない
+
+#### Scenario: 実clipboardの自動受入を個人環境から安全に分離する
+
+- **WHEN** 同一root/leaseの二回のCopyを実OS backendで検証する
+- **THEN** 個人clipboardの全形式を保全できない試験は隔離GitHub-hosted macOSの必須native gateで実行する
+- **AND** 資格不足は外部I/O前に失敗し、ignore/成功skip/環境偽装で通さない
+- **AND** 各Copy前に別sentinelの実read-backを確認し、一回のCopyで選択文字列へ変わることを独立に検証する
+- **AND** 通常all-features/coverageは当該一件だけを安全に分離し、他feature/target/test/既存coverage基準を維持する
+- **AND** 元25 IDの通常base24とnative1のdisjoint union、新補完ID包含、exact一件pass/0ignoredを検証する
+- **AND** 同SHA/run/attemptのnative実stepとreceiptの成功がCI/preflight/Releaseへ結合されるまで公開しない
+- **AND** root入力回帰とhost-private notice guard-unitの合成を区別し、unitを実root/物理OS証拠へ読み替えない
+- **AND** このmacOS componentを三OSの物理IME/emoji/clipboard/source leaf/media受入の代わりにしない
+
+#### Scenario: KatanAの未保存状態を保存済みrevisionで踏襲する
+
+- **WHEN** hostで編集後にUndo/Redoし、読み込み時又は保存時と同じ本文へ戻る
+- **THEN** 固定KatanAのupdate_bufferどおりdirtyを維持し、本文比較だけでcleanへ戻さない
+- **AND** 保存成功時だけ要求revisionを保存済みにし、その後の編集を誤ってcleanにしない
+- **AND** 初期/本文同一no-op/空履歴操作はdirtyを進めず、cleanなSaveはfileを書かない
+- **AND** 保存失敗時には本文/履歴/保存済みrevisionをcommitしない
+- **AND** 固定Document実処理、host、KUC表示の各検証を分ける
+
 ### Requirement: KLE は KDV 型の live Storybook harness を提供しなければならない
 
 `katana-language-editor` workspace は `tools/kle-storybook` を提供し、KLE editor を interactive に操作できる Storybook harness を持たなければならない（MUST）。Storybook は static mock や screenshot-only の展示ではなく、props / state / event / action / callback を実際に通す live harness として実装しなければならない（MUST）。
@@ -32,7 +98,8 @@
 
 - **WHEN** 開発者が `just storybook-contract-check` を実行する
 - **THEN** Storybook は save、format、image ingest、authoring command、diagnostic fix、view mode、split direction の action request が `EditorEvent::ActionRequested` として流れることを検証する
-- **THEN** Markdown 変換、file IO、preview 切替の実行責務は KatanA host adapter に残し、KLE core へ KatanA 固有依存を入れない
+- **THEN** hostはMarkdown編集にKLE coreを呼び、file IOとpreview切替のアプリ固有実行はhostに残す
+- **AND** UI部品はKUCだけに置き、KLE coreへKatanA固有依存を入れない
 
 #### Scenario: diagnostic popup contract を検証する
 
@@ -77,16 +144,26 @@ KLE は release readiness で Storybook の live acceptance artifact を生成�
 MUST NOT: KLE Storybook は部分的な text fixture、静的 gallery、又は操作を省いた MVP を
 editor として提供してはならない（MUST NOT）。各 scene は KUC の retained full-editor
 root を KLE の one-shot binding を通じて実行し、source-derived parity leaf を一つずつ
-実入力で再生する live harness でなければならない（MUST）。KatanA が所有する副作用は
-Storybook action callback で代用せず、同じ `step_id` を持つ KLE-owned actual KatanA
-host E2E で独立して検証しなければならない（MUST）。
+実入力で再生する live harness でなければならない（MUST）。公開前の独立hostは、
+承認済みの文書状態・外部I/O・KLE engine接続を実行し、callback件数だけで効果を
+代用してはならない（MUST NOT）。KatanA固有の採用・実ホストE2Eは公開後の
+KatanA #336として独立して検証し、KLE公開前の循環依存にしてはならない（MUST NOT）。
 
 #### Scenario: full editor controls を操作する
 
 - **WHEN** interactive 又は headless Storybook が full-editor scenario を実行する
 - **THEN** 行番号・diagnostic gutter・検索・replace-current/replace-all・floating Markdown toolbar・context menu・17 code kinds・tab/group・breadcrumb/source address・Problems/status・preview/split の current root が同時に存在する
 - **THEN** 各操作は Pointer、keyboard、又は AccessKit の物理入力から current KUC root record と AccessKit snapshot を更新する
-- **THEN** KLE は selection、query、range、line、scroll、popup、tab/group、action payload、描画 child を保存・再構成しない
+- **THEN** 独立hostは承認済みの文書・選択・検索状態とKLE engineを保持し、KUCへ宣言的projectionを渡す
+- **AND** launcher/adapterは編集状態又は描画childを再構成せず、汎用UI、座標、hit test、文字描画はKUCだけが所有する
+
+#### Scenario: 同一入力の再layoutで最終passと操作効果を照合する
+
+- **WHEN** 実egui Contextが同じ入力frameを複数passで再layoutする
+- **THEN** 各passは同じretained KUC rootを最新host由来の一意なleaseで描画し、実receiptを保持する
+- **AND** locatorの利用は最終passに対応し、一回限りのcallbackを破棄passごとに再実行しない
+- **AND** 本文・選択・revision・履歴への入力効果は一度だけ適用され、次のidle frameでも重複しない
+- **AND** 最初のpassのreceiptや媒体を最終passの証拠として流用しない
 
 #### Scenario: source-derived leaf を省略しない
 

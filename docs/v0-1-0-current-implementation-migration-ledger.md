@@ -1,5 +1,31 @@
 # Current Implementation Migration Ledger
 
+## Current Authority (2026-10-27)
+
+以下の2026-08の表は当時の移行基準と失敗記録であり、現在のファイル実在一覧ではない。
+現行の責務は`v0-1-0-functional-storybook-host-design.md`、実行/媒体の接続は
+`v0-1-0-functional-evidence-design.md`、未完了項目と最新証跡はOpenSpecの
+`v0-1-0-language-editor-extraction/tasks.md`を優先する。過去の失敗や成功を現sourceの
+実行結果へ転用せず、表の項目を完了扱いするには対応する現在の自動検証が必要である。
+
+現在の物理sourceで確認した接続は次のとおり。これは機能完全性の合格判定ではない。
+
+| 責務 | 現在の接続 | 残る検証 |
+| --- | --- | --- |
+| 汎用UI/文字/emoji/IME/計測/hit test | registry KUC 0.5.1のretained rootを`KucRootBinding`が保持し、`EguiTextCommandSurfaceEditor`が委譲する | current全Rust、正確な色付きVS16、三OS実入力、全必要leafの受入 |
+| 再利用する編集/Markdown/検索・置換/履歴 | UIなしKLE core。2026-10-20承認境界を維持する | 固定KatanAとの差分検査とcurrent回帰実行 |
+| アプリ文書/設定/外部I/O/操作接続 | 独立した非公開`kle-storybook-host`。通常windowは`show_functional_pass`へ入る | current型/操作/寿命/失敗経路の実検証 |
+| 入力/実効果/媒体 | KUC opaque frame・receipt・writerを使うfunctional harness。入力とsettled、全pass、実owner前後を接続中 | canonical source leaf/run/profile/new execution kind、native provenance、媒体の全検証 |
+
+`platform_text_surface*`、`direct_text_surface*`、`kuc_artifact_aggregate*`、
+`window_renderer*`、minifb名のsourceは現在のegui adapter/Storybook source一覧にない。
+その不在だけで受入条件を満たしたとはせず、旧実装を再作成する作業にも読み替えない。
+2026-10-27 static47では標準/独自ASTとadapter20件が通ったが、同cutのClippy/linterは失敗し、
+後続修正とKUC0.5.1更新を含む現sourceのRust再検証は未完了である。
+KatanA #336はKLE公開後の採用・実ホストE2Eであり、下記旧記述を公開前の循環待ちへ戻さない。
+
+## Historical Baseline
+
 ## Status
 
 This is a current-state migration inventory. Every row below is incomplete and

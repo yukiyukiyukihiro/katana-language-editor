@@ -2,6 +2,69 @@
 
 ## Status
 
+### Current Ownership Contract (2026-10-20, Clarified 2026-10-24)
+
+The user's explicit answers authorize reusable Markdown editing, search/replace,
+and undo/redo logic in the neutral KLE core, with no UI components. A separate
+`publish=false` Storybook host owns application-specific document state and
+wiring and calls that core; it must not duplicate its algorithms. The egui
+adapter remains an opaque KUC relay. KUC owns every generic UI component,
+font/emoji rendering, layout, IME interaction, caret geometry, hit test, and
+accessibility. File/platform side effects remain host-owned.
+
+Validated logical byte selections and edit transactions in the neutral core are
+permitted; KLE font fallback, glyph layout, pixel/caret reconstruction, and
+selection repair for missing KUC notifications remain prohibited. Earlier
+opaque-only bans on Markdown semantics, search ranges, document editing and
+history apply to the adapter, not to the approved neutral editing engine.
+Earlier prohibitions on application state in the Storybook launcher remain;
+that state belongs to the independent host. This section supersedes conflicting
+historical boundary sections below and in referenced migration documents.
+
+The detailed contract and implementation sequence are in
+`docs/v0-1-0-functional-storybook-host-design.md`. Source parity, all-OS real
+input evidence, exact VS16 color emoji, and release gates are unchanged.
+
+### Timed History in the Retained Storybook Root
+
+The window and functional Storybook driver must use the same committed-frame
+history path. A root frame starts with the current document/root binding and
+KUC's opaque before-input observation. Retain that observation with its
+unforwarded frame until the outer context returns. Discarded passes must not
+migrate the history owner, forward notifications or change the document.
+Do not use the synchronous staged-show test helper as the window's dispatcher.
+
+At completion, the host must use the retained frame's before/after observations
+and input time when applying document effects. Validate frame identity and the
+current document/root binding before committing document and history together.
+An unfocused or unobserved frame must not manufacture a selection snapshot.
+Selection restore remains through the existing opaque KUC port. The KLE adapter
+does not inspect or replay raw events, and the Storybook host does not own the
+timing algorithm.
+
+The existing rapid cross-frame regression must restore the seed and selection
+in one Undo; the focused-idle regression must still undo only the second edit.
+Cover discard, document switch and stale observations on the same production
+path. Same-batch Undo followed by text remains a separate KUC contract (#132);
+passing the cross-frame cases cannot satisfy that gate.
+
+This section and that document's approved ownership table are the normative
+ownership contract. The neutral core may own reusable editing semantics;
+the adapter may not. The non-published host owns document state and external
+effects, not a second editing engine. KUC owns generic UI and rendering.
+No completed source review or focused test establishes full editor parity.
+
+## Historical Migration Record (Non-Normative)
+
+Everything below records earlier migration decisions and investigations. It is
+not an additional implementation contract, including sections formerly named
+"Superseding", "Required Ownership", and "Source Of Truth". In particular,
+opaque-only prohibitions on editing semantics must not be applied to the
+approved neutral core. Use the current contract above, the functional host
+design, current requirements, and fixed-source parity obligations for new work.
+Historical statements are retained for traceability, not as proof that a
+component is still present, missing, or validated in the current tree.
+
 This document is the design gate for the KatanA-compatible editor surface. No
 KLE-specific authoring toolbar, search panel, icon rasterizer, or Storybook
 fallback renderer is an acceptable final implementation. The current
@@ -690,6 +753,13 @@ when visible; state predicate; KUC/KLE/KatanA ownership; typed request; actual
 KLE RawInput/AccessKit/artifact evidence; and actual KatanA host effect. A
 top-level group that is green while one of its leaves has no evidence is a
 release failure.
+
+証跡収集と公開判定を分ける。ホスト実行計画の生成時は、固定ソース、
+プロファイル、レビュー済みの対応付け、引継ぎ義務を検証し、未解決理由のうち
+「実行証跡が未収集」のみを許容する。未レビュー・未解決の参照は許容しない。
+計画やローカル診断は実行証跡ではない。公開判定と結合では従来の拒否条件を
+維持し、同一候補・実行 ID・プロファイル・計画・対象 leaf に結び付く独立した
+実行証跡を検証するまで公開可能とは判定しない。
 
 The ContextMenu model has structural leaves in addition to its action leaves:
 the root order `Save -> conditional Format -> Edit -> Ingest`, the required

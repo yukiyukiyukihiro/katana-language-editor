@@ -1,0 +1,25 @@
+# Boundary Path Portability
+
+## 原因と所有境界
+
+authoring/search host boundaryのis_targetは、WorkspaceModelが保持するnative Pathを
+to_string_lossyで読んでforward slashの固定scopeへcontainsする。WorkspaceModelは
+path separatorを変換しないため、Windowsのbackslashで同じ対象を見逃し得る。
+neutral semantic例外の既存semantic_scopeは既にbackslashを正規化している。
+
+これはlint自身のscope選択の不一致であり、editorのUI/host所有を変える変更ではない。
+修復は二つの既存target判定へ同じseparator正規化を入れる最小差分とする。
+全体ignore、ルール無効化、host/core例外の拡大、任意directoryの対象除外は行わない。
+パスをfilesystem上でcanonicalizeせず、IOや存在をscope判定条件へ追加しない。
+
+## 検証条件
+
+同じ三対象（neutral core、egui adapter、Storybook launcher）についてrelative/absolute、
+forward/backslash/mixed separatorのPath表現が同じtarget結果になることを定義する。
+非公開hostと無関係なcrateは既存どおり別の境界検査に委ね、ここへ勝手に含めない。
+core editing/markdown/searchだけのsemantic例外と、adapter/launcherの非例外を維持する。
+既存の禁止authoring/search構文の検査内容・diagnostic数を減らさない。
+
+ポータブルなPath値のunitはWindows形式のselectorの回帰であり、native Windowsの
+WorkspaceModel・正式AST全件の成功ではない。型/実行/AST/Clippyは正式枠で回収する。
+既存fmt/diffを維持し、KRRの停止や共有cache整理を要求しない。

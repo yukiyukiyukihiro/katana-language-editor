@@ -45,6 +45,29 @@ records its published versions, API migration notes, and validation evidence.
 KLE tracks the KUC consumer migration in GitHub issue #8. KatanA adoption must
 start from a separate KatanA Issue after KLE v0.1.0 is public.
 
+## KLE Host Effect Evidence
+
+The KUC-retained UI artifact and the KLE host effect are separate records. A
+host effect record must come from the actual KLE host adapter after dispatch and
+bind the exact reviewed leaf, source candidate, plan digest, runner profile,
+GitHub run and attempt, and checkout SHA. It must include the observed effect
+or the expected no-mutation result. The corresponding UI/media record remains
+separate; a local Storybook diagnostic cannot establish a hosted producer or
+native input.
+
+Join must authenticate the hosted job and its artifact before accepting a host
+effect record. It must reject wrong runs or profiles, mismatched source or plan
+hashes, duplicate or missing leaf records, and changes to the expected effect
+kind. The published KLE check requires both types of evidence where applicable.
+KatanA-specific host effects remain the post-publication work of #336.
+
+For the initial tab-collapse binding, the hosted artifact contains the
+reconstructed host-effect plan, its binding record, and the separately
+validated functional evidence. The consumer fetches all three profiles for the
+same run and attempt before checking the per-profile plan and effect binding.
+An incomplete matrix returns no joined result. This binding check does not
+certify native input or replace the complete release evidence inventory.
+
 ## Non-Negotiable Release Gates
 
 - `⭐️` is verified as the exact VS16 input and distinct from `☆`; code-point
