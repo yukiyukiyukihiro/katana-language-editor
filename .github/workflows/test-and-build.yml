@@ -59,14 +59,8 @@ env:
   KATANA_REPO: ${{ github.workspace }}/katana
 
 jobs:
-  test:
-    name: Test and Build
-    # WHY: PR 側で通過済みの merge commit では二重実行せず、直接 push は検証する。
-    if: >-
-      github.event_name != 'push' || (
-        !startsWith(github.event.head_commit.message, 'Merge pull request ') &&
-        !contains(github.event.head_commit.message, '(#')
-      )
+  quality:
+    name: Quality
     strategy:
       matrix:
         os: [macos-latest, ubuntu-latest, windows-latest]
@@ -83,6 +77,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           path: katana-language-editor
+          ref: ${{ github.sha }}
 
       - name: Checkout fixed KatanA reference
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -93,7 +88,7 @@ jobs:
 
       - name: Install Linux native dependencies
         if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install --yes ffmpeg libgtk-3-dev libxkbcommon-dev
+        run: sudo apt-get update && sudo apt-get install --yes ffmpeg libgtk-3-dev libxkbcommon-dev xvfb xauth
 
       - name: Install macOS motion artifact encoder
         if: matrix.os == 'macos-latest'
@@ -143,12 +138,72 @@ jobs:
         if: matrix.os != 'windows-latest'
         run: just ast-lint
 
+      - name: Produce and verify tab group media evidence
+        shell: bash
+        env:
+          KLE_TAB_GROUP_EVIDENCE_DIR: ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-collapse
+          KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR: ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-expansion
+          KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR: ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-clear-active
+          KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR: ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-outside-active
+        run: |
+          set -euo pipefail
+          if test "$RUNNER_OS" = Linux; then
+            xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" just tab-group-media-evidence
+          else
+            just tab-group-media-evidence
+          fi
+
+      - name: Upload verified tab group media evidence
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kle-tab-group-media-evidence-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-collapse
+            ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-expansion
+            ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-clear-active
+            ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-outside-active
+
       - name: Run tests
+        if: matrix.os != 'ubuntu-latest'
         run: just unit-test
+
+      - name: Run Linux tests
+        if: matrix.os == 'ubuntu-latest'
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" just unit-test
+
+      - name: Compare Markdown semantics with fixed KatanA
+        run: just katana-authoring-oracle-check
 
       - name: Run Issue and cleanup policy tests
         run: just governance-test
 
       - name: Run coverage
         if: matrix.os == 'ubuntu-latest'
-        run: just coverage
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" just coverage
+
+  d2-native:
+    uses: ./.github/workflows/d2-native-acceptance.yml
+    permissions:
+      contents: read
+      actions: read
+
+  test:
+    name: Test and Build
+    needs: [quality, d2-native]
+    if: ${{ always() }}
+    strategy:
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Require every quality and native result
+        shell: bash
+        env:
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          NATIVE_RESULT: ${{ needs.d2-native.result }}
+        run: |
+          set -euo pipefail
+          test "$QUALITY_RESULT" = success
+          test "$NATIVE_RESULT" = success

@@ -15,6 +15,7 @@ RTK := env_var_or_default("RTK", `command -v rtk 2> /dev/null || true`)
 RTK_CMD := if RTK == "" { "" } else { RTK + " " }
 JOBS := env_var_or_default("JOBS", "2")
 CARGO := env_var_or_default("CARGO", RTK_CMD + "cargo")
+CARGO_RAW := if RTK == "" { CARGO } else { RTK + " proxy cargo" }
 VERSION := env_var_or_default("VERSION", `awk -F '"' '/^version = / { print $2; exit }' Cargo.toml`)
 VERSION_BARE := replace(VERSION, "v", "")
 TAG := "v" + VERSION_BARE
@@ -27,6 +28,7 @@ KATANA_REPO := env_var_or_default("KATANA_REPO", "")
 KATANA_HOST_E2E_TARGET := env_var_or_default("KATANA_HOST_E2E_TARGET", "/tmp/katana-host-e2e-target")
 KATANA_AUTHORING_ORACLE_TARGET := env_var_or_default("KATANA_AUTHORING_ORACLE_TARGET", REPO_ROOT + "/target")
 KDV_REPO := env_var_or_default("KDV_REPO", "../katana-document-viewer")
+D2_NATIVE_RECEIPT := env_var_or_default("D2_NATIVE_RECEIPT", "")
 SOURCE_CLOSURE_ROOT := env_var_or_default("SOURCE_CLOSURE_ROOT", "target/source-closure")
 SOURCE_CLOSURE_RUN_ID := env_var_or_default("SOURCE_CLOSURE_RUN_ID", "")
 SOURCE_CLOSURE_INPUT := env_var_or_default("SOURCE_CLOSURE_INPUT", SOURCE_CLOSURE_ROOT + "/" + SOURCE_CLOSURE_RUN_ID + "/assembled/source-closure-input.json")
@@ -225,21 +227,69 @@ storybook-motion-artifact-gate:
     just storybook-motion-artifact
     {{CARGO}} test -p kle-storybook --locked storybook_motion_artifact_uses_the_exact_kuc_plan_without_idle_frames -- --test-threads=1
 
+# Produce and fully validate all retained tab-group media evidence.
+[script("bash")]
+tab-group-media-evidence:
+    set -euo pipefail
+    prepare_args=()
+    if test -n "${KLE_TAB_GROUP_EVIDENCE_DIR:-}"; then prepare_args+=(--collapse-dir "$KLE_TAB_GROUP_EVIDENCE_DIR"); fi
+    if test -n "${KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR:-}"; then prepare_args+=(--expansion-dir "$KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR"); fi
+    if test -n "${KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR:-}"; then prepare_args+=(--clear-active-dir "$KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR"); fi
+    if test -n "${KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR:-}"; then prepare_args+=(--outside-active-dir "$KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR"); fi
+    if ! evidence_output="$(PYTHONUTF8=1 python3 scripts/testing/prepare_tab_group_media_evidence.py "${prepare_args[@]}")"; then
+        printf '%s\n' 'Failed to prepare tab-group media evidence directories.' >&2
+        exit 1
+    fi
+    test "$(printf '%s\n' "$evidence_output" | sed -n '$=')" -eq 4
+    collapse_dir="$(printf '%s\n' "$evidence_output" | sed -n '1p')"
+    expansion_dir="$(printf '%s\n' "$evidence_output" | sed -n '2p')"
+    clear_active_dir="$(printf '%s\n' "$evidence_output" | sed -n '3p')"
+    outside_active_dir="$(printf '%s\n' "$evidence_output" | sed -n '4p')"
+    test -n "$collapse_dir" -a -n "$expansion_dir" -a -n "$clear_active_dir" -a -n "$outside_active_dir"
+    export KLE_TAB_GROUP_EVIDENCE_DIR="$collapse_dir"
+    export KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR="$expansion_dir"
+    export KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR="$clear_active_dir"
+    export KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR="$outside_active_dir"
+    if [[ "${OSTYPE:-}" == msys* ]]; then
+        export MSYS2_ENV_CONV_EXCL="${MSYS2_ENV_CONV_EXCL:+$MSYS2_ENV_CONV_EXCL;}KLE_TAB_GROUP_EVIDENCE_DIR;KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR;KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR;KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR"
+        export MSYS2_ARG_CONV_EXCL="${MSYS2_ARG_CONV_EXCL:+$MSYS2_ARG_CONV_EXCL;}"'\\?\'
+    fi
+    for test_name in \
+        collapse_click_media_and_settled_save_share_storybook_run \
+        expansion_media::storybook_root_expansion_emits_three_stage_media_and_snapshots \
+        clear_active_media::storybook_root_all_member_collapse_emits_clear_active_media \
+        outside_active_media::storybook_root_collapse_preserves_outside_active_media; do
+        full_test="functional_input::frame::two_stage_tests::tab_group_media::${test_name}"
+        if ! {{CARGO_RAW}} test -j {{JOBS}} -p kle-storybook --bin kle-storybook --locked "$full_test" -- --exact --list | awk -v name="$full_test" '$0 == name ": test" { found++ } END { exit found != 1 }'; then
+            printf 'Expected exactly one tab-group media test named %s\n' "$full_test" >&2
+            exit 1
+        fi
+        {{CARGO}} test -j {{JOBS}} -p kle-storybook --bin kle-storybook --locked "$full_test" -- --exact --test-threads=1
+    done
+    for artifact_dir in "$collapse_dir" "$expansion_dir" "$clear_active_dir" "$outside_active_dir"; do
+        {{CARGO}} run --locked -p katana-parity-check -- source-closure validate-functional-frames --artifact-dir "$artifact_dir"
+        {{CARGO}} run --locked -p katana-parity-check -- source-closure functional-source-binding --artifact-dir "$artifact_dir" --operation emit
+        {{CARGO}} run --locked -p katana-parity-check -- source-closure functional-source-binding --artifact-dir "$artifact_dir" --operation verify
+    done
+
 # Run workspace tests
-unit-test: diagnostic-probe-test
-    {{CARGO}} test --workspace --all-targets --all-features --locked
-    {{CARGO}} test --workspace --doc --all-features --locked
+unit-test: diagnostic-probe-test isolated-runner-test
+    set -euo pipefail; receipt_dir="$(mktemp -d)"; receipt_dir="$(cd "$receipt_dir" && pwd -P)"; python3 scripts/testing/d2_native_acceptance.py base-tests --jobs {{JOBS}} --receipt "$receipt_dir/receipt.json"
 
 # Verify diagnostic protocol and authenticated definition boundaries
 diagnostic-probe-test:
     PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/diagnostics -p 'test_*.py' -v
+
+# Verify invalid isolated-runner arguments without starting Docker.
+isolated-runner-test:
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts/testing python3 -m runner_platform.normal_unit
 
 # Alias used by KML-style workflows
 test: unit-test
 
 # Run coverage as a required full-check gate
 coverage:
-    {{CARGO}} llvm-cov --workspace --all-features --locked --summary-only --fail-under-lines {{COVERAGE_MIN_LINES}}
+    set -euo pipefail; receipt_dir="$(mktemp -d)"; receipt_dir="$(cd "$receipt_dir" && pwd -P)"; python3 scripts/testing/d2_native_acceptance.py coverage --jobs {{JOBS}} --fail-under-lines {{COVERAGE_MIN_LINES}} --receipt "$receipt_dir/receipt.json"
 
 # Run the advisory RC-quality precheck during ordinary development. The required
 # public-release gate is `release-check -> kle-release-parity-check`; KatanA #336
@@ -333,6 +383,7 @@ release-check-clean-generated-artifacts:
 
 # Verify release branch readiness before merging
 release-check: release-target-check release-check-clean-generated-artifacts
+    just d2-native-receipt-check
     just release-verify
     just kle-release-parity-check
     RELEASE_REPO="{{RELEASE_REPO}}" bash scripts/release/assert-release-publication-state.sh "{{VERSION}}"
@@ -340,3 +391,8 @@ release-check: release-target-check release-check-clean-generated-artifacts
 # Show recent Release workflow runs
 release-status:
     gh run list --repo {{RELEASE_REPO}} --workflow Release --limit 5
+
+# Require current-run remote proof only at the formal publication gate.
+d2-native-receipt-check:
+    test -n "{{D2_NATIVE_RECEIPT}}"
+    python3 scripts/testing/d2_native_acceptance.py verify-receipt --receipt "{{D2_NATIVE_RECEIPT}}" --run-id "${GITHUB_RUN_ID:?current GitHub run required}" --run-attempt "${GITHUB_RUN_ATTEMPT:?current GitHub attempt required}" --expected-sha "$(git rev-parse HEAD)"

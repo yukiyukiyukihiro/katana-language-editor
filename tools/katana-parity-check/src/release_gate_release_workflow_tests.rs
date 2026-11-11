@@ -11,18 +11,20 @@ fn assert_error_contains(result: Result<(), String>, expected: &str) -> Result<(
 
 #[test]
 fn release_workflow_requires_same_run_source_closure_handoff() -> Result<(), String> {
-    let workflow = RELEASE_WORKFLOW.replace("    needs: source-closure\n", "");
+    let workflow = RELEASE_WORKFLOW.replace("    needs: [source-closure, d2-native]\n", "");
     let lines = workflow.lines().collect::<Vec<_>>();
     let result = ReleaseGateAudit::validate_release_source_closure_handoff_from_lines(&lines);
-    assert_error_contains(result, "needs: source-closure")
+    assert_error_contains(result, "needs: [source-closure, d2-native]")
 }
 
 #[test]
 fn release_workflow_requires_release_predicate_for_source_closure() -> Result<(), String> {
-    let workflow = RELEASE_WORKFLOW.replace(
-        "  source-closure:\n    if: >\n      github.event_name == 'workflow_dispatch' || (\n        github.event.pull_request.merged == true &&\n        github.event.pull_request.head.repo.full_name == github.repository &&\n        startsWith(github.event.pull_request.head.ref, 'release/v')\n      )\n    uses: ./.github/workflows/source-closure.yml\n",
-        "  source-closure:\n    uses: ./.github/workflows/source-closure.yml\n",
+    let workflow = RELEASE_WORKFLOW.replacen(
+        "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected) || (",
+        "github.event_name == 'workflow_dispatch' || (",
+        1,
     );
+    assert_ne!(workflow, RELEASE_WORKFLOW);
     let lines = workflow.lines().collect::<Vec<_>>();
     let result = ReleaseGateAudit::validate_release_source_closure_handoff_from_lines(&lines);
     assert_error_contains(
@@ -45,6 +47,20 @@ fn release_workflow_rejects_source_closure_artifact_from_another_run() -> Result
     let workflow = RELEASE_WORKFLOW.replace(
         "source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}",
         "source-closure-assembled-stale-run",
+    );
+    let lines = workflow.lines().collect::<Vec<_>>();
+    let result = ReleaseGateAudit::validate_release_source_closure_handoff_from_lines(&lines);
+    assert_error_contains(
+        result,
+        "source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}",
+    )
+}
+
+#[test]
+fn release_workflow_rejects_source_closure_artifact_without_attempt() -> Result<(), String> {
+    let workflow = RELEASE_WORKFLOW.replace(
+        "source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}",
+        "source-closure-assembled-${{ github.run_id }}",
     );
     let lines = workflow.lines().collect::<Vec<_>>();
     let result = ReleaseGateAudit::validate_release_source_closure_handoff_from_lines(&lines);

@@ -12,7 +12,8 @@ fn release_preflight_keeps_local_release_gates_without_source_closure_artifacts(
         );
     }
     let workflow = include_str!("../../../.github/workflows/release-preflight.yml");
-    if !workflow.contains("run: just pre-push-check")
+    let quality_gate = r#"run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -nolisten tcp" just pre-push-check"#;
+    if !workflow.contains(quality_gate)
         || !workflow.contains("release-preflight-check")
         || workflow.contains("run: just check")
     {

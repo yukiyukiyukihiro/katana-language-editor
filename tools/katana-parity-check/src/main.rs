@@ -20,6 +20,7 @@ mod context_menu_contract_validation;
 #[cfg(test)]
 mod matrix;
 mod release_gate;
+mod release_gate_d2;
 mod release_gate_dependency;
 mod release_gate_generic_interaction_annotation_catalog;
 mod release_gate_hook;

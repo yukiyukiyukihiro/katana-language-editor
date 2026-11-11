@@ -43,7 +43,7 @@ impl ReleaseGateAudit {
         let source_closure = Self::job_section(lines, "source-closure")?;
         for expected in [
             "if: >",
-            "github.event_name == 'workflow_dispatch' || (",
+            "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected) || (",
             "github.event.pull_request.merged == true &&",
             "github.event.pull_request.head.repo.full_name == github.repository &&",
             "startsWith(github.event.pull_request.head.ref, 'release/v')",
@@ -73,7 +73,7 @@ impl ReleaseGateAudit {
         let required = [
             "  source-closure:",
             "    uses: ./.github/workflows/source-closure.yml",
-            "    needs: source-closure",
+            "    needs: [source-closure, d2-native]",
             "      - name: Download validated source-closure evidence",
             "          name: source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}",
             "          path: katana-language-editor",

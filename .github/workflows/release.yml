@@ -22,6 +22,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read
 
 env:
   CARGO_INCREMENTAL: 0
@@ -30,7 +31,7 @@ env:
 jobs:
   source-closure:
     if: >
-      github.event_name == 'workflow_dispatch' || (
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected) || (
         github.event.pull_request.merged == true &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.event.pull_request.head.ref, 'release/v')
@@ -39,19 +40,43 @@ jobs:
     permissions:
       contents: read
 
-  release:
-    needs: source-closure
+  d2-native:
     if: >
-      github.event_name == 'workflow_dispatch' || (
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected) || (
         github.event.pull_request.merged == true &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.event.pull_request.head.ref, 'release/v')
+      )
+    uses: ./.github/workflows/d2-native-acceptance.yml
+    permissions:
+      contents: read
+      actions: read
+
+  release:
+    needs: [source-closure, d2-native]
+    if: >
+      always() && (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected) || (
+          github.event.pull_request.merged == true &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          startsWith(github.event.pull_request.head.ref, 'release/v')
+        )
       )
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: katana-language-editor
     steps:
+      - name: Require source closure and native success
+        working-directory: ${{ github.workspace }}
+        env:
+          SOURCE_RESULT: ${{ needs.source-closure.result }}
+          NATIVE_RESULT: ${{ needs.d2-native.result }}
+        run: |
+          set -euo pipefail
+          test "$SOURCE_RESULT" = success
+          test "$NATIVE_RESULT" = success
+
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -76,7 +101,7 @@ jobs:
       - name: Install native release dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes ffmpeg libgtk-3-dev libxkbcommon-dev
+          sudo apt-get install --yes ffmpeg libgtk-3-dev libxkbcommon-dev xvfb xauth
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
@@ -100,11 +125,10 @@ jobs:
 
       - name: Resolve version
         id: version
-        run: |
-          bash scripts/release/resolve-release-version.sh \
-            "${{ github.event_name }}" \
-            "${{ inputs.version }}" \
-            "${{ github.event.pull_request.head.ref }}"
+        env:
+          RELEASE_INPUT_VERSION: ${{ inputs.version }}
+          RELEASE_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: bash scripts/release/resolve-release-version.sh "$GITHUB_EVENT_NAME" "$RELEASE_INPUT_VERSION" "$RELEASE_HEAD_REF"
 
       - name: Reject partial manual release
         if: github.event_name == 'workflow_dispatch' && inputs.publish_crates != true
@@ -118,11 +142,24 @@ jobs:
           name: source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}
           path: katana-language-editor
 
+      - name: Download D2 native evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: kle-d2-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kle-d2-native-artifact
+
+      - name: Verify D2 native publication proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+          D2_NATIVE_RECEIPT: ${{ runner.temp }}/kle-d2-native-artifact/receipt.json
+        run: python3 scripts/testing/d2_native_acceptance.py verify-receipt --receipt "$D2_NATIVE_RECEIPT" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --expected-sha "$(git rev-parse HEAD)"
+
       - name: Release check
         env:
           GH_TOKEN: ${{ github.token }}
+          D2_NATIVE_RECEIPT: ${{ runner.temp }}/kle-d2-native-artifact/receipt.json
           KATANA_PARITY_SOURCE_CLOSURE_ARTIFACT_DIR: artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts
-        run: just VERSION="${{ steps.version.outputs.version }}" release-check
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -nolisten tcp" just VERSION="${{ steps.version.outputs.version }}" release-check
 
       - name: Create release tag
         env:

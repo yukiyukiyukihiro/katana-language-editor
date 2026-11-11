@@ -15,25 +15,30 @@ impl ReleaseGateAudit {
     pub(crate) fn validate_test_and_build_workflow_from_lines(
         lines: &[&str],
     ) -> Result<(), String> {
-        if lines
-            .iter()
-            .any(|line| line.trim_start().starts_with("continue-on-error:"))
-        {
-            return Err("test-and-build workflow must not ignore job or step failures".to_string());
-        }
-
-        let test_job = Self::job_section(lines, "test")?;
+        reject_ignored_workflow_failures(lines)?;
+        let test_job = Self::job_section(lines, "quality")?;
         Self::validate_test_and_build_checkout_layout(lines, test_job)?;
         let tests = Self::step_section(test_job, "Run tests")?;
-        if !tests
-            .iter()
-            .any(|line| line.trim() == "run: just unit-test")
-        {
-            return Err("test-and-build Run tests step must run `just unit-test`".to_string());
-        }
-
+        Self::validate_required_step(
+            tests,
+            "test-and-build Run tests",
+            "if: matrix.os != 'ubuntu-latest'",
+            "run: just unit-test",
+        )?;
+        let linux_tests = Self::step_section(test_job, "Run Linux tests")?;
+        Self::validate_required_step(
+            linux_tests,
+            "test-and-build Run Linux tests",
+            "if: matrix.os == 'ubuntu-latest'",
+            "run: xvfb-run --auto-servernum --server-args=\"-screen 0 1280x1024x24\" just unit-test",
+        )?;
         let coverage = Self::step_section(test_job, "Run coverage")?;
-        Self::validate_mandatory_coverage_step(coverage)
+        Self::validate_required_step(
+            coverage,
+            "test-and-build Run coverage",
+            "if: matrix.os == 'ubuntu-latest'",
+            "run: xvfb-run --auto-servernum --server-args=\"-screen 0 1280x1024x24\" just coverage",
+        )
     }
 
     fn validate_test_and_build_checkout_layout(
@@ -44,20 +49,28 @@ impl ReleaseGateAudit {
         validate_checkout_paths(test_job)
     }
 
-    fn validate_mandatory_coverage_step(coverage: &[&str]) -> Result<(), String> {
-        if !coverage
+    fn validate_required_step(
+        step: &[&str],
+        label: &str,
+        expected_condition: &str,
+        expected_command: &str,
+    ) -> Result<(), String> {
+        let mut conditions = step
             .iter()
-            .any(|line| line.trim() == "if: matrix.os == 'ubuntu-latest'")
-        {
-            return Err(
-                "test-and-build Run coverage step must be mandatory on ubuntu-latest".to_string(),
-            );
+            .map(|line| line.trim())
+            .filter(|line| line.starts_with("if:"));
+        if conditions.next() != Some(expected_condition) || conditions.next().is_some() {
+            return Err(format!("{label} step must require `{expected_condition}`"));
         }
-        if !coverage
+        let mut commands = step
             .iter()
-            .any(|line| line.trim() == "run: just coverage")
-        {
-            return Err("test-and-build Run coverage step must run `just coverage`".to_string());
+            .map(|line| line.trim())
+            .filter(|line| line.starts_with("run:"));
+        if commands.next() != Some(expected_command) || commands.next().is_some() {
+            return Err(format!(
+                "{label} step must run `{}`",
+                expected_command.trim_start_matches("run: ")
+            ));
         }
         Ok(())
     }
@@ -104,6 +117,16 @@ fn validate_fixed_katana_checkout(test_job: &[&str]) -> Result<(), String> {
         );
     }
     ReleaseGateAudit::validate_fixed_source_closure_katana_checkout(test_job)
+}
+
+fn reject_ignored_workflow_failures(lines: &[&str]) -> Result<(), String> {
+    if lines
+        .iter()
+        .any(|line| line.trim_start().starts_with("continue-on-error:"))
+    {
+        return Err("test-and-build workflow must not ignore job or step failures".to_string());
+    }
+    Ok(())
 }
 
 impl ReleaseGateAudit {

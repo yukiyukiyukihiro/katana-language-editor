@@ -14,6 +14,7 @@ impl ReleaseGateAudit {
         Self::validate_kle_release_gate()?;
         Self::validate_workflow_evidence()?;
         Self::validate_publication_evidence()?;
+        Self::validate_d2_native_wiring()?;
         Self::validate_release_check_ordering()?;
         Self::validate_test_and_build_workflow()?;
         Self::validate_release_workflow_ordering()?;

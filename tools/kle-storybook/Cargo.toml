@@ -8,6 +8,10 @@ rust-version.workspace = true
 authors.workspace = true
 publish = false
 
+[features]
+default = []
+native-acceptance = ["katana-ui-core/native-ime-evidence"]
+
 [dependencies]
 katana-language-editor = { path = "../../crates/katana-language-editor" }
 katana-language-editor-egui = { path = "../../crates/katana-language-editor-egui", features = ["storybook-artifacts"] }
