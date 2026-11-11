@@ -125,6 +125,12 @@ pub(super) fn run_cli(args: &[String]) -> Result<(), String> {
             ])?;
             super::requirement_reference_catalog::validate(&options)
         }
+        "emit-requirement-memberships" => {
+            super::requirement_reference_catalog::emit_memberships(&options)
+        }
+        "validate-requirement-memberships" => {
+            super::requirement_reference_catalog::validate_memberships(&options)
+        }
         _ => Err(format!(
             "unknown source-closure operation: {operation}
 {}",

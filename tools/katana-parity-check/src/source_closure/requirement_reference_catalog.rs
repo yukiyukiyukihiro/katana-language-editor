@@ -14,6 +14,8 @@ mod row_selection;
 mod rows;
 #[path = "requirement_reference_catalog/selection.rs"]
 mod selection;
+#[path = "requirement_reference_catalog/semantic_membership.rs"]
+mod semantic_membership;
 #[path = "requirement_reference_catalog/source_text.rs"]
 pub(in crate::source_closure) mod source_text;
 #[path = "requirement_reference_catalog/sources.rs"]
@@ -36,3 +38,11 @@ pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
 
 #[path = "requirement_reference_catalog/artifact_root.rs"]
 mod artifact_root;
+
+pub(super) fn emit_memberships(options: &CliOptions) -> Result<(), String> {
+    semantic_membership::emit(options)
+}
+
+pub(super) fn validate_memberships(options: &CliOptions) -> Result<(), String> {
+    semantic_membership::validate(options)
+}
