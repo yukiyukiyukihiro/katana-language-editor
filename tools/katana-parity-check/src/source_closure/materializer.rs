@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use super::action_origins::materialize_action_origins;
 use super::actual_reference::ActualReferenceVerifier;
-use super::branch_catalog::materialize_branch_catalog;
+use super::branch_catalog::materialize_authenticated_branch_catalog;
 use super::canonical_leaf_binding::CanonicalLeafBindingEvidence;
 use super::context_menu_manifest;
 use super::external_ui_dependency::materialize as materialize_external_ui_dependency;
@@ -62,7 +62,7 @@ impl SourceClosureMaterializer {
                 binding.katana_root(),
             )?;
         let branch_catalog =
-            materialize_branch_catalog(root.clone(), &state, &profiles, binding.katana_root())?;
+            materialize_authenticated_branch_catalog(root.clone(), &state, &profiles, &binding)?;
         let edge_index: BTreeMap<_, _> = state
             .edges
             .iter()

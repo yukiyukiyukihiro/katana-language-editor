@@ -5,6 +5,7 @@ mod record;
 mod source;
 mod syntax_sites;
 
+use super::actual_reference::ActualReferenceBinding;
 use super::model::{BranchCatalogArtifact, ManifestRoot, ProfileRecord};
 use super::scan_state::{ControlFlowKind, ScanState};
 
@@ -22,6 +23,23 @@ pub(super) fn materialize_branch_catalog(
     materialize_branch_catalog_with_reader(root, state, profiles, |path| {
         std::fs::read_to_string(source_root.join(path))
             .map_err(|error| format!("failed to read branch source {}: {error}", path.display()))
+    })
+}
+
+pub(super) fn materialize_authenticated_branch_catalog(
+    root: ManifestRoot,
+    state: &ScanState,
+    profiles: &[ProfileRecord],
+    binding: &ActualReferenceBinding<'_>,
+) -> Result<BranchCatalogArtifact, String> {
+    materialize_branch_catalog_with_reader(root, state, profiles, |path| {
+        let bytes = binding.read_source(&binding.katana_root().join(path))?;
+        String::from_utf8(bytes).map_err(|error| {
+            format!(
+                "branch source {} is not valid UTF-8: {error}",
+                path.display()
+            )
+        })
     })
 }
 

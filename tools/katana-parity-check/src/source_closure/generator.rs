@@ -21,3 +21,6 @@ mod operational_input_tests;
 #[cfg(test)]
 #[path = "operational_test_support.rs"]
 mod operational_test_support;
+
+#[cfg(test)]
+pub(super) use operational_fixture::{DEFAULT_SEED_PATH, fixture as operational_fixture};

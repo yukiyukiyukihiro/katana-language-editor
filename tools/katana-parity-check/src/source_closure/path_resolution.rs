@@ -1,6 +1,10 @@
 use std::path::MAIN_SEPARATOR;
 use std::path::{Path, PathBuf};
 
+mod identity;
+
+use identity::{ProbeResult, SourcePathIdentity};
+
 pub(super) fn resolve_module_path(root: &Path, current: &Path, module: &str) -> Option<PathBuf> {
     crate_roots(root, current)?;
     let current_file = current.file_name()?.to_str()?;
@@ -12,7 +16,14 @@ pub(super) fn resolve_module_path(root: &Path, current: &Path, module: &str) -> 
         base.join(format!("{module}.rs")),
         base.join(module).join("mod.rs"),
     ];
-    candidates.into_iter().find(|candidate| candidate.exists())
+    for candidate in candidates {
+        match SourcePathIdentity::probe(root, &candidate) {
+            ProbeResult::Present(identity) => return Some(identity.path().to_path_buf()),
+            ProbeResult::Missing => {}
+            ProbeResult::Rejected(_) => return None,
+        }
+    }
+    None
 }
 
 pub(super) fn resolve_rust_name_path_candidates(
@@ -47,15 +58,23 @@ pub(super) fn resolve_rust_name_path_candidates(
             .saturating_sub(1),
         _ => current_module_segments(current, &crate_src).len(),
     };
+    deepest_source_candidates(root, &crate_src, &module_segments, base_len)
+}
+
+fn deepest_source_candidates(
+    root: &Path,
+    crate_src: &Path,
+    module_segments: &[String],
+    base_len: usize,
+) -> Vec<PathBuf> {
     for take in (base_len.saturating_add(1)..=module_segments.len()).rev() {
         let path = &module_segments[..take];
         let mut level = Vec::new();
-        for candidate in path_candidates(&crate_src, path) {
-            if let Ok(canonical) = candidate.canonicalize()
-                && canonical.is_file()
-                && !level.contains(&canonical)
-            {
-                level.push(canonical);
+        for candidate in path_candidates(crate_src, path) {
+            match SourcePathIdentity::probe(root, &candidate) {
+                ProbeResult::Present(identity) => append_unique_path(&mut level, identity.path()),
+                ProbeResult::Missing => {}
+                ProbeResult::Rejected(_) => return Vec::new(),
             }
         }
         if !level.is_empty() {
@@ -63,6 +82,12 @@ pub(super) fn resolve_rust_name_path_candidates(
         }
     }
     Vec::new()
+}
+
+fn append_unique_path(paths: &mut Vec<PathBuf>, path: &Path) {
+    if !paths.iter().any(|existing| existing == path) {
+        paths.push(path.to_path_buf());
+    }
 }
 
 fn path_candidates(base: &Path, segments: &[String]) -> Vec<PathBuf> {
@@ -154,6 +179,10 @@ pub(super) fn relative_path(root: &Path, target: &Path) -> String {
         .unwrap_or(target)
         .to_string_lossy()
         .replace(MAIN_SEPARATOR, "/")
+}
+
+pub(super) fn validate_source_path(root: &Path, target: &Path) -> Result<PathBuf, String> {
+    SourcePathIdentity::new(root, target).map(|identity| identity.path().to_path_buf())
 }
 
 #[cfg(test)]

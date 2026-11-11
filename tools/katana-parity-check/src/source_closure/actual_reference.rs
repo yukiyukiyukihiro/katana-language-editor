@@ -2,9 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use super::fingerprint::sha256_hex;
+use super::fixed_reference::SdkSourceRoot;
 use super::operational_evidence::validate_rust_source_path;
-use super::operational_input::FIXED_KATANA_REVISION;
+use super::operational_input::{FIXED_KATANA_REVISION, KatanaTreeEvidence};
 use super::operational_loader::VerifiedSourceClosureInput;
+use super::path_resolution::{relative_path, validate_source_path};
 use crate::system::ProcessService;
 
 pub struct ActualReferenceVerifier;
@@ -13,6 +15,7 @@ pub struct ActualReferenceBinding<'a> {
     verified: &'a VerifiedSourceClosureInput,
     katana_root: PathBuf,
     captured_sha256: BTreeMap<String, String>,
+    sdk_source_root: SdkSourceRoot,
 }
 
 impl ActualReferenceVerifier {
@@ -22,7 +25,8 @@ impl ActualReferenceVerifier {
     ) -> Result<ActualReferenceBinding<'a>, String> {
         let root = resolve_git_root(katana_root)?;
         verify_revision(&root)?;
-        let captured_sha256 = verify_tree_capture(verified, &root)?;
+        let sdk_source_root = SdkSourceRoot::open(&root)?;
+        let captured_sha256 = verify_tree_capture(verified, &root, &sdk_source_root)?;
         for seed in &verified.input().katana_seed_paths {
             if !captured_sha256.contains_key(seed) {
                 return Err(format!("KatanA seed is not captured in the tree: {seed}"));
@@ -32,6 +36,7 @@ impl ActualReferenceVerifier {
             verified,
             katana_root: root,
             captured_sha256,
+            sdk_source_root,
         })
     }
 }
@@ -54,13 +59,29 @@ impl ActualReferenceBinding<'_> {
             .captured_sha256
             .get(relative_path)
             .ok_or_else(|| format!("discovered KatanA source is not captured: {relative_path}"))?;
-        let actual = read_actual_sha256(&self.katana_root, relative_path)?;
-        if actual != *expected || scanned_sha256 != expected {
+        let source_path = self.katana_root.join(relative_path);
+        let bytes = self.read_source(&source_path)?;
+        if sha256_hex(&bytes) != *expected || scanned_sha256 != expected {
             return Err(format!(
                 "discovered KatanA source SHA-256 mismatch: {relative_path}"
             ));
         }
         Ok(())
+    }
+
+    pub(crate) fn read_source(&self, source_path: &Path) -> Result<Vec<u8>, String> {
+        let logical_path = validate_source_path(&self.katana_root, source_path)?;
+        let relative_path = relative_path(&self.katana_root, &logical_path);
+        let expected = self.captured_sha256.get(&relative_path).ok_or_else(|| {
+            format!("source path is not captured in the KatanA tree: {relative_path}")
+        })?;
+        let bytes = self.sdk_source_root.read(&relative_path)?;
+        if sha256_hex(&bytes) != *expected {
+            return Err(format!(
+                "fixed SDK source SHA-256 differs from capture: {relative_path}"
+            ));
+        }
+        Ok(bytes)
     }
 }
 
@@ -92,6 +113,7 @@ fn verify_revision(root: &Path) -> Result<(), String> {
 fn verify_tree_capture(
     verified: &VerifiedSourceClosureInput,
     root: &Path,
+    sdk_source_root: &SdkSourceRoot,
 ) -> Result<BTreeMap<String, String>, String> {
     let tree = &verified.input().root.evidence.katana_tree;
     let mut captured = BTreeMap::new();
@@ -105,13 +127,7 @@ fn verify_tree_capture(
                 entry.source_path
             ));
         }
-        let actual = read_actual_sha256(root, &entry.source_path)?;
-        if actual != entry.evidence.sha256 {
-            return Err(format!(
-                "KatanA tree capture differs from actual source: {}",
-                entry.source_path
-            ));
-        }
+        let actual = verify_source_digest(root, sdk_source_root, entry)?;
         actual_records.push(format!("{}\0{}\n", entry.source_path, actual));
         captured.insert(entry.source_path.clone(), entry.evidence.sha256.clone());
     }
@@ -124,20 +140,22 @@ fn verify_tree_capture(
     Ok(captured)
 }
 
-fn read_actual_sha256(root: &Path, relative_path: &str) -> Result<String, String> {
-    let path = root.join(relative_path);
-    let canonical = path
-        .canonicalize()
-        .map_err(|error| format!("captured KatanA source is missing: {relative_path}: {error}"))?;
-    if !canonical.starts_with(root) || !canonical.is_file() {
+fn verify_source_digest(
+    root: &Path,
+    sdk_source_root: &SdkSourceRoot,
+    entry: &KatanaTreeEvidence,
+) -> Result<String, String> {
+    let checkout_path = root.join(&entry.source_path);
+    validate_source_path(root, &checkout_path)?;
+    let bytes = sdk_source_root.read(&entry.source_path)?;
+    let actual = sha256_hex(&bytes);
+    if actual != entry.evidence.sha256 {
         return Err(format!(
-            "captured KatanA source is foreign: {relative_path}"
+            "KatanA tree capture differs from actual source: {}",
+            entry.source_path
         ));
     }
-    let bytes = std::fs::read(&canonical).map_err(|error| {
-        format!("captured KatanA source is unreadable: {relative_path}: {error}")
-    })?;
-    Ok(sha256_hex(&bytes))
+    Ok(actual)
 }
 
 fn git_text(root: &Path, arguments: &[&str]) -> Result<String, String> {

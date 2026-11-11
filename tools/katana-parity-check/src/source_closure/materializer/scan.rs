@@ -1,14 +1,21 @@
 use std::collections::{BTreeSet, VecDeque};
-use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use syn::parse_file;
 
 use super::super::actual_reference::ActualReferenceBinding;
 use super::super::ast_scan::SourceClosureVisitor;
 use super::super::fingerprint::sha256_hex;
-use super::super::path_resolution::relative_path;
+use super::super::path_resolution::{relative_path, validate_source_path};
 use super::super::scan_state::ScanState;
+
+#[cfg(test)]
+#[path = "scan/sdk_bytes_tests.rs"]
+mod sdk_bytes_tests;
+
+#[cfg(test)]
+#[path = "scan/sdk_branch_tests.rs"]
+mod sdk_branch_tests;
 
 pub(super) fn source(
     binding: &ActualReferenceBinding<'_>,
@@ -17,28 +24,13 @@ pub(super) fn source(
     discovered: &mut VecDeque<PathBuf>,
     seen: &mut BTreeSet<PathBuf>,
 ) -> Result<(), String> {
+    let source_path = validate_source_path(binding.katana_root(), &source_path)?;
     if !seen.insert(source_path.clone()) {
         return Ok(());
     }
-    let source_bytes = fs::read(&source_path).map_err(|error| {
-        format!(
-            "failed to read seed source {}: {error}",
-            source_path.display()
-        )
-    })?;
+    let source_bytes = binding.read_source(&source_path)?;
     let source_hash = sha256_hex(&source_bytes);
-    let source = std::str::from_utf8(&source_bytes).map_err(|error| {
-        format!(
-            "seed source {} is not valid UTF-8: {error}",
-            source_path.display()
-        )
-    })?;
-    let file = parse_file(source).map_err(|error| {
-        format!(
-            "failed to parse seed source {}: {error}",
-            source_path.display()
-        )
-    })?;
+    let file = parse_source(&source_path, &source_bytes)?;
     let current_relative_path = relative_path(binding.katana_root(), &source_path);
     binding.verify_scanned_file(&current_relative_path, &source_hash)?;
     state.record_file(current_relative_path.clone(), source_hash);
@@ -52,12 +44,25 @@ pub(super) fn source(
     )
     .scan_file(&file);
     for child in discovered_children {
-        match child.canonicalize() {
-            Ok(child_path) => discovered.push_back(child_path),
-            Err(error) => {
-                state.mark_target_unresolved(&relative_path(binding.katana_root(), &child), &error)
-            }
-        }
+        let child_path = validate_source_path(binding.katana_root(), &child).map_err(|error| {
+            format!("resolved source target has invalid path identity: {error}")
+        })?;
+        discovered.push_back(child_path);
     }
     Ok(())
+}
+
+fn parse_source(source_path: &Path, source_bytes: &[u8]) -> Result<syn::File, String> {
+    let source = std::str::from_utf8(source_bytes).map_err(|error| {
+        format!(
+            "seed source {} is not valid UTF-8: {error}",
+            source_path.display()
+        )
+    })?;
+    parse_file(source).map_err(|error| {
+        format!(
+            "failed to parse seed source {}: {error}",
+            source_path.display()
+        )
+    })
 }

@@ -8,20 +8,21 @@ use super::super::operational_input::{EvidenceRef, InactiveCfgEdge, ProfileProbe
 use super::operational_fixture_root::{fixed_reference_root, make_root};
 use super::operational_test_support::{TestResult, option_result, string_result};
 
-pub(super) const DEFAULT_SEED_PATH: &str = "crates/katana-ui/src/widgets/toggle/mod.rs";
+pub(in crate::source_closure) const DEFAULT_SEED_PATH: &str =
+    "crates/katana-ui/src/widgets/toggle/mod.rs";
 pub(super) const DEFAULT_TREE_PATHS: &[&str] = &[
     DEFAULT_SEED_PATH,
     "crates/katana-ui/src/widgets/toggle/types.rs",
     "crates/katana-ui/src/widgets/toggle/ui.rs",
 ];
 
-pub(super) struct Fixture {
-    pub(super) root: PathBuf,
-    pub(super) input_json: PathBuf,
-    pub(super) katana_root: PathBuf,
+pub(in crate::source_closure) struct Fixture {
+    pub(in crate::source_closure) root: PathBuf,
+    pub(in crate::source_closure) input_json: PathBuf,
+    pub(in crate::source_closure) katana_root: PathBuf,
 }
 
-pub(super) fn fixture(name: &str) -> TestResult<Fixture> {
+pub(in crate::source_closure) fn fixture(name: &str) -> TestResult<Fixture> {
     let root = std::env::temp_dir().join(format!(
         "kpc-operational-input-{name}-{}-{}",
         std::process::id(),
