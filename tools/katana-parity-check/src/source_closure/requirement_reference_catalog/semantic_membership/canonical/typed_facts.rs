@@ -3,7 +3,7 @@ use super::{
     admission_witness::CaptureWitnessEvidence,
     capture::CurrentSourceContext,
     external_facts::{self, ExternalSourceWitness},
-    identity, search_routes,
+    identity, reviewed_dirty_status, search_routes,
 };
 use crate::source_closure::{
     operational_input::FIXED_KATANA_REVISION,
@@ -44,6 +44,8 @@ pub(super) struct TypedFacts {
     pub(super) search_routes: Vec<search_routes::SearchRouteFact>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) replace_route_source_tree_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) dirty_status_source: Vec<reviewed_dirty_status::ReviewedRange>,
 }
 
 pub(super) fn build(
@@ -57,12 +59,10 @@ pub(super) fn build(
         current.source_bytes,
         current.branches,
     )?;
-    let mut collected = collect_row_facts(refs, &build_source_index(&sources)?)?;
+    let collected = collect_row_facts(refs, &build_source_index(&sources)?)?
+        .with_tab_constructions(external_facts::tab_filter_constructions(refs, external)?);
     let external_definition = external_facts::definitions(refs, witness, external)?;
     let external_invocation = external_facts::invocations(refs, &external_definition, &sources)?;
-    collected
-        .construction
-        .extend(external_facts::tab_filter_constructions(refs, external)?);
     Ok(TypedFacts {
         anchor: FactEvidence::Captured {
             facts: collected.anchor,
@@ -80,6 +80,7 @@ pub(super) fn build(
         external_invocation,
         search_routes: search_routes::capture(refs, current.branches, &sources, witness)?,
         replace_route_source_tree_sha256: reviewed_replace_inventory(witness),
+        dirty_status_source: reviewed_dirty_status::capture(witness),
     })
 }
 
@@ -159,6 +160,11 @@ struct CollectedFacts {
 }
 
 impl CollectedFacts {
+    fn with_tab_constructions(mut self, constructions: Vec<TypedIdentity>) -> Self {
+        self.construction.extend(constructions);
+        self
+    }
+
     fn append(
         &mut self,
         file: &FileIdentity,

@@ -1,11 +1,23 @@
 use super::{
     super::MembershipState, CheckerRoleContract, Occurrence, RequirementRow, Role,
-    SelectionOutcome, Target, dependency_qualifier, search_data_qualifier, source_qualifier,
-    tab_source_qualifier,
+    SelectionOutcome, Target, TypedFacts, dependency_qualifier, dirty_status_qualifier,
+    replace_source_qualifier, search_data_qualifier, source_qualifier, tab_source_qualifier,
 };
 use crate::source_closure::requirement_reference_catalog::model::{
     ReferenceForm, ReferenceKind, SemanticUnresolved,
 };
+
+pub(super) fn reviewed_source_outcome(
+    row: &RequirementRow,
+    occurrence: &Occurrence,
+    typed: &TypedFacts,
+    contract: &CheckerRoleContract,
+) -> Result<Option<MembershipState>, String> {
+    if let Some(outcome) = replace_source_qualifier::outcome(row, occurrence, typed, contract)? {
+        return Ok(Some(outcome));
+    }
+    dirty_status_qualifier::outcome(row, occurrence, typed, contract)
+}
 
 pub(super) fn membership_outcome(
     row: &RequirementRow,

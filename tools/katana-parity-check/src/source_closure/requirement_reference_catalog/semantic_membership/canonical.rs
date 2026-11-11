@@ -20,6 +20,8 @@ mod publication_eligibility;
 mod publication_proof;
 #[path = "canonical/retained_action_diagnostics.rs"]
 mod retained_action_diagnostics;
+#[path = "canonical/reviewed_dirty_status.rs"]
+mod reviewed_dirty_status;
 #[path = "canonical/role_contract.rs"]
 mod role_contract;
 #[path = "canonical/search_routes.rs"]
@@ -50,13 +52,7 @@ pub(in crate::source_closure) fn validate_view(
 ) -> Result<(), String> {
     match evidence {
         CanonicalMembershipEvidence::Captured { catalog } => {
-            if catalog.typed_facts.replace_route_source_tree_sha256
-                != typed_facts::reviewed_replace_inventory(
-                    &catalog.workspace_admissions.capture_witness,
-                )
-            {
-                return Err("reviewed Replace inventory differs from the capture witness".into());
-            }
+            validate_reviewed_source_witness(catalog)?;
             identity::same(
                 "semantic member view",
                 &projection::build(
@@ -72,6 +68,22 @@ pub(in crate::source_closure) fn validate_view(
         }
         CanonicalMembershipEvidence::NotCaptured { .. } => Ok(()),
     }
+}
+
+fn validate_reviewed_source_witness(
+    catalog: &model::CanonicalMembershipCatalog,
+) -> Result<(), String> {
+    if catalog.typed_facts.replace_route_source_tree_sha256
+        != typed_facts::reviewed_replace_inventory(&catalog.workspace_admissions.capture_witness)
+    {
+        return Err("reviewed Replace inventory differs from the capture witness".into());
+    }
+    if catalog.typed_facts.dirty_status_source
+        != reviewed_dirty_status::capture(&catalog.workspace_admissions.capture_witness)
+    {
+        return Err("reviewed dirty status source differs from the capture witness".into());
+    }
+    Ok(())
 }
 
 #[cfg(test)]
