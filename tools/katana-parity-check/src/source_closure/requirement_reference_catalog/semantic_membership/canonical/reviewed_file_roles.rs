@@ -6,6 +6,11 @@ use super::{
     RoleEntry,
 };
 
+#[path = "reviewed_search_roles.rs"]
+mod search;
+#[path = "reviewed_shortcut_roles.rs"]
+mod shortcut;
+
 const NO_CANDIDATES: &str =
     "sha256:e96eb768dd8fcdbbf3e0d98db7a11ee469161034a4cf2954d3f9f7830a1564ab";
 const CURSOR_ROW: &str = "sha256:e06e52bb0e9ac771fc501498b51c3c5e0aa2baa6581e6e0183232b1abc1e57ed";
@@ -80,8 +85,7 @@ const REVIEWED: &[FileRole] = &[
 ];
 
 pub(super) fn entries() -> Vec<RoleEntry> {
-    REVIEWED
-        .iter()
+    selections()
         .map(|selection| RoleEntry {
             row_identity: selection.row.into(),
             requirement_id: selection.requirement_id.into(),
@@ -104,9 +108,14 @@ pub(super) fn entries() -> Vec<RoleEntry> {
         .collect()
 }
 
-#[cfg(test)]
-pub(super) fn source_paths() -> impl Iterator<Item = &'static str> {
+fn selections() -> impl Iterator<Item = &'static FileRole> {
     REVIEWED
         .iter()
-        .flat_map(|item| item.targets.iter().map(|(path, _)| *path))
+        .chain(search::REVIEWED)
+        .chain(shortcut::REVIEWED)
+}
+
+#[cfg(test)]
+pub(super) fn source_paths() -> impl Iterator<Item = &'static str> {
+    selections().flat_map(|item| item.targets.iter().map(|(path, _)| *path))
 }

@@ -1,10 +1,12 @@
 use super::*;
 
+const REVIEWED_OCCURRENCES: usize = 21;
+
 #[test]
 fn checker_requires_the_pinned_role_contract() -> Result<(), String> {
     let original = super::super::role_contract::checker_owned();
     super::super::role_contract::verify(&original)?;
-    assert_eq!(original.entries.len(), 5);
+    assert_eq!(original.entries.len(), REVIEWED_OCCURRENCES);
     let mut value = serde_json::to_value(&original).map_err(|e| e.to_string())?;
     value["reviewed"] = serde_json::json!(true);
     assert!(
@@ -36,7 +38,7 @@ fn reviewed_file_references_bind_without_claiming_execution() -> Result<(), Stri
             )
         })
         .collect::<Vec<_>>();
-    assert_eq!(bound.len(), 5);
+    assert_eq!(bound.len(), REVIEWED_OCCURRENCES);
     assert!(bound.iter().all(|item| {
         item.open_obligations
             .iter()

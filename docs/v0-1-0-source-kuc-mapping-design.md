@@ -289,7 +289,7 @@ Fixed KatanA revision: `4f6a6287c650a38633c7baeb544a92e739c68567`.
 
 The source audit links each of the 47 command registrations to its terminal action arm. Routes through the secondary and tertiary dispatchers include the forwarding arm at each preceding stage. Actual input and resulting effects still require the corresponding execution evidence.
 
-The checker pins five reviewed source-reference occurrences across `text.cursor-restore`, `document.dirty-refresh`, and `search.open-focus`. Each pin binds the requirement row, the exact occurrence, and every file digest in that occurrence. The reviewed file roles are an input to the semantic membership check. The total interaction mapping and same-run execution evidence remain required for release.
+The checker pins reviewed source references for cursor restoration, buffer updates, document search, reference-document editing, and shortcut routing. Each pin binds the requirement row, the exact occurrence, and every file digest in that occurrence. The reviewed file roles feed the semantic membership check. The total interaction mapping and same-run execution evidence remain required for release.
 
 | Requirement | Fixed source | Reviewed behavior |
 | --- | --- | --- |
