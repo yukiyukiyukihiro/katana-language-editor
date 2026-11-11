@@ -163,3 +163,30 @@ fn validate_membership_review_upload(upload: &[&str]) -> Result<(), String> {
     }));
     Ok(())
 }
+
+#[test]
+fn route_review_upload_is_scoped_to_failed_source_collection() -> Result<(), String> {
+    let workflow = fixture();
+    let lines = workflow.lines().collect::<Vec<_>>();
+    let assemble = ReleaseGateAudit::job_section(&lines, "assemble-validate-materialize")?;
+    let review = ReleaseGateAudit::step_section(assemble, "Inspect source route candidates")?;
+    let upload = ReleaseGateAudit::step_section(assemble, "Upload source route review")?;
+    for required in [
+        "if: ${{ failure() && steps.source_closure_materialization.outcome == 'failure' }}",
+        "id: source_route_review",
+        "cargo run --locked -p katana-parity-check -- source-closure inspect-source-candidates \\",
+        "--input \"$review_root/assembled/source-closure-input.json\" \\",
+        "--katana-repo ../katana > \"$review_root/source-route-review.json\"",
+    ] {
+        ReleaseGateAudit::exact_trimmed_line(review, required)?;
+    }
+    for required in [
+        "if: ${{ failure() && steps.source_route_review.outcome == 'success' }}",
+        "name: source-closure-route-review-${{ github.run_id }}-${{ github.run_attempt }}",
+        "path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-route-review.json",
+        "if-no-files-found: error",
+    ] {
+        ReleaseGateAudit::exact_trimmed_line(upload, required)?;
+    }
+    Ok(())
+}
