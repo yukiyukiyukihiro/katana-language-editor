@@ -28,21 +28,25 @@ fn source(paths: &[&str]) -> SourceClosureArtifact {
             expected_leaf_ids: None,
         },
         profiles: vec![],
-        files: paths
-            .iter()
-            .map(|path| SourceClosureFile {
-                path: (*path).to_string(),
-                sha256: super::fingerprint::sha256_hex(fixture_bytes(path)),
-                incoming_edges: vec![],
-                classification: "source".to_string(),
-                classification_rationale: "fixture".to_string(),
-            })
-            .collect(),
+        files: source_files(paths),
         external_ui_semantic_dependencies: vec![],
         unresolved_edges: vec![],
         source_derived_native_target: None,
         context_menu_target_manifest: None,
     }
+}
+
+fn source_files(paths: &[&str]) -> Vec<SourceClosureFile> {
+    paths
+        .iter()
+        .map(|path| SourceClosureFile {
+            path: (*path).to_string(),
+            sha256: super::fingerprint::sha256_hex(fixture_bytes(path)),
+            incoming_edges: vec![],
+            classification: "source".to_string(),
+            classification_rationale: "fixture".to_string(),
+        })
+        .collect()
 }
 
 fn fixture_bytes(path: &str) -> &'static [u8] {
@@ -76,6 +80,10 @@ fn inventory_expands_references_and_merges_alias_provenance() -> Result<(), Stri
             source_path: "crates/katana-ui/src/views/app_frame/a.rs".to_string(),
         }],
     )?;
+    assert_merged_alias_provenance(&report)
+}
+
+fn assert_merged_alias_provenance(report: &RequirementSourceInventoryReport) -> Result<(), String> {
     assert_eq!(report.entries().len(), 3);
     assert_eq!(report.rows[0].references.len(), 6);
     assert!(
@@ -200,6 +208,15 @@ fn known_alias_does_not_hide_unknown_reference_in_the_same_row() -> Result<(), S
         &source,
         std::slice::from_ref(&alias),
     )?;
+    assert_known_alias_does_not_hide_unknown(requirements, &source, alias, &report)
+}
+
+fn assert_known_alias_does_not_hide_unknown(
+    requirements: &str,
+    source: &SourceClosureArtifact,
+    alias: AliasEntry,
+    report: &RequirementSourceInventoryReport,
+) -> Result<(), String> {
     assert_eq!(report.entries.len(), 1);
     assert_eq!(
         report.rows[0].unresolved,
@@ -208,13 +225,13 @@ fn known_alias_does_not_hide_unknown_reference_in_the_same_row() -> Result<(), S
     let mut foreign = alias.clone();
     foreign.requirement_id = "absent".into();
     assert!(
-        RequirementSourceInventoryReport::build(requirements.as_bytes(), &source, &[foreign])
+        RequirementSourceInventoryReport::build(requirements.as_bytes(), source, &[foreign])
             .is_err()
     );
     assert!(
         RequirementSourceInventoryReport::build(
             requirements.as_bytes(),
-            &source,
+            source,
             &[alias.clone(), alias]
         )
         .is_err()
@@ -233,27 +250,25 @@ fn directory_expansion_rejects_duplicate_sources_and_prefix_lookalikes() -> Resu
         &source(&[path, path]),
         &[],
     )?;
-    assert!(report.entries.is_empty());
-    assert!(
-        report.rows[0]
-            .unresolved
-            .iter()
-            .any(|reason| reason.contains("duplicate scanned source"))
-    );
+    assert_directory_expansion_rejected(&report, "duplicate scanned source");
     let lookalike = "crates/katana-ui/src/views/app_frame-extra/a.rs";
     let report = RequirementSourceInventoryReport::build(
         requirements.as_bytes(),
         &source(&[lookalike]),
         &[],
     )?;
+    assert_directory_expansion_rejected(&report, "unexpanded directory");
+    Ok(())
+}
+
+fn assert_directory_expansion_rejected(report: &RequirementSourceInventoryReport, expected: &str) {
     assert!(report.entries.is_empty());
     assert!(
         report.rows[0]
             .unresolved
             .iter()
-            .any(|reason| reason.contains("unexpanded directory"))
+            .any(|reason| reason.contains(expected))
     );
-    Ok(())
 }
 
 #[test]

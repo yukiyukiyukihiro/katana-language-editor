@@ -8,7 +8,8 @@ use super::super::{
     source_requirement_alias_ledger::{ALIAS_LEDGER, RequirementSourceAliasLedger},
 };
 use super::model::{AnchoredFile, SCHEMA, SourceAnchorCatalog};
-use super::scan::scan_file;
+mod embedded;
+use embedded::expected_anchored_file;
 
 pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
     let catalog_path = Path::new(options.one("catalog")?);
@@ -96,39 +97,7 @@ fn expected_from_embedded_source(
     }
     let mut expected_files = Vec::new();
     for (path, aliases) in aliases_by_path {
-        let file = files
-            .iter()
-            .find(|file| file.path == path)
-            .ok_or_else(|| format!("source anchor catalog is missing source file {path}"))?;
-        let source_bytes = file.source_utf8.as_bytes();
-        let source_hash = sha256_hex(source_bytes);
-        if source_hash != file.sha256 {
-            return Err(format!("embedded source bytes hash mismatch: {path}"));
-        }
-        let closure_file = source
-            .files
-            .iter()
-            .find(|source_file| source_file.path == path)
-            .ok_or_else(|| format!("source closure does not contain alias file: {path}"))?;
-        if source_hash != closure_file.sha256 {
-            return Err(format!(
-                "embedded source differs from canonical source closure: {path}"
-            ));
-        }
-        let text = std::str::from_utf8(source_bytes)
-            .map_err(|error| format!("embedded source is not UTF-8 ({path}): {error}"))?;
-        let syntax = syn::parse_file(text)
-            .map_err(|error| format!("embedded source cannot be parsed ({path}): {error}"))?;
-        let (_, mut unresolved) = scan_file(text, &syntax)?;
-        let anchors = super::generation::scan_aliases(text, &syntax, &aliases)?;
-        unresolved.sort();
-        expected_files.push(AnchoredFile {
-            path,
-            sha256: source_hash,
-            source_utf8: text.to_owned(),
-            anchors,
-            unresolved_syntax: unresolved,
-        });
+        expected_files.push(expected_anchored_file(source, files, &path, &aliases)?);
     }
     expected_files.sort_by(|left, right| left.path.cmp(&right.path));
     Ok(SourceAnchorCatalog {

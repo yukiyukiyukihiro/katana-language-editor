@@ -42,6 +42,11 @@ pub(super) fn checked_path(root: &Path, path: &Path) -> Result<PathBuf, String> 
     let relative = path
         .strip_prefix(root)
         .map_err(|_| format!("source path escapes checkout: {}", path.display()))?;
+    validate_components(root, relative, path)?;
+    canonical_regular_file(root, path)
+}
+
+fn validate_components(root: &Path, relative: &Path, path: &Path) -> Result<(), String> {
     let mut current = root.to_path_buf();
     for component in relative.components() {
         let Component::Normal(part) = component else {
@@ -57,6 +62,10 @@ pub(super) fn checked_path(root: &Path, path: &Path) -> Result<PathBuf, String> 
             ));
         }
     }
+    Ok(())
+}
+
+fn canonical_regular_file(root: &Path, path: &Path) -> Result<PathBuf, String> {
     let metadata = std::fs::symlink_metadata(path)
         .map_err(|error| format!("source path is missing: {}: {error}", path.display()))?;
     if metadata.file_type().is_symlink() {

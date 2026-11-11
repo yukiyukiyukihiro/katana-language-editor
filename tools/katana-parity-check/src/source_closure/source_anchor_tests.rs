@@ -7,6 +7,17 @@ fn anchors_retain_exact_utf8_byte_spans_and_crlf_locations() -> Result<(), Strin
     let fixture = FIXED_SOURCE.replace('\n', "\r\n");
     let syntax = syn::parse_file(&fixture).map_err(|error| error.to_string())?;
     let (anchors, unresolved) = scan_file(&fixture, &syntax)?;
+    assert_fixture_anchor_kinds(&anchors, &unresolved);
+    assert_anchor_hashes(&fixture, anchors);
+    assert_same_line_construction()?;
+    assert_alias_variant_anchor(&fixture)?;
+    Ok(())
+}
+
+fn assert_fixture_anchor_kinds(
+    anchors: &[super::model::AnchorFact],
+    unresolved: &[super::model::UnresolvedSyntax],
+) {
     assert!(
         anchors
             .iter()
@@ -34,6 +45,9 @@ fn anchors_retain_exact_utf8_byte_spans_and_crlf_locations() -> Result<(), Strin
             .iter()
             .any(|record| record.reason.contains("macro"))
     );
+}
+
+fn assert_anchor_hashes(fixture: &str, anchors: Vec<super::model::AnchorFact>) {
     for anchor in anchors {
         let excerpt = &fixture[anchor.span.start_byte..anchor.span.end_byte];
         assert_eq!(
@@ -42,7 +56,9 @@ fn anchors_retain_exact_utf8_byte_spans_and_crlf_locations() -> Result<(), Strin
         );
         assert_eq!(anchor.node_sha256, anchor.excerpt_sha256);
     }
+}
 
+fn assert_same_line_construction() -> Result<(), String> {
     let same_line =
         "fn sample() { let _prefix = \"日本語✈️\"; let _entry = Entry { value: 2 }; }\r\n";
     let syntax = syn::parse_file(same_line).map_err(|error| error.to_string())?;
@@ -52,12 +68,33 @@ fn anchors_retain_exact_utf8_byte_spans_and_crlf_locations() -> Result<(), Strin
         .find(excerpt)
         .ok_or("expected construction literal is absent")?;
     let expected_end = expected_start + excerpt.len();
-    let expected_column =
-        |offset: usize| same_line[..offset].rsplit('\n').next().unwrap_or("").len();
     let construction = anchors
         .iter()
         .find(|anchor| anchor.kind == AnchorKind::StructConstruction && anchor.name == "Entry")
         .ok_or("same-line construction anchor is absent")?;
+    assert_same_line_span(
+        same_line,
+        excerpt,
+        expected_start,
+        expected_end,
+        construction,
+    );
+    assert_eq!(
+        construction.node_sha256,
+        super::super::fingerprint::sha256_hex(excerpt.as_bytes())
+    );
+    assert_eq!(construction.excerpt_sha256, construction.node_sha256);
+    Ok(())
+}
+
+fn assert_same_line_span(
+    source: &str,
+    excerpt: &str,
+    expected_start: usize,
+    expected_end: usize,
+    construction: &super::model::AnchorFact,
+) {
+    let expected_column = |offset: usize| source[..offset].rsplit('\n').next().unwrap_or("").len();
     assert_eq!(construction.span.start_byte, expected_start);
     assert_eq!(construction.span.end_byte, expected_end);
     assert_eq!(construction.span.start_line, 1);
@@ -67,14 +104,12 @@ fn anchors_retain_exact_utf8_byte_spans_and_crlf_locations() -> Result<(), Strin
         expected_column(expected_start)
     );
     assert_eq!(construction.span.end_column, expected_column(expected_end));
-    assert_eq!(&same_line[expected_start..expected_end], excerpt);
-    assert_eq!(
-        construction.node_sha256,
-        super::super::fingerprint::sha256_hex(excerpt.as_bytes())
-    );
-    assert_eq!(construction.excerpt_sha256, construction.node_sha256);
-    let fixture_syntax = syn::parse_file(&fixture).map_err(|error| error.to_string())?;
-    let variant = scan_alias(&fixture, &fixture_syntax, "REQ-1", "Mode::開く")?
+    assert_eq!(&source[expected_start..expected_end], excerpt);
+}
+
+fn assert_alias_variant_anchor(fixture: &str) -> Result<(), String> {
+    let fixture_syntax = syn::parse_file(fixture).map_err(|error| error.to_string())?;
+    let variant = scan_alias(fixture, &fixture_syntax, "REQ-1", "Mode::開く")?
         .into_iter()
         .find(|anchor| anchor.kind == AnchorKind::EnumVariant)
         .ok_or("missing enum variant anchor")?;

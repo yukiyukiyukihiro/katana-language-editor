@@ -162,39 +162,37 @@ mod tests {
     #[test]
     fn ordinary_and_structural_edges_have_identical_facts_for_every_kind() {
         for kind in ControlFlowKind::all() {
-            let mut ordinary = ScanState::default();
-            let mut structural = ScanState::default();
-            ordinary.add_edge(
-                "src/lib.rs",
-                kind.as_str(),
-                "run",
-                None,
-                Some("label"),
-                Span::call_site(),
-            );
-            structural.add_structural_edge(
-                "src/lib.rs",
-                *kind,
-                "run",
-                Some("label"),
-                Span::call_site(),
-            );
-
-            let ordinary_edge = &ordinary.edges[0];
-            let structural_edge = &structural.edges[0];
-            assert_eq!(ordinary_edge.id, structural_edge.id);
-            assert_eq!(ordinary_edge.from_file, structural_edge.from_file);
-            assert_eq!(ordinary_edge.kind, structural_edge.kind);
-            assert_eq!(ordinary_edge.from_symbol, structural_edge.from_symbol);
-            assert_eq!(ordinary_edge.to_path, structural_edge.to_path);
-            assert_eq!(ordinary_edge.to_symbol, structural_edge.to_symbol);
-            assert_eq!(
-                ordinary_edge.lexical_resolution,
-                structural_edge.lexical_resolution
-            );
-            assert_eq!(ordinary_edge.span, structural_edge.span);
-            assert_eq!(ordinary.unresolved_edges.len(), 1);
-            assert!(structural.unresolved_edges.is_empty());
+            assert_ordinary_and_structural_edges_match(*kind);
         }
+    }
+
+    fn assert_ordinary_and_structural_edges_match(kind: ControlFlowKind) {
+        let mut ordinary = ScanState::default();
+        let mut structural = ScanState::default();
+        ordinary.add_edge(
+            "src/lib.rs",
+            kind.as_str(),
+            "run",
+            None,
+            Some("label"),
+            Span::call_site(),
+        );
+        structural.add_structural_edge("src/lib.rs", kind, "run", Some("label"), Span::call_site());
+
+        let ordinary_edge = &ordinary.edges[0];
+        let structural_edge = &structural.edges[0];
+        assert_eq!(ordinary_edge.id, structural_edge.id);
+        assert_eq!(ordinary_edge.from_file, structural_edge.from_file);
+        assert_eq!(ordinary_edge.kind, structural_edge.kind);
+        assert_eq!(ordinary_edge.from_symbol, structural_edge.from_symbol);
+        assert_eq!(ordinary_edge.to_path, structural_edge.to_path);
+        assert_eq!(ordinary_edge.to_symbol, structural_edge.to_symbol);
+        assert_eq!(
+            ordinary_edge.lexical_resolution,
+            structural_edge.lexical_resolution
+        );
+        assert_eq!(ordinary_edge.span, structural_edge.span);
+        assert_eq!(ordinary.unresolved_edges.len(), 1);
+        assert!(structural.unresolved_edges.is_empty());
     }
 }

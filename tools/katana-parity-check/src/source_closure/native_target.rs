@@ -32,9 +32,29 @@ fn generate_from_bytes(
     source: &[u8],
     locales: &[LocaleSourceInput],
 ) -> Result<SourceDerivedNativeTargetRecord, String> {
-    if root.katana_revision != FIXED_KATANA_REVISION {
-        return Err("native target source must use the fixed KatanA revision".into());
+    validate_fixed_revision(root)?;
+    validate_target_source(source)?;
+    let name_digests = locale_name_digests(locales)?;
+    Ok(SourceDerivedNativeTargetRecord {
+        schema_version: "1".into(),
+        generated_by: GENERATED_BY.into(),
+        katana_revision: root.katana_revision.clone(),
+        profile_fingerprint: root.release_profile_matrix_fingerprint.clone(),
+        source_span_digest: sha256_hex(TARGET_SOURCE_SPAN.as_bytes()),
+        role_digest: sha256_hex(b"AXButton"),
+        name_digests: name_digests.into_iter().collect(),
+    })
+}
+
+fn validate_fixed_revision(root: &ManifestRoot) -> Result<(), String> {
+    if root.katana_revision == FIXED_KATANA_REVISION {
+        Ok(())
+    } else {
+        Err("native target source must use the fixed KatanA revision".into())
     }
+}
+
+fn validate_target_source(source: &[u8]) -> Result<(), String> {
     let source = std::str::from_utf8(source)
         .map_err(|error| format!("native target source is not UTF-8: {error}"))?;
     let lines = source.lines().collect::<Vec<_>>();
@@ -48,33 +68,32 @@ fn generate_from_bytes(
     {
         return Err("fixed empty Explorer Open Workspace source span changed".into());
     }
+    Ok(())
+}
+
+fn locale_name_digests(locales: &[LocaleSourceInput]) -> Result<BTreeSet<String>, String> {
     if locales.is_empty() {
         return Err("fixed KatanA locale directory contains no locale JSON files".into());
     }
     let mut name_digests = BTreeSet::new();
     for (locale_name, locale_bytes) in locales {
-        let locale: Value = serde_json::from_slice(locale_bytes)
-            .map_err(|error| format!("fixed locale {locale_name} is invalid JSON: {error}"))?;
-        let resolved_label = locale
-            .get("menu")
-            .and_then(|menu| menu.get("open_workspace"))
-            .and_then(Value::as_str)
-            .filter(|label| !label.is_empty())
-            .ok_or_else(|| {
-                format!("fixed locale {locale_name} has no non-empty menu.open_workspace label")
-            })?;
-        name_digests.insert(sha256_hex(resolved_label.as_bytes()));
+        name_digests.insert(locale_name_digest(locale_name, locale_bytes)?);
     }
+    Ok(name_digests)
+}
 
-    Ok(SourceDerivedNativeTargetRecord {
-        schema_version: "1".into(),
-        generated_by: GENERATED_BY.into(),
-        katana_revision: root.katana_revision.clone(),
-        profile_fingerprint: root.release_profile_matrix_fingerprint.clone(),
-        source_span_digest: sha256_hex(TARGET_SOURCE_SPAN.as_bytes()),
-        role_digest: sha256_hex(b"AXButton"),
-        name_digests: name_digests.into_iter().collect(),
-    })
+fn locale_name_digest(locale_name: &str, locale_bytes: &[u8]) -> Result<String, String> {
+    let locale: Value = serde_json::from_slice(locale_bytes)
+        .map_err(|error| format!("fixed locale {locale_name} is invalid JSON: {error}"))?;
+    let resolved_label = locale
+        .get("menu")
+        .and_then(|menu| menu.get("open_workspace"))
+        .and_then(Value::as_str)
+        .filter(|label| !label.is_empty())
+        .ok_or_else(|| {
+            format!("fixed locale {locale_name} has no non-empty menu.open_workspace label")
+        })?;
+    Ok(sha256_hex(resolved_label.as_bytes()))
 }
 
 fn read_locale_files(root: &Path) -> Result<Vec<LocaleSourceInput>, String> {
@@ -143,7 +162,12 @@ mod tests {
 
     #[test]
     fn generates_host_compatible_digest_only_record() -> Result<(), String> {
-        let source = (1..=60)
+        let record = generate_from_bytes(&root(), &source_fixture(), &locale_fixtures())?;
+        assert_host_compatible_digest_only_record(&record)
+    }
+
+    fn source_fixture() -> Vec<u8> {
+        (1..=60)
             .map(|line| match line {
                 52 => "                .add(egui::Button::new(".to_string(),
                 53 => "                    egui::RichText::new(crate::i18n::I18nOps::get().menu.open_workspace.clone()),".to_string(),
@@ -155,8 +179,12 @@ mod tests {
                 _ => String::new(),
             })
             .collect::<Vec<_>>()
-            .join("\n");
-        let locales = vec![
+            .join("\n")
+            .into_bytes()
+    }
+
+    fn locale_fixtures() -> Vec<LocaleSourceInput> {
+        vec![
             (
                 "de.json".to_string(),
                 [
@@ -183,9 +211,13 @@ mod tests {
                 ]
                 .concat(),
             ),
-        ];
-        let record = generate_from_bytes(&root(), source.as_bytes(), &locales)?;
-        let json = serde_json::to_string(&record)
+        ]
+    }
+
+    fn assert_host_compatible_digest_only_record(
+        record: &SourceDerivedNativeTargetRecord,
+    ) -> Result<(), String> {
+        let json = serde_json::to_string(record)
             .map_err(|error| format!("native target record JSON serialization failed: {error}"))?;
         assert!(!json.contains("Open Workspace"));
         assert!(!json.contains("Arbeitsbereich"));

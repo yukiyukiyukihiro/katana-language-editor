@@ -107,6 +107,14 @@ fn write_generates_consumer_records_and_keeps_downstream_required() -> Result<()
     records.add_profile("macos-latest", &macos)?;
     records.add_profile("windows-latest", &windows)?;
     records.write(&staging, &manifest)?;
+    assert_joined_output(&staging)?;
+    cleanup(macos_root)?;
+    cleanup(windows_root)?;
+    cleanup(manifest_root)?;
+    cleanup(staging)
+}
+
+fn assert_joined_output(staging: &std::path::Path) -> Result<(), String> {
     let output: super::super::super::super::artifact_model::LeafManifestArtifact =
         read_json(&staging.join("leaf-manifest.json"))?;
     let leaf = output.leafs.first().ok_or("output leaf is missing")?;
@@ -125,8 +133,5 @@ fn write_generates_consumer_records_and_keeps_downstream_required() -> Result<()
         stories.artifacts[0].story_id,
         "consumer:macos-latest:consumer-stage-0000"
     );
-    cleanup(macos_root)?;
-    cleanup(windows_root)?;
-    cleanup(manifest_root)?;
-    cleanup(staging)
+    Ok(())
 }
