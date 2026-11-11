@@ -187,3 +187,20 @@ profile mapping subject to the release validator.
 | `workspace-search.markdown-history-family` | `crates/katana-core/src/workspace/types.rs:15-19` | `Workspace` はルートとツリーを渡すデータ宣言。本文検索や履歴の更新は呼び出し先で確認する。 |
 
 正式な対応表へ取り込む際は、各参照を型付きのソース識別子へ結合し、入力から効果までを同じCI実行で検証する。
+
+## タスク反転・レイアウト・タブ移動のソース照合
+
+固定 revision は `4f6a6287c650a38633c7baeb544a92e739c68567`。
+
+| 要件 | 固定ソース | ソースで確認した経路 |
+| --- | --- | --- |
+| `preview.task-toggle-stale-or-missing` | `crates/katana-ui/src/app/action/dispatch.rs:73-76` | タスク番号と新状態を反転処理に渡す。 |
+| `preview.task-toggle-stale-or-missing` | `crates/katana-ui/src/app/action/mod.rs:59-79` | アクティブ文書なしは即終了。番号が範囲外なら警告し、有効範囲だけを置換して文書を変更済みにする。文書があればプレビューは更新する。 |
+| `view.layout-persistence` | `crates/katana-ui/src/state/app_state_impl.rs:82-100` | アクティブ文書のパスに対応する分割方向を更新する。状態がなければ既定値から追加する。 |
+| `view.layout-persistence` | `crates/katana-ui/src/app/workspace/open/session.rs:77-98` | セッションを解釈してタブのパスとピン、アクティブ位置、展開ディレクトリ、グループを復元する。 |
+| `view.layout-persistence` | `crates/katana-ui/src/app/workspace/open/handlers.rs:65-72` | ワークスペースを開く時点でタブの表示モードと分割状態を消去する。 |
+| `document.tab-operation-family` | `crates/katana-ui/src/views/top_bar/tab_drag.rs:14-30` | ポインターとドラッグ中の状態を確認し、ゴーストを描画して中央座標を一時保持する。 |
+| `document.tab-operation-family` | `crates/katana-ui/src/views/top_bar/tab_drag.rs:39-47` | ドラッグ終了と保存済み座標の両方がある場合に、タブ番号と座標を返す。 |
+| `document.tab-operation-family` | `crates/katana-ui/src/views/top_bar/tab_bar/mod.rs:95-108` | ドロップを解決して操作候補を設定し、閉じる要求があれば最終操作を置き換える。 |
+
+タスク番号は現在の本文から引き直されるため、編集中に古くなった操作の拒否は別途、入力元の文書とリビジョンの組み合わせで検証する。セッション復元と分割状態の保存は別の経路として確認する。タブ移動ではゴースト表示、ドロップの決定、最終的な並び順を同じ操作の証跡で結ぶ。
