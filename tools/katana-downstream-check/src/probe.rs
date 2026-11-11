@@ -54,6 +54,22 @@ struct NeutralProjectionProvider;
 
 impl NeutralProjectionProvider {
     fn lease() -> Result<EguiTextCommandSurfaceHostProjectionLease, String> {
+        let style = TextCommandSurfaceStyle::standard()
+            .map_err(|error| format!("failed to construct neutral text surface style: {error}"))?;
+        let token = EguiTextCommandSurfaceHostProjectionEncoder::token(
+            1,
+            ROOT_IDENTITY.as_bytes().to_vec(),
+            Self::presentation(),
+            style,
+        )
+        .map_err(|error| error.to_string())?;
+        Ok(EguiTextCommandSurfaceHostProjectionLease::new(
+            token,
+            |_context| Ok(None),
+        ))
+    }
+
+    fn presentation() -> EguiTextCommandSurfacePresentation {
         let text_area = TextArea::new(ROOT_IDENTITY).value(String::new());
         let props = TextSurfaceProps::new(
             text_area,
@@ -63,27 +79,14 @@ impl NeutralProjectionProvider {
         let surface = TextSurface::new(props);
         let mut text = TextSurfacePresentation::from_props(surface.props());
         text.accessibility_label = "Neutral KLE diagnostic surface".to_string();
-        let presentation = EguiTextCommandSurfacePresentation {
+        EguiTextCommandSurfacePresentation {
             text_state_id: Some(ROOT_IDENTITY.into()),
             text,
             toolbar: None,
             floating: None,
             search: None,
             context_menu: None,
-        };
-        let style = TextCommandSurfaceStyle::standard()
-            .map_err(|error| format!("failed to construct neutral text surface style: {error}"))?;
-        let token = EguiTextCommandSurfaceHostProjectionEncoder::token(
-            1,
-            ROOT_IDENTITY.as_bytes().to_vec(),
-            presentation,
-            style,
-        )
-        .map_err(|error| error.to_string())?;
-        Ok(EguiTextCommandSurfaceHostProjectionLease::new(
-            token,
-            |_context| Ok(None),
-        ))
+        }
     }
 }
 
