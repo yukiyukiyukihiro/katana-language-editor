@@ -79,9 +79,11 @@ fn evidence_errors_allowing(
         return vec!["semantic publication denied: semantic_memberships_not_captured".into()];
     };
     let mut errors = Vec::new();
-    if let Err(error) =
-        super::role_contract::verify_with_facts(&catalog.role_contract, &catalog.typed_facts)
-    {
+    if let Err(error) = super::role_contract::verify_with_facts(
+        &catalog.role_contract,
+        &catalog.typed_facts,
+        &catalog.references,
+    ) {
         errors.push(format!("semantic publication denied: {error}"));
     }
     /* WHY: 契約はcheckerが採用した実identityだけ。未採用の契約は公開許可にならない。 */

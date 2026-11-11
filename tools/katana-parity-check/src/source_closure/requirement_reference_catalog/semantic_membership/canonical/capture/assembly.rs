@@ -59,7 +59,7 @@ pub(in crate::source_closure) fn assemble(
     mut raw: RawCanonicalCapture,
     context: &ValidationContext,
 ) -> Result<CanonicalMembershipEvidence, String> {
-    let role_contract = role_contract::checker_owned_with_facts(&raw.typed_facts)?;
+    let role_contract = role_contract::checker_owned_with_facts(&raw.typed_facts, &raw.references)?;
     let membership_view = projection::build(&raw.references, &raw.typed_facts, &role_contract)?;
     let open_obligations = collect_open_obligations(&mut raw, &membership_view);
     let catalog = build_catalog(CatalogParts {

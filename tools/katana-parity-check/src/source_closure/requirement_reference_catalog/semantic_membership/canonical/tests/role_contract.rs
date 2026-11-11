@@ -1,6 +1,7 @@
 use super::*;
 
 const REVIEWED_OCCURRENCES: usize = 21;
+const REVIEWED_LOCAL_SYMBOLS: usize = 9;
 
 #[test]
 fn checker_requires_the_pinned_role_contract() -> Result<(), String> {
@@ -21,7 +22,7 @@ fn checker_requires_the_pinned_role_contract() -> Result<(), String> {
 }
 
 #[test]
-fn reviewed_file_references_bind_without_claiming_execution() -> Result<(), String> {
+fn reviewed_file_and_symbol_references_bind_without_claiming_execution() -> Result<(), String> {
     let context = ValidationContext::new()?;
     let fixture = OpenFixture::load(&context)?;
     let catalog = captured(&fixture.binding.semantic_memberships)?;
@@ -38,7 +39,18 @@ fn reviewed_file_references_bind_without_claiming_execution() -> Result<(), Stri
             )
         })
         .collect::<Vec<_>>();
-    assert_eq!(bound.len(), REVIEWED_OCCURRENCES);
+    assert_eq!(bound.len(), REVIEWED_OCCURRENCES + REVIEWED_LOCAL_SYMBOLS);
+    assert_eq!(
+        bound
+            .iter()
+            .filter(|item| {
+                item.targets
+                    .iter()
+                    .any(|target| matches!(target, super::super::projection::Target::Local { .. }))
+            })
+            .count(),
+        REVIEWED_LOCAL_SYMBOLS
+    );
     assert!(bound.iter().all(|item| {
         item.open_obligations
             .iter()

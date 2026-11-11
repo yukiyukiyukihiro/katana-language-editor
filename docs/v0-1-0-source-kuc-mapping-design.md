@@ -369,3 +369,19 @@ profile mapping subject to the release validator.
 `katana-parity-check source-closure inspect-reviewed-search-mapping --input <入力JSON> --katana-repo <固定KatanAのcheckout>` は、採取入力から検索の対応表を再構築する。固定ソースの列挙型定義・アクション生成・振り分けを、各分岐の構造化候補と照合する。一致した分岐には、KUCの選択ダイアログ、KLEの公開メソッド、ホストによる文書選択または行移動を記録する。
 
 出力の `mapping_fragment` は `generic-interaction-mapping-v2` 形式。全候補数と未対応数を併記し、実行結果と合格状態は未確認として保持する。リリース用の対応表は全候補を含み、各対象OSでの実行結果を必要とする。
+
+## ファイル名フィルターとMarkdown検索履歴
+
+固定 KatanA revision は `4f6a6287c650a38633c7baeb544a92e739c68567`。
+
+| 要件・操作 | 固定ソース | KLEホスト |
+| --- | --- | --- |
+| ファイル名フィルターを入力前の値から組み立てる | `crates/katana-ui/src/views/modals/search_tabs/filename_tab.rs:24-28` | `tools/kle-storybook-host/src/filename_search.rs:20-30` |
+| クエリと有効なフィルターが空なら結果を消す | `crates/katana-ui/src/views/modals/search_tabs/filename_tab.rs:68-73` | `tools/kle-storybook-host/src/filename_search.rs:102-113` |
+| ワークスペースがあれば条件を適用して結果を作り直す | `crates/katana-ui/src/views/modals/search_tabs/filename_tab.rs:74-86` | `tools/kle-storybook-host/src/filename_search.rs:114-118` |
+| クエリが空のとき履歴を提示する | `crates/katana-ui/src/views/modals/search_tabs/md_tab.rs:45-64` | `tools/kle-storybook-host/src/workspace_markdown_dialog/projection.rs:55-68` |
+| 履歴の語を選び、検索を実行する | `crates/katana-ui/src/views/modals/search_tabs/md_tab.rs:68-74` | `tools/kle-storybook-host/src/workspace_markdown_dialog/history/model.rs:101-111` |
+| 履歴の語を削除する | `crates/katana-ui/src/views/modals/search_tabs/md_tab.rs:75-78` | `tools/kle-storybook-host/src/workspace_markdown_dialog/history/model.rs:113-116` |
+| 履歴を消去する | `crates/katana-ui/src/views/modals/search_tabs/md_tab.rs:56-62` | `tools/kle-storybook-host/src/workspace_markdown_dialog/history/model.rs:117-120` |
+
+macOSで公開 KUC 0.6.1 を使用したファイル名フィルター40件、Markdown検索履歴7件、履歴表示条件1件の自動テストを確認した。結果クリックから文書を選ぶ経路は別の要件に対応する。三OSでの同一run実入力の証跡は未取得。

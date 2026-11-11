@@ -13,6 +13,11 @@ mod reviewed_external_roles;
 #[path = "reviewed_file_roles.rs"]
 mod reviewed_file_roles;
 
+#[path = "reviewed_search_symbols.rs"]
+mod reviewed_search_symbols;
+
+use super::super::super::model::Catalog;
+
 #[cfg(test)]
 pub(super) fn reviewed_source_paths() -> impl Iterator<Item = &'static str> {
     reviewed_file_roles::source_paths()
@@ -52,7 +57,10 @@ pub(super) fn checker_owned() -> CheckerRoleContract {
     }
 }
 
-pub(super) fn checker_owned_with_facts(typed: &TypedFacts) -> Result<CheckerRoleContract, String> {
+pub(super) fn checker_owned_with_facts(
+    typed: &TypedFacts,
+    references: &Catalog,
+) -> Result<CheckerRoleContract, String> {
     let mut contract = checker_owned();
     contract
         .entries
@@ -62,16 +70,20 @@ pub(super) fn checker_owned_with_facts(typed: &TypedFacts) -> Result<CheckerRole
         .extend(super::search_routes::reviewed_entries(
             &typed.search_routes,
         )?);
+    contract
+        .entries
+        .extend(reviewed_search_symbols::entries(references)?);
     Ok(contract)
 }
 
 pub(super) fn verify_with_facts(
     contract: &CheckerRoleContract,
     typed: &TypedFacts,
+    references: &Catalog,
 ) -> Result<(), String> {
     identity::same(
         "checker-owned reviewed role contract",
-        &checker_owned_with_facts(typed)?,
+        &checker_owned_with_facts(typed, references)?,
         contract,
     )
 }
