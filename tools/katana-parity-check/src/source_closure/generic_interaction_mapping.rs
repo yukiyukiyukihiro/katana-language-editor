@@ -8,21 +8,25 @@ use super::canonical_leaf_binding::CanonicalLeafBindingEvidence;
 const SHA256_HEX_LENGTH: usize = 64;
 
 mod declared_effect_kind;
+mod reviewed_search;
 mod validation;
+pub(in crate::source_closure) use reviewed_search::{
+    ReviewedSearchMapping, inspect_reviewed_search,
+};
 
 pub(crate) use declared_effect_kind::DeclaredEffectKind;
 
 #[cfg(test)]
 use validation::SCHEMA;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct GenericInteractionMapping {
     schema: String,
     mappings: Vec<GenericInteractionMappingEntry>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct GenericInteractionMappingEntry {
     source_candidate_fingerprint: String,
@@ -40,7 +44,7 @@ struct GenericInteractionMappingEntry {
     semantic_evidence: Vec<SemanticEvidence>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct SemanticEvidence {
     source_path: String,

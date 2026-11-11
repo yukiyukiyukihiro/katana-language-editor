@@ -37,6 +37,7 @@ pub(in crate::source_closure) use publication_eligibility::{
     ValidatedMembership, semantic_publication_errors,
 };
 pub(in crate::source_closure) use publication_proof::SemanticPublicationProof;
+pub(in crate::source_closure) use search_routes::{ReviewedSearchRoute, reviewed_search_links};
 pub(in crate::source_closure) use validation_context::ValidationContext;
 
 pub(in crate::source_closure) fn validate_view(

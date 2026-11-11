@@ -84,6 +84,29 @@ impl SourceClosureMaterializer {
         Self::inspect_prepared_memberships(prepared, &context)
     }
 
+    pub(super) fn inspect_search_mapping(
+        verified: &VerifiedSourceClosureInput,
+        katana_root: &Path,
+    ) -> Result<super::generic_interaction_mapping::ReviewedSearchMapping, String> {
+        let context = semantic::ValidationContext::new()?;
+        let prepared =
+            preparation::prepare(verified, katana_root, EvidenceCapture::FixedGit, &context)?;
+        prepared.validate_memberships(&context)?;
+        let binding = &prepared.leaf.canonical_binding;
+        let source_bytes = prepared.source.publication_bytes()?;
+        let sources = binding.branch_scopes.validated_source_bytes(
+            &prepared.source,
+            &source_bytes,
+            &prepared.branches,
+        )?;
+        super::generic_interaction_mapping::inspect_reviewed_search(
+            binding,
+            &prepared.branches,
+            &prepared.actions,
+            &sources,
+        )
+    }
+
     fn inspect_prepared_memberships(
         prepared: PreparedArtifacts,
         context: &semantic::ValidationContext,

@@ -166,3 +166,7 @@ use evidence::{capture_branches, find_source, snippet, verify_construction};
 #[path = "search_route_roles.rs"]
 mod roles;
 pub(super) use roles::{reviewed_entries, validate_target};
+
+#[path = "search_route_mapping.rs"]
+mod mapping;
+pub(in crate::source_closure) use mapping::{ReviewedSearchRoute, reviewed_search_links};

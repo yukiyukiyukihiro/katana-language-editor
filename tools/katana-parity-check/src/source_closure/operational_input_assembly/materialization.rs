@@ -36,6 +36,21 @@ pub(in crate::source_closure) fn inspect_canonical_memberships(
         .map_err(|error| format!("failed to finish membership inspection JSON: {error}"))
 }
 
+pub(in crate::source_closure) fn inspect_reviewed_search_mapping(
+    options: &CliOptions,
+) -> Result<(), String> {
+    let input_path = Path::new(options.one("input")?);
+    let katana_root = canonical_dir(options.one("katana-repo")?, "KatanA")?;
+    let (_, verified) = verified_materialization_input(input_path)?;
+    let evidence = SourceClosureMaterializer::inspect_search_mapping(&verified, &katana_root)?;
+    let mut output = std::io::stdout().lock();
+    serde_json::to_writer(&mut output, &evidence)
+        .map_err(|error| format!("failed to write search mapping inspection JSON: {error}"))?;
+    output
+        .write_all(b"\n")
+        .map_err(|error| format!("failed to finish search mapping inspection JSON: {error}"))
+}
+
 fn verified_materialization_input(
     input_path: &Path,
 ) -> Result<(PathBuf, VerifiedSourceClosureInput), String> {

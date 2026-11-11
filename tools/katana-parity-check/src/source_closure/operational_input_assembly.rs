@@ -7,7 +7,9 @@ use super::operational_output::{read_canonical_json, write_new};
 use super::operational_paths::{canonical_dir, staging_root, verify_katana_revision};
 
 mod materialization;
-pub(super) use materialization::{inspect_canonical_memberships, materialize_closure};
+pub(super) use materialization::{
+    inspect_canonical_memberships, inspect_reviewed_search_mapping, materialize_closure,
+};
 
 pub(super) fn assemble_input(options: &CliOptions) -> Result<(), String> {
     let output_root = staging_root(options.one("output-dir")?, options)?;

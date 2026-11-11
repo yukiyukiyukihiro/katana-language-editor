@@ -365,3 +365,7 @@ profile mapping subject to the release validator.
 要件の `path.rs:開始行-終了行` は、固定ソース上で両端を含む行範囲として照合する。ファイルSHAと元の改行を含む範囲のバイト位置・SHAを記録し、範囲外や改変を拒否する。行範囲の証跡には制御フローと実行結果の未確認状態を保持する。
 
 ファイル名検索とMarkdown検索の行範囲は、固定ソース上の内側の選択分岐と外側の反復・条件分岐に照合する。アクションの列挙型定義・生成式・振り分けの原文とSHAを同じ要件出現に保持し、生成式が参照範囲と全分岐に含まれることを検査する。
+
+`katana-parity-check source-closure inspect-reviewed-search-mapping --input <入力JSON> --katana-repo <固定KatanAのcheckout>` は、採取入力から検索の対応表を再構築する。固定ソースの列挙型定義・アクション生成・振り分けを、各分岐の構造化候補と照合する。一致した分岐には、KUCの選択ダイアログ、KLEの公開メソッド、ホストによる文書選択または行移動を記録する。
+
+出力の `mapping_fragment` は `generic-interaction-mapping-v2` 形式。全候補数と未対応数を併記し、実行結果と合格状態は未確認として保持する。リリース用の対応表は全候補を含み、各対象OSでの実行結果を必要とする。

@@ -1,4 +1,4 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize, Serializer};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 #[serde(try_from = "String")]
@@ -25,6 +25,12 @@ impl DeclaredEffectKind {
         ]
         .into_iter()
         .find(|effect| effect.as_str() == value)
+    }
+}
+
+impl Serialize for DeclaredEffectKind {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
     }
 }
 
