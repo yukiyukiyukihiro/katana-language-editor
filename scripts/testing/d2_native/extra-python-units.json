@@ -1,0 +1,133 @@
+{
+  "schema": "kle.d2.extra-python-units.v1",
+  "suites": [
+    {
+      "class": "SupplementTests",
+      "methods": [
+        "test_pretty_plan_and_realistic_footer",
+        "test_footer_failures_and_actual_exit",
+        "test_linux_windows_required_and_absent",
+        "test_mac_all_thirteen",
+        "test_missing_required_and_absence_contamination",
+        "test_closed_literal_schema",
+        "test_cross_target_environment_rejected",
+        "test_cross_target_config_rejected",
+        "test_fixed_warning_denial_preserves_native_compile_context",
+        "test_warning_denial_does_not_admit_other_compilation_flags",
+        "test_unknown_compile_os_rejected"
+      ],
+      "module": "test_d2_native_vtwo_partition"
+    },
+    {
+      "class": "ProvenanceTests",
+      "methods": [
+        "test_pr_merge_and_api_trigger_are_distinct",
+        "test_official_reusable_workflow_api_shape",
+        "test_release_profile_accepts_native_and_source_closure",
+        "test_reusable_source_hash_binding",
+        "test_qualified_reusable_path_rejections",
+        "test_public_event_modes",
+        "test_wrong_merge_ref_and_github_sha",
+        "test_unknown_event_and_unmerged_closed",
+        "test_exact_record_fields_and_scalar_types",
+        "test_exact_event_snapshot_fields",
+        "test_duplicate_event_and_record_json",
+        "test_dispatch_inputs_not_projected"
+      ],
+      "module": "test_d2_native_vtwo_provenance"
+    },
+    {
+      "class": "LogProofTests",
+      "methods": [
+        "test_exact_log_record_and_initial_body_bom",
+        "test_missing_duplicate_and_failed_log",
+        "test_wrong_step_job_and_command_echo",
+        "test_old_attempt_wrong_merge_and_source_record",
+        "test_malformed_tab_timestamp_and_noncanonical_json",
+        "test_official_full_host_repo_command",
+        "test_two_identity_job_and_artifact_binding",
+        "test_provenance_step_order_missing_and_skipped",
+        "test_authenticated_fixed_workflow_and_script_hash"
+      ],
+      "module": "test_d2_native_vtwo_log"
+    },
+    {
+      "class": "DocsContractTests",
+      "methods": [
+        "test_two_fingerprints_owner_and_raw_ids",
+        "test_one_or_both_fences_deleted",
+        "test_regular_doc_or_wrong_owner_not_replacement",
+        "test_two_wrong_ids_or_missing_one_rejected",
+        "test_ignored_or_failed_doc_raw_rejected",
+        "test_native_does_not_claim_doc_execution",
+        "test_other_doctests_are_preserved"
+      ],
+      "module": "test_d2_native_vtwo_docs"
+    },
+    {
+      "class": "ReceiptSchemaTests",
+      "methods": [
+        "test_source_and_receipt_unknown_keys_rejected",
+        "test_process_record_unknown_fields_and_bool_exit",
+        "test_compile_and_doc_boolean_integer_distinction",
+        "test_in_job_provenance_without_remote_log",
+        "test_source_file_and_function_limits",
+        "test_candidate_policy_and_unit_domains",
+        "test_projection_child_updates_current_closure"
+      ],
+      "module": "test_d2_native_vtwo_schema"
+    },
+    {
+      "class": "AvailabilityTests",
+      "methods": [
+        "test_c_release_predicate_source_is_not_relaxed",
+        "test_documented_empty_fork_proves_checkout_not_details",
+        "test_empty_merged_ref_does_not_invent_release_qualification",
+        "test_empty_pr_object_and_closed_envelope",
+        "test_null_merge_is_explicit_not_head_or_checkout_fallback",
+        "test_present_wrong_merge_never_uses_head_or_merge_or",
+        "test_empty_core_still_rejects_wrong_sha_repo_run_attempt_ref",
+        "test_partial_pr_is_not_downgraded_to_empty",
+        "test_present_malformed_fields_are_rejected",
+        "test_empty_envelope_rejects_bad_or_contradictory_fields",
+        "test_snapshot_union_is_closed_and_core_ref_bound",
+        "test_other_events_cannot_use_empty_pr_schema",
+        "test_empty_log_must_match_current_run_attempt_source_and_bytes",
+        "test_full_and_empty_receipts_cannot_be_substituted",
+        "test_schema_version_and_raw_payload_binding"
+      ],
+      "module": "test_d2_native_vtwo_availability"
+    },
+    {
+      "module": "test_d2_native_vtwo_d08",
+      "class": "D08ReplayTests",
+      "methods": [
+        "test_independent_literal_table",
+        "test_linux_list_and_pass",
+        "test_darwin_list_and_pass",
+        "test_windows_list_and_pass",
+        "test_each_required_id_missing_from_list",
+        "test_each_required_id_missing_from_pass",
+        "test_wrong_os_ids",
+        "test_wrong_binary",
+        "test_unknown_os",
+        "test_unknown_id",
+        "test_duplicate_list_id",
+        "test_duplicate_pass_id",
+        "test_non_ok_pass",
+        "test_filtered_required_id",
+        "test_list_footer_count",
+        "test_result_count",
+        "test_nonzero_process_exit",
+        "test_producer_consumer_base_tests_all_os",
+        "test_producer_consumer_coverage_all_os",
+        "test_producer_consumer_native_and_component_base",
+        "test_producer_rejects_missing_evidence",
+        "test_consumer_rejects_missing_with_rehashed_records",
+        "test_consumer_rejects_source_table_drift",
+        "test_consumer_rejects_missing_process_proof",
+        "test_closed_unit_ids_and_policy"
+      ]
+    }
+  ]
+}

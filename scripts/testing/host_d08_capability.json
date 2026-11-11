@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "scope_prefix": "workspace_navigation_coordinator::document_selection::tests::group_dispatch::aliases::unix::",
+  "source_path": "tools/kle-storybook-host/src/workspace_navigation_coordinator/document_selection/tests/group_dispatch/aliases/unix.rs",
+  "expected_ids": {
+    "linux": [
+      "workspace_navigation_coordinator::document_selection::tests::group_dispatch::aliases::unix::d08_symlink_raw_identity_is_separate_even_same_canonical_file",
+      "workspace_navigation_coordinator::document_selection::tests::group_dispatch::aliases::unix::d08_non_utf8_raw_distinct_paths_not_lossy_deduplicated",
+      "workspace_navigation_coordinator::document_selection::tests::group_dispatch::aliases::unix::d08_lossy_group_members_all_removed_but_raw_unpin_and_open_use_distinct_paths"
+    ],
+    "other_unix": [
+      "workspace_navigation_coordinator::document_selection::tests::group_dispatch::aliases::unix::d08_symlink_raw_identity_is_separate_even_same_canonical_file",
+      "workspace_navigation_coordinator::document_selection::tests::group_dispatch::aliases::unix::d08_non_utf8_raw_distinct_paths_not_lossy_deduplicated",
+      "workspace_navigation_coordinator::document_selection::tests::group_dispatch::aliases::unix::d08_lossy_group_members_all_removed_but_raw_unpin_and_open_use_distinct_paths"
+    ],
+    "macos": [
+      "workspace_navigation_coordinator::document_selection::tests::group_dispatch::aliases::unix::d08_symlink_raw_identity_is_separate_even_same_canonical_file",
+      "workspace_navigation_coordinator::document_selection::tests::group_dispatch::aliases::unix::macos::d08_macos_eilseq_raw_registry_and_background_remain_distinct_unloaded",
+      "workspace_navigation_coordinator::document_selection::tests::group_dispatch::aliases::unix::macos::d08_macos_eilseq_lossy_group_removal_raw_unpin_failed_open_then_background"
+    ],
+    "non_unix": []
+  },
+  "classification": {
+    "linux": "original_real_filesystem_positive_required_not_covered_by_macos",
+    "other_unix": "original_real_filesystem_positive_required_not_yet_validated",
+    "macos": "creation_EILSEQ92_negative_and_raw_background_not_loaded_positive",
+    "non_unix": "existing_cfg_unix_subtree_absent_no_positive_claim"
+  }
+}

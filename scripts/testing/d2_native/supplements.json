@@ -1,0 +1,93 @@
+{
+  "schema": "kle.d2.supplements.v2",
+  "rust_ids": [
+    {
+      "package": "kle-storybook-host",
+      "target": "kle_storybook_host",
+      "id": "workspace_owner::projection::scope::tests::replacement_tests::d2_f3_replacement_rejects_opaque_effect_preserving_nonempty_notices",
+      "cfg": "always"
+    },
+    {
+      "package": "kle-storybook-host",
+      "target": "kle_storybook_host",
+      "id": "workspace_owner::projection::scope::tests::replacement_tests::d2_f3_current_scope_applies_after_stale_rejection_preserving_notices",
+      "cfg": "always"
+    },
+    {
+      "package": "kle-storybook",
+      "target": "workspace_projection_candidate",
+      "id": "native_frames::tests::d2_native_frames_serializer_preserves_exact_protocol_types_and_keys",
+      "cfg": "always"
+    },
+    {
+      "package": "kle-storybook",
+      "target": "workspace_projection_candidate",
+      "id": "native_frames::tests::d2_native_frames_rejects_partial_wrong_order_and_failed_facts",
+      "cfg": "always"
+    },
+    {
+      "package": "kle-storybook",
+      "target": "workspace_projection_candidate",
+      "id": "native_lock::tests::d2_native_lock_pure_validator_requires_exact_fields_and_invocation",
+      "cfg": "always"
+    },
+    {
+      "package": "kle-storybook",
+      "target": "workspace_projection_candidate",
+      "id": "native_lock::tests::d2_native_lock_pure_validator_rejects_extra_duplicate_bool_and_float",
+      "cfg": "always"
+    },
+    {
+      "package": "kle-storybook",
+      "target": "workspace_projection_candidate",
+      "id": "native_paths::tests::d2_native_paths_rejects_nonprivate_or_nonfresh_directory",
+      "cfg": "macos-native-acceptance"
+    },
+    {
+      "package": "kle-storybook",
+      "target": "workspace_projection_candidate",
+      "id": "native_paths::tests::d2_native_paths_rejects_symlink_lock_and_stale_invocation",
+      "cfg": "macos-native-acceptance"
+    },
+    {
+      "package": "kle-storybook",
+      "target": "workspace_projection_candidate",
+      "id": "native_paths::tests::d2_native_paths_rejects_replaced_directory_identity",
+      "cfg": "macos-native-acceptance"
+    },
+    {
+      "package": "kle-storybook",
+      "target": "workspace_projection_candidate",
+      "id": "native_policy::tests::d2_native_policy_accepts_complete_synthetic_qualification_without_io",
+      "cfg": "always"
+    },
+    {
+      "package": "kle-storybook",
+      "target": "workspace_projection_candidate",
+      "id": "native_policy::tests::d2_native_policy_rejects_every_missing_qualification_without_env_mutation",
+      "cfg": "always"
+    },
+    {
+      "package": "kle-storybook",
+      "target": "workspace_projection_candidate",
+      "id": "native_policy::tests::d2_native_policy_rejects_wrong_markers_platform_and_checkout",
+      "cfg": "always"
+    },
+    {
+      "package": "kle-storybook",
+      "target": "workspace_projection_candidate",
+      "id": "native_policy::tests::d2_native_policy_rejects_invalid_run_numbers_and_unbound_paths",
+      "cfg": "always"
+    }
+  ],
+  "source_paths": [
+    "tools/kle-storybook-host/src/projection.rs",
+    "tools/kle-storybook-host/src/workspace_owner/projection/scope.rs",
+    "tools/kle-storybook-host/src/workspace_owner/projection/scope_tests/replacement_tests.rs",
+    "tools/kle-storybook/tests/workspace_projection_candidate/lifecycle.rs",
+    "tools/kle-storybook/tests/workspace_projection_candidate/native_frames_tests.rs",
+    "tools/kle-storybook/tests/workspace_projection_candidate/native_lock_tests.rs",
+    "tools/kle-storybook/tests/workspace_projection_candidate/native_paths_tests.rs",
+    "tools/kle-storybook/tests/workspace_projection_candidate/native_policy_tests.rs"
+  ]
+}

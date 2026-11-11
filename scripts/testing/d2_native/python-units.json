@@ -1,0 +1,18 @@
+{
+  "schema": "kle.d2.python-units.v1",
+  "module": "test_d2_native_acceptance",
+  "class": "NativeContractTests",
+  "methods": [
+    "test_frame_positive", "test_frame_boolean_integer_distinction", "test_frame_missing_extra_duplicate",
+    "test_frame_count_order", "test_frame_value_mismatch", "test_inventory_preserves_target_identity",
+    "test_inventory_collision", "test_inventory_missing_summary", "test_native_pass", "test_zero_match",
+    "test_ignored", "test_failed", "test_wrong_id", "test_duplicate_ok", "test_missing_summary",
+    "test_duplicate_summary", "test_nonzero_exit", "test_base_join", "test_base_missing",
+    "test_supplement_collision", "test_qualification", "test_qualification_rejections",
+    "test_run_identity", "test_run_profile_rejections", "test_workflow_id_path_binding",
+    "test_job_steps", "test_job_skipped_missing", "test_job_hosted",
+    "test_job_run_source", "test_artifact_identity", "test_artifact_forgery", "test_feature_policy",
+    "test_commands", "test_unit_output", "test_receipt_source_hash", "test_archive_forged_bytes_and_paths",
+    "test_verification_without_native_markers", "test_verification_rejects_wrong_context"
+  ]
+}

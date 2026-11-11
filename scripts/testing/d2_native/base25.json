@@ -1,0 +1,41 @@
+{
+  "schema": "kle.d2.base25.v1",
+  "groups": [
+    {
+      "package": "kle-storybook-host", "target": "kle_storybook_host", "prefix": "workspace_owner::projection::scope::tests::",
+      "source": "tools/kle-storybook-host/src/workspace_owner/projection/scope_tests.rs",
+      "original_sha256": "950d582d096582ddfacfc0ee12199b0a86fc7406abef46e5b0db39a3a6bbd95e",
+      "tests": ["d2_all_handled_io_errors_stay_operation_rejections_not_applied", "d2_unexpected_host_protocol_error_stays_fault", "d2_later_frame_applied_does_not_erase_prior_io_rejection"]
+    },
+    {
+      "package": "kle-storybook-host", "target": "kle_storybook_host", "prefix": "workspace_owner::projection::tests::",
+      "source": "tools/kle-storybook-host/src/workspace_owner/projection/tests.rs",
+      "original_sha256": "6a43dee3ca13cf29d08b9abb62e0539f8eebb755065fad49f4a162d3d99dc00b",
+      "tests": ["d2_global_revision_uses_host_max_and_overflow_is_unchanged", "d2_nontext_four_states_retain_real_root_without_loading_or_raw_correction", "d2_empty_presentation_is_disabled_without_old_text_or_chrome", "d2_provider_borrow_fault_does_not_panic_or_allocate", "d2_shared_applier_host_borrow_returns_typed_error_without_touching_notice"]
+    },
+    {
+      "package": "kle-storybook", "target": "workspace_projection_candidate", "prefix": "io::",
+      "source": "tools/kle-storybook/tests/workspace_projection_candidate/io.rs",
+      "original_sha256": "9c46aaa0275f0375db8ac625f4d459a5c277518e392ba9d3ba4e942da8363aff",
+      "tests": ["d2_clipboard_io_rejection_is_not_workspace_applied_or_old_host_notice", "d2_real_storage_rejection_is_not_workspace_applied"]
+    },
+    {
+      "package": "kle-storybook", "target": "workspace_projection_candidate", "prefix": "lifecycle::",
+      "source": "tools/kle-storybook/tests/workspace_projection_candidate/lifecycle.rs",
+      "original_sha256": "12198b4a6456147498d1b762db706e7de3840e5c69fdc4d9bd82f14d2bc3264c",
+      "tests": ["v2_n2_same_path_replacement_rejects_old_rc_pair", "v2_n2_close_to_noactive_rejects_old_handler", "v2_n2_owner_drop_is_observable_without_host_or_file_mutation", "d2_readonly_input_keeps_real_file_revision_history_and_error", "d2_same_root_switch_to_empty_and_back_keeps_identity", "v2_n2_unloaded_rejects_old_effect_and_synchronizes_same_root"]
+    },
+    {
+      "package": "kle-storybook", "target": "workspace_projection_candidate", "prefix": "positive::",
+      "source": "tools/kle-storybook/tests/workspace_projection_candidate/positive.rs",
+      "original_sha256": "233ecff48cdac7bd828b44d68bbd4a71879a242dc0218b9898de588fce3b7daf",
+      "tests": ["v2_p1_distinct_selection_frames_share_one_lease_and_root", "v2_p2_distinct_copy_frames_use_real_clipboard_and_readback", "v2_n1_same_frame_rejects_second_forward_not_next_frame"]
+    },
+    {
+      "package": "kle-storybook", "target": "workspace_projection_candidate", "prefix": "stale::",
+      "source": "tools/kle-storybook/tests/workspace_projection_candidate/stale.rs",
+      "original_sha256": "5dde33e7240ebd4f422c5a869bec55988ed79861fc2b1f3d84bf96b0679cf50e",
+      "tests": ["v2_n2_switch_after_real_frame_before_apply_keeps_both_hosts_and_fs", "v2_e1_aba_after_real_frame_invalidates_original_a", "v2_n2_old_global_r_rejects_even_when_host_was_not_changed", "v2_n2_old_per_host_r_rejects_standalone_newer_projection", "v2_n2_real_edit_invalidates_old_expected_edit_revision_without_new_lease", "d2_owner_borrow_fault_is_typed_without_old_error_slot_change"]
+    }
+  ]
+}
