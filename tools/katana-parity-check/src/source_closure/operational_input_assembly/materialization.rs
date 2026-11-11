@@ -1,0 +1,47 @@
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use crate::source_closure::materializer::SourceClosureMaterializer;
+use crate::source_closure::operational_cli::CliOptions;
+use crate::source_closure::operational_loader::{
+    SourceClosureInputLoaderVerifier, VerifiedSourceClosureInput,
+};
+use crate::source_closure::operational_paths::canonical_dir;
+use crate::source_closure::{operational_publication, operational_staging};
+
+pub(in crate::source_closure) fn materialize_closure(options: &CliOptions) -> Result<(), String> {
+    let input_path = Path::new(options.one("input")?);
+    let katana_root = canonical_dir(options.one("katana-repo")?, "KatanA")?;
+    let canonical_root = Path::new(options.one("canonical-root")?);
+    let (staging, verified) = verified_materialization_input(input_path)?;
+    let materialized = staging.join("materialized");
+    let output = SourceClosureMaterializer::materialize(&verified, &katana_root, &materialized)?;
+    operational_publication::publish(&staging, input_path, &verified, canonical_root)?;
+    println!("materialized source closure {}", output.display());
+    Ok(())
+}
+
+pub(in crate::source_closure) fn inspect_canonical_memberships(
+    options: &CliOptions,
+) -> Result<(), String> {
+    let input_path = Path::new(options.one("input")?);
+    let katana_root = canonical_dir(options.one("katana-repo")?, "KatanA")?;
+    let (_, verified) = verified_materialization_input(input_path)?;
+    let evidence = SourceClosureMaterializer::inspect_memberships(&verified, &katana_root)?;
+    let mut output = std::io::stdout().lock();
+    serde_json::to_writer(&mut output, &evidence)
+        .map_err(|error| format!("failed to write membership inspection JSON: {error}"))?;
+    output
+        .write_all(b"\n")
+        .map_err(|error| format!("failed to finish membership inspection JSON: {error}"))
+}
+
+fn verified_materialization_input(
+    input_path: &Path,
+) -> Result<(PathBuf, VerifiedSourceClosureInput), String> {
+    let staging = operational_staging::staging_root_for_input(input_path)?;
+    operational_staging::validate_profile_staging(&staging)?;
+    operational_staging::validate_validation_receipt(&staging, input_path)?;
+    let verified = SourceClosureInputLoaderVerifier::load(input_path)?;
+    Ok((staging, verified))
+}

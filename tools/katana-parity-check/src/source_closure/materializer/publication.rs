@@ -80,6 +80,27 @@ mod semantic_tests {
         Ok(())
     }
 
+    #[test]
+    fn open_memberships_can_be_reviewed_without_creating_publication_output() -> Result<(), String>
+    {
+        let context = semantic::ValidationContext::new()?;
+        let fixture = OpenFixture::load(&context)?;
+        let prepared = open_artifacts(&fixture, fixture.manifest()?)?;
+        let review = super::super::SourceClosureMaterializer::inspect_prepared_memberships(
+            prepared, &context,
+        )?;
+        assert!(matches!(
+            review,
+            semantic::CanonicalMembershipEvidence::Captured { .. }
+        ));
+        assert!(
+            semantic::completeness_errors(&review)
+                .iter()
+                .any(|error| { error.contains("reviewed_selection_absent") })
+        );
+        Ok(())
+    }
+
     fn diagnostic_output() -> Result<PathBuf, String> {
         Ok(std::env::temp_dir().join(format!(
             "kle-stage-b-low-writer-{}-{}",

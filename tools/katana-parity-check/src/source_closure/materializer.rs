@@ -29,6 +29,21 @@ pub(in crate::source_closure) struct PreparedArtifacts {
     context_menu: context_menu_manifest::ContextMenuTargetManifest,
 }
 
+impl PreparedArtifacts {
+    fn validate_memberships(
+        &self,
+        context: &semantic::ValidationContext,
+    ) -> Result<semantic::ValidatedMembership, String> {
+        let source_bytes = self.source.publication_bytes()?;
+        self.leaf.canonical_binding.validate_with_context(
+            &self.source,
+            &self.branches,
+            &source_bytes,
+            context,
+        )
+    }
+}
+
 impl SourceClosureMaterializer {
     pub fn materialize(
         verified: &VerifiedSourceClosureInput,
@@ -59,6 +74,24 @@ impl SourceClosureMaterializer {
         )
     }
 
+    pub(super) fn inspect_memberships(
+        verified: &VerifiedSourceClosureInput,
+        katana_root: &Path,
+    ) -> Result<semantic::CanonicalMembershipEvidence, String> {
+        let context = semantic::ValidationContext::new()?;
+        let prepared =
+            preparation::prepare(verified, katana_root, EvidenceCapture::FixedGit, &context)?;
+        Self::inspect_prepared_memberships(prepared, &context)
+    }
+
+    fn inspect_prepared_memberships(
+        prepared: PreparedArtifacts,
+        context: &semantic::ValidationContext,
+    ) -> Result<semantic::CanonicalMembershipEvidence, String> {
+        prepared.validate_memberships(context)?;
+        Ok(prepared.leaf.canonical_binding.semantic_memberships)
+    }
+
     fn materialize_inner(
         verified: &VerifiedSourceClosureInput,
         katana_root: &Path,
@@ -68,13 +101,7 @@ impl SourceClosureMaterializer {
         publication::ensure_outputs_absent(artifact_dir)?;
         let context = semantic::ValidationContext::new()?;
         let prepared = preparation::prepare(verified, katana_root, capture, &context)?;
-        let source_bytes = prepared.source.publication_bytes()?;
-        let validated = prepared.leaf.canonical_binding.validate_with_context(
-            &prepared.source,
-            &prepared.branches,
-            &source_bytes,
-            &context,
-        )?;
+        let validated = prepared.validate_memberships(&context)?;
         publication::write_artifacts(artifact_dir, &prepared, &validated, &context)
     }
 

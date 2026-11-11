@@ -1,6 +1,19 @@
 use super::run_cli;
 
 #[test]
+fn membership_inspection_requires_input_and_rejects_publication_options() {
+    let command = "inspect-canonical-memberships".to_string();
+    assert!(matches!(
+        run_cli(std::slice::from_ref(&command)),
+        Err(error) if error.contains("missing required option --input")
+    ));
+    assert!(matches!(
+        run_cli(&[command, "--canonical-root".into(), "artifacts".into()]),
+        Err(error) if error.contains("--canonical-root")
+    ));
+}
+
+#[test]
 fn assemble_input_accepts_the_required_source_universe_option() {
     let arguments = vec![
         "assemble-input".to_string(),

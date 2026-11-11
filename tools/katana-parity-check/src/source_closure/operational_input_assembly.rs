@@ -1,11 +1,13 @@
 use std::path::Path;
 
-use super::materializer::SourceClosureMaterializer;
 use super::operational_cli::{CliOptions, PROFILE_IDS, PROFILE_SOURCE_PREFIX, PROVENANCE_PREFIX};
 use super::operational_input::{ProfileProbeInput, RootProvenance, SourceClosureInput};
 use super::operational_loader::SourceClosureInputLoaderVerifier;
 use super::operational_output::{read_canonical_json, write_new};
 use super::operational_paths::{canonical_dir, staging_root, verify_katana_revision};
+
+mod materialization;
+pub(super) use materialization::{inspect_canonical_memberships, materialize_closure};
 
 pub(super) fn assemble_input(options: &CliOptions) -> Result<(), String> {
     let output_root = staging_root(options.one("output-dir")?, options)?;
@@ -161,20 +163,5 @@ pub(super) fn validate_input(options: &CliOptions) -> Result<(), String> {
         "validated SourceClosureInput {}",
         verified.identity_fingerprint()
     );
-    Ok(())
-}
-
-pub(super) fn materialize_closure(options: &CliOptions) -> Result<(), String> {
-    let input_path = Path::new(options.one("input")?);
-    let katana_root = canonical_dir(options.one("katana-repo")?, "KatanA")?;
-    let canonical_root = Path::new(options.one("canonical-root")?);
-    let staging = super::operational_staging::staging_root_for_input(input_path)?;
-    super::operational_staging::validate_profile_staging(&staging)?;
-    super::operational_staging::validate_validation_receipt(&staging, input_path)?;
-    let verified = SourceClosureInputLoaderVerifier::load(input_path)?;
-    let materialized = staging.join("materialized");
-    let output = SourceClosureMaterializer::materialize(&verified, &katana_root, &materialized)?;
-    super::operational_publication::publish(&staging, input_path, &verified, canonical_root)?;
-    println!("materialized source closure {}", output.display());
     Ok(())
 }
