@@ -31,8 +31,8 @@ fn actual_root() -> io::Result<PathBuf> {
 }
 
 fn git_inventory(root: &Path) -> io::Result<Vec<PathBuf>> {
-    let output = ProcessService::create_command("rtk")
-        .args(["proxy", "git", "-C"])
+    let output = ProcessService::create_command("git")
+        .arg("-C")
         .arg(root)
         .args([
             "ls-files",
