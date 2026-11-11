@@ -6,6 +6,8 @@ use syn::parse_file;
 use super::super::actual_reference::ActualReferenceBinding;
 use super::super::ast_scan::SourceClosureVisitor;
 use super::super::fingerprint::sha256_hex;
+use super::super::input_validation::resolve_seed_path;
+use super::super::operational_input::SourceClosureInput;
 use super::super::path_resolution::{relative_path, validate_source_path};
 use super::super::scan_state::ScanState;
 
@@ -16,6 +18,31 @@ mod sdk_bytes_tests;
 #[cfg(test)]
 #[path = "scan/sdk_branch_tests.rs"]
 mod sdk_branch_tests;
+
+pub(super) fn scan_sources(
+    binding: &ActualReferenceBinding<'_>,
+    input: &SourceClosureInput,
+) -> Result<ScanState, String> {
+    let mut state = ScanState::default();
+    let mut discovered = input
+        .katana_seed_paths
+        .iter()
+        .map(|seed| resolve_seed_path(binding.katana_root(), seed))
+        .collect::<Result<VecDeque<_>, _>>()?;
+    let mut seen = BTreeSet::new();
+
+    while let Some(source_path) = discovered.pop_front() {
+        source(binding, source_path, &mut state, &mut discovered, &mut seen)?;
+    }
+    state.finalize_unscanned_targets();
+    super::super::qualified_action_binding::resolve(&mut state, |path| {
+        binding.read_source(&binding.katana_root().join(path))
+    })?;
+    for (path, file) in &state.files {
+        binding.verify_scanned_file(path, &file.sha256)?;
+    }
+    Ok(state)
+}
 
 pub(super) fn source(
     binding: &ActualReferenceBinding<'_>,

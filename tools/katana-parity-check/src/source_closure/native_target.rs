@@ -1,10 +1,12 @@
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::Value;
 
 use super::artifact_model::SourceDerivedNativeTargetRecord;
 use super::fingerprint::sha256_hex;
+use super::fixed_locale_sources;
+use super::fixed_reference::SdkSourceRoot;
 use super::operational_input::FIXED_KATANA_REVISION;
 use super::root_model::ManifestRoot;
 
@@ -13,8 +15,6 @@ pub(super) const TARGET_SOURCE_PATH: &str = "crates/katana-ui/src/views/panels/e
 const TARGET_SOURCE_START_LINE: usize = 52;
 const TARGET_SOURCE_END_LINE: usize = 60;
 const TARGET_SOURCE_SPAN: &str = "katana:crates/katana-ui/src/views/panels/explorer/empty.rs:52-60";
-const LOCALES_DIRECTORY: &str = "crates/katana-ui/locales";
-const LOCALES_METADATA_FILE: &str = "languages.json";
 
 type LocaleSourceInput = (String, Vec<u8>);
 
@@ -22,8 +22,9 @@ pub(super) fn generate(
     root: &ManifestRoot,
     katana_root: &Path,
 ) -> Result<SourceDerivedNativeTargetRecord, String> {
-    let source = read_file(katana_root, TARGET_SOURCE_PATH)?;
-    let locales = read_locale_files(katana_root)?;
+    let sdk = SdkSourceRoot::open(katana_root)?;
+    let source = sdk.read(TARGET_SOURCE_PATH)?;
+    let locales = fixed_locale_sources::read(&sdk)?;
     generate_from_bytes(root, &source, &locales)
 }
 
@@ -94,47 +95,6 @@ fn locale_name_digest(locale_name: &str, locale_bytes: &[u8]) -> Result<String, 
             format!("fixed locale {locale_name} has no non-empty menu.open_workspace label")
         })?;
     Ok(sha256_hex(resolved_label.as_bytes()))
-}
-
-fn read_locale_files(root: &Path) -> Result<Vec<LocaleSourceInput>, String> {
-    let directory = root.join(LOCALES_DIRECTORY);
-    let mut paths = std::fs::read_dir(&directory)
-        .map_err(|error| format!("cannot read fixed KatanA locale directory: {error}"))?
-        .map(|entry| {
-            entry
-                .map(|entry| entry.path())
-                .map_err(|error| format!("cannot read fixed locale directory entry: {error}"))
-        })
-        .collect::<Result<Vec<PathBuf>, _>>()?;
-    paths.retain(|path| {
-        path.extension()
-            .is_some_and(|extension| extension == "json")
-            && path
-                .file_name()
-                .is_none_or(|name| name != LOCALES_METADATA_FILE)
-    });
-    paths.sort_unstable();
-    if paths.is_empty() {
-        return Err("fixed KatanA locale directory contains no locale JSON files".into());
-    }
-    paths
-        .into_iter()
-        .map(|path| {
-            let name = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .ok_or_else(|| format!("fixed locale path is not valid UTF-8: {}", path.display()))?
-                .to_owned();
-            let bytes = std::fs::read(&path)
-                .map_err(|error| format!("cannot read fixed locale {name}: {error}"))?;
-            Ok((name, bytes))
-        })
-        .collect()
-}
-
-fn read_file(root: &Path, relative: &str) -> Result<Vec<u8>, String> {
-    std::fs::read(root.join(relative))
-        .map_err(|error| format!("cannot read fixed KatanA source {relative}: {error}"))
 }
 
 #[cfg(test)]

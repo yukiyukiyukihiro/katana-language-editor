@@ -1,0 +1,48 @@
+mod binding_cli;
+mod model;
+mod source_binding;
+mod validation;
+
+use super::operational_cli::CliOptions;
+pub(super) use binding_cli::bind;
+pub(super) use binding_cli::checked_binding_bytes;
+pub(super) use source_binding::matches_active_collapse_binding;
+use std::path::Path;
+
+#[derive(serde::Deserialize)]
+struct IndexHeader {
+    schema: String,
+}
+
+pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
+    use super::consumer_artifact_intake::files::{safe_file, safe_root};
+    let root = safe_root(Path::new(options.one("artifact-dir")?))?;
+    let path = safe_file(
+        &root,
+        "functional-stage-index.json",
+        "functional stage index",
+    )?;
+    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+    let header: IndexHeader = decode(&bytes)?;
+    let intake = validation::Intake::new(&root);
+    match header.schema.as_str() {
+        model::INDEX => intake.validate(decode(&bytes)?),
+        validation::DeferredIndex::SCHEMA
+        | validation::DeferredIndex::SCHEMA_WITH_EFFECT
+        | validation::DeferredIndex::SCHEMA_EXPANSION
+        | validation::DeferredIndex::SCHEMA_CLEAR_ACTIVE
+        | validation::DeferredIndex::SCHEMA_PRESERVE_OUTSIDE_ACTIVE => {
+            intake.validate_deferred(&decode(&bytes)?)
+        }
+        _ => Err("invalid functional stage index header".into()),
+    }
+}
+
+fn decode<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> Result<T, String> {
+    serde_json::from_slice(bytes)
+        .map_err(|error| format!("functional stage index is invalid: {error}"))
+}
+
+#[cfg(test)]
+#[path = "functional_frame_intake/tests.rs"]
+mod tests;

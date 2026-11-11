@@ -95,6 +95,19 @@ pub(super) fn verify_checkout(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
+pub(super) fn verify_checked_in_input(
+    label: &str,
+    actual: &[u8],
+    expected: &[u8],
+) -> Result<(), String> {
+    if actual != expected {
+        return Err(format!(
+            "checked-in {label} differs from compiled diagnostic input"
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::checked_path;

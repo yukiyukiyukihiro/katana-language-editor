@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 const SOURCE_PREFIX: &str = "crates/katana-ui/src/";
 const KATANA_UI_CRATE_PREFIX: &str = "crates/katana-ui/";
+const KATANA_CORE_SOURCE_PREFIX: &str = "crates/katana-core/src/";
 const RELATIVE_PREFIXES: &[&str] = &["app/", "shell_ui/", "state/", "theme_bridge/", "views/"];
 const REQUIREMENT_SOURCE_PREFIXES: &[(&str, &str)] = &[
     ("app_frame/", "crates/katana-ui/src/views/app_frame/"),
@@ -37,6 +38,11 @@ impl SourceRequirementsLedger {
 
         for source in Self::editor_requirement_source_paths(requirements) {
             let directly_documented = documented_sources.contains(&source);
+            if source.starts_with(KATANA_CORE_SOURCE_PREFIX) && !directly_documented {
+                return Err(format!(
+                    "source-universe omits editor requirement source: {source}"
+                ));
+            }
             let covered_by_directory = documented_directories
                 .iter()
                 .any(|directory| source.starts_with(&format!("{directory}/")));
@@ -77,7 +83,7 @@ impl SourceRequirementsLedger {
     }
 
     fn normalize_editor_requirement_source(source: &str) -> Option<String> {
-        if source.starts_with(SOURCE_PREFIX) {
+        if source.starts_with(SOURCE_PREFIX) || source.starts_with(KATANA_CORE_SOURCE_PREFIX) {
             return Some(source.to_string());
         }
         for &(abbreviation, resolved_prefix) in REQUIREMENT_SOURCE_PREFIXES {

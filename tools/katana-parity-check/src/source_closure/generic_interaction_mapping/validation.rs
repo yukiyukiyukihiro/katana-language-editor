@@ -19,12 +19,6 @@ const KUC_INTERACTIONS: [&str; 10] = [
     "accessibility_activation",
     "viewport_resize",
 ];
-const EFFECT_KINDS: [&str; 3] = [
-    "kuc_retained_ui_effect",
-    "in_process_host_effect",
-    "native_external_host_effect",
-];
-
 pub(super) fn validate_schema(mapping: &GenericInteractionMapping) -> Result<(), String> {
     if mapping.schema == SCHEMA {
         Ok(())
@@ -108,12 +102,6 @@ pub(super) fn validate_semantics(entry: &GenericInteractionMappingEntry) -> Resu
         return Err(format!(
             "generic interaction mapping has unsupported KUC interaction: {}",
             entry.interaction
-        ));
-    }
-    if !EFFECT_KINDS.contains(&entry.declared_effect_kind.as_str()) {
-        return Err(format!(
-            "generic interaction mapping has unsupported effect kind: {}",
-            entry.declared_effect_kind
         ));
     }
     if !is_canonical_profile_set_list(&entry.required_profile_ids)

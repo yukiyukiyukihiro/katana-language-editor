@@ -3582,6 +3582,7 @@ dependencies = [
  "gix-hash",
  "gix-object",
  "gix-odb",
+ "png 0.18.1",
  "proc-macro2",
  "renamore",
  "serde",

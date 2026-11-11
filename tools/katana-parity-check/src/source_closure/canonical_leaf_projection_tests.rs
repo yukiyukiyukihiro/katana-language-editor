@@ -1,12 +1,12 @@
-use super::super::branch_catalog::materialize_branch_catalog;
+use super::super::branch_catalog::{BranchScopeEvidence, materialize_branch_catalog};
 use super::super::canonical_leaf_binding::SOURCE_ANALYSIS_REVISION;
 use super::super::requirement_source_inventory::RequirementSourceInventoryReport;
 use super::super::source_action_binding::SourceActionBindingReport;
 use super::super::source_action_binding::tests::fixture;
+use super::super::source_anchor_binding::SourceAnchorEvidence;
 use super::super::structured_leaf_candidates::StructuredLeafCandidatesReport;
 use super::*;
-use crate::source_closure::branch_catalog::BranchScopeEvidence;
-use crate::source_closure::source_anchor_binding::SourceAnchorEvidence;
+use crate::source_closure::requirement_reference_catalog::semantic_membership::canonical::CanonicalMembershipEvidence;
 
 fn fixture_evidence() -> Result<(CanonicalLeafBindingEvidence, BranchCatalogArtifact), String> {
     let facts = fixture::actual_fixture().map_err(|error| error.to_string())?;
@@ -17,9 +17,10 @@ fn fixture_evidence() -> Result<(CanonicalLeafBindingEvidence, BranchCatalogArti
         StructuredLeafCandidatesReport::build(&facts.source, &branches, &facts.requirements, &t3)?;
     Ok((
         CanonicalLeafBindingEvidence {
+            semantic_memberships: CanonicalMembershipEvidence::NotCaptured {
+                reason: "explicit unit fixture; no semantic capture".into(),
+            },
             source_analysis_revision: SOURCE_ANALYSIS_REVISION.into(),
-            branch_scopes: BranchScopeEvidence::not_captured("partial fixture"),
-            source_anchors: SourceAnchorEvidence::not_captured("partial fixture"),
             inventory: RequirementSourceInventoryReport {
                 requirements_sha256: "fixture".into(),
                 rows: vec![],
@@ -28,6 +29,12 @@ fn fixture_evidence() -> Result<(CanonicalLeafBindingEvidence, BranchCatalogArti
             t2: facts.requirements,
             t3,
             structured,
+            branch_scopes: BranchScopeEvidence::NotCaptured {
+                reason: "partial projection fixture has no branch-scope capture".into(),
+            },
+            source_anchors: SourceAnchorEvidence::NotCaptured {
+                reason: "partial fixture".into(),
+            },
         },
         branches,
     ))
@@ -85,28 +92,10 @@ fn rejects_changed_source_candidate_provenance() -> Result<(), String> {
 #[test]
 fn rejects_duplicate_leaf_provenance_with_a_missing_candidate_at_equal_population()
 -> Result<(), String> {
-    let facts = fixture::actual_fixture().map_err(|error| error.to_string())?;
-    let branches =
-        materialize_branch_catalog(facts.root.clone(), &facts.state, &[], facts._fixture.path())?;
-    let t3 = SourceActionBindingReport::build(&facts.state, &facts.source, &facts.requirements)?;
-    let mut structured =
-        StructuredLeafCandidatesReport::build(&facts.source, &branches, &facts.requirements, &t3)?;
-    let mut second = structured.candidates[0].clone();
+    let (mut evidence, branches) = fixture_evidence()?;
+    let mut second = evidence.structured.candidates[0].clone();
     second.identity_fingerprint = "distinct-candidate".into();
-    structured.candidates.push(second);
-    let evidence = CanonicalLeafBindingEvidence {
-        source_analysis_revision: SOURCE_ANALYSIS_REVISION.into(),
-        branch_scopes: BranchScopeEvidence::not_captured("partial fixture"),
-        source_anchors: SourceAnchorEvidence::not_captured("partial fixture"),
-        inventory: RequirementSourceInventoryReport {
-            requirements_sha256: "fixture".into(),
-            rows: vec![],
-            entries: vec![],
-        },
-        t2: facts.requirements,
-        t3,
-        structured,
-    };
+    evidence.structured.candidates.push(second);
     let mut leafs = evidence.project_leafs(&branches)?;
     leafs[1].source_candidate_fingerprint = leafs[0].source_candidate_fingerprint.clone();
     assert!(matches!(

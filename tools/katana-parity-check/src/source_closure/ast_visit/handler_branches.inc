@@ -27,6 +27,14 @@ macro_rules! handler_body_visit_branches {
         if let Some((_, else_branch)) = &node.else_branch {
             let (body_span, body_shape) = match else_branch.as_ref() {
                 Expr::Block(block) => (block.span(), self.branch_body_shape(&block.block)),
+                Expr::Return(return_expr)
+                    if return_expr
+                        .expr
+                        .as_deref()
+                        .is_some_and(is_literal_none) =>
+                {
+                    (else_branch.span(), "literal_none_return")
+                }
                 Expr::Return(_) => (else_branch.span(), "early_return"),
                 _ => (else_branch.span(), "fallthrough"),
             };
@@ -94,6 +102,15 @@ macro_rules! handler_body_visit_branches {
             let pattern_unresolved = pattern.contains("<pattern-unresolved>");
             let body_shape = match arm.body.as_ref() {
                 Expr::Block(block) => self.branch_body_shape(&block.block),
+                expression if is_literal_none(expression) => "literal_none_tail",
+                Expr::Return(return_expr)
+                    if return_expr
+                        .expr
+                        .as_deref()
+                        .is_some_and(is_literal_none) =>
+                {
+                    "literal_none_return"
+                }
                 Expr::Return(_) => "early_return",
                 _ => "fallthrough",
             };

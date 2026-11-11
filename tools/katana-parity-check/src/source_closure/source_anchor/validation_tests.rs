@@ -12,6 +12,9 @@ use crate::source_closure::{
 
 const FIXTURE: &str = include_str!("fixtures/anchors.rs");
 
+#[path = "owner_validation_tests.rs"]
+mod owner_validation_tests;
+
 pub(in crate::source_closure::source_anchor) fn fixture_catalog()
 -> Result<(SourceClosureArtifact, Vec<u8>, SourceAnchorCatalog), String> {
     let (files, closure_files) = fixture_records()?;

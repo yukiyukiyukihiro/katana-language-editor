@@ -1,5 +1,6 @@
-use std::{fs, path::Path};
+use std::path::Path;
 
+use super::fixed_reference::SdkSourceRoot;
 use super::operational_input::{EvidenceRef, KatanaTreeEvidence};
 use super::operational_output::capture_bytes;
 use super::operational_process::{git_output, read_repo_file};
@@ -39,18 +40,9 @@ pub(super) fn capture_external_ui(
     run_id: &str,
     evidence: &mut Vec<EvidenceRef>,
 ) -> Result<Vec<EvidenceRef>, String> {
-    let lock = fs::read(katana_root.join("Cargo.lock"))
-        .map_err(|error| format!("failed to read KatanA Cargo.lock for external UI: {error}"))?;
-    let symbol_args = [
-        "grep",
-        "-n",
-        "-E",
-        "TextEdit::multiline|TextEdit::load_state|TextEdit::store_state|Event::Paste|consume_shortcut",
-        "--",
-        "crates/katana-ui/src",
-    ];
-    let symbols = git_output(katana_root, &symbol_args)?;
-    let symbol_command = format!("git -C {} {}", katana_root.display(), symbol_args.join(" "));
+    let sdk = SdkSourceRoot::open(katana_root)?;
+    let lock = sdk.read("Cargo.lock")?;
+    let (symbols, symbol_command) = external_ui_symbols(katana_root)?;
     let lock_ref = capture_bytes(
         output_root,
         "provenance/external-ui/KatanA-Cargo.lock",
@@ -70,4 +62,18 @@ pub(super) fn capture_external_ui(
         evidence,
     )?;
     Ok(vec![lock_ref, symbols_ref])
+}
+
+fn external_ui_symbols(katana_root: &Path) -> Result<(Vec<u8>, String), String> {
+    let args = [
+        "grep",
+        "-n",
+        "-E",
+        "TextEdit::multiline|TextEdit::load_state|TextEdit::store_state|Event::Paste|consume_shortcut",
+        "--",
+        "crates/katana-ui/src",
+    ];
+    let bytes = git_output(katana_root, &args)?;
+    let command = format!("git -C {} {}", katana_root.display(), args.join(" "));
+    Ok((bytes, command))
 }

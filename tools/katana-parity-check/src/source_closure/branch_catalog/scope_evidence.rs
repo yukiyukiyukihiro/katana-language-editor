@@ -10,6 +10,8 @@ mod generation;
 mod model;
 mod validation;
 
+pub(crate) type ValidatedScopeSourceBytes<'a> = (&'a str, &'a str, &'a str);
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
 pub(crate) enum BranchScopeEvidence {
@@ -18,12 +20,6 @@ pub(crate) enum BranchScopeEvidence {
 }
 
 impl BranchScopeEvidence {
-    pub(crate) fn not_captured(reason: &str) -> Self {
-        Self::NotCaptured {
-            reason: reason.into(),
-        }
-    }
-
     pub(in crate::source_closure) fn validate_sdk_authenticated(
         &self,
         source: &SourceClosureArtifact,
@@ -66,6 +62,29 @@ impl BranchScopeEvidence {
             }
             Self::NotCaptured { .. } => Ok(()),
         }
+    }
+
+    pub(in crate::source_closure) fn validated_source_bytes<'a>(
+        &'a self,
+        source: &SourceClosureArtifact,
+        source_bytes: &[u8],
+        branches: &BranchCatalogArtifact,
+    ) -> Result<Vec<ValidatedScopeSourceBytes<'a>>, String> {
+        self.validate(source, source_bytes, branches)?;
+        let Self::Captured { catalog } = self else {
+            return Err("semantic capture requires validated branch-scope source bytes".into());
+        };
+        Ok(catalog
+            .files
+            .iter()
+            .map(|file| {
+                (
+                    file.path.as_str(),
+                    file.sha256.as_str(),
+                    file.source_utf8.as_str(),
+                )
+            })
+            .collect())
     }
 
     pub(crate) fn is_captured(&self) -> bool {

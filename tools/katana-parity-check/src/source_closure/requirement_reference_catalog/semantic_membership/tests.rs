@@ -28,10 +28,6 @@ use crate::source_closure::{
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../katana");
 
-fn reference_root() -> String {
-    std::env::var("KATANA_REPO").unwrap_or_else(|_| ROOT.into())
-}
-
 fn prepare(directory: &Path) -> Result<(), String> {
     let baseline = baseline()?;
     let value = super::retention::authenticate(&baseline)?;
@@ -42,7 +38,7 @@ fn prepare(directory: &Path) -> Result<(), String> {
             .clone(),
     )
     .map_err(|error| error.to_string())?;
-    let sdk = SdkSourceRoot::open(Path::new(&reference_root()))?;
+    let sdk = SdkSourceRoot::open(Path::new(ROOT))?;
     let closure_bytes = closure.publication_bytes()?;
     let anchors =
         CatalogGenerator::catalog_for_authenticated_source(&closure, &closure_bytes, &sdk)?;
@@ -60,7 +56,7 @@ fn prepare(directory: &Path) -> Result<(), String> {
 }
 
 fn args(operation: &str, directory: &Path, name: &str) -> Vec<String> {
-    let mut args = vec![operation.into(), "--katana-repo".into(), reference_root()];
+    let mut args = vec![operation.into(), "--katana-repo".into(), ROOT.into()];
     for (flag, filename) in [
         ("source-closure", "closure.json"),
         ("anchor-catalog", "anchors.json"),

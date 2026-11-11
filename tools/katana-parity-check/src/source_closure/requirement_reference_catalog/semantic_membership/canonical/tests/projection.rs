@@ -1,0 +1,30 @@
+use super::*;
+
+#[test]
+fn pure_view_preserves_every_row_occurrence_branchless_open_and_candidate_order()
+-> Result<(), String> {
+    let context = ValidationContext::new()?;
+    let f = OpenFixture::load(&context)?;
+    let before = super::super::validation_context::observed_decodes();
+    super::super::validate_view(&f.binding.semantic_memberships)?;
+    let c = captured(&f.binding.semantic_memberships)?;
+    assert_eq!(c.membership_view.rows.len(), 145);
+    for (row, view) in c.references.rows.iter().zip(&c.membership_view.rows) {
+        assert_eq!(row, &view.source_row);
+        assert_eq!(row.occurrences.len(), view.occurrences.len());
+        for (o, m) in row.occurrences.iter().zip(&view.occurrences) {
+            assert_eq!(o.candidates.len(), m.candidate_identities.len());
+            assert!(!m.open_obligations.is_empty());
+        }
+    }
+    let leafs = f.binding.project_leafs(&f.branches)?;
+    assert_eq!(leafs.len(), f.binding.structured.candidates.len());
+    assert_eq!(before, super::super::validation_context::observed_decodes());
+    let mut changed = f.binding.semantic_memberships.clone();
+    let CanonicalMembershipEvidence::Captured { catalog } = &mut changed else {
+        return Err("capture missing".into());
+    };
+    catalog.membership_view.rows.pop();
+    assert!(super::super::validate_view(&changed).is_err());
+    Ok(())
+}

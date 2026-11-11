@@ -1,4 +1,4 @@
-use super::{
+use super::super::{
     ArtifactValidationMode, LeafManifestArtifact, SourceClosureArtifactValidator, TestResult,
     complete_artifacts, read_artifact, unique_temp_dir, validation_error_message, write_file,
 };
@@ -26,18 +26,18 @@ fn public_validator_rejects_missing_branch_scopes() -> TestResult {
 }
 
 #[test]
-fn public_validator_rejects_v2_before_release_admission() -> TestResult {
-    let dir = unique_temp_dir("kle-v2-branch-scopes")?;
+fn public_validator_rejects_v3_before_release_admission() -> TestResult {
+    let dir = unique_temp_dir("kle-v3-branch-scopes")?;
     let paths = complete_artifacts(&dir)?;
     let mut leaf: LeafManifestArtifact = read_artifact(&paths.leaf_manifest)?;
-    leaf.canonical_binding.source_analysis_revision = "kle.source-analysis.v2".into();
+    leaf.canonical_binding.source_analysis_revision = "kle.source-analysis.v3".into();
     write_file(&paths.leaf_manifest, &leaf)?;
     let result = SourceClosureArtifactValidator::validate_for_mode(
         &paths,
         ArtifactValidationMode::KleRelease,
     );
-    let message = validation_error_message(result, "v2 must reject release")?;
-    assert!(message.contains("unsupported source analysis revision: kle.source-analysis.v2"));
+    let message = validation_error_message(result, "v3 must reject release")?;
+    assert!(message.contains("unsupported source analysis revision: kle.source-analysis.v3"));
     let _ = std::fs::remove_dir_all(&dir);
     Ok(())
 }
@@ -61,6 +61,3 @@ fn release_validator_rejects_not_captured_branch_scopes() -> TestResult {
     let _ = std::fs::remove_dir_all(&dir);
     Ok(())
 }
-
-#[path = "source_anchors.rs"]
-mod source_anchors;

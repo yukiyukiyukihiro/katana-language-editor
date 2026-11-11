@@ -87,6 +87,37 @@ fn separate_inherent_impl_self_method_uses_local_definition() -> TestResult {
 }
 
 #[test]
+fn inline_module_self_index_resolves_within_module_without_sibling_leakage() -> TestResult {
+    let source = "mod left { enum Mode { Ready } impl Mode { fn run() { Self::apply(); let _ = Self::LIMIT; let _ = Self::Ready; } } impl Mode { const LIMIT: u8 = 1; fn apply() {} } } mod right { enum Mode { Other } impl Mode { fn run() { Self::apply(); } } }";
+    let (state, _discovered, root) = scan_source_fixture(
+        "inline-module-self-index",
+        &[("src/lib.rs", source)],
+        "src/lib.rs",
+    )?;
+
+    for member in ["Self::apply", "Self::LIMIT", "Self::Ready"] {
+        assert!(
+            state.edges.iter().any(|edge| {
+                edge.from_symbol.contains("left")
+                    && edge.to_symbol.as_deref() == Some(member)
+                    && edge.lexical_resolution == Some(LexicalResolutionStatus::Local)
+            }),
+            "left::{member} should resolve locally"
+        );
+    }
+    assert!(state.unresolved_edges.iter().any(|edge| {
+        edge.from_symbol.contains("right")
+            && edge
+                .to_symbol
+                .as_deref()
+                .is_some_and(|symbol| symbol.starts_with("Self::apply ("))
+            && edge.lexical_resolution == Some(LexicalResolutionStatus::Unresolved)
+    }));
+    cleanup_dir(root)?;
+    Ok(())
+}
+
+#[test]
 fn inherent_self_associated_const_is_an_exact_local_edge() -> TestResult {
     let (state, _discovered, root) = scan_source_fixture(
         "inherent-self-associated-const",

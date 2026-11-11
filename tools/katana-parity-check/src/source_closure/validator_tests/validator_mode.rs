@@ -5,6 +5,13 @@ use super::{
     validation_error_message, write_file,
 };
 
+#[path = "validator_mode/branch_scopes.rs"]
+mod branch_scopes;
+#[path = "validator_mode/sdk_authority.rs"]
+mod sdk_authority;
+#[path = "validator_mode/source_anchors.rs"]
+mod source_anchors;
+
 #[test]
 fn rejects_legacy_leafs_that_do_not_match_canonical_projection() -> TestResult {
     let dir = unique_temp_dir("katana-parity-source-closure-validator")?;
@@ -13,18 +20,6 @@ fn rejects_legacy_leafs_that_do_not_match_canonical_projection() -> TestResult {
         SourceClosureArtifactValidator::validate_for_mode(&paths, ArtifactValidationMode::Full);
     let message = validation_error_message(result, "expected canonical projection rejection")?;
     assert!(message.contains("leaf has no structured candidate provenance"));
-    let _ = std::fs::remove_dir_all(&dir);
-    Ok(())
-}
-
-#[test]
-fn accepts_complete_canonical_bundle_before_release_closure_checks() -> TestResult {
-    let dir = unique_temp_dir("katana-parity-source-closure-canonical-integrity")?;
-    let paths = complete_artifacts(&dir)?;
-    let source: SourceClosureArtifact = read_artifact(&paths.source_closure)?;
-    let branches: BranchCatalogArtifact = read_artifact(&paths.branch_catalog)?;
-    let leaf: LeafManifestArtifact = read_artifact(&paths.leaf_manifest)?;
-    leaf.canonical_binding.validate(&source, &branches)?;
     let _ = std::fs::remove_dir_all(&dir);
     Ok(())
 }

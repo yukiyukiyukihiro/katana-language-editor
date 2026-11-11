@@ -1,6 +1,7 @@
 #[path = "semantic_membership/baseline_pin.rs"]
 mod baseline_pin;
-#[cfg(test)]
+#[path = "semantic_membership/canonical.rs"]
+pub(in crate::source_closure) mod canonical;
 #[path = "semantic_membership/fixed_baseline.rs"]
 mod fixed_baseline;
 #[path = "semantic_membership/generation.rs"]

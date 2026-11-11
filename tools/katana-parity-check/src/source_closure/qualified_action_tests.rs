@@ -37,6 +37,11 @@ fn scan_source_fixture(source: &str) -> Result<(scan_state::ScanState, FixtureDi
     fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     fs::write(&path, source).map_err(|error| error.to_string())?;
     let root = root.canonicalize().map_err(|error| error.to_string())?;
+    let state = scan_fixture_root(&root)?;
+    Ok((state, fixture))
+}
+
+fn scan_fixture_root(root: &Path) -> Result<scan_state::ScanState, String> {
     let mut state = scan_state::ScanState::default();
     let mut discovered = Vec::new();
     let mut pending = vec![root.join("src/lib.rs")];
@@ -48,16 +53,12 @@ fn scan_source_fixture(source: &str) -> Result<(scan_state::ScanState, FixtureDi
         if !seen.insert(source_path.clone()) {
             continue;
         }
-        let relative = source_path
-            .strip_prefix(&root)
-            .map_err(|error| error.to_string())?
-            .to_string_lossy()
-            .replace(std::path::MAIN_SEPARATOR, "/");
+        let relative = relative_source_path(root, &source_path)?;
         let source = fs::read_to_string(&source_path).map_err(|error| error.to_string())?;
         let file = syn::parse_file(&source).map_err(|error| error.to_string())?;
         let before = discovered.len();
         ast_scan::SourceClosureVisitor::new(
-            Path::new(&root),
+            root,
             &source_path,
             &relative,
             &mut state,
@@ -66,7 +67,15 @@ fn scan_source_fixture(source: &str) -> Result<(scan_state::ScanState, FixtureDi
         .scan_file(&file);
         pending.extend(discovered[before..].iter().cloned());
     }
-    Ok((state, fixture))
+    Ok(state)
+}
+
+fn relative_source_path(root: &Path, source_path: &Path) -> Result<String, String> {
+    Ok(source_path
+        .strip_prefix(root)
+        .map_err(|error| error.to_string())?
+        .to_string_lossy()
+        .replace(std::path::MAIN_SEPARATOR, "/"))
 }
 
 #[test]
@@ -78,6 +87,7 @@ fn qualified_app_action_constructions_remain_unresolved_with_path_variant_and_sp
         use crate::AppAction as Alias;
         fn run() {
             let _ = AppAction::Direct;
+            let _ = ::AppAction::Direct;
             let _ = crate::app_state::AppAction::CopyPathToClipboard(String::new());
             let _ = self::app_state::AppAction::CopyPathToClipboard(String::new());
             let _ = super::app_state::AppAction::CopyPathToClipboard(String::new());
@@ -87,7 +97,16 @@ fn qualified_app_action_constructions_remain_unresolved_with_path_variant_and_sp
         }
     "#;
     let (state, _fixture) = scan_source_fixture(source)?;
+    assert_qualified_constructions(&state);
+    assert_action_origins(&state)?;
+    Ok(())
+}
 
+fn assert_qualified_constructions(state: &scan_state::ScanState) {
+    assert!(state.action_constructions.iter().any(|construction| {
+        construction.syntax_path == "::AppAction::Direct"
+            && construction.unresolved_reason.is_some()
+    }));
     let qualified = state
         .action_constructions
         .iter()
@@ -97,13 +116,19 @@ fn qualified_app_action_constructions_remain_unresolved_with_path_variant_and_sp
         })
         .collect::<Vec<_>>();
     assert_eq!(qualified.len(), 4);
-    for construction in &qualified {
+    assert_qualified_paths(&qualified);
+    assert_qualified_macro(&qualified);
+    assert_alias_and_other_action(state);
+}
+
+fn assert_qualified_paths(qualified: &[&scan_state::ActionConstruction]) {
+    for construction in qualified {
         assert!(construction.span.contains("katana:src/lib.rs:"));
         assert!(
             construction
                 .unresolved_reason
                 .as_deref()
-                .is_some_and(|reason| reason.contains("AppAction::CopyPathToClipboard"))
+                .is_some_and(|reason| { reason.contains("AppAction::CopyPathToClipboard") })
         );
     }
     for path in [
@@ -112,12 +137,16 @@ fn qualified_app_action_constructions_remain_unresolved_with_path_variant_and_sp
         "super::app_state::AppAction::CopyPathToClipboard",
     ] {
         assert!(qualified.iter().any(|construction| {
-            construction
-                .unresolved_reason
-                .as_deref()
-                .is_some_and(|reason| reason.contains(path))
+            construction.syntax_path == path
+                && construction
+                    .unresolved_reason
+                    .as_deref()
+                    .is_some_and(|reason| reason.contains(path))
         }));
     }
+}
+
+fn assert_qualified_macro(qualified: &[&scan_state::ActionConstruction]) {
     assert!(qualified.iter().any(|construction| {
         construction.style == "macro"
             && construction
@@ -128,6 +157,9 @@ fn qualified_app_action_constructions_remain_unresolved_with_path_variant_and_sp
                         && reason.contains("macro construction cannot be proven")
                 })
     }));
+}
+
+fn assert_alias_and_other_action(state: &scan_state::ScanState) {
     assert!(state.action_constructions.iter().any(|construction| {
         construction.enum_name == "Alias"
             && construction.variant.as_deref() == Some("CopyPathToClipboard")
@@ -137,10 +169,12 @@ fn qualified_app_action_constructions_remain_unresolved_with_path_variant_and_sp
         construction.enum_name == "OtherAction"
             && construction.variant.as_deref() == Some("CopyPathToClipboard")
     }));
+}
 
+fn assert_action_origins(state: &scan_state::ScanState) -> Result<(), String> {
     let artifact = crate::source_closure::action_origins::materialize_action_origins(
         test_manifest_root(),
-        &state,
+        state,
     );
     let direct = artifact
         .actions

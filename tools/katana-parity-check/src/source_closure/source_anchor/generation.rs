@@ -21,11 +21,9 @@ pub(super) fn emit(options: &CliOptions) -> Result<(), String> {
     let source: SourceClosureArtifact = serde_json::from_slice(&source_bytes)
         .map_err(|error| format!("invalid canonical source closure: {error}"))?;
     validate_authority(&source, &source_bytes)?;
-    let catalog = CatalogGenerator::catalog_for_source(
-        &source,
-        &source_bytes,
-        Path::new(options.one("katana-repo")?),
-    )?;
+    let root = SdkSourceRoot::open(Path::new(options.one("katana-repo")?))?;
+    let catalog =
+        CatalogGenerator::catalog_for_authenticated_source(&source, &source_bytes, &root)?;
     write_exclusive_json(Path::new(options.one("output")?), &catalog)
 }
 

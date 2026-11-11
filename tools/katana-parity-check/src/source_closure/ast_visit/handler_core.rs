@@ -156,8 +156,12 @@ impl HandlerBodyVisitor {
 
     pub(super) fn branch_body_shape(&self, block: &Block) -> &'static str {
         if block.stmts.is_empty() {
-            "empty"
-        } else if block
+            return "empty";
+        }
+        if let Some(shape) = standalone_none_shape(block) {
+            return shape;
+        }
+        if block
             .stmts
             .last()
             .is_some_and(|statement| matches!(statement, syn::Stmt::Expr(Expr::Return(_), _)))
@@ -167,6 +171,24 @@ impl HandlerBodyVisitor {
             "fallthrough"
         }
     }
+}
+
+fn standalone_none_shape(block: &Block) -> Option<&'static str> {
+    match block.stmts.as_slice() {
+        [syn::Stmt::Expr(Expr::Return(value), _)]
+            if value.expr.as_deref().is_some_and(is_literal_none) =>
+        {
+            Some("literal_none_return")
+        }
+        [syn::Stmt::Expr(expression, None)] if is_literal_none(expression) => {
+            Some("literal_none_tail")
+        }
+        _ => None,
+    }
+}
+
+fn is_literal_none(expression: &Expr) -> bool {
+    matches!(expression, Expr::Path(path) if path.qself.is_none() && path.path.is_ident("None"))
 }
 
 impl<'ast> Visit<'ast> for HandlerBodyVisitor {

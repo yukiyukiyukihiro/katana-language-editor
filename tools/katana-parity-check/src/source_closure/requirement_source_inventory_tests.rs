@@ -3,6 +3,7 @@ use super::edge_model::SourceClosureFile;
 use super::requirement_source_inventory::RequirementSourceInventoryReport;
 use super::root_model::ManifestRoot;
 use super::source_requirement_alias_ledger::AliasEntry;
+mod sdk_tab_inventory;
 
 const REQUIREMENTS: &str = "## Editor Parity Requirements\n\
 | `one` | C/M | `crates/katana-ui/src/views/app_frame/{a,b}.rs`, views/app_frame/** | visible |\n\

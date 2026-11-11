@@ -93,8 +93,7 @@ fn arguments(operation: &str, directory: &Path, name: &str, explicit: bool) -> V
         directory.join(name).display().to_string(),
     ]);
     if explicit {
-        let root = std::env::var("KATANA_REPO").unwrap_or_else(|_| ROOT.into());
-        args.extend(["--katana-repo".into(), root]);
+        args.extend(["--katana-repo".into(), ROOT.into()]);
     }
     args
 }

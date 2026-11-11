@@ -1,86 +1,55 @@
-use std::fs;
+use super::requirement_reference_catalog::semantic_membership::canonical as semantic;
 use std::path::Path;
 
-use super::fingerprint::sha256_hex;
-use super::generic_interaction_mapping::GenericInteractionMapping;
+use super::artifact_model::LeafStatusRecord;
+use super::generic_interaction_mapping::DeclaredEffectKind;
 
 mod model;
 mod paths;
 mod profiles;
 mod reconstruction;
+mod validation;
 
 use model::{Bundle, SCHEMA};
-use paths::safe_file;
-use profiles::{index_profiles, validate_profile_fingerprints};
 
 const MAPPING_FILE: &str = "generic-interaction-mapping.json";
 
 pub(super) struct ConsumerReleaseEvidenceVerifier;
 
 impl ConsumerReleaseEvidenceVerifier {
-    pub(super) fn validate(
+    pub(super) fn validate_no_host_effect_consumer_leafs(
+        leafs: &[LeafStatusRecord],
+    ) -> Result<(), String> {
+        for leaf in leafs {
+            let effect = DeclaredEffectKind::parse(&leaf.declared_effect_kind).ok_or_else(|| {
+                format!(
+                    "consumer artifact evidence has unsupported declared effect kind: leaf {} declares {}",
+                    leaf.leaf_id, leaf.declared_effect_kind
+                )
+            })?;
+            if effect != DeclaredEffectKind::KucRetainedUi {
+                return Err(format!(
+                    "consumer artifact evidence requires KUC-retained UI effects: leaf {} declares {}",
+                    leaf.leaf_id, leaf.declared_effect_kind
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn validate_with_context(
         artifact_root: &Path,
         loaded: &super::load::LoadedArtifacts,
         source_bytes: &[u8],
         bundle_bytes: &[u8],
+        context: &semantic::ValidationContext,
     ) -> Result<(), String> {
-        let bundle: Bundle = serde_json::from_slice(bundle_bytes)
-            .map_err(|error| format!("consumer release evidence bundle is invalid: {error}"))?;
-        validate_bundle_schema(&bundle)?;
-        let source: super::artifact_model::SourceClosureArtifact =
-            serde_json::from_slice(source_bytes)
-                .map_err(|error| format!("consumer release source closure is invalid: {error}"))?;
-        compare_values(
-            "source-closure snapshot",
-            std::slice::from_ref(&source),
-            std::slice::from_ref(&loaded.source_closure),
-        )?;
-
-        let root = paths::safe_root(artifact_root)?;
-        let source_hash = sha256_hex(source_bytes);
-        if bundle.source_closure_sha256 != source_hash {
-            return Err("consumer release bundle source closure hash differs".into());
-        }
-        validate_canonical_binding(loaded)?;
-
-        let mapping_path = safe_file(&root, MAPPING_FILE, "mapping")?;
-        let mapping_bytes =
-            fs::read(&mapping_path).map_err(|error| format!("mapping cannot be read: {error}"))?;
-        if bundle.mapping_sha256 != sha256_hex(&mapping_bytes) {
-            return Err("consumer release bundle mapping hash differs".into());
-        }
-        let mapping: GenericInteractionMapping = serde_json::from_slice(&mapping_bytes)
-            .map_err(|error| format!("consumer release mapping is invalid: {error}"))?;
-        let enriched = mapping.enrich(
-            &loaded.leaf_manifest.canonical_binding,
-            &loaded.branch_catalog,
-        )?;
-        let profiles = index_profiles(&bundle.profiles)?;
-        validate_profile_fingerprints(&loaded.source_closure.profiles, &profiles)?;
-
-        let expected = reconstruction::reconstruct(
-            &root,
+        validation::validate_with_context(
+            artifact_root,
             loaded,
-            &mapping,
-            &bundle,
-            &source_hash,
-            &profiles,
-            enriched,
-        )?;
-        compare_values(
-            "leaf-manifest leafs",
-            &expected.leafs,
-            &loaded.leaf_manifest.leafs,
-        )?;
-        compare_values(
-            "execution-record executions",
-            &expected.executions,
-            &loaded.execution_record.executions,
-        )?;
-        compare_values(
-            "storybook-artifacts",
-            &expected.storybook,
-            &loaded.storybook.artifacts,
+            source_bytes,
+            bundle_bytes,
+            context,
         )
     }
 }
@@ -95,11 +64,20 @@ fn validate_bundle_schema(bundle: &Bundle) -> Result<(), String> {
     Ok(())
 }
 
-fn validate_canonical_binding(loaded: &super::load::LoadedArtifacts) -> Result<(), String> {
+fn validate_canonical_binding(
+    loaded: &super::load::LoadedArtifacts,
+    source_bytes: &[u8],
+    context: &semantic::ValidationContext,
+) -> Result<(), String> {
     loaded
         .leaf_manifest
         .canonical_binding
-        .validate(&loaded.source_closure, &loaded.branch_catalog)
+        .validate_with_context(
+            &loaded.source_closure,
+            &loaded.branch_catalog,
+            source_bytes,
+            context,
+        )
         .map_err(|error| format!("leaf-manifest canonical binding: {error}"))?;
     let errors = loaded
         .leaf_manifest

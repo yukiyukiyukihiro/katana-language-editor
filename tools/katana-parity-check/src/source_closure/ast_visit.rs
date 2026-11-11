@@ -1,4 +1,5 @@
 mod dispatch;
+mod dispatch_macro_argument;
 mod handler_core;
 mod input;
 mod syntax;

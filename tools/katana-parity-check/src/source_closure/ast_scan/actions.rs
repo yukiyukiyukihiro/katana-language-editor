@@ -28,47 +28,7 @@ impl<'a> SourceClosureVisitor<'a> {
         span: Span,
         style: &str,
     ) {
-        let segments = path
-            .segments
-            .iter()
-            .map(|segment| segment.ident.to_string())
-            .collect::<Vec<_>>();
-        let Some(first) = segments.first() else {
-            return;
-        };
-        let (enum_name, variant, unresolved_reason) = if first == "AppAction" {
-            match segments.as_slice() {
-                [_, variant] => ("AppAction".to_string(), Some(variant.clone()), None),
-                _ => (
-                    "AppAction".to_string(),
-                    segments.get(1).cloned(),
-                    Some(
-                        "direct AppAction construction path does not name exactly one variant"
-                            .to_string(),
-                    ),
-                ),
-            }
-        } else if self.has_import_alias(first) {
-            (
-                first.clone(),
-                segments.get(1).cloned(),
-                Some(format!(
-                    "imported AppAction-like construction path `{}` is not proven to resolve to an indexed AppAction definition",
-                    segments.join("::")
-                )),
-            )
-        } else if let [_, .., enum_segment, variant] = segments.as_slice()
-            && enum_segment == "AppAction"
-        {
-            (
-                "AppAction".to_string(),
-                Some(variant.clone()),
-                Some(format!(
-                    "qualified AppAction construction path `{}` is not proven to resolve to an indexed AppAction definition",
-                    segments.join("::")
-                )),
-            )
-        } else {
+        let Some(construction) = self.describe_action_path(path) else {
             return;
         };
         self.state
@@ -76,12 +36,40 @@ impl<'a> SourceClosureVisitor<'a> {
                 file: self.current_relative_path.to_string(),
                 symbol: self.current_symbol(),
                 span: span_to_text(self.current_relative_path, &span),
-                enum_name,
-                variant,
+                syntax_path: construction.syntax_path,
+                enum_name: construction.enum_name,
+                variant: construction.variant,
                 style: style.to_string(),
-                unresolved_reason,
+                unresolved_reason: construction.unresolved_reason,
                 input_origin_candidates: self.input_origin_candidates(span),
             });
+    }
+
+    fn describe_action_path(&self, path: &SynPath) -> Option<ActionPath> {
+        let segments = path
+            .segments
+            .iter()
+            .map(|segment| segment.ident.to_string())
+            .collect::<Vec<_>>();
+        let first = segments.first()?;
+        let absolute = path.leading_colon.is_some();
+        let prefix = if absolute { "::" } else { "" };
+        let syntax_path = format!("{prefix}{}", segments.join("::"));
+        if first == "AppAction" {
+            return Some(direct_action_path(syntax_path, &segments, absolute));
+        }
+        if self.has_import_alias(first) {
+            let unresolved_reason = Some(format!(
+                "imported AppAction-like construction path `{syntax_path}` is not proven to resolve to an indexed AppAction definition"
+            ));
+            return Some(ActionPath {
+                syntax_path,
+                enum_name: first.clone(),
+                variant: segments.get(1).cloned(),
+                unresolved_reason,
+            });
+        }
+        qualified_action_path(syntax_path, &segments)
     }
 
     pub(crate) fn record_app_action_macro(&mut self, path: &SynPath, span: Span) {
@@ -95,10 +83,51 @@ impl<'a> SourceClosureVisitor<'a> {
                     .as_deref()
                     .filter(|reason| reason.starts_with("qualified AppAction construction path `"))
                     .map_or_else(
-                        || macro_reason.to_string(),
+                        || format!("{}: {macro_reason}", construction.syntax_path),
                         |reason| format!("{reason}; {macro_reason}"),
                     ),
             );
         }
     }
+}
+
+struct ActionPath {
+    syntax_path: String,
+    enum_name: String,
+    variant: Option<String>,
+    unresolved_reason: Option<String>,
+}
+
+fn direct_action_path(syntax_path: String, segments: &[String], absolute: bool) -> ActionPath {
+    let unresolved_reason = match segments {
+        [_, _] if absolute => Some(format!(
+            "absolute AppAction construction path `{syntax_path}` has no local enum proof"
+        )),
+        [_, _] => None,
+        _ => Some("direct AppAction construction path does not name exactly one variant".into()),
+    };
+    ActionPath {
+        syntax_path,
+        enum_name: "AppAction".into(),
+        variant: segments.get(1).cloned(),
+        unresolved_reason,
+    }
+}
+
+fn qualified_action_path(syntax_path: String, segments: &[String]) -> Option<ActionPath> {
+    let [_, .., enum_segment, variant] = segments else {
+        return None;
+    };
+    if enum_segment != "AppAction" {
+        return None;
+    }
+    let unresolved_reason = Some(format!(
+        "qualified AppAction construction path `{syntax_path}` is not proven to resolve to an indexed AppAction definition"
+    ));
+    Some(ActionPath {
+        syntax_path,
+        enum_name: "AppAction".into(),
+        variant: Some(variant.clone()),
+        unresolved_reason,
+    })
 }

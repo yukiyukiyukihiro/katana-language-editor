@@ -1,18 +1,21 @@
-use std::path::PathBuf;
+use super::requirement_reference_catalog::semantic_membership::canonical as semantic;
 
 use serde::{Deserialize, Serialize};
 
-use super::artifact_model::{BranchCatalogArtifact, LeafStatusRecord, SourceClosureArtifact};
-use super::branch_catalog::BranchScopeEvidence;
+#[cfg(test)]
+use super::artifact_model::SourceClosureArtifact;
+use super::artifact_model::{BranchCatalogArtifact, LeafStatusRecord};
 use super::requirement_binding::RequirementBindingResult;
 use super::requirement_source_inventory::RequirementSourceInventoryReport;
-use super::scan_state::ScanState;
-use super::source_action_binding::SourceActionBindingReport;
-use super::source_anchor_binding::SourceAnchorEvidence;
-use super::source_requirement_alias_ledger::{REQUIREMENTS, RequirementSourceAliasLedger};
 use super::structured_leaf_candidates::StructuredLeafCandidatesReport;
 
-pub(crate) const SOURCE_ANALYSIS_REVISION: &str = "kle.source-analysis.v4";
+mod construction;
+#[path = "canonical_leaf_binding/support.rs"]
+mod support;
+#[path = "canonical_leaf_binding/validation.rs"]
+mod validation;
+
+pub(crate) const SOURCE_ANALYSIS_REVISION: &str = "kle.source-analysis.v5";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -20,77 +23,14 @@ pub(crate) struct CanonicalLeafBindingEvidence {
     pub(crate) source_analysis_revision: String,
     pub(crate) inventory: RequirementSourceInventoryReport,
     pub(crate) t2: RequirementBindingResult,
-    pub(crate) t3: SourceActionBindingReport,
+    pub(crate) t3: super::source_action_binding::SourceActionBindingReport,
     pub(crate) structured: StructuredLeafCandidatesReport,
-    pub(crate) branch_scopes: BranchScopeEvidence,
-    pub(crate) source_anchors: SourceAnchorEvidence,
+    pub(crate) source_anchors: super::source_anchor_binding::SourceAnchorEvidence,
+    pub(crate) branch_scopes: super::branch_catalog::BranchScopeEvidence,
+    pub(in crate::source_closure) semantic_memberships: semantic::CanonicalMembershipEvidence,
 }
 
 impl CanonicalLeafBindingEvidence {
-    pub(crate) fn build(
-        source: &SourceClosureArtifact,
-        branches: &BranchCatalogArtifact,
-        state: &ScanState,
-    ) -> Result<Self, String> {
-        let inventory = inventory(source)?;
-        let t2 = RequirementBindingResult::build(&inventory.entries(), source, branches)?;
-        let t3 = SourceActionBindingReport::build(state, source, &t2)?;
-        let structured = StructuredLeafCandidatesReport::build(source, branches, &t2, &t3)?;
-        Ok(Self {
-            source_analysis_revision: SOURCE_ANALYSIS_REVISION.into(),
-            inventory,
-            t2,
-            t3,
-            structured,
-            source_anchors: SourceAnchorEvidence::not_captured("partial source-closure evidence"),
-            branch_scopes: BranchScopeEvidence::not_captured("partial source-closure evidence"),
-        })
-    }
-
-    pub(crate) fn verify_runtime_requirements() -> Result<(), String> {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../docs/v0-1-0-editor-requirements.md");
-        let bytes = std::fs::read(&path)
-            .map_err(|error| format!("failed to read checked-in requirements: {error}"))?;
-        if bytes == REQUIREMENTS.as_bytes() {
-            Ok(())
-        } else {
-            Err("checked-in requirements differ from checker input".into())
-        }
-    }
-
-    pub(crate) fn validate(
-        &self,
-        source: &SourceClosureArtifact,
-        branches: &BranchCatalogArtifact,
-    ) -> Result<(), String> {
-        if self.source_analysis_revision != SOURCE_ANALYSIS_REVISION {
-            return Err(format!(
-                "unsupported source analysis revision: {}",
-                self.source_analysis_revision
-            ));
-        }
-        let expected_inventory = inventory(source)?;
-        same("inventory", &expected_inventory, &self.inventory)?;
-        let expected_t2 =
-            RequirementBindingResult::build(&self.inventory.entries(), source, branches)?;
-        same("T2 requirement binding", &expected_t2, &self.t2)?;
-        self.t2.validate_fingerprint()?;
-        RequirementBindingResult::ensure_same_root(&source.root, &self.t3.root)?;
-        if self.t3.requirement_binding_fingerprint != self.t2.fingerprint {
-            return Err("T3 requirement binding parent fingerprint mismatch".into());
-        }
-        self.t3.validate_fingerprint()?;
-        self.t3.validate_branch_span_precision()?;
-        let expected_structured =
-            StructuredLeafCandidatesReport::build(source, branches, &self.t2, &self.t3)?;
-        same(
-            "structured leaf candidates",
-            &expected_structured,
-            &self.structured,
-        )
-    }
-
     pub(crate) fn project_leafs(
         &self,
         branches: &BranchCatalogArtifact,
@@ -129,29 +69,21 @@ impl CanonicalLeafBindingEvidence {
     pub(crate) fn release_completeness_errors(&self) -> Vec<String> {
         let mut errors = Vec::new();
         self.append_capture_completeness_errors(&mut errors);
-        if !self.t2.unresolved.is_empty() || !self.t2.unbound_branches.is_empty() {
-            errors.push("canonical binding has unresolved or unbound T2 population".into());
-        }
-        if !self.t3.unresolved.is_empty() || !self.t3.unmatched_requirement_binding_ids.is_empty() {
-            errors.push("canonical binding has unresolved or unmatched T3 population".into());
-        }
-        if !self.structured.unmatched_requirement_binding_ids.is_empty()
-            || !self.structured.zero_reference_routes.is_empty()
-            || !self.structured.requirement_unresolved.is_empty()
-            || !self.structured.unbound_branches.is_empty()
-            || !self.structured.source_action_unresolved.is_empty()
-        {
-            errors.push("canonical binding has unresolved structured candidate population".into());
-        }
+        self.append_binding_completeness_errors(&mut errors);
+        self.append_structured_completeness_errors(&mut errors);
+        errors.extend(semantic::completeness_errors(&self.semantic_memberships));
         errors
     }
 
     fn append_capture_completeness_errors(&self, errors: &mut Vec<String>) {
-        if !self.source_anchors.is_captured() {
-            errors.push("canonical binding source anchors were not captured".into());
-        }
         if !self.branch_scopes.is_captured() {
             errors.push("canonical binding branch scopes were not captured".into());
+        }
+        if matches!(
+            self.source_anchors,
+            super::source_anchor_binding::SourceAnchorEvidence::NotCaptured { .. }
+        ) {
+            errors.push("canonical binding source anchors were not captured".into());
         }
         if self
             .inventory
@@ -162,22 +94,25 @@ impl CanonicalLeafBindingEvidence {
             errors.push("canonical binding has unresolved inventory rows".into());
         }
     }
-}
 
-fn inventory(source: &SourceClosureArtifact) -> Result<RequirementSourceInventoryReport, String> {
-    let aliases = RequirementSourceAliasLedger::verified_alias_entries()?;
-    RequirementSourceInventoryReport::build(REQUIREMENTS.as_bytes(), source, &aliases)
-}
+    fn append_binding_completeness_errors(&self, errors: &mut Vec<String>) {
+        if !self.t2.unresolved.is_empty() || !self.t2.unbound_branches.is_empty() {
+            errors.push("canonical binding has unresolved or unbound T2 population".into());
+        }
+        if !self.t3.unresolved.is_empty() || !self.t3.unmatched_requirement_binding_ids.is_empty() {
+            errors.push("canonical binding has unresolved or unmatched T3 population".into());
+        }
+    }
 
-fn same<T: Serialize>(name: &str, expected: &T, actual: &T) -> Result<(), String> {
-    let expected = serde_json::to_vec(expected)
-        .map_err(|error| format!("serialize expected {name}: {error}"))?;
-    let actual =
-        serde_json::to_vec(actual).map_err(|error| format!("serialize stored {name}: {error}"))?;
-    if expected == actual {
-        Ok(())
-    } else {
-        Err(format!("{name} differs from canonical reconstruction"))
+    fn append_structured_completeness_errors(&self, errors: &mut Vec<String>) {
+        if !self.structured.unmatched_requirement_binding_ids.is_empty()
+            || !self.structured.zero_reference_routes.is_empty()
+            || !self.structured.requirement_unresolved.is_empty()
+            || !self.structured.unbound_branches.is_empty()
+            || !self.structured.source_action_unresolved.is_empty()
+        {
+            errors.push("canonical binding has unresolved structured candidate population".into());
+        }
     }
 }
 

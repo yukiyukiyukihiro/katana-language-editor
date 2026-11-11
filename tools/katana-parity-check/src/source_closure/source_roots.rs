@@ -7,6 +7,10 @@ use super::fingerprint::sha256_hex;
 use super::operational_evidence::{validate_relative_path, validate_rust_source_path};
 use super::operational_input::FIXED_KATANA_REVISION;
 
+#[cfg(test)]
+#[path = "source_roots_group_contract_tests.rs"]
+mod group_contract_tests;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SourceRootManifest {

@@ -1,3 +1,4 @@
+use super::requirement_reference_catalog::semantic_membership::canonical as semantic;
 use std::io::Write;
 use std::path::Path;
 
@@ -7,9 +8,27 @@ use super::operational_cli::CliOptions;
 
 #[path = "operational_consumer_join.rs"]
 mod consumer_join;
+#[path = "operational_generic_mapping/host_effect_plan.rs"]
+mod host_effect_plan;
 
 pub(super) fn join_consumer_artifacts(options: &CliOptions) -> Result<(), String> {
     consumer_join::publish(options)
+}
+
+pub(super) fn emit_host_effect_plan(options: &CliOptions) -> Result<(), String> {
+    host_effect_plan::emit(options)
+}
+
+pub(super) fn validate_host_effect_plan(options: &CliOptions) -> Result<(), String> {
+    host_effect_plan::validate(options)
+}
+
+pub(super) fn validate_host_effect_binding(options: &CliOptions) -> Result<(), String> {
+    host_effect_plan::validate_binding(options)
+}
+
+pub(super) fn emit_host_effect_binding(options: &CliOptions) -> Result<(), String> {
+    host_effect_plan::emit_binding(options)
 }
 
 struct ImmutableMappingInputs {
@@ -17,6 +36,7 @@ struct ImmutableMappingInputs {
     branches: BranchCatalogArtifact,
     source: SourceClosureArtifact,
     source_sha256: String,
+    validated_membership: semantic::ValidatedMembership,
 }
 
 pub(super) fn emit_consumer_plan(options: &CliOptions) -> Result<(), String> {
@@ -87,7 +107,7 @@ pub(super) fn enrich_leaf_manifest(options: &CliOptions) -> Result<(), String> {
         .manifest
         .canonical_binding
         .enrich_leafs(&inputs.branches, &mapping)?;
-    write_json(output, &inputs.manifest, "enriched leaf manifest")
+    publish_enriched_manifest(output, &inputs.manifest, &inputs.validated_membership)
 }
 
 pub(super) fn emit_annotation_catalog(options: &CliOptions) -> Result<(), String> {
@@ -107,6 +127,14 @@ pub(super) fn emit_annotation_catalog(options: &CliOptions) -> Result<(), String
 }
 
 fn load_immutable_inputs(options: &CliOptions) -> Result<ImmutableMappingInputs, String> {
+    let context = semantic::ValidationContext::new()?;
+    load_immutable_inputs_with_context(options, &context)
+}
+
+fn load_immutable_inputs_with_context(
+    options: &CliOptions,
+    context: &semantic::ValidationContext,
+) -> Result<ImmutableMappingInputs, String> {
     let input = Path::new(options.one("input")?);
     let source_closure = Path::new(options.one("source-closure")?);
     let branches = Path::new(options.one("branches")?);
@@ -120,36 +148,26 @@ fn load_immutable_inputs(options: &CliOptions) -> Result<ImmutableMappingInputs,
         &source_closure.root,
         &manifest.root,
     )?;
-    validate_mapping_evidence(&manifest, &source_closure, &source_bytes, &branches)?;
+    let validated_membership = manifest
+        .canonical_binding
+        .validate_with_context(&source_closure, &branches, &source_bytes, context)
+        .map_err(|error| format!("leaf manifest canonical binding: {error}"))?;
     Ok(ImmutableMappingInputs {
         manifest,
+        validated_membership,
         branches,
         source: source_closure,
         source_sha256: super::fingerprint::sha256_hex(&source_bytes),
     })
 }
 
-fn validate_mapping_evidence(
+fn publish_enriched_manifest(
+    path: &Path,
     manifest: &LeafManifestArtifact,
-    source: &SourceClosureArtifact,
-    source_bytes: &[u8],
-    branches: &BranchCatalogArtifact,
+    validated: &semantic::ValidatedMembership,
 ) -> Result<(), String> {
-    manifest
-        .canonical_binding
-        .validate(source, branches)
-        .map_err(|error| format!("leaf manifest canonical binding: {error}"))?;
-    manifest
-        .canonical_binding
-        .branch_scopes
-        .validate(source, source_bytes, branches)
-        .map_err(|error| format!("leaf manifest branch scopes: {error}"))?;
-    manifest
-        .canonical_binding
-        .source_anchors
-        .validate(source, source_bytes)
-        .map_err(|error| format!("leaf manifest source anchors: {error}"))?;
-    Ok(())
+    validated.require_publication(&manifest.canonical_binding.semantic_memberships)?;
+    write_json(path, manifest, "enriched leaf manifest")
 }
 
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path, name: &str) -> Result<T, String> {
@@ -157,10 +175,15 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &Path, name: &str) -> Result<
     serde_json::from_slice(&bytes).map_err(|error| format!("failed to parse {name}: {error}"))
 }
 
-fn write_json<T: serde::Serialize>(path: &Path, value: &T, name: &str) -> Result<(), String> {
+fn canonical_json_bytes<T: serde::Serialize>(value: &T, name: &str) -> Result<Vec<u8>, String> {
     let mut bytes = serde_json::to_vec_pretty(value)
         .map_err(|error| format!("failed to serialize {name}: {error}"))?;
     bytes.push(b'\n');
+    Ok(bytes)
+}
+
+fn write_json<T: serde::Serialize>(path: &Path, value: &T, name: &str) -> Result<(), String> {
+    let bytes = canonical_json_bytes(value, name)?;
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -171,25 +194,9 @@ fn write_json<T: serde::Serialize>(path: &Path, value: &T, name: &str) -> Result
 }
 
 #[cfg(test)]
-mod tests {
-    #[test]
-    fn immutable_output_does_not_replace_an_existing_file() -> Result<(), String> {
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|error| error.to_string())?
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "kle-mapping-output-{}-{nonce}.json",
-            std::process::id()
-        ));
-        super::write_json(&path, &vec!["original"], "test output")?;
-        let replacement = super::write_json(&path, &vec!["replacement"], "test output");
-        let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
-        std::fs::remove_file(&path).map_err(|error| error.to_string())?;
-        assert!(replacement.is_err());
-        let actual: Vec<String> =
-            serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
-        assert_eq!(actual, ["original"]);
-        Ok(())
-    }
-}
+#[path = "operational_generic_mapping/semantic_publication_tests.rs"]
+mod semantic_publication_tests;
+
+#[cfg(test)]
+#[path = "operational_generic_mapping/immutable_output_tests.rs"]
+mod immutable_output_tests;

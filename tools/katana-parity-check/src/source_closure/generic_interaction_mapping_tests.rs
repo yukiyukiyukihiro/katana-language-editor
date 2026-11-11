@@ -1,12 +1,11 @@
 use super::super::branch_catalog::materialize_branch_catalog;
 use super::super::canonical_leaf_binding::SOURCE_ANALYSIS_REVISION;
+use super::super::requirement_binding::RequirementBindingResult;
 use super::super::requirement_source_inventory::RequirementSourceInventoryReport;
 use super::super::source_action_binding::SourceActionBindingReport;
 use super::super::source_action_binding::tests::fixture;
 use super::super::structured_leaf_candidates::StructuredLeafCandidatesReport;
 use super::*;
-use crate::source_closure::branch_catalog::BranchScopeEvidence;
-use crate::source_closure::source_anchor_binding::SourceAnchorEvidence;
 
 fn provenance() -> ConsumerPlanProvenance {
     ConsumerPlanProvenance {
@@ -16,8 +15,7 @@ fn provenance() -> ConsumerPlanProvenance {
     }
 }
 
-fn fixture_inputs() -> Result<(CanonicalLeafBindingEvidence, BranchCatalogArtifact), String> {
-    let facts = fixture::actual_fixture().map_err(|error| error.to_string())?;
+fn fixture_branches(facts: &fixture::FixtureFacts) -> Result<BranchCatalogArtifact, String> {
     let mut branches =
         materialize_branch_catalog(facts.root.clone(), &facts.state, &[], facts._fixture.path())?;
     for branch in &mut branches.branches {
@@ -27,25 +25,44 @@ fn fixture_inputs() -> Result<(CanonicalLeafBindingEvidence, BranchCatalogArtifa
             "ubuntu-latest".into(),
         ];
     }
+    Ok(branches)
+}
+
+fn fixture_inputs() -> Result<(CanonicalLeafBindingEvidence, BranchCatalogArtifact), String> {
+    let facts = fixture::actual_fixture().map_err(|error| error.to_string())?;
+    let branches = fixture_branches(&facts)?;
     let t3 = SourceActionBindingReport::build(&facts.state, &facts.source, &facts.requirements)?;
     let structured =
         StructuredLeafCandidatesReport::build(&facts.source, &branches, &facts.requirements, &t3)?;
-    Ok((
-        CanonicalLeafBindingEvidence {
-            source_analysis_revision: SOURCE_ANALYSIS_REVISION.into(),
-            branch_scopes: BranchScopeEvidence::not_captured("partial fixture"),
-            source_anchors: SourceAnchorEvidence::not_captured("partial fixture"),
-            inventory: RequirementSourceInventoryReport {
-                requirements_sha256: "fixture".into(),
-                rows: vec![],
-                entries: vec![],
-            },
-            t2: facts.requirements,
-            t3,
-            structured,
+    let evidence = fixture_evidence(facts.requirements, t3, structured);
+    Ok((evidence, branches))
+}
+
+fn fixture_evidence(
+    t2: RequirementBindingResult,
+    t3: SourceActionBindingReport,
+    structured: StructuredLeafCandidatesReport,
+) -> CanonicalLeafBindingEvidence {
+    CanonicalLeafBindingEvidence {
+        semantic_memberships: crate::source_closure::requirement_reference_catalog::semantic_membership::canonical::CanonicalMembershipEvidence::NotCaptured {
+            reason: "explicit unit fixture; no semantic capture".into(),
         },
-        branches,
-    ))
+        source_analysis_revision: SOURCE_ANALYSIS_REVISION.into(),
+        inventory: RequirementSourceInventoryReport {
+            requirements_sha256: "fixture".into(),
+            rows: vec![],
+            entries: vec![],
+        },
+        t2,
+        t3,
+        structured,
+        branch_scopes: crate::source_closure::branch_catalog::BranchScopeEvidence::NotCaptured {
+            reason: "partial mapping fixture has no branch-scope capture".into(),
+        },
+        source_anchors: super::super::source_anchor_binding::SourceAnchorEvidence::NotCaptured {
+            reason: "partial fixture".into(),
+        },
+    }
 }
 
 fn mapping_for(
@@ -53,51 +70,58 @@ fn mapping_for(
     branches: &BranchCatalogArtifact,
 ) -> Result<GenericInteractionMapping, String> {
     let leafs = evidence.project_leafs(branches)?;
+    let mappings = evidence
+        .structured
+        .candidates
+        .iter()
+        .map(|candidate| mapping_entry(candidate, &leafs))
+        .collect::<Result<Vec<_>, String>>()?;
     Ok(GenericInteractionMapping {
         schema: SCHEMA.into(),
-        mappings: evidence
-            .structured
-            .candidates
-            .iter()
-            .map(|candidate| {
-                let leaf = leafs
-                    .iter()
-                    .find(|leaf| {
-                        leaf.source_candidate_fingerprint == candidate.identity_fingerprint
-                    })
-                    .ok_or_else(|| "fixture candidate must have a projected leaf".to_string())?;
-                Ok(GenericInteractionMappingEntry {
-                    source_candidate_fingerprint: leaf.source_candidate_fingerprint.clone(),
-                    requirement_origin_span: leaf.requirement_origin.span.clone(),
-                    source_branch_id: leaf.source_branches[0].clone(),
-                    action_origin_id: leaf.action_origin_ids[0].clone(),
-                    required_profile_ids: vec![
-                        "macos-latest".into(),
-                        "windows-latest".into(),
-                        "ubuntu-latest".into(),
-                    ],
-                    interaction: "toolbar_activation".into(),
-                    visible_path: vec!["editor".into(), "toolbar".into()],
-                    state_preconditions: vec!["editable".into()],
-                    kuc_component: "TextCommandSurface".into(),
-                    kle_public_show_signature: "EguiLanguageEditor::show".into(),
-                    kle_opaque_transit: "opaque-target".into(),
-                    declared_effect_kind: "in_process_host_effect".into(),
-                    semantic_evidence: vec![SemanticEvidence {
-                        source_path: candidate.requirement_binding.source_path.clone(),
-                        source_sha256: candidate.requirement_binding.source_sha256.clone(),
-                        branch_id: candidate.requirement_binding.branch_id.clone(),
-                        span_start_line: candidate.requirement_binding.span_start_line,
-                        span_end_line: candidate.requirement_binding.span_end_line,
-                        source_excerpt_sha256: candidate
-                            .requirement_binding
-                            .source_excerpt_sha256
-                            .clone(),
-                    }],
-                })
-            })
-            .collect::<Result<Vec<_>, String>>()?,
+        mappings,
     })
+}
+
+fn mapping_entry(
+    candidate: &super::super::structured_leaf_candidates::StructuredLeafCandidate,
+    leafs: &[super::super::artifact_model::LeafStatusRecord],
+) -> Result<GenericInteractionMappingEntry, String> {
+    let leaf = leafs
+        .iter()
+        .find(|leaf| leaf.source_candidate_fingerprint == candidate.identity_fingerprint)
+        .ok_or_else(|| "fixture candidate must have a projected leaf".to_string())?;
+    Ok(GenericInteractionMappingEntry {
+        source_candidate_fingerprint: leaf.source_candidate_fingerprint.clone(),
+        requirement_origin_span: leaf.requirement_origin.span.clone(),
+        source_branch_id: leaf.source_branches[0].clone(),
+        action_origin_id: leaf.action_origin_ids[0].clone(),
+        required_profile_ids: vec![
+            "macos-latest".into(),
+            "windows-latest".into(),
+            "ubuntu-latest".into(),
+        ],
+        interaction: "toolbar_activation".into(),
+        visible_path: vec!["editor".into(), "toolbar".into()],
+        state_preconditions: vec!["editable".into()],
+        kuc_component: "TextCommandSurface".into(),
+        kle_public_show_signature: "EguiLanguageEditor::show".into(),
+        kle_opaque_transit: "opaque-target".into(),
+        declared_effect_kind: DeclaredEffectKind::InProcessHost,
+        semantic_evidence: vec![semantic_evidence(candidate)],
+    })
+}
+
+fn semantic_evidence(
+    candidate: &super::super::structured_leaf_candidates::StructuredLeafCandidate,
+) -> SemanticEvidence {
+    SemanticEvidence {
+        source_path: candidate.requirement_binding.source_path.clone(),
+        source_sha256: candidate.requirement_binding.source_sha256.clone(),
+        branch_id: candidate.requirement_binding.branch_id.clone(),
+        span_start_line: candidate.requirement_binding.span_start_line,
+        span_end_line: candidate.requirement_binding.span_end_line,
+        source_excerpt_sha256: candidate.requirement_binding.source_excerpt_sha256.clone(),
+    }
 }
 
 #[test]
@@ -115,47 +139,14 @@ fn enriches_only_a_total_identity_matched_mapping() -> Result<(), String> {
     Ok(())
 }
 
-#[test]
-fn consumer_plan_preserves_each_verified_leaf_interaction() -> Result<(), String> {
-    let (evidence, branches) = fixture_inputs()?;
-    let mut mapping = mapping_for(&evidence, &branches)?;
-    for (index, entry) in mapping.mappings.iter_mut().enumerate() {
-        entry.interaction = if index % 2 == 0 {
-            "selection"
-        } else {
-            "search"
-        }
-        .into();
-    }
-    for profile in super::super::operational_cli::PROFILE_IDS {
-        let plan = mapping.consumer_plan(&evidence, &branches, profile, provenance())?;
-        assert_eq!(plan.schema, "kle.consumer-artifact-plan.v1");
-        assert_eq!(plan.profile_id, profile);
-        assert_eq!(plan.stages.len(), mapping.mappings.len());
-        let wire = serde_json::to_value(&plan).map_err(|error| error.to_string())?;
-        assert_eq!(wire["run_id"], "test-run");
-        assert_eq!(
-            wire["source_closure_sha256"],
-            provenance().source_closure_sha256
-        );
-        assert_eq!(
-            wire["profile_fingerprint"],
-            provenance().profile_fingerprint
-        );
-        for stage in plan.stages {
-            let entry = mapping
-                .mappings
-                .iter()
-                .find(|entry| {
-                    stage.leaf_id
-                        == format!("source-candidate:{}", entry.source_candidate_fingerprint)
-                })
-                .ok_or_else(|| "plan stage has no mapping".to_string())?;
-            assert_eq!(stage.interaction, entry.interaction);
-        }
-    }
-    Ok(())
-}
+#[path = "generic_interaction_mapping/plan_interaction_tests.rs"]
+mod plan_interaction_tests;
+
+#[path = "generic_interaction_mapping/consumer_plan_effect_tests.rs"]
+mod consumer_plan_effect_tests;
+
+#[path = "generic_interaction_mapping/consumer_plan_provenance_tests.rs"]
+mod consumer_plan_provenance_tests;
 
 #[test]
 fn consumer_plan_rejects_unusable_run_provenance() -> Result<(), String> {
@@ -192,15 +183,23 @@ fn consumer_plan_rejects_incomplete_mapping_and_unknown_profile() -> Result<(), 
 #[test]
 fn consumer_plan_revalidates_semantics_before_emitting_stages() -> Result<(), String> {
     let (evidence, branches) = fixture_inputs()?;
+    let mut valid = mapping_for(&evidence, &branches)?;
+    for entry in &mut valid.mappings {
+        entry.declared_effect_kind = DeclaredEffectKind::KucRetainedUi;
+    }
+    valid.consumer_plan(&evidence, &branches, "macos-latest", provenance())?;
     for field in ["interaction", "effect", "component", "evidence"] {
         let mut mapping = mapping_for(&evidence, &branches)?;
+        for entry in &mut mapping.mappings {
+            entry.declared_effect_kind = DeclaredEffectKind::KucRetainedUi;
+        }
         let entry = mapping
             .mappings
             .first_mut()
             .ok_or_else(|| "fixture has no mappings".to_string())?;
         match field {
             "interaction" => entry.interaction = "unknown".into(),
-            "effect" => entry.declared_effect_kind = "unknown".into(),
+            "effect" => entry.declared_effect_kind = DeclaredEffectKind::InProcessHost,
             "component" => entry.kuc_component = "unresolved:component".into(),
             _ => entry.semantic_evidence.clear(),
         }

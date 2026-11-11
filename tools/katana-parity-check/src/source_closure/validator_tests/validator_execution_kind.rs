@@ -75,3 +75,48 @@ fn consumer_coverage_rejects_missing_and_duplicate_profiles() -> Result<(), Stri
     assert!(errors.iter().any(|error| error.contains("exactly once")));
     Ok(())
 }
+
+#[test]
+fn consumer_coverage_rejects_surplus_unknown_leaf_and_profile() -> Result<(), String> {
+    let (mut executions, manifest) = fixture()?;
+    for execution in &mut executions.executions {
+        execution.execution_kind = ExecutionKind::KucConsumerArtifact;
+    }
+    let mut surplus_leaf = executions
+        .executions
+        .first()
+        .cloned()
+        .ok_or("fixture has no execution")?;
+    surplus_leaf.leaf_id = "unknown-leaf".to_string();
+    executions.executions.push(surplus_leaf);
+
+    assert_consumer_boundary_rejects(&executions, &manifest, "unknown-leaf")?;
+    executions.executions.pop();
+    let mut surplus_profile = executions
+        .executions
+        .first()
+        .cloned()
+        .ok_or("fixture has no execution")?;
+    surplus_profile.execution_profile_id = "unknown-profile".to_string();
+    executions.executions.push(surplus_profile);
+    assert_consumer_boundary_rejects(&executions, &manifest, "unknown-profile")?;
+    Ok(())
+}
+
+fn assert_consumer_boundary_rejects(
+    executions: &ExecutionRecordArtifact,
+    manifest: &LeafManifestArtifact,
+    unexpected: &str,
+) -> Result<(), String> {
+    let mut errors = Vec::new();
+    execution_coverage::validate_kle_boundary(executions, manifest, &mut errors);
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("exactly once") && error.contains(unexpected))
+    );
+    Ok(())
+}
+
+#[path = "validator_execution_kind/host.rs"]
+mod host;

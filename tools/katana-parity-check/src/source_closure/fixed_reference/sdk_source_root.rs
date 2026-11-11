@@ -14,10 +14,7 @@ impl SdkSourceRoot {
     }
 
     pub(in crate::source_closure) fn open_default() -> Result<Self, String> {
-        let root = std::env::var_os("KATANA_REPO")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| std::path::PathBuf::from(super::KATANA_REFERENCE_REPOSITORY));
-        Self::open(&root)
+        Self::open(Path::new(super::KATANA_REFERENCE_REPOSITORY))
     }
 
     pub(in crate::source_closure) fn read(&self, path: &str) -> Result<Vec<u8>, String> {

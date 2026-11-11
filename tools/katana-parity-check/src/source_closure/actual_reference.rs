@@ -9,6 +9,9 @@ use super::operational_loader::VerifiedSourceClosureInput;
 use super::path_resolution::{relative_path, validate_source_path};
 use crate::system::ProcessService;
 
+#[path = "actual_reference/lock.rs"]
+mod lock;
+
 pub struct ActualReferenceVerifier;
 
 pub struct ActualReferenceBinding<'a> {

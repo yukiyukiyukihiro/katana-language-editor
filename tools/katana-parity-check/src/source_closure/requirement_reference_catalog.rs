@@ -2,6 +2,8 @@
 pub(in crate::source_closure) mod declaration_context;
 #[path = "requirement_reference_catalog/declarations.rs"]
 mod declarations;
+#[path = "requirement_reference_catalog/embedded_inputs.rs"]
+mod embedded_inputs;
 #[path = "requirement_reference_catalog/generation.rs"]
 mod generation;
 #[path = "requirement_reference_catalog/model.rs"]
@@ -15,7 +17,7 @@ mod rows;
 #[path = "requirement_reference_catalog/selection.rs"]
 mod selection;
 #[path = "requirement_reference_catalog/semantic_membership.rs"]
-mod semantic_membership;
+pub(in crate::source_closure) mod semantic_membership;
 #[path = "requirement_reference_catalog/source_text.rs"]
 pub(in crate::source_closure) mod source_text;
 #[path = "requirement_reference_catalog/sources.rs"]
@@ -36,9 +38,6 @@ pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
     validation::validate(options)
 }
 
-#[path = "requirement_reference_catalog/artifact_root.rs"]
-mod artifact_root;
-
 pub(super) fn emit_memberships(options: &CliOptions) -> Result<(), String> {
     semantic_membership::emit(options)
 }
@@ -46,3 +45,5 @@ pub(super) fn emit_memberships(options: &CliOptions) -> Result<(), String> {
 pub(super) fn validate_memberships(options: &CliOptions) -> Result<(), String> {
     semantic_membership::validate(options)
 }
+#[path = "requirement_reference_catalog/artifact_root.rs"]
+mod artifact_root;

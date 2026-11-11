@@ -1,7 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet};
+use super::requirement_reference_catalog::semantic_membership::canonical as semantic;
+mod profile_validation;
 
 use super::artifact_paths::ArtifactPaths;
 use super::fingerprint::sha256_hex;
+use super::kle_release_evidence::KleReleaseEvidence;
 use super::kle_release_evidence_integrity::{
     ExpectedKleReleaseEvidence, parse_and_validate_integrity, validate_kle_release_gate,
 };
@@ -10,36 +12,92 @@ use super::load::LoadedArtifacts;
 pub(super) fn validate(
     artifacts: &ArtifactPaths,
     loaded: &LoadedArtifacts,
+    context: &semantic::ValidationContext,
     errors: &mut Vec<String>,
 ) {
-    let Some(artifact_root) = artifacts.source_closure.parent() else {
-        errors.push("KLE release evidence has no canonical artifact root directory".to_string());
+    let Some(GateInputs {
+        artifact_root,
+        evidence_bytes,
+        source_closure_bytes,
+    }) = read_gate_inputs(artifacts, errors)
+    else {
         return;
     };
-    if !candidate_is_regular_file(artifacts, errors) {
+    if is_consumer_evidence(&evidence_bytes) {
+        validate_consumer_evidence(
+            &artifact_root,
+            &evidence_bytes,
+            &source_closure_bytes,
+            loaded,
+            context,
+            errors,
+        );
         return;
     }
-    let evidence_bytes = match std::fs::read(&artifacts.kle_release_evidence) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            errors.push(format!(
-                "KLE release evidence is required but missing or unreadable {}: {error}",
-                artifacts.kle_release_evidence.display()
-            ));
-            return;
-        }
+    validate_integrity_evidence(
+        &artifact_root,
+        &evidence_bytes,
+        &source_closure_bytes,
+        loaded,
+        errors,
+    );
+}
+
+struct GateInputs {
+    artifact_root: std::path::PathBuf,
+    evidence_bytes: Vec<u8>,
+    source_closure_bytes: Vec<u8>,
+}
+
+fn read_gate_inputs(artifacts: &ArtifactPaths, errors: &mut Vec<String>) -> Option<GateInputs> {
+    let artifact_root = canonical_artifact_root(artifacts, errors)?;
+    if !candidate_is_regular_file(artifacts, errors) {
+        return None;
+    }
+    let evidence_bytes = read_required_gate_file(
+        &artifacts.kle_release_evidence,
+        "KLE release evidence is required but missing or unreadable",
+        errors,
+    )?;
+    let source_closure_bytes = read_required_gate_file(
+        &artifacts.source_closure,
+        "KLE release evidence cannot read canonical source closure",
+        errors,
+    )?;
+    Some(GateInputs {
+        artifact_root,
+        evidence_bytes,
+        source_closure_bytes,
+    })
+}
+
+fn canonical_artifact_root(
+    artifacts: &ArtifactPaths,
+    errors: &mut Vec<String>,
+) -> Option<std::path::PathBuf> {
+    let Some(artifact_root) = artifacts.source_closure.parent() else {
+        errors.push("KLE release evidence has no canonical artifact root directory".to_string());
+        return None;
     };
-    let source_closure_bytes = match std::fs::read(&artifacts.source_closure) {
-        Ok(bytes) => bytes,
+    Some(artifact_root.to_path_buf())
+}
+
+fn read_required_gate_file(
+    path: &std::path::Path,
+    error_label: &str,
+    errors: &mut Vec<String>,
+) -> Option<Vec<u8>> {
+    match std::fs::read(path) {
+        Ok(bytes) => Some(bytes),
         Err(error) => {
-            errors.push(format!(
-                "KLE release evidence cannot read canonical source closure {}: {error}",
-                artifacts.source_closure.display()
-            ));
-            return;
+            errors.push(format!("{error_label} {}: {error}", path.display()));
+            None
         }
-    };
-    if serde_json::from_slice::<serde_json::Value>(&evidence_bytes)
+    }
+}
+
+fn is_consumer_evidence(evidence_bytes: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(evidence_bytes)
         .ok()
         .and_then(|value| {
             value
@@ -49,47 +107,55 @@ pub(super) fn validate(
         })
         .as_deref()
         == Some("kle.consumer-release-evidence.v1")
+}
+
+fn validate_consumer_evidence(
+    artifact_root: &std::path::Path,
+    evidence_bytes: &[u8],
+    source_closure_bytes: &[u8],
+    loaded: &LoadedArtifacts,
+    context: &semantic::ValidationContext,
+    errors: &mut Vec<String>,
+) {
+    if let Err(error) =
+        super::consumer_release_evidence::ConsumerReleaseEvidenceVerifier::validate_with_context(
+            artifact_root,
+            loaded,
+            source_closure_bytes,
+            evidence_bytes,
+            context,
+        )
     {
-        if let Err(error) =
-            super::consumer_release_evidence::ConsumerReleaseEvidenceVerifier::validate(
-                artifact_root,
-                loaded,
-                &source_closure_bytes,
-                &evidence_bytes,
-            )
-        {
-            errors.push(format!("KLE consumer release evidence: {error}"));
-        }
-        return;
+        errors.push(format!("KLE consumer release evidence: {error}"));
     }
-    let evidence = match parse_and_validate_integrity(artifact_root, &evidence_bytes) {
+}
+
+fn validate_integrity_evidence(
+    artifact_root: &std::path::Path,
+    evidence_bytes: &[u8],
+    source_closure_bytes: &[u8],
+    loaded: &LoadedArtifacts,
+    errors: &mut Vec<String>,
+) {
+    let evidence = match parse_and_validate_integrity(artifact_root, evidence_bytes) {
         Ok(evidence) => evidence,
         Err(error) => {
             errors.push(format!("KLE release evidence integrity: {error}"));
             return;
         }
     };
-    let leaf_stage_profiles = loaded
-        .leaf_manifest
-        .leafs
-        .iter()
-        .flat_map(|leaf| {
-            leaf.required_profile_ids.iter().map(move |profile_id| {
-                (
-                    leaf.leaf_id.clone(),
-                    leaf.storybook_stage_id.clone(),
-                    profile_id.clone(),
-                )
-            })
-        })
-        .collect::<BTreeSet<_>>();
-    let profile_fingerprints = loaded
-        .source_closure
-        .profiles
-        .iter()
-        .map(|profile| (profile.id.clone(), profile.fingerprint.clone()))
-        .collect::<BTreeMap<_, _>>();
-    let canonical_root_sha256 = sha256_hex(&source_closure_bytes);
+    validate_integrity_profile_gate(&evidence, source_closure_bytes, loaded, errors);
+}
+
+fn validate_integrity_profile_gate(
+    evidence: &KleReleaseEvidence,
+    source_closure_bytes: &[u8],
+    loaded: &LoadedArtifacts,
+    errors: &mut Vec<String>,
+) {
+    let leaf_stage_profiles = profile_validation::leaf_stage_profiles(loaded);
+    let profile_fingerprints = profile_validation::profile_fingerprints(loaded);
+    let canonical_root_sha256 = sha256_hex(source_closure_bytes);
     let expected = ExpectedKleReleaseEvidence {
         canonical_root_sha256: &canonical_root_sha256,
         release_profile_matrix_fingerprint: &loaded
@@ -99,7 +165,7 @@ pub(super) fn validate(
         profile_fingerprints: &profile_fingerprints,
         leaf_stage_profiles: &leaf_stage_profiles,
     };
-    if let Err(error) = validate_kle_release_gate(&evidence, Some(&expected)) {
+    if let Err(error) = validate_kle_release_gate(evidence, Some(&expected)) {
         errors.push(error);
     }
 }

@@ -1,20 +1,21 @@
-use std::path::{Component, Path};
+use super::requirement_reference_catalog::semantic_membership::canonical as semantic;
 
 use super::artifact_paths::ArtifactPaths;
 use super::context_menu_manifest;
 use super::execution_validation;
-use super::fingerprint::sha256_hex;
 use super::kle_release_gate;
 use super::leaf_validation;
 use super::load::LoadedArtifacts;
-use super::model::StorybookArtifacts;
 use super::root_validation;
 use super::source_validation;
-use super::storybook_media_validation::is_numbered_stage_png;
+
+use self::storybook_media::validate_storybook_media;
+
+mod sdk_authority;
+#[path = "artifact_validator/storybook_media.rs"]
+mod storybook_media;
 
 pub use super::artifact_validation_mode::ArtifactValidationMode;
-
-mod canonical_scope_validation;
 
 pub struct SourceClosureArtifactValidator;
 
@@ -27,78 +28,21 @@ impl SourceClosureArtifactValidator {
         artifacts: &ArtifactPaths,
         mode: ArtifactValidationMode,
     ) -> Result<(), String> {
+        let context = semantic::ValidationContext::new()?;
+        Self::validate_for_mode_with_context(artifacts, mode, &context)
+    }
+
+    pub(in crate::source_closure) fn validate_for_mode_with_context(
+        artifacts: &ArtifactPaths,
+        mode: ArtifactValidationMode,
+        context: &semantic::ValidationContext,
+    ) -> Result<(), String> {
         let loaded = LoadedArtifacts::from_paths(artifacts)?;
         let mut errors = Vec::new();
-        root_validation::validate_root_consistency(
-            [
-                ("source-closure", &loaded.source_closure.root),
-                ("action-origins", &loaded.action_origins.root),
-                ("branch-catalog", &loaded.branch_catalog.root),
-                ("leaf-manifest", &loaded.leaf_manifest.root),
-                ("execution-record", &loaded.execution_record.root),
-                ("storybook-artifacts", &loaded.storybook.root),
-            ],
-            &mut errors,
-        );
-        root_validation::reject_static_leaf_claims(
-            [
-                ("source-closure", &loaded.source_closure.root),
-                ("action-origins", &loaded.action_origins.root),
-                ("branch-catalog", &loaded.branch_catalog.root),
-                ("leaf-manifest", &loaded.leaf_manifest.root),
-                ("execution-record", &loaded.execution_record.root),
-                ("storybook-artifacts", &loaded.storybook.root),
-            ],
-            &mut errors,
-        );
-        source_validation::validate(&loaded.source_closure, &mut errors);
-        canonical_scope_validation::validate(&loaded, mode, &mut errors);
-        match (
-            loaded.source_closure.context_menu_target_manifest.is_some(),
-            loaded.context_menu_target_manifest.is_some(),
-        ) {
-            (true, false) => errors.push(
-                "source-closure declares context-menu target manifest but the separate artifact is missing"
-                    .to_string(),
-            ),
-            (false, true) => errors.push(
-                "separate context-menu target manifest is present but source-closure does not declare it"
-                    .to_string(),
-            ),
-            _ => {}
-        }
-        if let Some(manifest) = &loaded.context_menu_target_manifest
-            && let Err(error) = context_menu_manifest::validate_manifest_contract(
-                manifest,
-                &loaded.source_closure.root,
-            )
-        {
-            errors.push(format!("context-menu-target-manifest: {error}"));
-        }
-        let leaf_ids = leaf_validation::validate(
-            &loaded.action_origins,
-            &loaded.branch_catalog,
-            &loaded.leaf_manifest,
-            mode,
-            &mut errors,
-        );
-        execution_validation::validate(
-            &loaded.execution_record,
-            &loaded.storybook,
-            &loaded.leaf_manifest,
-            &leaf_ids,
-            mode,
-            &mut errors,
-        );
-        validate_storybook_media(
-            &artifacts.storybook_artifacts,
-            &loaded.storybook,
-            &mut errors,
-        );
-        if mode == ArtifactValidationMode::KleRelease {
-            kle_release_gate::validate(artifacts, &loaded, &mut errors);
-        }
-
+        validate_root_and_source(&loaded, &mut errors);
+        validate_canonical_binding(&loaded, mode, context, &mut errors);
+        validate_context_menu_manifest(&loaded, &mut errors);
+        validate_execution_artifacts(artifacts, &loaded, mode, context, &mut errors);
         if errors.is_empty() {
             Ok(())
         } else {
@@ -107,69 +51,108 @@ impl SourceClosureArtifactValidator {
     }
 }
 
-fn validate_storybook_media(
-    storybook_artifact_path: &Path,
-    storybook: &StorybookArtifacts,
+fn validate_execution_artifacts(
+    artifacts: &ArtifactPaths,
+    loaded: &LoadedArtifacts,
+    mode: ArtifactValidationMode,
+    context: &semantic::ValidationContext,
     errors: &mut Vec<String>,
 ) {
-    let Some(artifact_root) = storybook_artifact_path.parent() else {
-        errors.push("storybook-artifacts has no artifact root directory".to_string());
-        return;
-    };
-    for artifact in &storybook.artifacts {
-        let relative_path = Path::new(&artifact.media_path);
-        if artifact.media_path.trim().is_empty()
-            || relative_path.is_absolute()
-            || relative_path.components().any(|component| {
-                matches!(
-                    component,
-                    Component::ParentDir | Component::RootDir | Component::Prefix(_)
-                )
-            })
-        {
-            errors.push(format!(
-                "storybook-artifacts story {} has invalid media path {}",
-                artifact.story_id, artifact.media_path
-            ));
-            continue;
-        }
-        let media_path = artifact_root.join(relative_path);
-        let metadata = match std::fs::symlink_metadata(&media_path) {
-            Ok(metadata) => metadata,
-            Err(error) => {
-                errors.push(format!(
-                    "storybook-artifacts story {} media is missing {}: {error}",
-                    artifact.story_id,
-                    media_path.display()
-                ));
-                continue;
-            }
-        };
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
-            errors.push(format!(
-                "storybook-artifacts story {} media must be a regular file: {}",
-                artifact.story_id,
-                media_path.display()
-            ));
-            continue;
-        }
-        match std::fs::read(&media_path) {
-            Ok(bytes) if !is_numbered_stage_png(relative_path, &bytes) => errors.push(format!(
-                "storybook-artifacts story {} media must be a numbered PNG stage: {}",
-                artifact.story_id,
-                media_path.display()
-            )),
-            Ok(bytes) if sha256_hex(&bytes) == artifact.media_sha256 => {}
-            Ok(_) => errors.push(format!(
-                "storybook-artifacts story {} media hash does not match {}",
-                artifact.story_id,
-                media_path.display()
-            )),
-            Err(error) => errors.push(format!(
-                "storybook-artifacts story {} media cannot be read {}: {error}",
-                artifact.story_id,
-                media_path.display()
-            )),
-        }
+    let leaf_ids = leaf_validation::validate(
+        &loaded.action_origins,
+        &loaded.branch_catalog,
+        &loaded.leaf_manifest,
+        mode,
+        errors,
+    );
+    execution_validation::validate(
+        &loaded.execution_record,
+        &loaded.storybook,
+        &loaded.leaf_manifest,
+        &leaf_ids,
+        mode,
+        errors,
+    );
+    validate_storybook_media(&artifacts.storybook_artifacts, &loaded.storybook, errors);
+    if mode == ArtifactValidationMode::KleRelease {
+        kle_release_gate::validate(artifacts, loaded, context, errors);
+    }
+}
+
+fn validate_root_and_source(loaded: &LoadedArtifacts, errors: &mut Vec<String>) {
+    root_validation::validate_root_consistency(
+        [
+            ("source-closure", &loaded.source_closure.root),
+            ("action-origins", &loaded.action_origins.root),
+            ("branch-catalog", &loaded.branch_catalog.root),
+            ("leaf-manifest", &loaded.leaf_manifest.root),
+            ("execution-record", &loaded.execution_record.root),
+            ("storybook-artifacts", &loaded.storybook.root),
+        ],
+        errors,
+    );
+    root_validation::reject_static_leaf_claims(
+        [
+            ("source-closure", &loaded.source_closure.root),
+            ("action-origins", &loaded.action_origins.root),
+            ("branch-catalog", &loaded.branch_catalog.root),
+            ("leaf-manifest", &loaded.leaf_manifest.root),
+            ("execution-record", &loaded.execution_record.root),
+            ("storybook-artifacts", &loaded.storybook.root),
+        ],
+        errors,
+    );
+    source_validation::validate(&loaded.source_closure, errors);
+}
+
+fn validate_canonical_binding(
+    loaded: &LoadedArtifacts,
+    mode: ArtifactValidationMode,
+    context: &semantic::ValidationContext,
+    errors: &mut Vec<String>,
+) {
+    if let Err(error) = sdk_authority::validate(loaded, mode, context) {
+        errors.push(format!("leaf-manifest SDK authority: {error}"));
+    }
+    if let Err(error) = sdk_authority::validate_canonical_binding(loaded, context) {
+        errors.push(format!("leaf-manifest canonical binding: {error}"));
+    }
+    if let Err(error) = loaded
+        .leaf_manifest
+        .canonical_binding
+        .validate_projection(&loaded.branch_catalog, &loaded.leaf_manifest.leafs)
+    {
+        errors.push(format!("leaf-manifest projection: {error}"));
+    }
+    if mode != ArtifactValidationMode::Rc {
+        errors.extend(
+            loaded
+                .leaf_manifest
+                .canonical_binding
+                .release_completeness_errors(),
+        );
+    }
+}
+
+fn validate_context_menu_manifest(loaded: &LoadedArtifacts, errors: &mut Vec<String>) {
+    match (
+        loaded.source_closure.context_menu_target_manifest.is_some(),
+        loaded.context_menu_target_manifest.is_some(),
+    ) {
+        (true, false) => errors.push(
+            "source-closure declares context-menu target manifest but the separate artifact is missing"
+                .to_string(),
+        ),
+        (false, true) => errors.push(
+            "separate context-menu target manifest is present but source-closure does not declare it"
+                .to_string(),
+        ),
+        _ => {}
+    }
+    if let Some(manifest) = &loaded.context_menu_target_manifest
+        && let Err(error) =
+            context_menu_manifest::validate_manifest_contract(manifest, &loaded.source_closure.root)
+    {
+        errors.push(format!("context-menu-target-manifest: {error}"));
     }
 }

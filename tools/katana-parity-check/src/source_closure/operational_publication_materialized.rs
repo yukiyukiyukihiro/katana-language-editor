@@ -46,3 +46,102 @@ fn materialized_artifact_dir(staging: &Path) -> Result<PathBuf, String> {
     }
     Ok(directory)
 }
+
+use super::artifact_model::{BranchCatalogArtifact, LeafManifestArtifact, SourceClosureArtifact};
+use super::operational_input::SourceClosureInput;
+use super::requirement_reference_catalog::semantic_membership::canonical as semantic;
+
+/* WHY: bytes一致だけで公開を許可しないため、snapshotとCanonical wrapperが取得する認証proofを分離する。 */
+pub(super) struct MaterializedSnapshot {
+    source: Vec<u8>,
+    branches: Vec<u8>,
+    leaf: Vec<u8>,
+}
+impl MaterializedSnapshot {
+    pub(super) fn read(directory: &Path) -> Result<Self, String> {
+        let read = |name: &str| -> Result<Vec<u8>, String> {
+            let path = directory.join(name);
+            let metadata = std::fs::symlink_metadata(&path).map_err(|e| {
+                format!(
+                    "semantic materialized artifact missing {}: {e}",
+                    path.display()
+                )
+            })?;
+            if !metadata.is_file() || metadata.file_type().is_symlink() {
+                return Err("semantic materialized artifact must be a regular file".into());
+            }
+            std::fs::read(path).map_err(|e| e.to_string())
+        };
+        Ok(Self {
+            source: read("source-closure.json")?,
+            branches: read("branch-catalog.json")?,
+            leaf: read("leaf-manifest.json")?,
+        })
+    }
+    pub(super) fn check_semantic(
+        &self,
+        original: &SourceClosureInput,
+        context: &semantic::ValidationContext,
+    ) -> Result<semantic::SemanticPublicationProof, String> {
+        let leaf: LeafManifestArtifact = serde_json::from_slice(&self.leaf)
+            .map_err(|e| format!("semantic materialized leaf: {e}"))?;
+        leaf.canonical_binding.check_revision()?;
+        let source: SourceClosureArtifact = serde_json::from_slice(&self.source)
+            .map_err(|e| format!("semantic materialized source: {e}"))?;
+        let branches: BranchCatalogArtifact = serde_json::from_slice(&self.branches)
+            .map_err(|e| format!("semantic materialized branches: {e}"))?;
+        let validated = leaf.canonical_binding.validate_with_context(
+            &source,
+            &branches,
+            &self.source,
+            context,
+        )?;
+        validated.require_publication(&leaf.canonical_binding.semantic_memberships)?;
+        semantic::validate_original_input(
+            &leaf.canonical_binding.semantic_memberships,
+            &source,
+            original,
+        )?;
+        semantic::SemanticPublicationProof::issue(
+            &validated,
+            &leaf.canonical_binding.semantic_memberships,
+            &self.source,
+            &self.branches,
+            &self.leaf,
+        )
+    }
+    pub(super) fn verify_copy(&self, copied: &Self) -> Result<(), String> {
+        if self.source != copied.source
+            || self.branches != copied.branches
+            || self.leaf != copied.leaf
+        {
+            return Err(
+                "semantic precheck snapshot differs from copied source/branch/leaf bytes".into(),
+            );
+        }
+        Ok(())
+    }
+    pub(super) fn verify_proof(
+        &self,
+        proof: &semantic::SemanticPublicationProof,
+    ) -> Result<(), String> {
+        proof.verify_bytes(&self.source, &self.branches, &self.leaf)
+    }
+}
+
+pub(super) fn precheck_snapshot(staging: &Path) -> Result<MaterializedSnapshot, String> {
+    MaterializedSnapshot::read(&materialized_artifact_dir(staging)?)
+}
+
+#[cfg(test)]
+pub(super) fn noncanonical_snapshot_for_test(
+    source: &[u8],
+    branches: &[u8],
+    leaf: &[u8],
+) -> MaterializedSnapshot {
+    MaterializedSnapshot {
+        source: source.into(),
+        branches: branches.into(),
+        leaf: leaf.into(),
+    }
+}

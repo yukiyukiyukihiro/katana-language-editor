@@ -1,0 +1,82 @@
+use super::super::{fixed_baseline, retention};
+use super::{carry_forward, identity};
+use serde_json::Value;
+
+pub(in crate::source_closure) struct ValidationContext {
+    pub(super) baseline: retention::Baseline,
+    pub(super) retained_reasons: Vec<Vec<Vec<carry_forward::RetainedReason>>>,
+    #[cfg(test)]
+    decode_count: usize,
+}
+
+impl ValidationContext {
+    pub(in crate::source_closure) fn new() -> Result<Self, String> {
+        #[cfg(test)]
+        OBSERVED_DECODES.with(|n| n.set(n.get() + 1));
+        let raw = fixed_baseline::baseline()?;
+        let value = retention::authenticate(&raw)?;
+        let baseline = retention::build_authenticated(
+            &value,
+            &crate::source_closure::fingerprint::sha256_hex(&raw),
+        )?;
+        let retained_reasons = reasons(&baseline, &value)?;
+        /* WHY: 大きなraw/Valueをcontextにもpayloadにも保持しない。 */
+        Ok(Self {
+            baseline,
+            retained_reasons,
+            #[cfg(test)]
+            decode_count: 1,
+        })
+    }
+
+    pub(super) fn validate_baseline(&self, baseline: &retention::Baseline) -> Result<(), String> {
+        identity::same("all ten ordered baseline sets", &self.baseline, baseline)
+    }
+
+    #[cfg(test)]
+    pub(super) fn decode_count(&self) -> usize {
+        self.decode_count
+    }
+}
+
+fn reasons(
+    baseline: &retention::Baseline,
+    value: &Value,
+) -> Result<Vec<Vec<Vec<carry_forward::RetainedReason>>>, String> {
+    baseline
+        .sets
+        .iter()
+        .enumerate()
+        .map(|(set, retained)| {
+            retained
+                .records
+                .iter()
+                .map(|record| {
+                    let original = value
+                        .pointer(&record.pointer)
+                        .ok_or("retained reason pointer missing")?;
+                    let mut reasons = Vec::new();
+                    if set != 0 {
+                        carry_forward::collect_reasons(original, "", &mut reasons)?;
+                        if matches!(set, 5..=8) && reasons.is_empty() {
+                            reasons.push(carry_forward::RetainedReason {
+                                pointer: String::new(),
+                                canonical_value: String::from_utf8(identity::canonical(original)?)
+                                    .map_err(|error| error.to_string())?,
+                            });
+                        }
+                    }
+                    Ok(reasons)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+#[cfg(test)]
+thread_local! { static OBSERVED_DECODES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
+
+#[cfg(test)]
+pub(super) fn observed_decodes() -> usize {
+    OBSERVED_DECODES.with(std::cell::Cell::get)
+}

@@ -1,157 +1,16 @@
 use std::fs;
-use std::io;
-use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::super::operational_input::{EvidenceRef, ProfileProbeInput, SourceClosureInput};
+use self::fixture::{
+    alternative_seed_input, staging_fixture, unique_root, write_materialized_source_closure,
+};
+use super::super::operational_input::{ProfileProbeInput, SourceClosureInput};
 use super::super::operational_loader::SourceClosureInputLoaderVerifier;
 use super::super::operational_publication::publish;
 use super::super::operational_staging::{validate_validation_receipt, write_validation_receipt};
 use super::super::operational_staging_layout::validate_profile_layout;
-use super::operational_fixture::fixture;
 
-const CAPTURE_ID_PARTS: usize = 3;
-
-struct StagingFixture {
-    root: PathBuf,
-    staging: PathBuf,
-    input: PathBuf,
-}
-
-fn staging_fixture(name: &str) -> Result<StagingFixture, Box<dyn std::error::Error>> {
-    let fixture = fixture(name)?;
-    let staging = fixture.root.join("run-1");
-    fs::create_dir_all(&staging)?;
-    let mut value: serde_json::Value = serde_json::from_slice(&fs::read(&fixture.input_json)?)?;
-    rewrite_value(&mut value, "run-1");
-    rewrite_raw_paths(&mut value);
-    let mut input_value: SourceClosureInput = serde_json::from_value(value)?;
-    input_value.root.katana_external_ui_fingerprint =
-        EvidenceRef::set_fingerprint(&input_value.root.evidence.katana_external_ui);
-    input_value.root.kle_tree_fingerprint =
-        EvidenceRef::set_fingerprint(&input_value.root.evidence.kle_tree);
-    input_value.root.kuc_tree_fingerprint =
-        EvidenceRef::set_fingerprint(&input_value.root.evidence.kuc_tree);
-    input_value.root.generator_fingerprint = EvidenceRef::set_fingerprint(&[
-        input_value.root.evidence.generator_binary.clone(),
-        input_value.root.evidence.generator_schema.clone(),
-    ]);
-    input_value.root.release_profile_matrix_fingerprint = input_value.matrix_fingerprint();
-    for profile in &mut input_value.profile_probes {
-        profile.fingerprint = profile.identity_fingerprint();
-    }
-    input_value.root.release_profile_matrix_fingerprint = input_value.matrix_fingerprint();
-    let fixture_parent = fixture
-        .input_json
-        .parent()
-        .ok_or_else(|| io::Error::other("fixture input path has no parent"))?;
-    fs::rename(fixture_parent.join("profiles"), staging.join("profiles"))?;
-    fs::rename(
-        fixture_parent.join("raw/provenance"),
-        staging.join("provenance"),
-    )?;
-    for profile in &input_value.profile_probes {
-        let profile_dir = staging.join("profiles").join(&profile.id);
-        super::super::operational_output::write_canonical_json(
-            &profile_dir.join("probe.json"),
-            profile,
-        )?;
-        let mut entries = profile_evidence(profile)
-            .into_iter()
-            .map(|evidence| super::super::operational_output::ChecksumEntry {
-                path: evidence.path,
-                sha256: evidence.sha256,
-            })
-            .collect::<Vec<_>>();
-        entries.sort_by(|left, right| left.path.cmp(&right.path));
-        super::super::operational_output::write_canonical_json(
-            &profile_dir.join("checksums.json"),
-            &super::super::operational_output::ChecksumsFile {
-                schema_version: "1".into(),
-                profile_id: profile.id.clone(),
-                entries,
-            },
-        )?;
-    }
-    let input = staging.join("assembled/source-closure-input.json");
-    let input_parent = input
-        .parent()
-        .ok_or_else(|| io::Error::other("assembled input path has no parent"))?;
-    fs::create_dir_all(input_parent)?;
-    fs::write(&input, input_value.canonical_json_bytes()?)?;
-    Ok(StagingFixture {
-        root: fixture.root,
-        staging,
-        input,
-    })
-}
-
-fn rewrite_value(value: &mut serde_json::Value, run_id: &str) {
-    match value {
-        serde_json::Value::Object(map) => {
-            for (key, value) in map.iter_mut() {
-                if key == "capture_id"
-                    && let serde_json::Value::String(capture_id) = value
-                {
-                    let suffix = capture_id
-                        .splitn(CAPTURE_ID_PARTS, "::")
-                        .nth(2)
-                        .unwrap_or("capture");
-                    *capture_id = format!("run::{run_id}::{suffix}");
-                }
-                rewrite_value(value, run_id);
-            }
-        }
-        serde_json::Value::Array(values) => values
-            .iter_mut()
-            .for_each(|value| rewrite_value(value, run_id)),
-        _ => {}
-    }
-}
-
-fn rewrite_raw_paths(value: &mut serde_json::Value) {
-    match value {
-        serde_json::Value::Object(map) => {
-            for (key, value) in map.iter_mut() {
-                if key == "path"
-                    && let serde_json::Value::String(path) = value
-                    && let Some(stripped) = path.strip_prefix("raw/")
-                {
-                    *path = stripped.into();
-                }
-                rewrite_raw_paths(value);
-            }
-        }
-        serde_json::Value::Array(values) => values.iter_mut().for_each(rewrite_raw_paths),
-        _ => {}
-    }
-}
-
-fn profile_evidence(
-    profile: &super::super::operational_input::ProfileProbeInput,
-) -> Vec<super::super::operational_input::EvidenceRef> {
-    let mut values = vec![
-        profile.rustc_vv_raw.clone(),
-        profile.rustc_cfg_raw.clone(),
-        profile.cargo_resolution_raw.clone(),
-        profile.cargo_lock_raw.clone(),
-        profile.cfg_edge_probe.clone(),
-    ];
-    values.extend(profile.source_tree.clone());
-    values
-}
-
-fn unique_root(name: &str) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|error| io::Error::other(format!("system clock is before Unix epoch: {error}")))?
-        .as_nanos();
-    Ok(std::env::temp_dir().join(format!(
-        "kpc-source-closure-contract-{name}-{}-{}",
-        std::process::id(),
-        timestamp
-    )))
-}
+#[path = "operational_contract_tests/fixture.rs"]
+mod fixture;
 
 #[test]
 fn unknown_profile_artifact_directory_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
@@ -189,7 +48,7 @@ fn publication_requires_validation_receipt() -> Result<(), Box<dyn std::error::E
         &unique_root("before-validation")?,
     );
     fs::remove_dir_all(fixture.root)?;
-    assert!(result.is_err());
+    assert!(matches!(result, Err(message) if message.contains("validation receipt")));
     Ok(())
 }
 
@@ -221,7 +80,70 @@ fn atomic_publish_and_existing_mismatch_are_rejected() -> Result<(), Box<dyn std
     write_materialized_source_closure(&fixture.staging)?;
     validate_validation_receipt(&fixture.staging, &fixture.input)?;
     let canonical_root = unique_root("atomic")?;
-    let published = publish(&fixture.staging, &fixture.input, &verified, &canonical_root)?;
+    assert_dummy_publish_rejected(&fixture, &verified, &canonical_root);
+    let published =
+        super::super::operational_publication::publish_noncanonical_transaction_for_test(
+            &fixture.staging,
+            &fixture.input,
+            &verified,
+            &canonical_root,
+        )?;
+    assert_published_paths(&published, &canonical_root);
+    change_published_timestamp(&published)?;
+    let result = super::super::operational_publication::publish_noncanonical_transaction_for_test(
+        &fixture.staging,
+        &fixture.input,
+        &verified,
+        &canonical_root,
+    );
+    fs::remove_dir_all(fixture.root)?;
+    fs::remove_dir_all(canonical_root)?;
+    assert!(result.is_err());
+    Ok(())
+}
+
+fn assert_dummy_publish_rejected(
+    fixture: &fixture::StagingFixture,
+    verified: &super::super::operational_loader::VerifiedSourceClosureInput,
+    canonical_root: &std::path::Path,
+) {
+    let denied = publish(&fixture.staging, &fixture.input, verified, canonical_root);
+    assert!(
+        denied.is_err(),
+        "dummy bytes must never pass canonical wrapper"
+    );
+    assert!(!canonical_root.exists());
+}
+
+#[test]
+fn new_and_existing_canonical_roots_reject_same_open_semantics_without_output_changes()
+-> Result<(), Box<dyn std::error::Error>> {
+    use crate::source_closure::requirement_reference_catalog::semantic_membership::canonical as semantic;
+    let context = semantic::ValidationContext::new()?;
+    let open = semantic::tests::OpenFixture::load(&context)?;
+    open.validated(&context)?;
+    let fixture = staging_fixture("semantic-open")?;
+    let verified = SourceClosureInputLoaderVerifier::load(&fixture.input)?;
+    write_validation_receipt(&fixture.staging, &fixture.input, &verified)?;
+    stage_open_materialized(&fixture.staging, &open)?;
+    let canonical_root = unique_root("semantic-open")?;
+    let result = publish(&fixture.staging, &fixture.input, &verified, &canonical_root);
+    assert!(matches!(result, Err(e) if e.contains("reviewed_selection_absent")));
+    assert!(!canonical_root.exists());
+    let destination =
+        super::super::operational_publication::publish_noncanonical_transaction_for_test(
+            &fixture.staging,
+            &fixture.input,
+            &verified,
+            &canonical_root,
+        )?;
+    assert_existing_open_output_preserved(&fixture, &verified, &canonical_root, &destination)?;
+    fs::remove_dir_all(fixture.root)?;
+    fs::remove_dir_all(canonical_root)?;
+    Ok(())
+}
+
+fn assert_published_paths(published: &std::path::Path, canonical_root: &std::path::Path) {
     assert_eq!(
         published,
         canonical_root.join(format!(
@@ -232,7 +154,11 @@ fn atomic_publish_and_existing_mismatch_are_rejected() -> Result<(), Box<dyn std
     assert!(published.join("source-closure-input.json").is_file());
     assert!(published.join("artifacts/source-closure.json").is_file());
     assert!(!published.join(".tmp").exists());
+}
 
+fn change_published_timestamp(
+    published: &std::path::Path,
+) -> Result<(), Box<dyn std::error::Error>> {
     let mut value: serde_json::Value =
         serde_json::from_slice(&fs::read(published.join("source-closure-input.json"))?)?;
     value["root"]["generated_at_utc"] = serde_json::json!("2026-08-22T00:00:00Z");
@@ -241,16 +167,46 @@ fn atomic_publish_and_existing_mismatch_are_rejected() -> Result<(), Box<dyn std
         published.join("source-closure-input.json"),
         changed.canonical_json_bytes()?,
     )?;
-    let result = publish(&fixture.staging, &fixture.input, &verified, &canonical_root);
-    fs::remove_dir_all(fixture.root)?;
-    fs::remove_dir_all(canonical_root)?;
-    assert!(result.is_err());
     Ok(())
 }
 
-fn write_materialized_source_closure(staging: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    let materialized = staging.join("materialized");
-    fs::create_dir_all(&materialized)?;
-    fs::write(materialized.join("source-closure.json"), b"source-closure")?;
+fn stage_open_materialized(
+    staging: &std::path::Path,
+    open: &crate::source_closure::requirement_reference_catalog::semantic_membership::canonical::tests::OpenFixture,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let directory = staging.join("materialized");
+    fs::create_dir(&directory)?;
+    fs::write(directory.join("source-closure.json"), &open.source_bytes)?;
+    super::super::operational_output::write_canonical_json(
+        &directory.join("branch-catalog.json"),
+        &open.branches,
+    )?;
+    super::super::operational_output::write_canonical_json(
+        &directory.join("leaf-manifest.json"),
+        &open.manifest()?,
+    )?;
     Ok(())
 }
+
+fn assert_existing_open_output_preserved(
+    fixture: &fixture::StagingFixture,
+    verified: &super::super::operational_loader::VerifiedSourceClosureInput,
+    canonical_root: &std::path::Path,
+    destination: &std::path::Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let before = super::super::operational_publication_fingerprint::evidence_tree_fingerprint_for(
+        destination,
+    )?;
+    let result = publish(&fixture.staging, &fixture.input, verified, canonical_root);
+    assert!(matches!(result, Err(e) if e.contains("reviewed_selection_absent")));
+    assert_eq!(
+        before,
+        super::super::operational_publication_fingerprint::evidence_tree_fingerprint_for(
+            destination
+        )?
+    );
+    Ok(())
+}
+
+#[path = "operational_contract_tests/path_swap.rs"]
+mod path_swap;

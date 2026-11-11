@@ -9,6 +9,9 @@ pub(super) fn project(
     evidence: &CanonicalLeafBindingEvidence,
     branches: &BranchCatalogArtifact,
 ) -> Result<Vec<LeafStatusRecord>, String> {
+    super::requirement_reference_catalog::semantic_membership::canonical::validate_view(
+        &evidence.semantic_memberships,
+    )?;
     let mut leafs = Vec::new();
     for candidate in &evidence.structured.candidates {
         let branch = branches

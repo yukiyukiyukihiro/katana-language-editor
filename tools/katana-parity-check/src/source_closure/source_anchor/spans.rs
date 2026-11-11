@@ -48,7 +48,7 @@ fn owner_name(owner: &[String]) -> String {
     }
 }
 
-fn span_excerpt(source: &str, span: Span) -> Result<(SourceSpan, &str), String> {
+pub(super) fn span_excerpt(source: &str, span: Span) -> Result<(SourceSpan, &str), String> {
     let range = span.byte_range();
     if range.start > range.end
         || range.end > source.len()

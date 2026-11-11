@@ -92,7 +92,17 @@ fn safe_evidence_path(base: &Path, input_json: &Path, relative: &str) -> Result<
         .canonicalize()
         .map_err(|error| format!("evidence directory is unreadable: {error}"))?;
     let candidate = base.join(relative);
-    let mut current = base.clone();
+    validate_no_symlink_components(&base, relative)?;
+    let canonical = base
+        .join(candidate.strip_prefix(&base).unwrap_or(Path::new(relative)))
+        .canonicalize()
+        .map_err(|error| format!("evidence path is missing: {relative}: {error}"))?;
+    validate_canonical_evidence_path(&base, input_json, relative, &canonical)?;
+    Ok(canonical)
+}
+
+fn validate_no_symlink_components(base: &Path, relative: &str) -> Result<(), String> {
+    let mut current = base.to_path_buf();
     for component in Path::new(relative).components() {
         if let Component::Normal(part) = component {
             current.push(part);
@@ -103,11 +113,16 @@ fn safe_evidence_path(base: &Path, input_json: &Path, relative: &str) -> Result<
             }
         }
     }
-    let canonical = base
-        .join(candidate.strip_prefix(&base).unwrap_or(Path::new(relative)))
-        .canonicalize()
-        .map_err(|error| format!("evidence path is missing: {relative}: {error}"))?;
-    if !canonical.starts_with(&base) {
+    Ok(())
+}
+
+fn validate_canonical_evidence_path(
+    base: &Path,
+    input_json: &Path,
+    relative: &str,
+    canonical: &Path,
+) -> Result<(), String> {
+    if !canonical.starts_with(base) {
         return Err(format!("evidence path escapes input directory: {relative}"));
     }
     if std::fs::symlink_metadata(base.join(relative))
@@ -120,7 +135,7 @@ fn safe_evidence_path(base: &Path, input_json: &Path, relative: &str) -> Result<
     if canonical == input_json {
         return Err("input JSON cannot be used as raw evidence".into());
     }
-    Ok(canonical)
+    Ok(())
 }
 
 pub(super) fn validate_relative_path(value: &str) -> Result<(), String> {

@@ -4,6 +4,14 @@ fn parsed_facts_produce_inside_join_and_outside_route_candidate()
     let facts = actual_fixture()?;
     let report = SourceActionBindingReport::build(&facts.state, &facts.source, &facts.requirements)
         .map_err(std::io::Error::other)?;
+    assert_candidate_membership(&report);
+    assert_candidate_source_paths(&report);
+    assert_candidate_source_hashes(&facts, &report);
+    assert_candidate_serialization(&report)?;
+    Ok(())
+}
+
+fn assert_candidate_membership(report: &SourceActionBindingReport) {
     assert!(report.candidates.len() >= 2);
     assert!(
         report
@@ -17,12 +25,18 @@ fn parsed_facts_produce_inside_join_and_outside_route_candidate()
             .iter()
             .any(|candidate| candidate.requirement_binding_ids.is_empty())
     );
+}
+
+fn assert_candidate_source_paths(report: &SourceActionBindingReport) {
     assert!(report.candidates.iter().all(|candidate| {
         candidate.definition.path == "crates/katana-ui/src/app_action.rs"
             && candidate.construction.path == "crates/katana-ui/src/editor.rs"
             && candidate.dispatch.path == "crates/katana-ui/src/dispatch.rs"
             && candidate.dispatch_variant_pattern.path == "crates/katana-ui/src/dispatch.rs"
     }));
+}
+
+fn assert_candidate_source_hashes(facts: &FixtureFacts, report: &SourceActionBindingReport) {
     let source_hashes = facts
         .source
         .files
@@ -39,6 +53,11 @@ fn parsed_facts_produce_inside_join_and_outside_route_candidate()
             && source_hashes.get(candidate.dispatch_variant_pattern.path.as_str())
                 == Some(&candidate.dispatch_variant_pattern.sha256.as_str())
     }));
+}
+
+fn assert_candidate_serialization(
+    report: &SourceActionBindingReport,
+) -> Result<(), Box<dyn std::error::Error>> {
     assert!(
         report
             .unresolved
@@ -49,7 +68,7 @@ fn parsed_facts_produce_inside_join_and_outside_route_candidate()
         report.branch_span_precision,
         "line_level_only; same_line_nesting_not_proven"
     );
-    let _: SourceActionBindingReport = serde_json::from_value(serde_json::to_value(&report)?)?;
+    let _: SourceActionBindingReport = serde_json::from_value(serde_json::to_value(report)?)?;
     Ok(())
 }
 
@@ -82,35 +101,51 @@ fn aliases_macros_and_dispatch_reasons_remain_explicitly_unresolved()
 -> Result<(), Box<dyn std::error::Error>> {
     let facts = actual_fixture()?;
     let mut state = facts.state;
-    state.action_constructions.push(ActionConstruction {
-        file: "crates/katana-ui/src/editor.rs".into(),
-        symbol: "emit".into(),
-        span: "katana:crates/katana-ui/src/editor.rs:2:5-2:20".into(),
-        enum_name: "AppAction".into(),
-        variant: None,
-        style: "alias".into(),
-        unresolved_reason: Some("alias construction is unresolved".into()),
-        input_origin_candidates: Vec::new(),
-    });
-    state.action_constructions.push(ActionConstruction {
-        file: "crates/katana-ui/src/editor.rs".into(),
-        symbol: "emit".into(),
-        span: "katana:crates/katana-ui/src/editor.rs:2:5-2:20".into(),
-        enum_name: "AppAction".into(),
-        variant: None,
-        style: "macro".into(),
-        unresolved_reason: Some("macro construction is unresolved".into()),
-        input_origin_candidates: Vec::new(),
-    });
+    add_unresolved_action_facts(&mut state)?;
+    let report = SourceActionBindingReport::build(&state, &facts.source, &facts.requirements)
+        .map_err(std::io::Error::other)?;
+    assert_unresolved_action_reasons(&report);
+    Ok(())
+}
+
+fn add_unresolved_action_facts(
+    state: &mut super::super::super::scan_state::ScanState,
+) -> Result<(), Box<dyn std::error::Error>> {
+    state.action_constructions.push(unresolved_action(
+        "Alias::Unknown",
+        "alias",
+        "alias construction is unresolved",
+    ));
+    state.action_constructions.push(unresolved_action(
+        "AppAction::Unknown",
+        "macro",
+        "macro construction is unresolved",
+    ));
     let dispatch = state
         .dispatch_arms
         .first_mut()
         .ok_or("parsed fixture dispatch arm missing")?;
     dispatch
         .unresolved_reasons
-        .push("dispatch handler resolution is unresolved".into());
-    let report = SourceActionBindingReport::build(&state, &facts.source, &facts.requirements)
-        .map_err(std::io::Error::other)?;
+        .push(String::from("dispatch handler resolution is unresolved"));
+    Ok(())
+}
+
+fn unresolved_action(syntax_path: &str, style: &str, reason: &str) -> ActionConstruction {
+    ActionConstruction {
+        file: "crates/katana-ui/src/editor.rs".into(),
+        symbol: "emit".into(),
+        span: "katana:crates/katana-ui/src/editor.rs:2:5-2:20".into(),
+        syntax_path: syntax_path.into(),
+        enum_name: "AppAction".into(),
+        variant: None,
+        style: style.into(),
+        unresolved_reason: Some(reason.into()),
+        input_origin_candidates: Vec::new(),
+    }
+}
+
+fn assert_unresolved_action_reasons(report: &SourceActionBindingReport) {
     assert!(report.unresolved.iter().any(|entry| {
         entry.kind == "unresolved_construction"
             && entry.reason == "alias construction is unresolved"
@@ -123,7 +158,6 @@ fn aliases_macros_and_dispatch_reasons_remain_explicitly_unresolved()
         entry.kind == "unresolved_dispatch_arm"
             && entry.reason == "dispatch handler resolution is unresolved"
     }));
-    Ok(())
 }
 
 #[test]

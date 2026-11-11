@@ -1,5 +1,5 @@
 use super::super::supplemental;
-use super::{baseline, reference_root};
+use super::{ROOT, baseline};
 use crate::source_closure::{
     artifact_model::SourceClosureArtifact, edge_model::SourceClosureFile,
     fixed_reference::SdkSourceRoot,
@@ -12,7 +12,7 @@ fn four_core_files_are_sdk_observations_only_and_cannot_enter_closure() -> Resul
         serde_json::from_value(value["source_closure"].clone())
             .map_err(|error| error.to_string())?;
     supplemental::reject_admission(&closure)?;
-    let sdk = SdkSourceRoot::open(std::path::Path::new(&reference_root()))?;
+    let sdk = SdkSourceRoot::open(std::path::Path::new(ROOT))?;
     let observations = supplemental::observe(&sdk)?;
     assert_eq!(observations.len(), 4);
     let values = serde_json::to_value(&observations).map_err(|error| error.to_string())?;

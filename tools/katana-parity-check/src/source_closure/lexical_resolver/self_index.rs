@@ -1,10 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use syn::{ImplItem, Item, Type};
+use syn::{ImplItem, Item, PathArguments, Type};
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct SelfIndex {
     members: BTreeMap<String, BTreeSet<String>>,
+    declared_types: BTreeSet<String>,
+    ambiguous_types: BTreeSet<String>,
 }
 
 impl SelfIndex {
@@ -20,17 +22,29 @@ impl SelfIndex {
         match item {
             Item::Impl(implementation) => self.add_inherent_impl(implementation),
             Item::Enum(enumeration) => self.add_enum(enumeration),
+            Item::Struct(item) => self.add_type_declaration(item.ident.to_string()),
+            Item::Union(item) => self.add_type_declaration(item.ident.to_string()),
+            Item::Type(item) => self.add_type_declaration(item.ident.to_string()),
             _ => {}
         }
     }
 
     fn add_inherent_impl(&mut self, implementation: &syn::ItemImpl) {
-        if implementation.trait_.is_some() {
+        if implementation.trait_.is_some() || !implementation.generics.params.is_empty() {
             return;
         }
         let Type::Path(path) = implementation.self_ty.as_ref() else {
             return;
         };
+        if path.qself.is_some()
+            || path
+                .path
+                .segments
+                .iter()
+                .any(|segment| !matches!(segment.arguments, PathArguments::None))
+        {
+            return;
+        }
         let members = self.members.entry(path_to_name(&path.path)).or_default();
         for item in &implementation.items {
             add_impl_member(members, item);
@@ -38,10 +52,9 @@ impl SelfIndex {
     }
 
     fn add_enum(&mut self, enumeration: &syn::ItemEnum) {
-        let members = self
-            .members
-            .entry(enumeration.ident.to_string())
-            .or_default();
+        let type_name = enumeration.ident.to_string();
+        self.add_type_declaration(type_name.clone());
+        let members = self.members.entry(type_name).or_default();
         members.extend(
             enumeration
                 .variants
@@ -50,11 +63,18 @@ impl SelfIndex {
         );
     }
 
+    fn add_type_declaration(&mut self, type_name: String) {
+        if !self.declared_types.insert(type_name.clone()) {
+            self.ambiguous_types.insert(type_name);
+        }
+    }
+
     pub(super) fn contains(&self, type_name: &str, segments: &[String]) -> bool {
         segments.len() == 2
             && self
                 .members
                 .get(type_name)
+                .filter(|_| !self.ambiguous_types.contains(type_name))
                 .is_some_and(|members| members.contains(&segments[1]))
     }
 }

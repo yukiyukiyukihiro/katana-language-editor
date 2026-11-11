@@ -1,0 +1,138 @@
+use super::super::{
+    ValidationContext,
+    admission_witness::CaptureWitnessEvidence,
+    carry_forward, identity,
+    model::{
+        CanonicalMembershipCatalog, CanonicalMembershipEvidence, RULE, SCHEMA, WorkspaceAdmissions,
+    },
+    projection, role_contract,
+    typed_facts::{self, ExternalAuthority},
+    workspace_admission,
+};
+use super::{CurrentSourceContext, RawCanonicalCapture, anchors};
+use crate::source_closure::{
+    fingerprint::sha256_hex,
+    operational_input::FIXED_KATANA_REVISION,
+    requirement_reference_catalog::model::Catalog,
+    source_requirement_alias_ledger::{ALIAS_LEDGER, REQUIREMENTS},
+};
+
+pub(super) fn raw_from_verified_parts(
+    current: &CurrentSourceContext<'_>,
+    references: Catalog,
+    witness: CaptureWitnessEvidence,
+    context: &ValidationContext,
+) -> Result<RawCanonicalCapture, String> {
+    let anchor_bytes = identity::canonical(anchors(current)?)?;
+    let typed_facts = typed_facts::build(current, &references, &ExternalAuthority::Unavailable)?;
+    let core_records = workspace_admission::build(current, &witness)?;
+    let mut capture_open = Vec::new();
+    if core_records.len() != workspace_admission::CORE.len() {
+        capture_open.push("canonical_core_admission_incomplete".into());
+    }
+    if matches!(witness, CaptureWitnessEvidence::NotCaptured { .. }) {
+        capture_open.push("verified_capture_input_unavailable".into());
+    }
+    let carry_forward_obligations = carry_forward::build(context, &references, current.branches)?;
+    Ok(RawCanonicalCapture {
+        root: current.source.root.clone(),
+        root_sha256: identity::hash(&current.source.root)?,
+        source_closure_sha256: sha256_hex(current.source_bytes),
+        source_anchor_sha256: sha256_hex(&anchor_bytes),
+        branch_scope_sha256: identity::hash(current.scopes)?,
+        branch_catalog_sha256: sha256_hex(current.branch_bytes),
+        references,
+        workspace_admissions: WorkspaceAdmissions {
+            capture_witness: witness,
+            core_records,
+        },
+        typed_facts,
+        carry_forward_obligations,
+        capture_open,
+    })
+}
+
+pub(in crate::source_closure) fn assemble(
+    mut raw: RawCanonicalCapture,
+    context: &ValidationContext,
+) -> Result<CanonicalMembershipEvidence, String> {
+    let role_contract = role_contract::checker_owned();
+    role_contract::verify(&role_contract)?;
+    let membership_view = projection::build(&raw.references, &raw.typed_facts, &role_contract)?;
+    let mut open_obligations = vec![
+        "reviewed_selection_absent".into(),
+        "external_definition_authority_unavailable".into(),
+        "external_invocation_authority_unavailable".into(),
+        "inherited_unresolved_retained".into(),
+        "behavior_and_execution_not_proven".into(),
+    ];
+    open_obligations.append(&mut raw.capture_open);
+    let catalog = build_catalog(CatalogParts {
+        raw,
+        context,
+        role_contract,
+        membership_view,
+        open_obligations,
+    })?;
+    Ok(CanonicalMembershipEvidence::Captured {
+        catalog: Box::new(catalog),
+    })
+}
+
+struct CatalogParts<'a> {
+    raw: RawCanonicalCapture,
+    context: &'a ValidationContext,
+    role_contract: super::super::role_contract::CheckerRoleContract,
+    membership_view: super::super::projection::MemberView,
+    open_obligations: Vec<String>,
+}
+
+fn build_catalog(parts: CatalogParts<'_>) -> Result<CanonicalMembershipCatalog, String> {
+    let hashes = catalog_hashes(&parts.raw, &parts.role_contract)?;
+    Ok(CanonicalMembershipCatalog {
+        schema: SCHEMA.into(),
+        membership_rule_revision: RULE.into(),
+        diagnostic_only: true,
+        execution_performed: false,
+        passing_claimed: false,
+        root: parts.raw.root,
+        root_sha256: parts.raw.root_sha256,
+        source_closure_sha256: parts.raw.source_closure_sha256,
+        source_anchor_sha256: parts.raw.source_anchor_sha256,
+        branch_scope_sha256: parts.raw.branch_scope_sha256,
+        branch_catalog_sha256: parts.raw.branch_catalog_sha256,
+        requirements_sha256: hashes.requirements,
+        alias_ledger_sha256: hashes.alias_ledger,
+        fixed_revision: FIXED_KATANA_REVISION.into(),
+        reference_catalog_sha256: hashes.reference_catalog,
+        cargo_lock_sha256: parts.raw.references.cargo_lock_sha256.clone(),
+        references: parts.raw.references,
+        retained_baseline: parts.context.baseline.clone(),
+        workspace_admissions: parts.raw.workspace_admissions,
+        role_contract_sha256: hashes.role_contract,
+        role_contract: parts.role_contract,
+        typed_facts: parts.raw.typed_facts,
+        membership_view: parts.membership_view,
+        carry_forward_obligations: parts.raw.carry_forward_obligations,
+        open_obligations: parts.open_obligations,
+    })
+}
+
+struct CatalogHashes {
+    requirements: String,
+    alias_ledger: String,
+    reference_catalog: String,
+    role_contract: String,
+}
+
+fn catalog_hashes(
+    raw: &RawCanonicalCapture,
+    role_contract: &super::super::role_contract::CheckerRoleContract,
+) -> Result<CatalogHashes, String> {
+    Ok(CatalogHashes {
+        requirements: sha256_hex(REQUIREMENTS.as_bytes()),
+        alias_ledger: sha256_hex(ALIAS_LEDGER.as_bytes()),
+        reference_catalog: identity::hash(&raw.references)?,
+        role_contract: identity::hash(role_contract)?,
+    })
+}

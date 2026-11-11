@@ -1,221 +1,165 @@
 use super::operational_cli::{CliOptions, usage};
+use super::{functional_frame_intake, operational_generic_mapping};
+
+mod commands;
+
+type Handler = fn(&CliOptions) -> Result<(), String>;
+
+struct Command {
+    name: &'static str,
+    accepted_options: Option<&'static [&'static str]>,
+    run: Handler,
+}
+
+const fn command(
+    name: &'static str,
+    accepted_options: &'static [&'static str],
+    run: Handler,
+) -> Command {
+    Command {
+        name,
+        accepted_options: Some(accepted_options),
+        run,
+    }
+}
+
+const CONSUMER_COMMANDS: &[Command] = &[
+    command(
+        "emit-generic-annotation-catalog",
+        &["input", "source-closure", "branches", "output"],
+        operational_generic_mapping::emit_annotation_catalog,
+    ),
+    command(
+        "enrich-leaf-manifest",
+        &["input", "source-closure", "branches", "mapping", "output"],
+        operational_generic_mapping::enrich_leaf_manifest,
+    ),
+    command(
+        "emit-consumer-plan",
+        &[
+            "input",
+            "source-closure",
+            "branches",
+            "mapping",
+            "profile-id",
+            "run-id",
+            "output",
+        ],
+        operational_generic_mapping::emit_consumer_plan,
+    ),
+    command(
+        "emit-host-effect-plan",
+        &[
+            "input",
+            "source-closure",
+            "branches",
+            "mapping",
+            "profile-id",
+            "run-id",
+            "output",
+        ],
+        operational_generic_mapping::emit_host_effect_plan,
+    ),
+    command(
+        "validate-host-effect-plan",
+        &[
+            "input",
+            "source-closure",
+            "branches",
+            "mapping",
+            "profile-id",
+            "run-id",
+            "plan",
+        ],
+        operational_generic_mapping::validate_host_effect_plan,
+    ),
+    command(
+        "validate-host-effect-binding",
+        &[
+            "input",
+            "source-closure",
+            "branches",
+            "mapping",
+            "profile-id",
+            "run-id",
+            "plan",
+            "record",
+            "artifact-dir",
+        ],
+        operational_generic_mapping::validate_host_effect_binding,
+    ),
+    command(
+        "emit-host-effect-binding",
+        &[
+            "input",
+            "source-closure",
+            "branches",
+            "mapping",
+            "profile-id",
+            "run-id",
+            "leaf-id",
+            "artifact-dir",
+            "plan",
+            "output",
+        ],
+        operational_generic_mapping::emit_host_effect_binding,
+    ),
+    command(
+        "validate-consumer-artifact",
+        &[
+            "input",
+            "source-closure",
+            "branches",
+            "mapping",
+            "profile-id",
+            "run-id",
+            "artifact-dir",
+        ],
+        operational_generic_mapping::validate_consumer_artifact,
+    ),
+    command(
+        "validate-functional-frames",
+        &["artifact-dir"],
+        functional_frame_intake::validate,
+    ),
+    command(
+        "functional-source-binding",
+        &["artifact-dir", "operation"],
+        functional_frame_intake::bind,
+    ),
+    command(
+        "join-consumer-artifacts",
+        &[
+            "input",
+            "source-closure",
+            "branches",
+            "mapping",
+            "run-id",
+            "macos-artifact",
+            "windows-artifact",
+            "linux-artifact",
+            "output-dir",
+        ],
+        operational_generic_mapping::join_consumer_artifacts,
+    ),
+];
 
 pub(super) fn run_cli(args: &[String]) -> Result<(), String> {
     let Some(operation) = args.first().map(String::as_str) else {
         return Err(usage().into());
     };
     let options = CliOptions::parse(&args[1..])?;
-    match operation {
-        "capture-profile" => {
-            options.reject_unknown(&["profile-id", "output-dir", "katana-repo", "run-id"])?;
-            super::operational_profile_capture::capture_profile(&options)
-        }
-        "capture-provenance" => {
-            options.reject_unknown(&[
-                "output-dir",
-                "katana-repo",
-                "kle-repo",
-                "kuc-repo",
-                "user-input",
-                "generator-schema",
-                "source-universe",
-                "requirement-source-aliases",
-                "run-id",
-            ])?;
-            super::operational_provenance_capture::capture_provenance(&options)
-        }
-        "assemble-input" => {
-            options.reject_unknown(&[
-                "output-dir",
-                "seed-manifest",
-                "seed-path",
-                "source-universe",
-                "katana-repo",
-                "run-id",
-            ])?;
-            super::operational_input_assembly::assemble_input(&options)
-        }
-        "validate-input" => {
-            options.reject_unknown(&["input"])?;
-            super::operational_input_assembly::validate_input(&options)
-        }
-        "materialize-closure" => {
-            options.reject_unknown(&["input", "katana-repo", "canonical-root"])?;
-            super::operational_input_assembly::materialize_closure(&options)
-        }
-        "emit-generic-annotation-catalog" => {
-            options.reject_unknown(&["input", "source-closure", "branches", "output"])?;
-            super::operational_generic_mapping::emit_annotation_catalog(&options)
-        }
-        "enrich-leaf-manifest" => {
-            options.reject_unknown(&[
-                "input",
-                "source-closure",
-                "branches",
-                "mapping",
-                "output",
-            ])?;
-            super::operational_generic_mapping::enrich_leaf_manifest(&options)
-        }
-        "emit-consumer-plan" => {
-            options.reject_unknown(&[
-                "input",
-                "source-closure",
-                "branches",
-                "mapping",
-                "profile-id",
-                "run-id",
-                "output",
-            ])?;
-            super::operational_generic_mapping::emit_consumer_plan(&options)
-        }
-        "validate-consumer-artifact" => {
-            options.reject_unknown(&[
-                "input",
-                "source-closure",
-                "branches",
-                "mapping",
-                "profile-id",
-                "run-id",
-                "artifact-dir",
-            ])?;
-            super::operational_generic_mapping::validate_consumer_artifact(&options)
-        }
-        "join-consumer-artifacts" => {
-            options.reject_unknown(&[
-                "input",
-                "source-closure",
-                "branches",
-                "mapping",
-                "run-id",
-                "macos-artifact",
-                "windows-artifact",
-                "linux-artifact",
-                "output-dir",
-            ])?;
-            super::operational_generic_mapping::join_consumer_artifacts(&options)
-        }
-        "audit-requirement-bindings" => {
-            options.reject_unknown(&["katana-repo", "output"])?;
-            super::requirement_diagnostic::audit_requirement_bindings(&options)
-        }
-        "emit-source-anchors" => {
-            options.reject_unknown(&["source-closure", "katana-repo", "output"])?;
-            super::source_anchor::emit(&options)
-        }
-        "validate-source-anchors" => {
-            options.reject_unknown(&["catalog", "source-closure", "katana-repo"])?;
-            super::source_anchor::validate(&options)
-        }
-        "emit-requirement-references" => {
-            options.reject_unknown(&[
-                "source-closure",
-                "anchor-catalog",
-                "katana-repo",
-                "output",
-            ])?;
-            super::requirement_reference_catalog::emit(&options)
-        }
-        "validate-requirement-references" => {
-            options.reject_unknown(&[
-                "catalog",
-                "source-closure",
-                "anchor-catalog",
-                "katana-repo",
-            ])?;
-            super::requirement_reference_catalog::validate(&options)
-        }
-        "emit-requirement-memberships" => {
-            super::requirement_reference_catalog::emit_memberships(&options)
-        }
-        "validate-requirement-memberships" => {
-            super::requirement_reference_catalog::validate_memberships(&options)
-        }
-        _ => Err(format!(
-            "unknown source-closure operation: {operation}
-{}",
-            usage()
-        )),
+    let command = commands::SOURCE_COMMANDS
+        .iter()
+        .chain(CONSUMER_COMMANDS)
+        .find(|command| command.name == operation)
+        .ok_or_else(|| format!("unknown source-closure operation: {operation}\n{}", usage()))?;
+    if let Some(accepted_options) = command.accepted_options {
+        options.reject_unknown(accepted_options)?;
     }
+    (command.run)(&options)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::run_cli;
-
-    #[test]
-    fn assemble_input_accepts_the_required_source_universe_option() {
-        let arguments = vec![
-            "assemble-input".to_string(),
-            "--source-universe".to_string(),
-            "source-universe.md".to_string(),
-        ];
-
-        assert!(matches!(
-            run_cli(&arguments),
-            Err(error) if error.contains("missing required option --output-dir")
-        ));
-    }
-
-    #[test]
-    fn requirement_binding_diagnostic_dispatches_with_its_required_options() {
-        let arguments = vec![
-            "audit-requirement-bindings".to_string(),
-            "--katana-repo".to_string(),
-            "/tmp/katana".to_string(),
-        ];
-
-        assert!(matches!(
-            run_cli(&arguments),
-            Err(error) if error.contains("missing required option --output")
-        ));
-    }
-
-    #[test]
-    fn leaf_enrichment_requires_immutable_source_artifacts() {
-        let arguments = vec![
-            "enrich-leaf-manifest".to_string(),
-            "--input".to_string(),
-            "leaf-manifest.json".to_string(),
-        ];
-
-        assert!(matches!(
-            run_cli(&arguments),
-            Err(error) if error.contains("missing required option --source-closure")
-        ));
-    }
-
-    #[test]
-    fn annotation_catalog_requires_the_source_closure_artifact() {
-        let arguments = vec![
-            "emit-generic-annotation-catalog".to_string(),
-            "--input".to_string(),
-            "leaf-manifest.json".to_string(),
-        ];
-
-        assert!(matches!(
-            run_cli(&arguments),
-            Err(error) if error.contains("missing required option --source-closure")
-        ));
-    }
-
-    #[test]
-    fn consumer_plan_requires_an_immutable_output() {
-        let arguments = vec!["emit-consumer-plan".to_string()];
-        assert!(
-            matches!(run_cli(&arguments), Err(error) if error.contains("missing required option --output"))
-        );
-    }
-
-    #[test]
-    fn consumer_artifact_validation_requires_canonical_inputs() {
-        let arguments = vec![
-            "validate-consumer-artifact".to_string(),
-            "--artifact-dir".to_string(),
-            "artifact".to_string(),
-        ];
-        assert!(
-            matches!(run_cli(&arguments), Err(error) if error.contains("missing required option --input"))
-        );
-    }
-}
+#[path = "requirement_reference_catalog/operational_lifecycle_tests.rs"]
+mod tests;

@@ -1,4 +1,4 @@
-use super::{validate_output_location, verify_checked_in_input, write_new_json};
+use super::{checkout::verify_checked_in_input, validate_output_location, write_new_json};
 
 use crate::capability_manifest::capability_manifest_test_fixtures::FixtureBuilder;
 use serde::Serialize;

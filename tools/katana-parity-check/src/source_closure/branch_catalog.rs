@@ -7,6 +7,9 @@ mod record;
 mod source;
 mod syntax_sites;
 
+#[cfg(test)]
+mod tab_group_source_sites_tests;
+
 use super::actual_reference::ActualReferenceBinding;
 use super::model::{BranchCatalogArtifact, ManifestRoot, ProfileRecord};
 use super::scan_state::{ControlFlowKind, ScanState};

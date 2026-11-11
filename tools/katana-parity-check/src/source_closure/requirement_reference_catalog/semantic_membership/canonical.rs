@@ -1,0 +1,87 @@
+#[path = "canonical/admission_witness.rs"]
+mod admission_witness;
+#[path = "canonical/capture.rs"]
+mod capture;
+#[path = "canonical/carry_forward.rs"]
+mod carry_forward;
+#[path = "canonical/identity.rs"]
+mod identity;
+#[path = "canonical/model.rs"]
+mod model;
+#[path = "canonical/projection.rs"]
+mod projection;
+#[path = "canonical/publication_eligibility.rs"]
+mod publication_eligibility;
+#[path = "canonical/publication_proof.rs"]
+mod publication_proof;
+#[path = "canonical/role_contract.rs"]
+mod role_contract;
+#[path = "canonical/typed_facts.rs"]
+mod typed_facts;
+#[path = "canonical/validation_context.rs"]
+mod validation_context;
+#[path = "canonical/workspace_admission.rs"]
+mod workspace_admission;
+
+#[cfg(test)]
+pub(in crate::source_closure) use capture::ReviewCaptureView;
+pub(in crate::source_closure) use capture::{
+    CurrentSourceContext, SdkInputs, assemble, capture_raw, validate_embedded, validate_sdk,
+};
+pub(in crate::source_closure) use model::CanonicalMembershipEvidence;
+pub(in crate::source_closure) use publication_eligibility::{
+    ValidatedMembership, semantic_publication_errors,
+};
+pub(in crate::source_closure) use publication_proof::SemanticPublicationProof;
+pub(in crate::source_closure) use validation_context::ValidationContext;
+
+pub(in crate::source_closure) fn validate_view(
+    evidence: &CanonicalMembershipEvidence,
+) -> Result<(), String> {
+    match evidence {
+        CanonicalMembershipEvidence::Captured { catalog } => identity::same(
+            "semantic member view",
+            &projection::build(
+                &catalog.references,
+                &catalog.typed_facts,
+                &catalog.role_contract,
+            )?,
+            &catalog.membership_view,
+        ),
+        CanonicalMembershipEvidence::NotCaptured { reason } if reason.trim().is_empty() => {
+            Err("not_captured semantic memberships require a reason".into())
+        }
+        CanonicalMembershipEvidence::NotCaptured { .. } => Ok(()),
+    }
+}
+
+#[cfg(test)]
+#[path = "canonical/tests.rs"]
+pub(in crate::source_closure) mod tests;
+
+pub(in crate::source_closure) fn completeness_errors(
+    evidence: &CanonicalMembershipEvidence,
+) -> Vec<String> {
+    publication_eligibility::evidence_errors(evidence)
+}
+
+pub(in crate::source_closure) fn validate_original_input(
+    evidence: &CanonicalMembershipEvidence,
+    source: &crate::source_closure::artifact_model::SourceClosureArtifact,
+    input: &crate::source_closure::operational_input::SourceClosureInput,
+) -> Result<(), String> {
+    let CanonicalMembershipEvidence::Captured { catalog } = evidence else {
+        return Err("semantic publication denied: verified_capture_input_unavailable".into());
+    };
+    admission_witness::validate(
+        &catalog.workspace_admissions.capture_witness,
+        source,
+        Some(input),
+        None,
+    )
+}
+
+#[cfg(test)]
+pub(in crate::source_closure) fn observed_baseline_decodes() -> usize {
+    validation_context::observed_decodes()
+}

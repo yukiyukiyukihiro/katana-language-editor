@@ -5,6 +5,9 @@ use syn::{File, Item};
 
 use super::path_resolution::resolve_rust_name_path_candidates;
 
+#[cfg(test)]
+#[path = "lexical_resolver_newtests.rs"]
+mod newtests;
 mod scope;
 mod self_index;
 use scope::{Scope, scope_from_items};
@@ -21,24 +24,26 @@ pub(super) enum LexicalResolution {
 #[derive(Clone, Debug)]
 pub(super) struct LexicalPathResolver {
     scopes: Vec<Scope>,
-    self_index: SelfIndex,
+    self_indexes: Vec<SelfIndex>,
 }
 
 impl LexicalPathResolver {
     pub(super) fn from_file(file: &File) -> Self {
         Self {
             scopes: vec![scope_from_items(&file.items)],
-            self_index: SelfIndex::from_items(&file.items),
+            self_indexes: vec![SelfIndex::from_items(&file.items)],
         }
     }
 
     pub(super) fn push_inline_module(&mut self, items: &[Item]) {
         self.scopes.push(scope_from_items(items));
+        self.self_indexes.push(SelfIndex::from_items(items));
     }
 
     pub(super) fn pop_inline_module(&mut self) {
         debug_assert!(self.scopes.len() > 1);
         let _ = self.scopes.pop();
+        let _ = self.self_indexes.pop();
     }
 
     pub(super) fn has_alias(&self, name: &str) -> bool {
@@ -123,7 +128,11 @@ impl LexicalPathResolver {
         segments: &[String],
         impl_type: Option<&str>,
     ) -> LexicalResolution {
-        if impl_type.is_some_and(|type_name| self.self_index.contains(type_name, segments)) {
+        if impl_type.is_some_and(|type_name| {
+            self.self_indexes
+                .last()
+                .is_some_and(|index| index.contains(type_name, segments))
+        }) {
             return LexicalResolution::Local(current.to_path_buf());
         }
         LexicalResolution::Unresolved {

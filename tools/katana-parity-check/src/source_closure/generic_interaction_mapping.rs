@@ -7,7 +7,10 @@ use super::canonical_leaf_binding::CanonicalLeafBindingEvidence;
 
 const SHA256_HEX_LENGTH: usize = 64;
 
+mod declared_effect_kind;
 mod validation;
+
+pub(crate) use declared_effect_kind::DeclaredEffectKind;
 
 #[cfg(test)]
 use validation::SCHEMA;
@@ -33,7 +36,7 @@ struct GenericInteractionMappingEntry {
     kuc_component: String,
     kle_public_show_signature: String,
     kle_opaque_transit: String,
-    declared_effect_kind: String,
+    declared_effect_kind: DeclaredEffectKind,
     semantic_evidence: Vec<SemanticEvidence>,
 }
 
@@ -81,20 +84,30 @@ impl GenericInteractionMapping {
         if !super::operational_cli::PROFILE_IDS.contains(&profile_id) {
             return Err(format!("unsupported consumer plan profile: {profile_id}"));
         }
-        if provenance.run_id.is_empty()
-            || provenance.run_id.chars().any(char::is_whitespace)
-            || [
-                &provenance.source_closure_sha256,
-                &provenance.profile_fingerprint,
-            ]
-            .into_iter()
-            .any(|value| !valid_digest(value))
-        {
+        if !provenance.is_valid() {
             return Err("invalid consumer plan provenance".into());
         }
         let leafs = self.enrich(evidence, branches)?;
+        super::consumer_release_evidence::ConsumerReleaseEvidenceVerifier::validate_no_host_effect_consumer_leafs(&leafs)?;
+        let stages = self.plan_stages(leafs, profile_id)?;
+        if stages.is_empty() {
+            return Err("consumer plan has no source leaves for profile".into());
+        }
+        Ok(ConsumerArtifactPlan {
+            schema: "kle.consumer-artifact-plan.v1",
+            provenance,
+            profile_id: profile_id.to_owned(),
+            stages,
+        })
+    }
+
+    fn plan_stages(
+        &self,
+        leafs: Vec<LeafStatusRecord>,
+        profile_id: &str,
+    ) -> Result<Vec<ConsumerArtifactStage>, String> {
         let entries = validation::index_entries(self)?;
-        let stages = leafs
+        leafs
             .into_iter()
             .filter(|leaf| leaf.required_profile_ids.iter().any(|id| id == profile_id))
             .map(|leaf| {
@@ -106,16 +119,7 @@ impl GenericInteractionMapping {
                     interaction: entry.interaction.clone(),
                 })
             })
-            .collect::<Result<Vec<_>, String>>()?;
-        if stages.is_empty() {
-            return Err("consumer plan has no source leaves for profile".into());
-        }
-        Ok(ConsumerArtifactPlan {
-            schema: "kle.consumer-artifact-plan.v1",
-            provenance,
-            profile_id: profile_id.to_owned(),
-            stages,
-        })
+            .collect()
     }
 
     pub(crate) fn enrich(
@@ -144,14 +148,7 @@ impl GenericInteractionMapping {
                 .ok_or_else(|| "projected leaf has no structured candidate".to_string())?;
             validation::validate_identity(leaf, entry, candidate)?;
             validation::validate_semantics(entry)?;
-            leaf.visible_path = entry.visible_path.clone();
-            leaf.state_preconditions = entry.state_preconditions.clone();
-            leaf.kuc_component = entry.kuc_component.clone();
-            leaf.kle_public_show_signature = entry.kle_public_show_signature.clone();
-            leaf.kle_opaque_transit = entry.kle_opaque_transit.clone();
-            leaf.declared_effect_kind = entry.declared_effect_kind.clone();
-            leaf.storybook_stage_id = format!("kuc-stage:{}", leaf.source_candidate_fingerprint);
-            leaf.status = "mapped_pending_evidence".into();
+            entry.apply_to(leaf);
         }
         Ok(projected)
     }
@@ -164,7 +161,29 @@ impl GenericInteractionMapping {
     }
 }
 
-fn valid_digest(value: &str) -> bool {
+impl ConsumerPlanProvenance {
+    fn is_valid(&self) -> bool {
+        !self.run_id.is_empty()
+            && !self.run_id.chars().any(char::is_whitespace)
+            && valid_digest(&self.source_closure_sha256)
+            && valid_digest(&self.profile_fingerprint)
+    }
+}
+
+impl GenericInteractionMappingEntry {
+    fn apply_to(&self, leaf: &mut LeafStatusRecord) {
+        leaf.visible_path = self.visible_path.clone();
+        leaf.state_preconditions = self.state_preconditions.clone();
+        leaf.kuc_component = self.kuc_component.clone();
+        leaf.kle_public_show_signature = self.kle_public_show_signature.clone();
+        leaf.kle_opaque_transit = self.kle_opaque_transit.clone();
+        leaf.declared_effect_kind = self.declared_effect_kind.as_str().into();
+        leaf.storybook_stage_id = format!("kuc-stage:{}", leaf.source_candidate_fingerprint);
+        leaf.status = "mapped_pending_evidence".into();
+    }
+}
+
+pub(super) fn valid_digest(value: &str) -> bool {
     value.strip_prefix("sha256:").is_some_and(|digest| {
         digest.len() == SHA256_HEX_LENGTH
             && digest

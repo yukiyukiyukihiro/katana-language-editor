@@ -1,65 +1,9 @@
 use super::*;
 
-#[test]
-fn complete_three_profile_raw_fixture_verifies_and_materializes() -> TestResult {
-    let fixture = fixture("valid")?;
-    let verified = string_result(SourceClosureInputLoaderVerifier::load(&fixture.input_json))?;
-    assert_eq!(verified.identity_fingerprint().len(), 71);
-    let artifact = string_result(SourceClosureMaterializer::materialize_partial_fixture(
-        &verified,
-        &fixture.katana_root,
-        &fixture.root.join("artifacts"),
-    ))?;
-    let output: crate::source_closure::model::SourceClosureArtifact =
-        serde_json::from_slice(&fs::read(artifact)?)?;
-    assert_eq!(output.profiles.len(), 3);
-    assert!(
-        output
-            .files
-            .iter()
-            .any(|file| file.path == "crates/katana-ui/src/widgets/toggle/mod.rs")
-    );
-    let mut edges = output
-        .files
-        .iter()
-        .flat_map(|file| file.incoming_edges.iter());
-    assert!(edges.any(|edge| { edge.kind == "module" && edge.to_path.as_deref().is_some() }));
-    assert!(
-        output.unresolved_edges.iter().any(|edge| {
-            edge.kind == "use"
-                && edge.to_path.is_none()
-                && !edge.span.trim().is_empty()
-                && edge.to_symbol.as_deref().is_some_and(|reason| {
-                    reason.contains("glob import is intentionally unresolved")
-                })
-        }),
-        "glob imports must remain explicit unresolved closure edges"
-    );
-    let branch_catalog_path = fixture.root.join("artifacts").join("branch-catalog.json");
-    let branch_catalog: crate::source_closure::model::BranchCatalogArtifact =
-        serde_json::from_slice(&fs::read(branch_catalog_path)?)?;
-    assert!(
-        branch_catalog
-            .branches
-            .iter()
-            .all(|branch| branch.outcomes.is_empty())
-    );
-    assert_eq!(
-        branch_catalog.unclassified_branch_ids.len(),
-        branch_catalog.branches.len()
-    );
-    let action_origins_path = fixture.root.join("artifacts").join("action-origins.json");
-    let action_origins: crate::source_closure::model::ActionOriginsArtifact =
-        serde_json::from_slice(&fs::read(action_origins_path)?)?;
-    assert!(action_origins.actions.is_empty());
-    assert!(action_origins.unresolved_action_origins.is_empty());
-    let leaf_manifest_path = fixture.root.join("artifacts").join("leaf-manifest.json");
-    let leaf_manifest: crate::source_closure::model::LeafManifestArtifact =
-        serde_json::from_slice(&fs::read(leaf_manifest_path)?)?;
-    assert!(leaf_manifest.leafs.is_empty());
-    cleanup_dir(fixture.root)?;
-    Ok(())
-}
+use super::super::operational_fixture::Fixture;
+
+#[path = "fixture_reference_capture_tests.rs"]
+mod capture;
 
 #[test]
 fn fixtures_share_one_canonical_fixed_reference_root() -> TestResult {
@@ -79,6 +23,19 @@ fn fixtures_share_one_canonical_fixed_reference_root() -> TestResult {
 fn fixed_reference_cache_is_detached_at_fixed_revision_and_matches_source_bytes() -> TestResult {
     let fixture = fixture("cache-integrity")?;
     let root = string_result(fixed_reference_root())?;
+    assert_fixed_reference_revision_and_cleanliness(root)?;
+    assert_cached_source_bytes(&fixture, root)?;
+    cleanup_dir(fixture.root)?;
+    assert!(root.is_dir(), "fixture cleanup removed fixed cache");
+    Ok(())
+}
+
+fn assert_fixed_reference_revision_and_cleanliness(root: &Path) -> TestResult {
+    assert_fixed_reference_revision(root)?;
+    assert_fixed_reference_clean(root)
+}
+
+fn assert_fixed_reference_revision(root: &Path) -> TestResult {
     let head = crate::system::ProcessService::create_command("git")
         .arg("-C")
         .arg(root)
@@ -94,6 +51,30 @@ fn fixed_reference_cache_is_detached_at_fixed_revision_and_matches_source_bytes(
         String::from_utf8(head.stdout)?.trim(),
         FIXED_KATANA_REVISION
     );
+    Ok(())
+}
+
+fn assert_fixed_reference_clean(root: &Path) -> TestResult {
+    let status = crate::system::ProcessService::create_command("git")
+        .arg("-C")
+        .arg(root)
+        .args(["status", "--porcelain"])
+        .output()?;
+    if !status.status.success() {
+        return Err(test_error(format!(
+            "git status failed: {}",
+            String::from_utf8_lossy(&status.stderr).trim()
+        )));
+    }
+    assert!(
+        status.stdout.is_empty(),
+        "sealed fixed reference checkout must remain clean: {}",
+        String::from_utf8_lossy(&status.stdout)
+    );
+    Ok(())
+}
+
+fn assert_cached_source_bytes(fixture: &Fixture, root: &Path) -> TestResult {
     for relative in DEFAULT_TREE_PATHS {
         let cached = fs::read(root.join(relative))?;
         let captured = fs::read(
@@ -105,8 +86,6 @@ fn fixed_reference_cache_is_detached_at_fixed_revision_and_matches_source_bytes(
         )?;
         assert_eq!(cached, captured, "source bytes differ: {relative}");
     }
-    cleanup_dir(fixture.root)?;
-    assert!(root.is_dir(), "fixture cleanup removed fixed cache");
     Ok(())
 }
 

@@ -74,3 +74,18 @@ pub(super) fn exact_path<'a>(
         _ => Err(SemanticUnresolved::AmbiguousPath),
     }
 }
+
+pub(super) fn from_validated_bytes<'a>(
+    files: impl IntoIterator<Item = (&'a str, &'a str, &'a str)>,
+) -> Result<SourceIndex, String> {
+    let mut index = SourceIndex::new();
+    for (path, sha256, source) in files {
+        if index
+            .insert(path.into(), authenticate(path, source.as_bytes(), sha256)?)
+            .is_some()
+        {
+            return Err(format!("duplicate validated scope source: {path}"));
+        }
+    }
+    Ok(index)
+}

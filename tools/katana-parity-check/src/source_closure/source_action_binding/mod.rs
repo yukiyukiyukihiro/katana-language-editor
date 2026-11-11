@@ -9,6 +9,20 @@ pub(crate) use types::{
     SourceActionBindingReport, SourceActionFact, SourceActionRouteCandidate, SourceActionUnresolved,
 };
 
+impl SourceActionFact {
+    pub(super) fn matches_line_range(
+        &self,
+        path: &str,
+        start_line: usize,
+        end_line: usize,
+    ) -> bool {
+        self.path == path
+            && span::parse_span(&self.span).is_ok_and(|span| {
+                span.file == path && span.start_line == start_line && span.end_line == end_line
+            })
+    }
+}
+
 impl SourceActionBindingReport {
     pub(crate) fn binding_id(binding: &super::requirement_binding::RequirementBinding) -> String {
         facts::binding_id(binding)

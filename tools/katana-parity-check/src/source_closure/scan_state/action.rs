@@ -14,6 +14,7 @@ pub struct ActionConstruction {
     pub file: String,
     pub symbol: String,
     pub span: String,
+    pub syntax_path: String,
     pub enum_name: String,
     pub variant: Option<String>,
     pub style: String,

@@ -159,8 +159,42 @@ fn trait_method_facts_keep_trait_owner_and_generic_impl_identity_unresolved() ->
                 && anchor.name == name
         }));
     }
-    assert!(unresolved.iter().any(
-        |record| record.reason.contains("generic impl owner") && record.owner == "impl Wrapper"
-    ));
+    assert!(unresolved.iter().any(|record| {
+        record.reason.contains("generic impl owner")
+            && record.owner == "impl <Wrapper<T> as Renderer>"
+    }));
+    Ok(())
+}
+
+#[test]
+fn impl_owners_preserve_ast_spans_traits_generics_and_module_prefixes() -> Result<(), String> {
+    let source = "mod m {\r\n    const LABEL: &str = \"日本語✈️\";\r\n    trait Renderer {}\r\n    mod traits { pub trait Renderer {} }\r\n    struct Wrapper<T>(T);\r\n    impl<T> Wrapper<T> { fn render(&self) {} }\r\n    impl<T> Renderer for Wrapper<T> { fn render(&self) {} }\r\n    impl<T> crate::m::traits::Renderer for Wrapper<T> { fn render(&self) {} }\r\n    impl<U> Renderer for Wrapper<U> { fn render(&self) {} }\r\n}\r\n";
+    let syntax = syn::parse_file(source).map_err(|error| error.to_string())?;
+    let (anchors, unresolved) = scan_file(source, &syntax)?;
+    let owners = anchors
+        .iter()
+        .filter(|anchor| anchor.name == "render")
+        .map(|anchor| anchor.owner.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        owners,
+        [
+            "m::impl Wrapper<T>",
+            "m::impl <Wrapper<T> as Renderer>",
+            "m::impl <Wrapper<T> as crate::m::traits::Renderer>",
+            "m::impl <Wrapper<U> as Renderer>",
+        ]
+    );
+    assert_eq!(unresolved.len(), owners.len());
+    Ok(())
+}
+
+#[test]
+fn negative_impl_owner_preserves_negative_trait_syntax() -> Result<(), String> {
+    let source = "struct Wrapper<T>(T);\nimpl<T> !Send for Wrapper<T> {}\n";
+    let syntax = syn::parse_file(source).map_err(|error| error.to_string())?;
+    let (_, unresolved) = scan_file(source, &syntax)?;
+    assert_eq!(unresolved.len(), 1);
+    assert_eq!(unresolved[0].owner, "impl <Wrapper<T> as !Send>");
     Ok(())
 }

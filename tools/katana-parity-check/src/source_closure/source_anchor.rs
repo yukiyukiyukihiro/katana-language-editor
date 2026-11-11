@@ -1,8 +1,10 @@
 mod authenticated;
 pub(crate) mod generation;
 pub(crate) mod model;
+mod owners;
 mod scan;
 mod spans;
+pub(in crate::source_closure) mod typed_context;
 pub(crate) mod validation;
 
 use super::operational_cli::CliOptions;

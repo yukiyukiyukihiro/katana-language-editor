@@ -4,6 +4,7 @@ use syn::{
     spanned::Spanned,
 };
 
+use super::dispatch_macro_argument::direct_self_call_macro_arguments;
 use super::syntax::{expr_to_syntax, path_resolution_hint, path_to_syntax};
 
 pub(super) fn is_direct_self_receiver(expression: &Expr) -> bool {
@@ -141,6 +142,11 @@ pub(super) fn direct_handler_calls(
         resolver: resolver.cloned(),
     };
     visitor.visit_expr(body);
+    let reasons = dispatch_uncertainties(&visitor, body, file);
+    (visitor.calls, visitor.facts, reasons)
+}
+
+fn dispatch_uncertainties(visitor: &ArmCallVisitor, body: &Expr, file: &str) -> Vec<String> {
     let mut reasons = Vec::new();
     if visitor.calls.is_empty() {
         reasons.push("zero direct handler calls".to_string());
@@ -154,8 +160,21 @@ pub(super) fn direct_handler_calls(
     if visitor.unsupported {
         reasons.push("macro, closure, trait, or indirect dispatch remains unresolved".to_string());
     }
-    (visitor.calls, visitor.facts, reasons)
+    for argument in direct_self_call_macro_arguments(body, file) {
+        reasons.push(format!(
+            "outer handler call `{}` has unresolved `{}!` argument: macro expansion and path resolution are not proven; argument_index={} (zero-based); argument_span={}",
+            argument.outer_call,
+            argument.macro_name,
+            argument.argument_index,
+            argument.argument_span,
+        ));
+    }
+    reasons
 }
+
+#[cfg(test)]
+#[path = "dispatch_tests.rs"]
+mod tests;
 
 pub(super) fn direct_path_calls(block: &Block) -> Vec<String> {
     struct Visitor {

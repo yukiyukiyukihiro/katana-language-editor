@@ -22,6 +22,7 @@ mod external_ui_dependency;
 mod fingerprint;
 mod fixed_locale_sources;
 mod fixed_reference;
+mod functional_frame_intake;
 mod generator;
 mod generic_interaction_annotation_catalog;
 mod generic_interaction_mapping;
@@ -77,13 +78,17 @@ mod operational_validation;
 mod path_resolution;
 mod profile_model;
 mod profile_validation;
+mod qualified_action_binding;
+mod qualified_action_resolution;
 #[cfg(test)]
 mod qualified_action_tests;
 pub(crate) mod requirement_binding;
 mod requirement_diagnostic;
-pub(crate) mod requirement_reference_catalog;
-mod requirement_reference_occurrences;
-mod requirement_source_inventory;
+mod requirement_reference_catalog;
+pub mod requirement_reference_occurrences;
+#[cfg(test)]
+mod requirement_reference_occurrences_tests;
+pub(crate) mod requirement_source_inventory;
 mod requirement_source_inventory_build;
 mod requirement_source_inventory_scan;
 #[cfg(test)]

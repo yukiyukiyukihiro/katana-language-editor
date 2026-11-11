@@ -135,3 +135,6 @@ fn assert_joined_output(staging: &std::path::Path) -> Result<(), String> {
     );
     Ok(())
 }
+
+#[path = "consumer_join_records_tests/tab_group.rs"]
+mod tab_group;

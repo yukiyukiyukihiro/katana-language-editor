@@ -14,16 +14,6 @@ pub(crate) enum SourceAnchorEvidence {
 }
 
 impl SourceAnchorEvidence {
-    pub(crate) fn not_captured(reason: &str) -> Self {
-        Self::NotCaptured {
-            reason: reason.into(),
-        }
-    }
-
-    pub(crate) fn is_captured(&self) -> bool {
-        matches!(self, Self::Captured { .. })
-    }
-
     pub(in crate::source_closure) fn validate_sdk_authenticated(
         &self,
         source: &SourceClosureArtifact,

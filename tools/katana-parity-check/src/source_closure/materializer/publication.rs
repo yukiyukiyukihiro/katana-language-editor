@@ -1,13 +1,15 @@
+use crate::source_closure::requirement_reference_catalog::semantic_membership::canonical as semantic;
+pub(super) mod rename;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::super::context_menu_manifest::ContextMenuTargetManifest;
-use super::super::model::{
-    ACTION_ORIGINS_ARTIFACT, ActionOriginsArtifact, BRANCH_CATALOG_ARTIFACT, BranchCatalogArtifact,
-    CONTEXT_MENU_TARGET_MANIFEST_ARTIFACT, LEAF_MANIFEST_ARTIFACT, LeafManifestArtifact,
-    SOURCE_CLOSURE_ARTIFACT, SOURCE_DERIVED_NATIVE_TARGET_ARTIFACT,
-    SourceDerivedNativeTargetRecord,
-};
+mod locations;
+mod staged_bytes;
+use locations::ArtifactLocations;
+use staged_bytes::StagedBytes;
+#[path = "publication/preflight.rs"]
+mod preflight;
+use preflight::PublicationPreflight;
 
 pub(crate) struct PublicationPaths<'a> {
     pub(crate) source_temp: &'a Path,
@@ -26,169 +28,94 @@ pub(crate) struct PublicationPaths<'a> {
 
 pub(super) fn write_artifacts(
     artifact_dir: &Path,
-    source_bytes: &[u8],
-    branch_catalog: &BranchCatalogArtifact,
-    action_origins: &ActionOriginsArtifact,
-    leaf_manifest: &LeafManifestArtifact,
-    native_target: &SourceDerivedNativeTargetRecord,
-    context_menu: &ContextMenuTargetManifest,
+    prepared: &super::PreparedArtifacts,
+    validated: &semantic::ValidatedMembership,
+    context: &semantic::ValidationContext,
 ) -> Result<PathBuf, String> {
+    let bytes = StagedBytes::validate(prepared, validated, context)?;
     fs::create_dir_all(artifact_dir)
         .map_err(|error| format!("failed to create source-closure artifact directory: {error}"))?;
-    let source_output = artifact_dir.join(SOURCE_CLOSURE_ARTIFACT);
-    let branch_output = artifact_dir.join(BRANCH_CATALOG_ARTIFACT);
-    let action_output = artifact_dir.join(ACTION_ORIGINS_ARTIFACT);
-    let leaf_output = artifact_dir.join(LEAF_MANIFEST_ARTIFACT);
-    let native_target_output = artifact_dir.join(SOURCE_DERIVED_NATIVE_TARGET_ARTIFACT);
-    let context_menu_output = artifact_dir.join(CONTEXT_MENU_TARGET_MANIFEST_ARTIFACT);
-    for output in [
-        &source_output,
-        &branch_output,
-        &action_output,
-        &leaf_output,
-        &native_target_output,
-        &context_menu_output,
-    ] {
-        if output.exists() {
-            return Err(format!(
-                "refusing to overwrite immutable source-closure artifact: {}",
-                output.display()
-            ));
-        }
-    }
-
-    let source_temp = artifact_dir.join(format!(
-        ".{}.{}.tmp",
-        SOURCE_CLOSURE_ARTIFACT,
-        std::process::id()
-    ));
-    let branch_temp = artifact_dir.join(format!(
-        ".{}.{}.tmp",
-        BRANCH_CATALOG_ARTIFACT,
-        std::process::id()
-    ));
-    let action_temp = artifact_dir.join(format!(
-        ".{}.{}.tmp",
-        ACTION_ORIGINS_ARTIFACT,
-        std::process::id()
-    ));
-    let leaf_temp = artifact_dir.join(format!(
-        ".{}.{}.tmp",
-        LEAF_MANIFEST_ARTIFACT,
-        std::process::id()
-    ));
-    let native_target_temp = artifact_dir.join(format!(
-        ".{}.{}.tmp",
-        SOURCE_DERIVED_NATIVE_TARGET_ARTIFACT,
-        std::process::id()
-    ));
-    let context_menu_temp = artifact_dir.join(format!(
-        ".{}.{}.tmp",
-        CONTEXT_MENU_TARGET_MANIFEST_ARTIFACT,
-        std::process::id()
-    ));
-    for output in [
-        &source_temp,
-        &branch_temp,
-        &action_temp,
-        &leaf_temp,
-        &native_target_temp,
-        &context_menu_temp,
-    ] {
-        if output.exists() {
-            return Err(format!(
-                "refusing to overwrite immutable source-closure artifact: {}",
-                output.display()
-            ));
-        }
-    }
-
-    let mut branch_bytes = serde_json::to_vec_pretty(branch_catalog)
-        .map_err(|error| format!("failed to write branch-catalog artifact: {error}"))?;
-    branch_bytes.push(b'\n');
-    let mut action_bytes = serde_json::to_vec_pretty(action_origins)
-        .map_err(|error| format!("failed to write action-origins artifact: {error}"))?;
-    action_bytes.push(b'\n');
-    let mut leaf_bytes = serde_json::to_vec_pretty(leaf_manifest)
-        .map_err(|error| format!("failed to write leaf manifest: {error}"))?;
-    leaf_bytes.push(b'\n');
-    let mut native_target_bytes = serde_json::to_vec_pretty(native_target).map_err(|error| {
-        format!("failed to write source-derived native target artifact: {error}")
-    })?;
-    native_target_bytes.push(b'\n');
-    fs::write(&source_temp, source_bytes)
-        .map_err(|error| format!("failed to finalize source-closure artifact: {error}"))?;
-    fs::write(&branch_temp, branch_bytes)
-        .map_err(|error| format!("failed to finalize branch-catalog artifact: {error}"))?;
-    fs::write(&action_temp, action_bytes)
-        .map_err(|error| format!("failed to finalize action-origins artifact: {error}"))?;
-    fs::write(&leaf_temp, leaf_bytes)
-        .map_err(|error| format!("failed to finalize leaf manifest artifact: {error}"))?;
-    fs::write(&native_target_temp, native_target_bytes).map_err(|error| {
-        format!("failed to finalize source-derived native target artifact: {error}")
-    })?;
-    let mut context_menu_bytes = serde_json::to_vec_pretty(context_menu)
-        .map_err(|error| format!("failed to write context-menu target manifest: {error}"))?;
-    context_menu_bytes.push(b'\n');
-    fs::write(&context_menu_temp, context_menu_bytes)
-        .map_err(|error| format!("failed to finalize context-menu target manifest: {error}"))?;
-    publish_prepared_artifacts(&PublicationPaths {
-        source_temp: &source_temp,
-        branch_temp: &branch_temp,
-        action_temp: &action_temp,
-        leaf_temp: &leaf_temp,
-        native_target_temp: &native_target_temp,
-        source_output: &source_output,
-        branch_output: &branch_output,
-        action_output: &action_output,
-        leaf_output: &leaf_output,
-        native_target_output: &native_target_output,
-        context_menu_temp: &context_menu_temp,
-        context_menu_output: &context_menu_output,
-    })?;
-    Ok(source_output)
+    ensure_outputs_absent(artifact_dir)?;
+    let locations = ArtifactLocations::new(artifact_dir);
+    locations.require_absent()?;
+    let paths = locations.as_publication_paths();
+    bytes.write(prepared, &paths)?;
+    publish_prepared_artifacts(&paths, &bytes.proof)?;
+    Ok(locations.source_output())
 }
 
-pub(super) fn publish_prepared_artifacts(paths: &PublicationPaths<'_>) -> Result<(), String> {
-    let pairs = [
-        (paths.source_temp, paths.source_output, "source-closure"),
-        (paths.branch_temp, paths.branch_output, "branch-catalog"),
-        (paths.action_temp, paths.action_output, "action-origins"),
-        (paths.leaf_temp, paths.leaf_output, "leaf-manifest"),
-        (
-            paths.native_target_temp,
-            paths.native_target_output,
-            "source-derived-native-target",
-        ),
-        (
-            paths.context_menu_temp,
-            paths.context_menu_output,
-            "context-menu-target-manifest",
-        ),
-    ];
-    let mut published: Vec<(&str, &Path)> = Vec::new();
-    for (temporary, output, name) in pairs {
-        if let Err(error) = fs::rename(temporary, output) {
-            let rollback_failures = published
-                .iter()
-                .filter_map(|(_, published_path)| {
-                    fs::remove_file(published_path).err().map(|rollback_error| {
-                        format!("{}: {rollback_error}", published_path.display())
-                    })
-                })
-                .collect::<Vec<_>>();
-            if rollback_failures.is_empty() {
-                return Err(format!(
-                    "failed to finalize {name} artifact: {error}; rolled back {} published artifacts",
-                    published.len()
-                ));
-            }
-            return Err(format!(
-                "failed to finalize {name} artifact: {error}; rollback failed: {}",
-                rollback_failures.join("; ")
-            ));
-        }
-        published.push((name, output));
+pub(super) fn ensure_outputs_absent(artifact_dir: &Path) -> Result<(), String> {
+    PublicationPreflight::ensure_outputs_absent(artifact_dir)
+}
+
+pub(super) fn publish_prepared_artifacts(
+    paths: &PublicationPaths<'_>,
+    proof: &semantic::SemanticPublicationProof,
+) -> Result<(), String> {
+    proof.verify_bytes(
+        &fs::read(paths.source_temp).map_err(|e| e.to_string())?,
+        &fs::read(paths.branch_temp).map_err(|e| e.to_string())?,
+        &fs::read(paths.leaf_temp).map_err(|e| e.to_string())?,
+    )?;
+    rename::publish_transaction(paths)
+}
+
+#[cfg(test)]
+mod semantic_tests {
+    use super::*;
+    use crate::source_closure::requirement_reference_catalog::semantic_membership::canonical::tests::OpenFixture;
+    #[test]
+    fn direct_low_writer_rejects_open_before_any_directory_or_temp_creation() -> Result<(), String>
+    {
+        let context = semantic::ValidationContext::new()?;
+        let fixture = OpenFixture::load(&context)?;
+        let validated = fixture.validated(&context)?;
+        let manifest = fixture.manifest()?;
+        let root = diagnostic_output()?;
+        let prepared = open_artifacts(&fixture, manifest)?;
+        assert!(
+            matches!(write_artifacts(&root, &prepared, &validated, &context), Err(e) if e.contains("reviewed_selection_absent"))
+        );
+        assert!(!root.exists());
+        Ok(())
     }
-    Ok(())
+
+    fn diagnostic_output() -> Result<PathBuf, String> {
+        Ok(std::env::temp_dir().join(format!(
+            "kle-stage-b-low-writer-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_err(|e| e.to_string())?
+                .as_nanos()
+        )))
+    }
+
+    fn open_artifacts(
+        fixture: &OpenFixture,
+        manifest: crate::source_closure::model::LeafManifestArtifact,
+    ) -> Result<super::super::PreparedArtifacts, String> {
+        let native = crate::source_closure::native_target::generate(
+            &fixture.source.root,
+            crate::source_closure::fixed_reference::fixed_reference_root()?,
+        )?;
+        let menu =
+            crate::source_closure::context_menu_manifest::ContextMenuManifestGenerator::generate(
+                &fixture.source.root,
+                crate::source_closure::fixed_reference::fixed_reference_root()?,
+            )?;
+        let state = crate::source_closure::scan_state::ScanState::default();
+        let actions = crate::source_closure::action_origins::materialize_action_origins(
+            fixture.source.root.clone(),
+            &state,
+        );
+        Ok(super::super::PreparedArtifacts {
+            source: fixture.source.clone(),
+            branches: fixture.branches.clone(),
+            actions,
+            leaf: manifest,
+            native_target: native,
+            context_menu: menu,
+        })
+    }
 }

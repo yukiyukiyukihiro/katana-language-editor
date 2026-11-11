@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+#[cfg(test)]
 use std::fs;
 
 mod visitor;
@@ -14,11 +15,10 @@ use super::super::edge_model::ExternalUiInvocationEdge;
 
 type KatanaSource = (String, String);
 type InvocationScan = (Vec<ExternalUiInvocationEdge>, Vec<String>);
+#[cfg(test)]
 type KatanaSourceRead = (Vec<KatanaSource>, Vec<String>);
 
-pub(super) fn katana_edges(
-    binding: &ActualReferenceBinding<'_>,
-) -> (Vec<ExternalUiInvocationEdge>, Vec<String>) {
+pub(super) fn katana_edges(binding: &ActualReferenceBinding<'_>) -> Result<InvocationScan, String> {
     let paths = binding
         .input()
         .root
@@ -27,12 +27,21 @@ pub(super) fn katana_edges(
         .iter()
         .map(|entry| entry.source_path.clone())
         .collect::<Vec<_>>();
-    let (sources, mut unresolved) = read_katana_sources(binding.katana_root(), &paths);
+    let mut sources = Vec::with_capacity(paths.len());
+    for relative in paths {
+        let bytes = binding.read_source(&binding.katana_root().join(&relative))?;
+        let source = String::from_utf8(bytes).map_err(|error| {
+            format!("KatanA invocation source is not UTF-8: {relative}: {error}")
+        })?;
+        sources.push((relative, source));
+    }
+    let mut unresolved = Vec::new();
     let (edges, scan_unresolved) = scan_katana_sources(&sources);
     unresolved.extend(scan_unresolved);
-    (edges, unresolved)
+    Ok((edges, unresolved))
 }
 
+#[cfg(test)]
 pub(super) fn read_katana_sources(root: &std::path::Path, paths: &[String]) -> KatanaSourceRead {
     let mut sources = Vec::new();
     let mut unresolved = Vec::new();
@@ -48,9 +57,7 @@ pub(super) fn read_katana_sources(root: &std::path::Path, paths: &[String]) -> K
     (sources, unresolved)
 }
 
-pub(super) fn scan_katana_sources(
-    sources: &[KatanaSource],
-) -> (Vec<ExternalUiInvocationEdge>, Vec<String>) {
+pub(super) fn scan_katana_sources(sources: &[KatanaSource]) -> InvocationScan {
     let mut visitor = EdgeVisitor::default();
     let mut unresolved = Vec::new();
     for (path, source) in sources {

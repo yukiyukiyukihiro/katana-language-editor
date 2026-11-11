@@ -3,7 +3,19 @@ use std::path::Path;
 use serde_json::to_writer_pretty;
 
 use super::super::artifact_paths::ArtifactPaths;
+use super::super::canonical_leaf_binding::CanonicalLeafBindingEvidence;
 use super::super::model::*;
+
+#[path = "validator_test_support/canonical_source.rs"]
+mod canonical_source;
+#[path = "validator_test_support/samples.rs"]
+mod samples;
+
+#[path = "validator_test_support/facts.rs"]
+mod facts;
+
+use facts::{action_artifact, branch_artifact, execution_artifact};
+use samples::{sample_profile, sample_root};
 
 pub(super) fn write_file<T: serde::Serialize>(path: &Path, artifact: &T) -> Result<(), String> {
     let parent = path
@@ -17,46 +29,48 @@ pub(super) fn write_file<T: serde::Serialize>(path: &Path, artifact: &T) -> Resu
         .map_err(|error| format!("failed to serialize {}: {error}", path.display()))
 }
 
-fn sample_root() -> ManifestRoot {
-    ManifestRoot {
-        schema_version: "1".to_string(),
-        katana_revision: "rev".to_string(),
-        katana_tree_fingerprint: "katana-tree".to_string(),
-        katana_external_ui_fingerprint: "external-ui".to_string(),
-        user_mandated_extensions_fingerprint: "user-ext".to_string(),
-        source_universe_fingerprint: "source-universe".to_string(),
-        requirement_source_aliases_fingerprint: "aliases".to_string(),
-        kle_tree_fingerprint: "kle-tree".to_string(),
-        kuc_tree_fingerprint: "kuc-tree".to_string(),
-        release_profile_matrix_fingerprint: "matrix".to_string(),
-        generator_fingerprint: "generator".to_string(),
-        generated_at_utc: "1970-01-01T00:00:00Z".to_string(),
-        static_leaf_count: None,
-        expected_leaf_ids: None,
-    }
-}
-
-fn sample_profile(id: &str) -> ProfileRecord {
-    ProfileRecord {
-        id: id.to_string(),
-        runner_label: id.to_string(),
-        katana_revision: crate::source_closure::operational_input::FIXED_KATANA_REVISION
-            .to_string(),
-        fingerprint: format!("{id}-fp"),
-        rustc_host_triple: "x86_64-unknown-linux-gnu".to_string(),
-        rustc_cfg_sha256: format!("{id}-cfg"),
-        cargo_resolution_sha256: format!("{id}-metadata"),
-        lockfile_sha256: format!("{id}-lock"),
-        active_edge_ids: vec![],
-        inactive_cfg_edges: vec![],
-    }
-}
-
 pub(super) fn complete_artifacts(dir: &Path) -> Result<ArtifactPaths, String> {
     let leaf_id = "menu.editor.format_bold".to_string();
-    let root = sample_root();
-    let source_root = SourceClosureArtifact {
-        root: root.clone(),
+    let root = fixture_root();
+    let (source_root, source_anchors) = source_artifact(root.clone())?;
+    let action_root = action_artifact(root.clone(), &leaf_id);
+    let branch_root = branch_artifact(root.clone(), &leaf_id);
+    let canonical_binding = super::super::canonical_leaf_binding::CanonicalLeafBindingEvidence::build_with_source_anchors(
+        &source_root, &branch_root, &super::super::scan_state::ScanState::default(), source_anchors,
+    )?;
+    let leaf_root = leaf_artifact(root.clone(), leaf_id.clone(), canonical_binding);
+    let execution_root = execution_artifact(root.clone(), &leaf_id);
+    write_complete_artifacts(
+        dir,
+        &leaf_id,
+        source_root,
+        action_root,
+        branch_root,
+        leaf_root,
+        execution_root,
+    )
+}
+
+fn fixture_root() -> ManifestRoot {
+    let mut root = sample_root();
+    root.katana_revision = super::super::operational_input::FIXED_KATANA_REVISION.into();
+    root.requirement_source_aliases_fingerprint = super::super::fingerprint::sha256_hex(
+        super::super::source_requirement_alias_ledger::ALIAS_LEDGER.as_bytes(),
+    );
+    root
+}
+
+fn source_artifact(
+    root: ManifestRoot,
+) -> Result<
+    (
+        SourceClosureArtifact,
+        super::super::source_anchor_binding::SourceAnchorEvidence,
+    ),
+    String,
+> {
+    let mut source = SourceClosureArtifact {
+        root,
         profiles: CANONICAL_PROFILE_IDS
             .iter()
             .map(|id| sample_profile(id))
@@ -73,123 +87,82 @@ pub(super) fn complete_artifacts(dir: &Path) -> Result<ArtifactPaths, String> {
         source_derived_native_target: None,
         context_menu_target_manifest: None,
     };
-    let action_root = ActionOriginsArtifact {
-        root: root.clone(),
-        actions: vec![ActionOrigin {
-            action_id: "AppAction::FormatBold".to_string(),
-            definition_span: "src/lib.rs:10".to_string(),
-            construction_sites: vec!["src/lib.rs:11".to_string()],
-            origin_classification: "editor_direct_ui".to_string(),
-            active_profile_ids: CANONICAL_PROFILE_IDS
-                .iter()
-                .map(|id| (*id).to_string())
-                .collect(),
-            origin_input: Some(ActionOriginInput {
-                kind: "pointer".to_string(),
-                source_span: "src/lib.rs:11".to_string(),
-            }),
-            forward_route: vec!["menu.editor.format_bold".to_string()],
-            kle_leafs: vec![leaf_id.clone()],
-            fingerprint: "sha256:action".to_string(),
-            predecessor_actions: None,
-            state_span: None,
-            no_renderer_or_shortcut_rationale: None,
-        }],
-        unresolved_action_origins: vec![],
-    };
-    let branch_root = BranchCatalogArtifact {
-        root: root.clone(),
-        branches: vec![BranchRecord {
-            branch_id: "branch-format-bold".to_string(),
-            file: "crates/katana-ui/src/views/panels/editor/text_edit.rs".to_string(),
-            symbol: "menu::format_bold".to_string(),
-            span: TextSpan {
-                start_line: 10,
-                end_line: 20,
-            },
-            kind: "if".to_string(),
-            condition: "has_selection".to_string(),
-            active_profile_ids: CANONICAL_PROFILE_IDS
-                .iter()
-                .map(|id| (*id).to_string())
-                .collect(),
-            inactive_profile_predicates: vec![],
-            outcomes: vec![format!("leaf:{leaf_id}")],
-            incoming_edges: vec![],
-            source_excerpt_sha256: "sha256:excerpt".to_string(),
-        }],
-        unclassified_branch_ids: vec![],
-    };
-    let canonical_binding =
-        super::super::canonical_leaf_binding::CanonicalLeafBindingEvidence::build(
-            &source_root,
-            &branch_root,
-            &super::super::scan_state::ScanState::default(),
-        )?;
-    let leaf_root = LeafManifestArtifact {
-        root: root.clone(),
-        canonical_binding,
-        leafs: vec![LeafStatusRecord {
-            leaf_id: leaf_id.clone(),
-            source_candidate_fingerprint: "legacy-fixture-not-canonical".to_string(),
-            requirement_origin: RequirementOrigin {
-                kind: "katana_source".to_string(),
-                span: "src/lib.rs:11".to_string(),
-            },
-            source_branches: vec!["branch-format-bold".to_string()],
-            action_origin_ids: vec!["AppAction::FormatBold".to_string()],
-            required_profile_ids: CANONICAL_PROFILE_IDS
-                .iter()
-                .map(|id| (*id).to_string())
-                .collect(),
-            visible_path: vec![
-                "menu".to_string(),
-                "editor".to_string(),
-                "format_bold".to_string(),
-            ],
-            state_preconditions: vec!["is_text".to_string()],
-            kuc_component: "Egui".to_string(),
-            kle_public_show_signature: "public_show_leaf".to_string(),
-            kle_opaque_transit: "transit".to_string(),
-            declared_effect_kind: "in_process_host_effect".to_string(),
-            host_e2e: KatanaHostE2eRequirement {
-                state: KatanaHostE2eState::Passing,
-                adoption_issue_url: KATANA_ADOPTION_ISSUE_URL.to_string(),
-            },
-            execution_id: Some("exec-format-bold".to_string()),
-            storybook_stage_id: "story-format-bold".to_string(),
-            status: "passing".to_string(),
-        }],
-    };
-    let execution_root = ExecutionRecordArtifact {
-        root: root.clone(),
-        executions: CANONICAL_PROFILE_IDS
-            .iter()
-            .enumerate()
-            .map(|(index, profile_id)| ExecutionRecord {
-                execution_kind: ExecutionKind::KatanaHost,
-                execution_id: if index == 0 {
-                    "exec-format-bold".to_string()
-                } else {
-                    format!("exec-format-bold-{profile_id}")
-                },
-                execution_profile_id: (*profile_id).to_string(),
-                leaf_id: leaf_id.clone(),
-                action_route_signature: "AppAction::FormatBold".to_string(),
-                status: "passing".to_string(),
-            })
-            .collect(),
-        stale_or_missing_leafs: vec![],
-    };
-    let story_root =
-        super::validator_test_storybook::complete_storybook_artifacts(dir, root, &leaf_id)?;
+    let katana_root = super::super::fixed_reference::fixed_reference_root()?;
+    let (_, anchors) = canonical_source::capture(&mut source, katana_root)?;
+    Ok((source, anchors))
+}
 
+fn leaf_artifact(
+    root: ManifestRoot,
+    leaf_id: String,
+    canonical_binding: CanonicalLeafBindingEvidence,
+) -> LeafManifestArtifact {
+    LeafManifestArtifact {
+        root,
+        canonical_binding,
+        leafs: vec![leaf_record(leaf_id)],
+    }
+}
+
+fn leaf_record(leaf_id: String) -> LeafStatusRecord {
+    LeafStatusRecord {
+        leaf_id,
+        source_candidate_fingerprint: "legacy-fixture-not-canonical".to_string(),
+        requirement_origin: RequirementOrigin {
+            kind: "katana_source".to_string(),
+            span: "src/lib.rs:11".to_string(),
+        },
+        source_branches: vec!["branch-format-bold".to_string()],
+        action_origin_ids: vec!["AppAction::FormatBold".to_string()],
+        required_profile_ids: CANONICAL_PROFILE_IDS
+            .iter()
+            .map(|id| (*id).to_string())
+            .collect(),
+        visible_path: vec![
+            "menu".to_string(),
+            "editor".to_string(),
+            "format_bold".to_string(),
+        ],
+        state_preconditions: vec!["is_text".to_string()],
+        kuc_component: "Egui".to_string(),
+        kle_public_show_signature: "public_show_leaf".to_string(),
+        kle_opaque_transit: "transit".to_string(),
+        declared_effect_kind: "in_process_host_effect".to_string(),
+        host_e2e: passing_host_requirement(),
+        execution_id: Some("exec-format-bold".to_string()),
+        storybook_stage_id: "story-format-bold".to_string(),
+        status: "passing".to_string(),
+    }
+}
+
+fn passing_host_requirement() -> KatanaHostE2eRequirement {
+    KatanaHostE2eRequirement {
+        state: KatanaHostE2eState::Passing,
+        adoption_issue_url: KATANA_ADOPTION_ISSUE_URL.to_string(),
+    }
+}
+
+fn write_complete_artifacts(
+    dir: &Path,
+    leaf_id: &str,
+    source: SourceClosureArtifact,
+    action: ActionOriginsArtifact,
+    branches: BranchCatalogArtifact,
+    leaf: LeafManifestArtifact,
+    execution: ExecutionRecordArtifact,
+) -> Result<ArtifactPaths, String> {
+    let story = super::validator_test_storybook::complete_storybook_artifacts(
+        dir,
+        source.root.clone(),
+        leaf_id,
+    )?;
     let paths = ArtifactPaths::from_dir(dir);
-    write_file(&paths.source_closure, &source_root)?;
-    write_file(&paths.action_origins, &action_root)?;
-    write_file(&paths.branch_catalog, &branch_root)?;
-    write_file(&paths.leaf_manifest, &leaf_root)?;
-    write_file(&paths.execution_record, &execution_root)?;
-    write_file(&paths.storybook_artifacts, &story_root)?;
+    std::fs::write(&paths.source_closure, source.publication_bytes()?)
+        .map_err(|error| format!("failed to write source closure fixture: {error}"))?;
+    write_file(&paths.action_origins, &action)?;
+    write_file(&paths.branch_catalog, &branches)?;
+    write_file(&paths.leaf_manifest, &leaf)?;
+    write_file(&paths.execution_record, &execution)?;
+    write_file(&paths.storybook_artifacts, &story)?;
     Ok(paths)
 }
