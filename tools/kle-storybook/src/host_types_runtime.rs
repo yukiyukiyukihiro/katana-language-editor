@@ -116,7 +116,7 @@ impl StorybookHost {
             .map_or_else(Vec::new, |workspace| workspace.effect_records(frame))
     }
 
-    #[cfg(all(test, feature = "native-acceptance"))]
+    #[cfg(all(test, target_os = "macos", feature = "native-acceptance"))]
     pub(crate) fn show_interactive_with_closed_frame(
         &mut self,
         ui: &mut egui::Ui,
