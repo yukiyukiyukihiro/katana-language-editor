@@ -10,6 +10,9 @@ use super::super::{
     projection, role_contract, typed_facts, workspace_admission,
 };
 use super::{CurrentSourceContext, RawCanonicalCapture, anchors};
+
+#[path = "external_definition_coverage.rs"]
+mod external_definition_coverage;
 use crate::source_closure::{
     fingerprint::sha256_hex,
     operational_input::FIXED_KATANA_REVISION,
@@ -61,7 +64,7 @@ pub(in crate::source_closure) fn assemble(
 ) -> Result<CanonicalMembershipEvidence, String> {
     let role_contract = role_contract::checker_owned_with_facts(&raw.typed_facts, &raw.references)?;
     let membership_view = projection::build(&raw.references, &raw.typed_facts, &role_contract)?;
-    let open_obligations = collect_open_obligations(&mut raw, &membership_view);
+    let open_obligations = collect_open_obligations(&mut raw, &membership_view)?;
     let catalog = build_catalog(CatalogParts {
         raw,
         context,
@@ -77,20 +80,20 @@ pub(in crate::source_closure) fn assemble(
 fn collect_open_obligations(
     raw: &mut RawCanonicalCapture,
     membership_view: &projection::MemberView,
-) -> Vec<String> {
-    let definition_obligation = match &raw.typed_facts.external_definition {
-        typed_facts::FactEvidence::Captured { .. } => "external_definition_membership_unreviewed",
-        typed_facts::FactEvidence::NotCaptured { reason } => reason,
-    };
-    let invocation_obligation = match &raw.typed_facts.external_invocation {
+) -> Result<Vec<String>, String> {
+    let definition = external_definition_coverage::obligation(
+        &raw.typed_facts.external_definition,
+        membership_view,
+    )?;
+    let invocation = match &raw.typed_facts.external_invocation {
         typed_facts::FactEvidence::Captured { .. } => "external_invocation_coverage_incomplete",
         typed_facts::FactEvidence::NotCaptured { reason } => reason,
     };
-    let mut open_obligations = vec![
-        definition_obligation.into(),
-        invocation_obligation.into(),
-        "behavior_and_execution_not_proven".into(),
-    ];
+    let mut open_obligations = definition
+        .into_iter()
+        .chain([invocation, "behavior_and_execution_not_proven"])
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
     if membership_view.has_unreviewed_occurrences() {
         open_obligations.push("reviewed_selection_absent".into());
     }
@@ -102,7 +105,7 @@ fn collect_open_obligations(
         open_obligations.push("inherited_unresolved_retained".into());
     }
     open_obligations.append(&mut raw.capture_open);
-    open_obligations
+    Ok(open_obligations)
 }
 
 struct CatalogParts<'a> {
