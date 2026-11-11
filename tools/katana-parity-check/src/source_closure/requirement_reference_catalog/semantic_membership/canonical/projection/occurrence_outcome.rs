@@ -1,7 +1,27 @@
-use super::{super::MembershipState, Occurrence, RequirementRow, SelectionOutcome, Target};
+use super::{
+    super::MembershipState, CheckerRoleContract, Occurrence, RequirementRow, SelectionOutcome,
+    Target, dependency_qualifier, search_data_qualifier, tab_source_qualifier,
+};
 use crate::source_closure::requirement_reference_catalog::model::{
     ReferenceForm, ReferenceKind, SemanticUnresolved,
 };
+
+pub(super) fn membership_outcome(
+    row: &RequirementRow,
+    occurrence: &Occurrence,
+    bound: bool,
+    targets: &[Target],
+    contract: &CheckerRoleContract,
+) -> Result<(MembershipState, Vec<String>), String> {
+    if !bound
+        && (dependency_qualifier::is_reviewed(row, occurrence, contract)?
+            || search_data_qualifier::is_reviewed(row, occurrence, contract)?
+            || tab_source_qualifier::is_reviewed(row, occurrence, contract)?)
+    {
+        return Ok((MembershipState::ReferenceQualifier, Vec::new()));
+    }
+    Ok(outcome(row, occurrence, bound, targets))
+}
 
 fn between_references(row: &RequirementRow, item: &Occurrence) -> bool {
     if !is_bare_separator(item) {

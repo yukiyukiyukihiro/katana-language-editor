@@ -1,7 +1,6 @@
 use super::super::role_contract::{CheckerRoleContract, RoleEntry};
 use super::{
-    MemberOccurrence, MembershipState, RequirementRow, Role, Target, TypedFacts, identity,
-    validate_target,
+    MemberOccurrence, RequirementRow, Role, Target, TypedFacts, identity, validate_target,
 };
 use crate::source_closure::requirement_reference_catalog::{
     model::{Occurrence, SelectionOutcome},
@@ -16,6 +15,8 @@ mod occurrence_outcome;
 mod search_data_qualifier;
 #[path = "source_qualifier.rs"]
 mod source_qualifier;
+#[path = "tab_source_qualifier.rs"]
+mod tab_source_qualifier;
 
 pub(super) fn build(
     row: &RequirementRow,
@@ -30,7 +31,7 @@ pub(super) fn build(
         targets = role_targets;
     }
     let (membership_state, open_obligations) =
-        membership_outcome(row, o, bound, &targets, contract)?;
+        occurrence_outcome::membership_outcome(row, o, bound, &targets, contract)?;
     Ok((
         MemberOccurrence {
             ordinal: o.ordinal,
@@ -46,22 +47,6 @@ pub(super) fn build(
         },
         consumed_entries,
     ))
-}
-
-fn membership_outcome(
-    row: &RequirementRow,
-    occurrence: &Occurrence,
-    bound: bool,
-    targets: &[Target],
-    contract: &CheckerRoleContract,
-) -> Result<(MembershipState, Vec<String>), String> {
-    if !bound
-        && (dependency_qualifier::is_reviewed(row, occurrence, contract)?
-            || search_data_qualifier::is_reviewed(row, occurrence, contract)?)
-    {
-        return Ok((MembershipState::ReferenceQualifier, Vec::new()));
-    }
-    Ok(occurrence_outcome::outcome(row, occurrence, bound, targets))
 }
 
 fn validate_entry(
