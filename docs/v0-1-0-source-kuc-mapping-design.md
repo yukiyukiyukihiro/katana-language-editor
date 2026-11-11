@@ -295,6 +295,8 @@ The checker retains all historical records in their original order. A historical
 
 The membership view marks a bare comma or semicolon as a reference separator when it appears between two authenticated references with only horizontal whitespace between the tokens. The original occurrence, its byte span, and its initial diagnostic are retained. Punctuation in code spans and punctuation beside prose or an unauthenticated reference remain open.
 
+The checker collects typed syntax evidence from every authenticated member of a file-set occurrence in source order. The evidence keeps the shared occurrence identity and each member's path and digest. A missing member or digest mismatch fails collection.
+
 | Requirement | Fixed source | Reviewed behavior |
 | --- | --- | --- |
 | `shortcut.command-inventory-family` | `crates/katana-ui/src/state/command_inventory/edit_commands.rs:22-150`, `crates/katana-ui/src/app/action/dispatch_secondary.rs:53-54`, `crates/katana-ui/src/views/panels/editor/authoring.rs:14-76` | The 14 authoring registrations preserve their individual operation constructors and match arms. The code-block shortcut supplies `CodeBlockKind::Text`. |

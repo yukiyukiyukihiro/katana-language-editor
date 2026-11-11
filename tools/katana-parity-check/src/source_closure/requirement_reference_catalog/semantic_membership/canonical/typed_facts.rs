@@ -1,4 +1,4 @@
-use super::super::super::model::{Catalog, FileIdentity, Occurrence};
+use super::super::super::model::{Catalog, FileIdentity};
 use super::{capture::CurrentSourceContext, identity};
 use crate::source_closure::{
     operational_input::FIXED_KATANA_REVISION,
@@ -88,19 +88,38 @@ fn collect_row_facts(refs: &Catalog, index: &SourceIndex<'_>) -> Result<Collecte
     for row in &refs.rows {
         let row_identity = identity::digest("kle.stage-b.row-full-identity.v1", row)?;
         for occurrence in &row.occurrences {
-            let Some(file) = &occurrence.file else {
+            let mut files = occurrence.authenticated_files().peekable();
+            if files.peek().is_none() {
                 continue;
-            };
-            let (hash, facts) = index
-                .get(file.path.as_str())
-                .ok_or("typed fact source missing")?;
-            if *hash != file.sha256 {
-                return Err("typed fact source SHA differs".into());
             }
-            collected.append(file, &row_identity, occurrence, facts)?;
+            let occurrence_identity =
+                identity::digest("kle.stage-b.occurrence-full-identity.v1", occurrence)?;
+            for file in files {
+                let facts = authenticated_facts(index, file)?;
+                collected.append(
+                    file,
+                    &row_identity,
+                    &occurrence_identity,
+                    occurrence.ordinal,
+                    facts,
+                );
+            }
         }
     }
     Ok(collected)
+}
+
+fn authenticated_facts<'a>(
+    index: &'a SourceIndex<'_>,
+    file: &FileIdentity,
+) -> Result<&'a [TypedAnchor], String> {
+    let (hash, facts) = index
+        .get(file.path.as_str())
+        .ok_or_else(|| format!("typed fact source missing: {}", file.path))?;
+    if *hash != file.sha256 {
+        return Err(format!("typed fact source SHA differs: {}", file.path));
+    }
+    Ok(facts)
 }
 
 fn unavailable_external_facts(
@@ -132,9 +151,10 @@ impl CollectedFacts {
         &mut self,
         file: &FileIdentity,
         row_identity: &str,
-        occurrence: &Occurrence,
+        occurrence_identity: &str,
+        occurrence_ordinal: usize,
         facts: &[TypedAnchor],
-    ) -> Result<(), String> {
+    ) {
         for fact in facts {
             let target = TypedIdentity {
                 origin: "fixed_katana_workspace".into(),
@@ -142,11 +162,8 @@ impl CollectedFacts {
                 path: file.path.clone(),
                 file_sha256: file.sha256.clone(),
                 row_identity: row_identity.into(),
-                occurrence_identity: identity::digest(
-                    "kle.stage-b.occurrence-full-identity.v1",
-                    occurrence,
-                )?,
-                occurrence_ordinal: occurrence.ordinal,
+                occurrence_identity: occurrence_identity.into(),
+                occurrence_ordinal,
                 anchor: fact.clone(),
             };
             match fact.kind.as_str() {
@@ -156,6 +173,9 @@ impl CollectedFacts {
                 _ => self.anchor.push(target),
             }
         }
-        Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "typed_facts_tests.rs"]
+mod tests;
