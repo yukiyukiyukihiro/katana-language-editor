@@ -351,3 +351,5 @@ profile mapping subject to the release validator.
 | `document.tab-operation-family` | `crates/katana-ui/src/views/top_bar/tab_bar/mod.rs:95-108` | ドロップを解決して操作候補を設定し、閉じる要求があれば最終操作を置き換える。 |
 
 タスク番号は現在の本文から引き直されるため、編集中に古くなった操作の拒否は別途、入力元の文書とリビジョンの組み合わせで検証する。セッション復元と分割状態の保存は別の経路として確認する。タブ移動ではゴースト表示、ドロップの決定、最終的な並び順を同じ操作の証跡で結ぶ。
+
+実CIでは固定KatanAのCargo依存をlock指定で取得してからprovenanceを採取する。eguiの圧縮アーカイブは固定Cargo.lockのchecksumに照合し、同一runの証跡に含める。入力検証で原本SHAを検査し、ソース展開時にはSDKの固定Cargo.lockに結び付ける。

@@ -227,6 +227,7 @@ source-closure-capture-profile PROFILE_ID: require-katana-repo
 
 # Capture read-only KatanA/KUC/KLE provenance after all profile artifacts exist.
 source-closure-capture-provenance: require-katana-repo
+    {{CARGO}} fetch --locked --manifest-path "{{KATANA_REPO}}/Cargo.toml"
     {{CARGO}} run --locked -p katana-parity-check -- source-closure capture-provenance --output-dir "{{SOURCE_CLOSURE_ROOT}}" --katana-repo "{{KATANA_REPO}}" --kle-repo "{{REPO_ROOT}}" --kuc-repo "{{KUC_REPO}}" --user-input "{{REPO_ROOT}}/docs/v0-1-0-user-mandated-leaves.json" --generator-schema "{{REPO_ROOT}}/docs/v0-1-0-parity-manifest-schema.md" --source-universe "{{REPO_ROOT}}/docs/v0-1-0-katana-editor-source-universe.md" --requirement-source-aliases "{{REPO_ROOT}}/docs/v0-1-0-editor-requirement-source-aliases.json" --run-id "{{SOURCE_CLOSURE_RUN_ID}}"
 
 # Assemble one canonical input from all three profiles and the same-run provenance.

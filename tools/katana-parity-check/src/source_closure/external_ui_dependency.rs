@@ -24,6 +24,7 @@ use invocation::read_katana_sources;
 use source::DependencyDefinitionVisitor;
 
 pub(super) const PACKAGE: &str = "egui";
+pub(super) const ARCHIVE_EVIDENCE_PATH: &str = "provenance/external-ui/egui.crate";
 pub(super) const REQUIRED: [&str; 6] = [
     "TextEdit::multiline",
     "TextEdit::load_state",
@@ -32,6 +33,36 @@ pub(super) const REQUIRED: [&str; 6] = [
     "Event::Paste",
     "InputState::consume_shortcut",
 ];
+
+pub(super) fn capture_locked_archive(katana_root: &Path, lock: &[u8]) -> Result<Vec<u8>, String> {
+    let mut unresolved = Vec::new();
+    let (package, locations) = resolve_locked_source(katana_root, lock, &mut unresolved);
+    match locations {
+        Some(locations) if unresolved.is_empty() => {
+            source::read_verified_bytes(&locations.archive, &package)
+        }
+        _ => Err(format!(
+            "cannot capture fixed egui archive: {}",
+            unresolved.join("; ")
+        )),
+    }
+}
+
+pub(super) fn verify_archive_evidence_digest(lock: &[u8], digest: &str) -> Result<(), String> {
+    let mut unresolved = Vec::new();
+    let package = parse_lock(lock, &mut unresolved);
+    if !unresolved.is_empty() {
+        return Err(format!(
+            "cannot authenticate captured egui archive: {}",
+            unresolved.join("; ")
+        ));
+    }
+    let package = package.ok_or("missing egui package in fixed Cargo.lock")?;
+    if digest.strip_prefix("sha256:") != Some(package.checksum.as_str()) {
+        return Err("captured egui archive differs from fixed Cargo.lock checksum".into());
+    }
+    Ok(())
+}
 
 pub(super) fn materialize(
     binding: &ActualReferenceBinding<'_>,

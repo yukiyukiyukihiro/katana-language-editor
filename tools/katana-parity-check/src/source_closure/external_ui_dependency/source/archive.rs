@@ -45,6 +45,21 @@ pub(super) fn file_hashes_from_archive(
     archive_path: &Path,
     lock: &LockPackage,
 ) -> Result<BTreeMap<String, String>, String> {
+    let compressed = read_verified_bytes(archive_path, lock)?;
+    let prefix = format!("egui-{}/", lock.version);
+    let decoder = GzDecoder::new(compressed.as_slice());
+    let mut archive = Archive::new(CappedReader::new(decoder));
+    let hashes = entries::hashes(&mut archive, &prefix)?;
+    let mut decoder = archive.into_inner();
+    io::copy(&mut decoder, &mut io::sink())
+        .map_err(|error| format!("egui registry archive is malformed: {error}"))?;
+    Ok(hashes)
+}
+
+pub(in crate::source_closure::external_ui_dependency) fn read_verified_bytes(
+    archive_path: &Path,
+    lock: &LockPackage,
+) -> Result<Vec<u8>, String> {
     let file = File::open(archive_path)
         .map_err(|error| format!("egui registry archive is unavailable: {error}"))?;
     let mut compressed = Vec::new();
@@ -57,14 +72,7 @@ pub(super) fn file_hashes_from_archive(
     if sha256_hex(&compressed).strip_prefix("sha256:") != Some(lock.checksum.as_str()) {
         return Err("egui registry archive differs from Cargo.lock checksum".into());
     }
-    let prefix = format!("egui-{}/", lock.version);
-    let decoder = GzDecoder::new(compressed.as_slice());
-    let mut archive = Archive::new(CappedReader::new(decoder));
-    let hashes = entries::hashes(&mut archive, &prefix)?;
-    let mut decoder = archive.into_inner();
-    io::copy(&mut decoder, &mut io::sink())
-        .map_err(|error| format!("egui registry archive is malformed: {error}"))?;
-    Ok(hashes)
+    Ok(compressed)
 }
 
 struct CappedReader<R> {

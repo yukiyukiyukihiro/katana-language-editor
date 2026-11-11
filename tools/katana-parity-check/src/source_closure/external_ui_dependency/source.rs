@@ -17,6 +17,7 @@ mod registry_source_tests;
 mod semantic;
 mod source_tree;
 
+pub(super) use archive::read_verified_bytes;
 #[cfg(test)]
 pub(super) use definition::DependencyDefinitionVisitor;
 pub(super) use pipeline::dependency_sources;

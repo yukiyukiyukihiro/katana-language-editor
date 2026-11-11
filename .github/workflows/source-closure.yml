@@ -156,6 +156,10 @@ jobs:
           name: source-closure-profile-ubuntu-latest-${{ github.run_id }}-${{ github.run_attempt }}
           path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/profiles/ubuntu-latest
 
+      - name: Fetch locked KatanA reference dependencies
+        working-directory: katana-language-editor
+        run: cargo fetch --locked --manifest-path ../katana/Cargo.toml
+
       - name: Capture same-run read-only provenance
         working-directory: katana-language-editor
         run: >-
@@ -173,7 +177,6 @@ jobs:
       - name: Assemble canonical input
         working-directory: katana-language-editor
         run: |
-          cargo fetch --locked --manifest-path ../katana/Cargo.toml
           SOURCE_CLOSURE_RUN_ID="${{ env.SOURCE_CLOSURE_RUN_ID }}" \
             cargo run --locked -p katana-parity-check -- source-closure assemble-input \
             --output-dir target/source-closure \
