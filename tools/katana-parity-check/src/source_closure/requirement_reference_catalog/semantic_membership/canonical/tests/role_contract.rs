@@ -2,6 +2,7 @@ use super::*;
 
 const REVIEWED_OCCURRENCES: usize = 21;
 const REVIEWED_LOCAL_SYMBOLS: usize = 21;
+const REVIEWED_TRAIT_PAIRS: usize = 4;
 const REVIEWED_FILE_REFERENCE_FIXTURE: usize = 210;
 
 #[test]
@@ -42,7 +43,10 @@ fn reviewed_file_and_symbol_references_bind_without_claiming_execution() -> Resu
         .collect::<Vec<_>>();
     assert_eq!(
         bound.len(),
-        REVIEWED_OCCURRENCES + REVIEWED_LOCAL_SYMBOLS + REVIEWED_FILE_REFERENCE_FIXTURE
+        REVIEWED_OCCURRENCES
+            + REVIEWED_LOCAL_SYMBOLS
+            + REVIEWED_FILE_REFERENCE_FIXTURE
+            + REVIEWED_TRAIT_PAIRS
     );
     assert_eq!(
         bound
@@ -53,7 +57,7 @@ fn reviewed_file_and_symbol_references_bind_without_claiming_execution() -> Resu
                     .any(|target| matches!(target, super::super::projection::Target::Local { .. }))
             })
             .count(),
-        REVIEWED_LOCAL_SYMBOLS
+        REVIEWED_LOCAL_SYMBOLS + REVIEWED_TRAIT_PAIRS
     );
     assert!(bound.iter().all(|item| {
         item.open_obligations
@@ -110,38 +114,52 @@ fn fully_formed_external_role_entry_cannot_self_authorize() -> Result<(), String
 }
 
 #[test]
-fn unreviewed_replace_occurrences_keep_both_trait_and_impl_open() -> Result<(), String> {
+fn reviewed_trait_pairs_keep_both_roles_without_proving_dispatch() -> Result<(), String> {
     let context = ValidationContext::new()?;
-    let f = OpenFixture::load(&context)?;
-    let c = captured(&f.binding.semantic_memberships)?;
-    let mut ambiguous = 0;
-    for row in &c.references.rows {
-        for occurrence in &row.occurrences {
-            if occurrence.candidates.len() > 1 {
-                ambiguous += 1;
-                let view = c
-                    .membership_view
-                    .rows
-                    .iter()
-                    .find(|r| r.source_row.requirement_id == row.requirement_id)
-                    .ok_or("row lost")?
-                    .occurrences
-                    .iter()
-                    .find(|o| o.ordinal == occurrence.ordinal)
-                    .ok_or("occurrence lost")?;
-                assert_eq!(view.candidate_identities.len(), occurrence.candidates.len());
-                assert!(!matches!(
-                    view.membership_state,
-                    super::super::projection::MembershipState::RoleContractBound
-                ));
-                assert!(
-                    view.open_obligations
-                        .iter()
-                        .any(|s| s == "reviewed_selection_absent")
-                );
+    let fixture = OpenFixture::load(&context)?;
+    let catalog = captured(&fixture.binding.semantic_memberships)?;
+    let mut pairs = 0;
+    for row in &catalog.membership_view.rows {
+        for (source, view) in row.source_row.occurrences.iter().zip(&row.occurrences) {
+            if source.candidates.len() > 1 {
+                pairs += 1;
+                assert_trait_pair(source, view);
             }
         }
     }
-    assert!(ambiguous > 0);
+    assert_eq!(pairs, REVIEWED_TRAIT_PAIRS);
     Ok(())
+}
+
+fn assert_trait_pair(
+    source: &super::super::super::super::model::Occurrence,
+    view: &super::super::projection::MemberOccurrence,
+) {
+    use super::super::super::identity::role as candidate_role;
+    use super::super::projection::{MembershipState, Target};
+
+    assert_eq!(view.ordinal, source.ordinal);
+    assert_eq!(view.candidate_identities.len(), 2);
+    assert_eq!(view.targets.len(), 2);
+    assert!(matches!(
+        view.membership_state,
+        MembershipState::RoleContractBound
+    ));
+    assert!(view.targets.iter().enumerate().all(|(index, target)| {
+        matches!(target, Target::Local {
+            candidate_index, role, identity, ..
+        } if *candidate_index == index
+            && identity.as_ref() == &source.candidates[index]
+            && *role == candidate_role(identity))
+    }));
+    for expected in [
+        "behavior_and_execution_not_proven",
+        "v1_unresolved_retained",
+    ] {
+        assert!(
+            view.open_obligations
+                .iter()
+                .any(|reason| reason == expected)
+        );
+    }
 }

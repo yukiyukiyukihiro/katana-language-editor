@@ -1,0 +1,46 @@
+[
+  {
+    "requirement": "workspace-search.markdown-result-jump",
+    "row_sha256": "sha256:99a1e76af6cd8712a39f6d5461ceaff356198d83153e1e1394e72738dbd0b3c5",
+    "ordinal": 2,
+    "occurrence_sha256": "sha256:8cae223229463de70fcb7733cb13d803e3601ebe08ca600b10b17d6cf55ef7f5",
+    "candidate_set_sha256": "sha256:a6c8b7fe69d9bf1f555902e0e83d4b6cc1868362d2e4e63dc1db343e6264de83",
+    "candidate_sha256": [
+      "sha256:d260f1beb886647cbe3cab0e2e51a5a3068045ea610550b5f08dc61848f717f5",
+      "sha256:194608d3bdef2234f036bc88abc46bfdb0e54b872ad474772b910d7a1afe8e0b"
+    ]
+  },
+  {
+    "requirement": "replace.current",
+    "row_sha256": "sha256:b29cc94bdb545d7f94960428e048d427e2926343df483608ffb60c3bb27fa34b",
+    "ordinal": 10,
+    "occurrence_sha256": "sha256:9aa3ca851820ac8054fe2e9c3ce70cee40d306b4b655adf3c0a8bcf083d9b14f",
+    "candidate_set_sha256": "sha256:3d953528b360bbc21c1142dca42b21b3b989c2409465a5154afddb387cb0e8af",
+    "candidate_sha256": [
+      "sha256:03ce47c3262f001aa4aa60af2015bb285ecfd8aa67adc79faf906243c903f9ef",
+      "sha256:35d77b6bb23a841c6d5501ac16cef0799e54865056f7b743734d7821ff7a3450"
+    ]
+  },
+  {
+    "requirement": "replace.all",
+    "row_sha256": "sha256:c0ab08bed9699daafca6e03c5575aa79f560b83daa0fd828321122bdc5953e38",
+    "ordinal": 10,
+    "occurrence_sha256": "sha256:ceb6a5e468fea6c5d8fba25fdcdf97c4f044dadbafb25b14cf932bc203053676",
+    "candidate_set_sha256": "sha256:3d953528b360bbc21c1142dca42b21b3b989c2409465a5154afddb387cb0e8af",
+    "candidate_sha256": [
+      "sha256:03ce47c3262f001aa4aa60af2015bb285ecfd8aa67adc79faf906243c903f9ef",
+      "sha256:35d77b6bb23a841c6d5501ac16cef0799e54865056f7b743734d7821ff7a3450"
+    ]
+  },
+  {
+    "requirement": "scroll.search-and-jump",
+    "row_sha256": "sha256:8909b216113505d229aa9169f22ead322169cf484b25f7162c5e7867b5a02ce4",
+    "ordinal": 8,
+    "occurrence_sha256": "sha256:e857ce9ae5413327cd60a122bcdf7dc0de47ba9d11c7cb48e682e287a04c10e6",
+    "candidate_set_sha256": "sha256:a6c8b7fe69d9bf1f555902e0e83d4b6cc1868362d2e4e63dc1db343e6264de83",
+    "candidate_sha256": [
+      "sha256:d260f1beb886647cbe3cab0e2e51a5a3068045ea610550b5f08dc61848f717f5",
+      "sha256:194608d3bdef2234f036bc88abc46bfdb0e54b872ad474772b910d7a1afe8e0b"
+    ]
+  }
+]

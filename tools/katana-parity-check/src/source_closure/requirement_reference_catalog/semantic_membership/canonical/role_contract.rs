@@ -19,6 +19,9 @@ mod reviewed_local_symbols;
 #[path = "reviewed_file_references.rs"]
 mod reviewed_file_references;
 
+#[path = "reviewed_trait_pairs.rs"]
+mod reviewed_trait_pairs;
+
 use super::super::super::model::Catalog;
 
 #[cfg(test)]
@@ -79,6 +82,9 @@ pub(super) fn checker_owned_with_facts(
     contract
         .entries
         .extend(reviewed_file_references::entries(references)?);
+    contract
+        .entries
+        .extend(reviewed_trait_pairs::entries(references)?);
     Ok(contract)
 }
 
