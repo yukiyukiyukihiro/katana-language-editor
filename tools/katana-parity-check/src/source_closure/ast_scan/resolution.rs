@@ -1,8 +1,7 @@
 use proc_macro2::Span;
-use syn::spanned::Spanned;
-use syn::{Attribute, PathSegment};
+use syn::PathSegment;
 
-use super::super::ast_resolution::{cfg_predicate, path_to_symbol};
+use super::super::ast_resolution::path_to_symbol;
 use super::super::lexical_resolver::LexicalResolution;
 use super::super::model::LexicalResolutionStatus;
 use super::super::path_resolution::resolve_module_path;
@@ -21,14 +20,6 @@ impl<'a> SourceClosureVisitor<'a> {
         let resolution = self.resolve_segments(&segments);
         self.record_resolution("call", &symbol, resolution, span);
         self.recorded_call_spans.insert(Self::span_key(span));
-    }
-
-    pub(crate) fn record_cfg_attributes(&mut self, attrs: &[Attribute]) {
-        for attr in attrs {
-            if let Some(predicate) = cfg_predicate(attr) {
-                self.record_cfg_edge(&predicate, attr.span());
-            }
-        }
     }
 
     pub(crate) fn resolve_module(&self, module: &str) -> Option<std::path::PathBuf> {
@@ -52,43 +43,34 @@ impl<'a> SourceClosureVisitor<'a> {
         resolution: LexicalResolution,
         span: Span,
     ) {
-        match resolution {
-            LexicalResolution::Local(path) => self.record_resolved_edge_with_resolution(
-                kind,
-                symbol,
-                Some(path),
-                LexicalResolutionStatus::Local,
-                span,
+        let (status, reason) = match resolution {
+            LexicalResolution::Local(path) => {
+                return self.record_resolved_edge_with_resolution(
+                    kind,
+                    symbol,
+                    Some(path),
+                    LexicalResolutionStatus::Local,
+                    span,
+                );
+            }
+            LexicalResolution::Unresolved { reason } => {
+                (LexicalResolutionStatus::Unresolved, reason)
+            }
+            LexicalResolution::Ambiguous { candidates } => (
+                LexicalResolutionStatus::Ambiguous,
+                describe_ambiguous_candidates(&candidates),
             ),
-            LexicalResolution::Unresolved { reason } => self
-                .record_unresolved_edge_with_resolution(
-                    kind,
-                    &format!("{symbol} ({reason})"),
-                    Some(LexicalResolutionStatus::Unresolved),
-                    span,
-                ),
-            LexicalResolution::Ambiguous { candidates } => self
-                .record_unresolved_edge_with_resolution(
-                    kind,
-                    &format!(
-                        "{symbol} (ambiguous local source candidates: {})",
-                        candidates
-                            .iter()
-                            .map(|candidate| candidate.display().to_string())
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                    Some(LexicalResolutionStatus::Ambiguous),
-                    span,
-                ),
-            LexicalResolution::AmbiguousAlias { alias } => self
-                .record_unresolved_edge_with_resolution(
-                    kind,
-                    &format!("{symbol} (ambiguous lexical import alias `{alias}`)"),
-                    Some(LexicalResolutionStatus::AmbiguousAlias),
-                    span,
-                ),
-        }
+            LexicalResolution::AmbiguousAlias { alias } => (
+                LexicalResolutionStatus::AmbiguousAlias,
+                format!("ambiguous lexical import alias `{alias}`"),
+            ),
+        };
+        self.record_unresolved_edge_with_resolution(
+            kind,
+            &format!("{symbol} ({reason})"),
+            Some(status),
+            span,
+        );
     }
 
     fn resolve_segments(&self, segments: &[PathSegment]) -> LexicalResolution {
@@ -117,3 +99,16 @@ impl<'a> SourceClosureVisitor<'a> {
         )
     }
 }
+
+fn describe_ambiguous_candidates(candidates: &[std::path::PathBuf]) -> String {
+    let paths = candidates
+        .iter()
+        .map(|candidate| candidate.display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("ambiguous local source candidates: {paths}")
+}
+
+#[cfg(test)]
+#[path = "resolution_tests.rs"]
+mod tests;

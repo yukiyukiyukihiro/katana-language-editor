@@ -49,7 +49,6 @@ macro_rules! source_closure_visit_items {
     fn visit_item_enum(&mut self, node: &'ast ItemEnum) {
         self.record_app_action_definition(node);
         self.with_symbol(node.ident.to_string(), |this| {
-            this.record_cfg_attributes(&node.attrs);
             visit::visit_item_enum(this, node);
         });
     }
@@ -57,7 +56,6 @@ macro_rules! source_closure_visit_items {
     fn visit_item_fn(&mut self, node: &'ast ItemFn) {
         self.with_symbol(node.sig.ident.to_string(), |this| {
             this.record_free_function(node);
-            this.record_cfg_attributes(&node.attrs);
             visit::visit_item_fn(this, node);
         });
     }
@@ -65,7 +63,6 @@ macro_rules! source_closure_visit_items {
     fn visit_impl_item(&mut self, node: &'ast ImplItem) {
         if let ImplItem::Fn(function) = node {
             self.with_symbol(function.sig.ident.to_string(), |this| {
-                this.record_cfg_attributes(&function.attrs);
                 visit::visit_impl_item(this, node);
             });
         } else {
@@ -81,7 +78,6 @@ macro_rules! source_closure_visit_items {
             super::ast_scan::inherent_member_names(node),
             |this| {
                 this.with_symbol("impl".to_string(), |this| {
-                    this.record_cfg_attributes(&node.attrs);
                     visit::visit_item_impl(this, node);
                 });
             },

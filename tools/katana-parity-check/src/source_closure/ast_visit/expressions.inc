@@ -72,6 +72,9 @@ macro_rules! source_closure_visit_expressions {
         }
 
         fn visit_expr_if(&mut self, node: &'ast ExprIf) {
+            for attribute in &node.attrs {
+                self.visit_attribute(attribute);
+            }
             self.record_branch_edge("if", None, node.cond.span());
             self.record_branch_edge("if_then", None, node.then_branch.span());
             if let Some((_, else_branch)) = &node.else_branch {

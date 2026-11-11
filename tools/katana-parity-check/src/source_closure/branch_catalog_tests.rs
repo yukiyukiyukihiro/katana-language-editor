@@ -1,5 +1,5 @@
 use super::*;
-use crate::source_closure::model::BranchCatalogArtifact;
+use crate::source_closure::{model::BranchCatalogArtifact, scan_state::ScanState};
 
 const CONTROL_FLOW_SOURCE: &str = r#"
 struct Item { enabled: bool }
@@ -27,6 +27,9 @@ fn run(value: Option<Item>, values: Vec<Option<Item>>, enabled: bool) -> Result<
 }
 "#;
 
+#[path = "branch_catalog_cfg_tests.rs"]
+mod cfg_tests;
+
 #[test]
 fn branch_catalog_records_cfg_if_and_match_edges_one_to_one() -> TestResult {
     let (state, _discovered, root) = scan_source_fixture(
@@ -50,16 +53,17 @@ fn branch_catalog_records_cfg_if_and_match_edges_one_to_one() -> TestResult {
         .iter()
         .filter(|edge| crate::source_closure::branch_catalog::is_branch_kind(&edge.kind))
         .count();
-    assert_catalog_records_cfg_if_and_match(&catalog, branch_edge_count);
+    assert_catalog_records_cfg_if_and_match(&state, &catalog, branch_edge_count);
     cleanup_dir(root)?;
     Ok(())
 }
 
 fn assert_catalog_records_cfg_if_and_match(
+    state: &ScanState,
     catalog: &BranchCatalogArtifact,
     branch_edge_count: usize,
 ) {
-    assert_catalog_branch_kinds(catalog, branch_edge_count);
+    assert_catalog_branch_kinds(state, catalog, branch_edge_count);
     assert_catalog_branch_conditions(catalog);
     assert_eq!(
         catalog.unclassified_branch_ids.len(),
@@ -68,8 +72,24 @@ fn assert_catalog_records_cfg_if_and_match(
     );
 }
 
-fn assert_catalog_branch_kinds(catalog: &BranchCatalogArtifact, branch_edge_count: usize) {
+fn assert_catalog_branch_kinds(
+    state: &ScanState,
+    catalog: &BranchCatalogArtifact,
+    branch_edge_count: usize,
+) {
     assert_eq!(catalog.branches.len(), branch_edge_count);
+    assert_eq!(
+        state.edges.iter().filter(|edge| edge.kind == "cfg").count(),
+        1
+    );
+    assert_eq!(
+        catalog
+            .branches
+            .iter()
+            .filter(|branch| branch.kind == "cfg")
+            .count(),
+        1
+    );
     for kind in ["cfg", "if", "match"] {
         assert!(
             catalog.branches.iter().any(|branch| branch.kind == kind),
@@ -83,7 +103,7 @@ fn assert_catalog_branch_conditions(catalog: &BranchCatalogArtifact) {
         catalog
             .branches
             .iter()
-            .any(|branch| { branch.kind == "cfg" && branch.condition == "target_os = \"macos\"" })
+            .any(|branch| { branch.kind == "cfg" && branch.condition == "target_os=\"macos\"" })
     );
     assert!(
         catalog

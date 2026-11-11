@@ -1,4 +1,4 @@
-use proc_macro2::Span;
+use proc_macro2::{Delimiter, Group, Spacing, Span, TokenStream, TokenTree};
 use syn::{Attribute, UseGroup, UseName, UsePath, UseRename, UseTree, spanned::Spanned};
 
 #[derive(Clone, Debug)]
@@ -21,34 +21,13 @@ pub(super) fn collect_lexical_imports(
             collect_lexical_imports(tree, next, out);
         }
         UseTree::Name(UseName { ident }) => {
-            let mut source = prefix;
-            source.push(ident.to_string());
-            out.push(LexicalImport {
-                source,
-                local: Some(ident.to_string()),
-                glob: false,
-                span: tree.span(),
-            });
+            add_named_import(out, prefix, ident, ident, tree.span());
         }
         UseTree::Rename(UseRename { ident, rename, .. }) => {
-            let mut source = prefix;
-            source.push(ident.to_string());
-            out.push(LexicalImport {
-                source,
-                local: Some(rename.to_string()),
-                glob: false,
-                span: tree.span(),
-            });
+            add_named_import(out, prefix, ident, rename, tree.span());
         }
         UseTree::Glob(_) => {
-            let mut source = prefix;
-            source.push("*".to_string());
-            out.push(LexicalImport {
-                source,
-                local: None,
-                glob: true,
-                span: tree.span(),
-            });
+            add_import(out, prefix, "*".to_string(), None, tree.span());
         }
         UseTree::Group(UseGroup { items, .. }) => {
             for item in items {
@@ -58,13 +37,99 @@ pub(super) fn collect_lexical_imports(
     }
 }
 
+fn add_named_import(
+    out: &mut Vec<LexicalImport>,
+    source: Vec<String>,
+    name: &syn::Ident,
+    local: &syn::Ident,
+    span: Span,
+) {
+    add_import(out, source, name.to_string(), Some(local.to_string()), span);
+}
+
+fn add_import(
+    out: &mut Vec<LexicalImport>,
+    mut source: Vec<String>,
+    name: String,
+    local: Option<String>,
+    span: Span,
+) {
+    source.push(name);
+    out.push(LexicalImport {
+        source,
+        glob: local.is_none(),
+        local,
+        span,
+    });
+}
+
 pub(super) fn cfg_predicate(attr: &Attribute) -> Option<String> {
     if !attr.path().is_ident("cfg") {
         return None;
     }
     match &attr.meta {
-        syn::Meta::List(list) => Some(list.tokens.to_string()),
+        syn::Meta::List(list) => normalize_rust_tokens(&list.tokens.to_string()),
         _ => None,
+    }
+}
+
+pub(super) fn normalize_rust_tokens(tokens: &str) -> Option<String> {
+    let stream = tokens.parse::<TokenStream>().ok()?;
+    let mut normalized = String::new();
+    append_stream(stream, &mut normalized);
+    Some(normalized)
+}
+
+fn append_stream(stream: TokenStream, output: &mut String) {
+    let mut previous_word = false;
+    let mut tokens = stream.into_iter().peekable();
+    while let Some(token) = tokens.next() {
+        previous_word = match token {
+            TokenTree::Ident(ident) => {
+                append_word(output, &ident.to_string(), previous_word);
+                true
+            }
+            TokenTree::Literal(literal) => {
+                append_word(output, &literal.to_string(), previous_word);
+                true
+            }
+            TokenTree::Punct(punct) => {
+                output.push(punct.as_char());
+                if punct.spacing() == Spacing::Alone
+                    && matches!(tokens.peek(), Some(TokenTree::Punct(_)))
+                {
+                    output.push(' ');
+                }
+                false
+            }
+            TokenTree::Group(group) => {
+                append_group(&group, output);
+                false
+            }
+        };
+    }
+}
+
+fn append_word(output: &mut String, word: &str, previous_word: bool) {
+    if previous_word {
+        output.push(' ');
+    }
+    output.push_str(word);
+}
+
+fn append_group(group: &Group, output: &mut String) {
+    let delimiters = match group.delimiter() {
+        Delimiter::Parenthesis => Some(('(', ')')),
+        Delimiter::Bracket => Some(('[', ']')),
+        Delimiter::Brace => Some(('{', '}')),
+        Delimiter::None => None,
+    };
+    if let Some((open, close)) = delimiters {
+        output.push(open);
+        append_stream(group.stream(), output);
+        output.push(close);
+    } else {
+        append_stream(group.stream(), output);
     }
 }
 

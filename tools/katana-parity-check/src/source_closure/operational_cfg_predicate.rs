@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use syn::{Meta, Token, parse::Parser, punctuated::Punctuated};
+
 use super::operational_cfg::CfgEdgeRecord;
 use super::operational_input::InactiveCfgEdge;
 
@@ -35,92 +37,68 @@ pub(super) fn parse_cfg_values(cfg: &[u8]) -> Result<BTreeSet<String>, String> {
 }
 
 pub(super) fn eval_cfg(predicate: &str, values: &BTreeSet<String>) -> Result<bool, String> {
-    let predicate = predicate.trim();
-    for (name, operator) in [("any", true), ("all", true), ("not", false)] {
-        if let Some(body) = predicate
-            .strip_prefix(&format!("{name}("))
-            .and_then(|body| body.strip_suffix(')'))
+    let meta = syn::parse_str::<Meta>(predicate)
+        .map_err(|error| format!("invalid cfg predicate: {error}"))?;
+    eval_cfg_meta(&meta, values)
+}
+
+fn eval_cfg_meta(meta: &Meta, values: &BTreeSet<String>) -> Result<bool, String> {
+    match meta {
+        Meta::Path(path) => path
+            .get_ident()
+            .map(|ident| values.contains(&ident.to_string()))
+            .ok_or_else(|| "cfg path must be a bare identifier".to_string()),
+        Meta::NameValue(pair) => eval_cfg_name_value(pair, values),
+        Meta::List(list)
+            if list.path.is_ident("all")
+                || list.path.is_ident("any")
+                || list.path.is_ident("not") =>
         {
-            let terms = split_top_level(body);
-            if terms.is_empty() {
-                return Err(format!("{name} has no terms"));
-            }
-            let states = terms
-                .iter()
-                .map(|term| eval_cfg(term, values))
-                .collect::<Result<Vec<_>, _>>()?;
-            return Ok(match name {
-                "any" => states.into_iter().any(|state| state),
-                "all" => states.into_iter().all(|state| state),
-                "not" if states.len() == 1 => !states[0],
-                "not" => return Err("not requires exactly one term".into()),
-                _ => operator,
-            });
+            eval_cfg_operator(list, values)
         }
+        Meta::List(_) => Err("unsupported cfg predicate operator".into()),
     }
-    if let Some((key, value)) = predicate.split_once('=') {
-        let key = key.trim();
-        let value = value.trim();
-        if key.is_empty() || value.len() < 2 || !value.starts_with('"') || !value.ends_with('"') {
-            return Err(format!("unsupported key/value predicate: {predicate}"));
-        }
-        return Ok(values.contains(&format!("{key}={value}")));
-    }
-    if predicate.is_empty()
-        || predicate.bytes().any(|byte| byte.is_ascii_whitespace())
-        || predicate.contains('"')
-    {
-        return Err(format!("unsupported predicate: {predicate}"));
-    }
-    Ok(values.contains(predicate))
 }
 
-pub(super) fn split_top_level(value: &str) -> Vec<String> {
-    let mut result = Vec::new();
-    let mut start = 0;
-    let mut depth = 0;
-    let mut quoted = false;
-    for (index, byte) in value.bytes().enumerate() {
-        match byte {
-            b'"' => quoted = !quoted,
-            b'(' if !quoted => depth += 1,
-            b')' if !quoted && depth > 0 => depth -= 1,
-            b',' if !quoted && depth == 0 => {
-                result.push(value[start..index].trim().to_string());
-                start = index + 1;
-            }
-            _ => {}
-        }
+fn eval_cfg_name_value(
+    pair: &syn::MetaNameValue,
+    values: &BTreeSet<String>,
+) -> Result<bool, String> {
+    let Some(key) = pair.path.get_ident() else {
+        return Err("cfg key must be a bare identifier".into());
+    };
+    let syn::Expr::Lit(expression) = &pair.value else {
+        return Err("cfg value must be a string literal".into());
+    };
+    let syn::Lit::Str(value) = &expression.lit else {
+        return Err("cfg value must be a string literal".into());
+    };
+    let value = value.value();
+    if value.contains('\n') || value.contains('\r') {
+        return Err("cfg string values containing line breaks are unsupported".into());
     }
-    if start < value.len() {
-        result.push(value[start..].trim().to_string());
-    }
-    result.into_iter().filter(|term| !term.is_empty()).collect()
+    /* WHY: rustc --print cfg は解釈済みの値を再エスケープせず引用符で囲む。 */
+    Ok(values.contains(&format!("{key}=\"{value}\"")))
 }
 
-pub(super) fn matching_paren(bytes: &[u8], open: usize) -> Option<usize> {
-    let mut depth = 0;
-    let mut quoted = false;
-    for (index, byte) in bytes.iter().enumerate().skip(open) {
-        match byte {
-            b'"' => quoted = !quoted,
-            b'(' if !quoted => depth += 1,
-            b')' if !quoted => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(index);
-                }
-            }
-            _ => {}
-        }
+fn eval_cfg_operator(list: &syn::MetaList, values: &BTreeSet<String>) -> Result<bool, String> {
+    if !matches!(&list.delimiter, syn::MacroDelimiter::Paren(_)) {
+        return Err("cfg operator requires parentheses".into());
     }
-    None
-}
-
-pub(super) fn line_number(source: &str, offset: usize) -> usize {
-    source[..offset]
-        .bytes()
-        .filter(|byte| *byte == b'\n')
-        .count()
-        + 1
+    let terms = Punctuated::<Meta, Token![,]>::parse_terminated
+        .parse2(list.tokens.clone())
+        .map_err(|error| format!("invalid cfg operator arguments: {error}"))?;
+    let states = terms
+        .iter()
+        .map(|term| eval_cfg_meta(term, values))
+        .collect::<Result<Vec<_>, _>>()?;
+    if list.path.is_ident("all") {
+        Ok(states.into_iter().all(|state| state))
+    } else if list.path.is_ident("any") {
+        Ok(states.into_iter().any(|state| state))
+    } else if states.len() == 1 {
+        Ok(!states[0])
+    } else {
+        Err("not requires exactly one term".into())
+    }
 }
