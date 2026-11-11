@@ -60,8 +60,8 @@ lint:
 
 # Run Rust syntax based structural checks
 ast-lint:
-    {{CARGO}} test -j {{JOBS}} -p kle-linter ast_linter -- --nocapture
-    {{CARGO}} test -j {{JOBS}} -p kle-linter --test ast_linter ast_linter_workspace_rules -- --nocapture
+    {{CARGO}} test -j {{JOBS}} -p kle-linter ast_linter --locked -- --nocapture
+    {{CARGO}} test -j {{JOBS}} -p kle-linter --test ast_linter ast_linter_workspace_rules --locked -- --nocapture
 
 # Launch the interactive KLE Storybook window
 storybook:

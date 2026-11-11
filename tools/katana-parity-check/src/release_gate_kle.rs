@@ -22,8 +22,8 @@ impl ReleaseGateAudit {
 
         let ast = recipe_body_lines(lines, "ast-lint")?;
         for command in [
-            "{{CARGO}} test -j {{JOBS}} -p kle-linter ast_linter -- --nocapture",
-            "{{CARGO}} test -j {{JOBS}} -p kle-linter --test ast_linter ast_linter_workspace_rules -- --nocapture",
+            "{{CARGO}} test -j {{JOBS}} -p kle-linter ast_linter --locked -- --nocapture",
+            "{{CARGO}} test -j {{JOBS}} -p kle-linter --test ast_linter ast_linter_workspace_rules --locked -- --nocapture",
         ] {
             require_recipe_command(&ast, command, "ast-lint")?;
         }

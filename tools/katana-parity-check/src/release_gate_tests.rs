@@ -1,5 +1,8 @@
 use crate::release_gate::ReleaseGateAudit;
 
+#[path = "release_gate_kle_tests.rs"]
+mod kle;
+
 fn assert_error_contains(result: Result<(), String>, expected: &str) -> Result<(), String> {
     match result {
         Ok(()) => Err(format!("expected error containing {expected}, got Ok")),
@@ -11,47 +14,6 @@ fn assert_error_contains(result: Result<(), String>, expected: &str) -> Result<(
 #[test]
 fn justfile_keeps_release_check_independent_of_downstream_adapters() -> Result<(), String> {
     ReleaseGateAudit::validate()
-}
-
-#[test]
-fn justfile_keeps_kle_motion_and_ast_boundary_gates() -> Result<(), String> {
-    ReleaseGateAudit::validate_kle_release_gate()
-}
-
-#[test]
-fn kle_release_gate_rejects_the_stale_motion_test() -> Result<(), String> {
-    let lines = crate::release_gate_sources::JUSTFILE.replace(
-        "storybook_motion_artifact_uses_the_exact_kuc_plan_without_idle_frames -- --test-threads=1",
-        "motion_artifact -- --test-threads=1",
-    );
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_kle_release_gate_from_lines(&lines);
-    assert_error_contains(
-        result,
-        "storybook_motion_artifact_uses_the_exact_kuc_plan_without_idle_frames",
-    )
-}
-
-#[test]
-fn kle_release_gate_requires_the_current_ast_workspace_boundary_test() -> Result<(), String> {
-    let lines = crate::release_gate_sources::JUSTFILE.replace(
-        " ast_linter_workspace_rules --",
-        " ast_linter_removed_boundary_test --",
-    );
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_kle_release_gate_from_lines(&lines);
-    assert_error_contains(result, "ast_linter_workspace_rules")
-}
-
-#[test]
-fn kle_release_gate_rejects_a_narrowed_ast_linter_command() -> Result<(), String> {
-    let lines = crate::release_gate_sources::JUSTFILE.replace(
-        " ast_linter -- --nocapture",
-        " ast_linter ast_linter_kal_standard_rules_are_clean -- --nocapture",
-    );
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_kle_release_gate_from_lines(&lines);
-    assert_error_contains(result, "ast_linter -- --nocapture")
 }
 
 #[test]
