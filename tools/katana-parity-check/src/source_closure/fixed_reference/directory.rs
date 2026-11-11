@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use gix_hash::Kind as HashKind;
+use gix_hash::{Kind as HashKind, ObjectId};
 use gix_object::{Data, Kind, ObjectRef, TreeRefIter};
 
 use super::authority::PinnedGitSourceAuthority;
@@ -8,38 +8,89 @@ use super::authority::PinnedGitSourceAuthority;
 const MAX_DIRECTORY_ENTRIES: usize = 4096;
 const MAX_KEY_BYTES: usize = 4096;
 const MAX_KEYS_BYTES: usize = 8 * 1024 * 1024;
+const GIT_MODE_TREE: u16 = 0o040000;
 const GIT_MODE_REGULAR: u16 = 0o100644;
 const GIT_MODE_EXECUTABLE: u16 = 0o100755;
 
+#[derive(Default)]
+struct DirectoryScan {
+    recursive: bool,
+    entries: usize,
+    total_key_bytes: usize,
+    pending: Vec<(String, ObjectId)>,
+    paths: Vec<String>,
+}
+
 impl PinnedGitSourceAuthority {
     pub(super) fn directory_paths(&self, path: &str) -> Result<Vec<String>, String> {
+        self.collect_directory_paths(path, false)
+    }
+
+    pub(super) fn directory_tree_paths(&self, path: &str) -> Result<Vec<String>, String> {
+        self.collect_directory_paths(path, true)
+    }
+
+    fn collect_directory_paths(&self, path: &str, recursive: bool) -> Result<Vec<String>, String> {
         if path.len() > MAX_KEY_BYTES {
             return Err("directory path exceeds the key byte limit".into());
         }
-        let tree_id = self.tree_id_at_path(path)?;
-        let tree = self.verified_object(&tree_id, Kind::Tree)?;
+        let mut scan = DirectoryScan {
+            recursive,
+            pending: vec![(path.to_owned(), self.tree_id_at_path(path)?)],
+            ..DirectoryScan::default()
+        };
+        while let Some((path, tree)) = scan.pending.pop() {
+            self.scan_directory(&path, &tree, &mut scan)?;
+        }
+        scan.paths.sort_unstable();
+        Ok(scan.paths)
+    }
+
+    fn scan_directory(
+        &self,
+        path: &str,
+        tree_id: &gix_hash::oid,
+        scan: &mut DirectoryScan,
+    ) -> Result<(), String> {
+        let tree = self.verified_object(tree_id, Kind::Tree)?;
         let mut names = HashSet::new();
-        let mut paths = Vec::new();
-        let mut total_key_bytes = 0usize;
-        for (index, entry) in TreeRefIter::from_bytes(&tree.bytes, HashKind::Sha1).enumerate() {
-            if index >= MAX_DIRECTORY_ENTRIES {
+        for entry in TreeRefIter::from_bytes(&tree.bytes, HashKind::Sha1) {
+            if scan.entries == MAX_DIRECTORY_ENTRIES {
                 return Err("directory exceeds the entry limit".into());
             }
+            scan.entries += 1;
             let entry =
                 entry.map_err(|error| format!("decode complete Git directory tree: {error}"))?;
             let name = std::str::from_utf8(entry.filename)
                 .map_err(|_| "directory entry name is not UTF-8")?;
-            let key =
-                checked_entry_key(path, name, entry.filename, &mut names, &mut total_key_bytes)?;
-            let mode = entry.mode.value();
-            if mode != GIT_MODE_REGULAR && mode != GIT_MODE_EXECUTABLE {
-                return Err("directory contains a non-regular Git entry".into());
-            }
-            self.verify_directory_blob(entry.oid)?;
-            paths.push(key);
+            let key = checked_entry_key(
+                path,
+                name,
+                entry.filename,
+                &mut names,
+                &mut scan.total_key_bytes,
+            )?;
+            self.record_directory_entry(scan, key, entry.mode.value(), entry.oid)?;
         }
-        paths.sort_unstable();
-        Ok(paths)
+        Ok(())
+    }
+
+    fn record_directory_entry(
+        &self,
+        scan: &mut DirectoryScan,
+        key: String,
+        mode: u16,
+        oid: &gix_hash::oid,
+    ) -> Result<(), String> {
+        match mode {
+            GIT_MODE_TREE if scan.recursive => scan.pending.push((key, oid.to_owned())),
+            GIT_MODE_REGULAR | GIT_MODE_EXECUTABLE => {
+                self.verify_directory_blob(oid)?;
+                scan.paths.push(key);
+            }
+            _ => return Err("directory contains a non-regular Git entry".into()),
+        }
+        Ok(())
     }
 
     fn verify_directory_blob(&self, oid: &gix_hash::oid) -> Result<(), String> {

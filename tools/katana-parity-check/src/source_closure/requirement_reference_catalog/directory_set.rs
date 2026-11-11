@@ -36,6 +36,17 @@ pub(in crate::source_closure::requirement_reference_catalog) fn verify_sdk(
     sdk: &SdkSourceRoot,
 ) -> Result<(), String> {
     for directory in inventory()? {
+        let expected = directory
+            .files
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect::<Vec<_>>();
+        if sdk.directory_tree_paths(&directory.path)? != expected {
+            return Err(format!(
+                "fixed directory membership differs: {}",
+                directory.path
+            ));
+        }
         for file in directory.files {
             let bytes = sdk.read(&file.path)?;
             if crate::source_closure::fingerprint::sha256_hex(&bytes) != file.sha256 {

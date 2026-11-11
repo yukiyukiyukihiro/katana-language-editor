@@ -94,3 +94,10 @@ fn fixed_locale_directory_has_eleven_entries_and_metadata_in_read_only_root() ->
     );
     Ok(())
 }
+
+#[test]
+fn recursive_directory_rejects_a_blob_in_place_of_a_tree() -> Result<(), String> {
+    let fixture = DirectoryFixture::build(vec![entry(b"nested", MODE_TREE, b"not a tree")])?;
+    assert!(fixture.authority()?.directory_tree_paths("data").is_err());
+    Ok(())
+}

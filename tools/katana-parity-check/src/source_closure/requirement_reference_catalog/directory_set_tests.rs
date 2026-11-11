@@ -52,3 +52,10 @@ fn rejects_missing_sources(occurrence: &Occurrence) -> Result<(), String> {
     );
     Ok(())
 }
+
+#[test]
+fn verifies_every_nested_member_of_the_fixed_git_tree() -> Result<(), String> {
+    let root = crate::source_closure::fixed_reference::fixed_reference_root()?;
+    let sdk = super::SdkSourceRoot::open(root)?;
+    super::verify_sdk(&sdk)
+}

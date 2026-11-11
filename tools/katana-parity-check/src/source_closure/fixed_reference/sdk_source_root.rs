@@ -27,4 +27,11 @@ impl SdkSourceRoot {
     ) -> Result<Vec<String>, String> {
         self.authority.directory_paths(path)
     }
+
+    pub(in crate::source_closure) fn directory_tree_paths(
+        &self,
+        path: &str,
+    ) -> Result<Vec<String>, String> {
+        self.authority.directory_tree_paths(path)
+    }
 }
