@@ -9,6 +9,8 @@ mod command_dispatch;
 mod document_search;
 #[path = "file_command_route/inventory.rs"]
 mod inventory;
+#[path = "file_command_route/markdown_authoring.rs"]
+mod markdown_authoring;
 #[path = "file_command_route/save_dispatch.rs"]
 mod save_dispatch;
 #[path = "file_command_route/shortcut_arbitration.rs"]
@@ -32,6 +34,7 @@ pub(in crate::source_closure::requirement_diagnostic) struct FileCommandRouteDia
     shortcut_arbitration: shortcut_arbitration::ShortcutArbitration,
     save_dispatch: save_dispatch::SaveDispatch,
     document_search: Vec<shortcut_arbitration::ShortcutRule>,
+    markdown_authoring: markdown_authoring::MarkdownAuthoring,
 }
 
 #[derive(serde::Serialize)]
@@ -55,6 +58,7 @@ pub(super) fn audit(root: &std::path::Path) -> Result<FileCommandRouteDiagnostic
     };
     let anchors = anchor::verify(file_commands, inventory, shortcuts, update)?;
     let command_inventory = inventory::capture(root, inventory)?;
+    let markdown_authoring = markdown_authoring::capture(root, &command_inventory)?;
     Ok(FileCommandRouteDiagnostic {
         requirement_id: "shortcut.command-inventory-family",
         diagnostic_only: true,
@@ -67,6 +71,7 @@ pub(super) fn audit(root: &std::path::Path) -> Result<FileCommandRouteDiagnostic
         shortcut_arbitration: shortcut_arbitration::capture(root, shortcuts)?,
         save_dispatch: save_dispatch::capture(root, update)?,
         document_search: document_search::capture(root)?,
+        markdown_authoring,
     })
 }
 

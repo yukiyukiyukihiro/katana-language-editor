@@ -291,6 +291,11 @@ The source audit links each of the 47 command registrations to its terminal acti
 
 | Requirement | Fixed source | Reviewed behavior |
 | --- | --- | --- |
+| `shortcut.command-inventory-family` | `crates/katana-ui/src/state/command_inventory/edit_commands.rs:22-150`, `crates/katana-ui/src/app/action/dispatch_secondary.rs:53-54`, `crates/katana-ui/src/views/panels/editor/authoring.rs:14-76` | The 14 authoring registrations preserve their individual operation constructors and match arms. The code-block shortcut supplies `CodeBlockKind::Text`. |
+| `context.reference-reject`, `text.cursor-restore` | `crates/katana-ui/src/app/action/process_authoring.rs:12-55` | The handler returns before mutation for a missing or reference document. It converts the stored character range to byte offsets, uses the end of the buffer when no range is stored, applies the transform through the normal buffer update, and queues the resulting character range for cursor restoration. |
+
+| Requirement | Fixed source | Reviewed behavior |
+| --- | --- | --- |
 | `search.open-focus`, `search.query-filter` | `crates/katana-ui/src/views/app_frame/tab_toolbar.rs:100-109`, `crates/katana-ui/src/views/top_bar/search.rs:59-65` | The toolbar renders the search bar while open. The input response goes to the search handler, and the toolbar queues any action returned by the bar. |
 | `search.open-focus`, `search.escape-lost-focus-close`, `search.escape-focused-no-close` | `crates/katana-ui/src/views/top_bar/search_logic.rs:13-43` | The newly opened flag requests focus once. Enter and Shift+Enter select next and previous, and the arrow keys require input focus. An edited query takes precedence over navigation in the same frame. Escape closes only when the response reports lost focus. |
 | `search.query-empty`, `search.query-filter`, `search.query-nonempty-no-result`, `search.editor-scroll` | `crates/katana-ui/src/app/action/process_helpers.rs:22-34`, `crates/katana-ui/src/app/doc_search.rs:7-12,28-79` | A query refresh reads the active document and resets the active match index. The matcher uses a case-insensitive literal query on Markdown text and code events, and returns sorted, unique character ranges. The query-change handler requests a scroll only when a first match exists. |
