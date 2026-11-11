@@ -26,8 +26,11 @@ requires a new audit; it must never be silently accepted.
 
 The machine-readable root declaration is
 `docs/v0-1-0-source-closure-roots.json`.  It fixes the same KatanA revision,
-expands only the two required direct-source directories, and lists roots in
-mixed app/state/preview areas individually.  The workflow resolves that
+expands only the required direct-source directories, and lists roots in
+mixed app/state/preview areas individually. App/state mixed directories are
+never included wholesale: file inclusion alone does not classify every
+function as an editor leaf or claim adoption of host-only application
+functionality. The workflow resolves that
 declaration against the pinned checkout, sorts the resulting Rust files, and
 records the expanded paths in `SourceClosureInput`; it must not substitute a
 single editor file or include a mixed directory wholesale.
@@ -78,14 +81,21 @@ per profile; it is not a KLE compatibility branch.
 
 ### Boundary terminology
 
-In this ledger, a KLE “request”, “mapping”, or “typed event” always means a
-closed neutral envelope containing only an opaque host-issued target,
-descriptor revision, correlation, and source. It never means a KatanA action,
-document identity, path, range, line, offset, Markdown operation, URL,
-diagnostic payload, or semantic lookup. KLE forwards the envelope exactly once;
-the unchanged host alone validates the revision and resolves it to an existing
-KatanA action. Any older wording in this ledger that suggests KLE maps a
-semantic value is superseded by this rule.
+The approved 2026-10-20 ownership decision distinguishes the neutral editing
+core from the thin UI adapter. Reusable document editing, Markdown operations,
+search/replace and history belong to the UI-free KLE core. Validated logical
+byte ranges are document values, not permission to infer an unreported UI
+caret, glyph geometry, or IME state. The independent non-publishable Storybook
+host owns application document state, filesystem access and command wiring.
+KUC owns all reusable UI and platform text behavior.
+
+At the adapter boundary, a “request”, “mapping”, or “typed event” remains a
+closed neutral envelope carrying opaque host identity, revision, correlation
+and source. The adapter forwards it exactly once without reconstructing the
+core's editing algorithms or the host's application state. This adapter-only
+restriction must not be used to prohibit the approved core implementation.
+Source classification still records every reachable effect and ownership;
+changing the owner never removes a source leaf or its required execution proof.
 
 ## Direct Editor Sources
 
@@ -386,6 +396,55 @@ The generated closure must classify every reachable tab branch individually.
 Source presence never substitutes for KUC root interaction, KLE opaque transit,
 or actual KatanA host effect evidence.
 
+These fixed-revision `top_bar` helpers are required editor-closure sources,
+not `host_only_sibling` exclusions. They are UI/nonleaf helpers: shared drag
+capture, tab border presentation, tab-display title calculation, drop-point
+measurement, and drop-indicator rendering. Their callers make them reachable;
+the closure retains their source and classifies their use without asserting
+each helper is an independent editor action leaf.
+
+```text
+crates/katana-ui/src/views/top_bar/tab_drag.rs
+crates/katana-ui/src/views/top_bar/types.rs
+crates/katana-ui/src/views/top_bar/logic.rs
+crates/katana-ui/src/views/top_bar/tab_border.rs
+crates/katana-ui/src/views/top_bar/tab_drop_indicator.rs
+```
+
+The fixed-revision group handlers are explicit file roots because declaring
+`app/action/mod.rs` does not expand its child modules. They are required editor
+host-effect sources, not `host_only_sibling` exclusions. Document/group state,
+persistence, and close/reorder consequences remain owned by the independent
+nonpublished host. KUC owns generic group UI and the thin KLE adapter relays
+opaque targets; ownership never removes a branch or its required effect proof.
+
+```text
+crates/katana-ui/src/app/action/process_groups.rs
+crates/katana-ui/src/app/action/process_group_lifecycle.rs
+crates/katana-ui/src/app/action/process_reorder.rs
+```
+
+The fixed workspace-tree group origins are also admitted as host-effect
+sources. `views/panels/tree/ui.rs` calls the tree group menu from both directory
+and file context menus, so a tab-bar route alone cannot cover these origins.
+The tree, recursive Markdown membership enumeration, and menu presentation
+remain owned by the unchanged host; KLE does not reproduce tree traversal,
+filesystem access, or group membership state. The admitted roots preserve that
+boundary while requiring the fixed host dispatch to prove single-file and
+directory create/add routes, empty-directory suppression, and demo-group
+omission independently from the tab-bar route.
+The separate `KatanaApp::open_demo_group` handler remains outside this
+admission: it opens the system Demo asset group, is not a workspace-tree
+create/add origin, and its virtual/demo behavior is already excluded from the
+tree group menu contract. Its source file is deliberately not an admitted
+Rust path; only the fixed workspace-tree create/add handlers and effects above
+belong to this requirement's source closure.
+
+```text
+crates/katana-ui/src/views/panels/tree/ui.rs
+crates/katana-ui/src/views/panels/tree/tab_group_menu.rs
+```
+
 ## Cross-Module Source Seeds
 
 The following 21 existing files were the first cross-module seeds found from
@@ -426,6 +485,7 @@ crates/katana-ui/src/app/action/dispatch.rs
 crates/katana-ui/src/app/action/dispatch_tertiary.rs
 crates/katana-ui/src/app/action/process_diagnostics.rs
 crates/katana-ui/src/app/action/process_helpers.rs
+crates/katana-ui/src/app/doc_close.rs
 crates/katana-ui/src/app/document.rs
 crates/katana-ui/src/app/diff_review.rs
 crates/katana-ui/src/app/preview.rs
@@ -467,6 +527,10 @@ silently omit any entry below.
 
 | Incoming route | Newly discovered continuation | Decisive fact to classify |
 | --- | --- | --- |
+| `view.layout-persistence` requirement source set | `crates/katana-ui/src/state/document.rs` | document-scoped tab view mode and split direction/order records; source inclusion is an audit seed, not proof of disk persistence |
+| `view.layout-persistence` workspace reset boundary | `crates/katana-ui/src/app/workspace/open/handlers.rs`, `crates/katana-ui/src/app/workspace/manage.rs` | workspace opening clears tab layout records and workspace management saves/clears workspace state; these reset/save boundaries do not prove Markdown layout persistence |
+| `view.layout-persistence` same-session restore | `crates/katana-ui/src/app/workspace/open/session.rs` | session tab restoration and reapplication are distinct from workspace reset and must be classified independently |
+| `view.layout-persistence` document-type override | `crates/katana-core/src/workspace/mod.rs` | `TreeEntry::is_document` / `path_is_document` classify PDF, DOCX, XLSX, and PPTX; this is a mode-override audit seed, not evidence that Markdown layout is persisted to disk |
 | search next/previous, preview fallback, document jump | `crates/katana-ui/src/state/scroll.rs` | `ScrollState::{scroll_to_line,last_scroll_to_line,reset_for_document_change}` controls one-shot jumps and prevents repeat jitter. |
 | search next/previous, `PreviewOnly` fallback | `crates/katana-ui/src/views/panels/preview/logic.rs` | `PreviewLogic::{compute_forced_offset,update_scroll_sync}` consumes the preview-side fallback and clears editor-origin sync. |
 | `PreviewOnly` split rendering and scroll consumption | `crates/katana-ui/src/views/layout/split.rs` | `scroll_to_line` is consumed after preview processing when an editor is absent. |
@@ -477,6 +541,9 @@ silently omit any entry below.
 | diagnostic documentation action | `crates/katana-ui/src/app/action/process_linter.rs` | `OpenLinterDoc` dispatch reaches the host browser/documentation effect. |
 | lint-fix review effect | `crates/katana-ui/src/app/document_edit.rs`, `crates/katana-ui/src/app/diff_review.rs` | `ApplyLintFixes` and file batches mutate buffer/review state and require separate effects. |
 | document update and save | `crates/katana-ui/src/app/document_contract.rs`, `crates/katana-ui/src/app/action/mod.rs` | update/save contract and preview refresh continuation must be linked to `document.rs`, not inferred from dispatch alone. |
+| search result/document navigation and changed active path | `crates/katana-ui/src/app/document_scroll.rs` | `DocumentScrollOps::reset_scroll_for_new_active_path` resets scroll and TOC only when the active raw path changes; same-path transitions do not reset them. |
+| document open or unloaded-tab replacement | `crates/katana-ui/src/app/image_document.rs` | `ImageDocumentOps::load_or_create` and `replacement_for_unloaded` distinguish image reference documents, empty-buffer binary documents, text loading, and unloaded-document replacement including failure/virtual-path guards. |
+| normal shell frame completion | `crates/katana-ui/src/shell_ui/mod.rs` | `eframe::App::ui` clears ordinary and TOC scroll targets at normal frame end; the hidden-main-panels early return bypasses clearing. |
 | theme-driven diagram refresh | `crates/katana-ui/src/shell_ui/shell_ui_update.rs:161-163` -> `AppAction::RefreshDiagrams` -> `app/action/refresh_content.rs:91-105` | theme refresh enqueues `RefreshDiagrams` only when no action is already pending; the handler clears all image/viewer caches, then either returns with no active document or refreshes the active preview. `RefreshDocument { is_manual: true }` also calls this handler only for a virtual `Katana://` document. These are editor host-continuation branches, not a KLE-visible refresh-diagrams control. |
 | KatanA test oracles outside the direct integration directory | `crates/katana-ui/src/app/doc_search_tests.rs`, `crates/katana-ui/src/app/document_edit_tests.rs`, `crates/katana-ui/src/app/diff_review_source_tests.rs`, `crates/katana-ui/src/app/diff_review_reopen_tests.rs` | these can be test-oracle edges only after the production branch is included; they never substitute for KLE-owned host E2E. |
 
@@ -492,6 +559,24 @@ and artifact behavior. KLE owns only neutral host-descriptor projection and
 closed or one-shot forwarding; it has no KatanA presentation/action type
 dependency. Host document, filesystem, clipboard acquisition, linter, preview,
 and shortcut-router effects remain outside both KUC and KLE.
+
+For `view.layout-persistence`, the eleven requirement references are mandatory
+audit seeds: `crates/katana-ui/tests/integration/editor/layout_persistence.rs`,
+`crates/katana-ui/src/state/app_state_impl.rs`,
+`crates/katana-ui/src/state/document.rs`,
+`crates/katana-ui/src/app/doc_close.rs`,
+`crates/katana-ui/src/app/action/process_tabs.rs`,
+`crates/katana-ui/src/app/document.rs`,
+`crates/katana-ui/src/app/action/dispatch.rs`,
+`crates/katana-ui/src/app/workspace/open/handlers.rs`,
+`crates/katana-ui/src/app/workspace/manage.rs`,
+`crates/katana-ui/src/app/workspace/open/session.rs`, and
+`crates/katana-core/src/workspace/mod.rs`. The integration test is covered by
+the exact `crates/katana-ui/tests/integration/editor` directory root; every
+other path is an individual file root. These inclusions establish audit scope
+only, not feature pass or disk-persistence evidence. In particular, document
+type mode overrides in `katana-core` and workspace save/clear/reset behavior
+must not be confused with persistence of Markdown layout across disk reloads.
 
 ## Decisive UI-To-Host Routes
 
