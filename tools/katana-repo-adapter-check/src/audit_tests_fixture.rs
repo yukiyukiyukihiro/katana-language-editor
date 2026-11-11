@@ -43,13 +43,24 @@ impl RepoFixture {
         module: bool,
         adapter: bool,
     ) -> Result<(), String> {
+        self.write_ui_workspace(dependencies)?;
+        self.write_kle_crates()?;
+        self.write_ui_test_fixture(module, adapter)?;
+        self.write_ci_fixtures()?;
+        self.generate_lockfile()
+    }
+
+    fn write_ui_workspace(&self, dependencies: bool) -> Result<(), String> {
         self.write(
             "Cargo.toml",
             "[workspace]\nmembers = [\"crates/katana-ui\"]\nresolver = \"2\"\n",
         )?;
         self.write("crates/katana-ui/Cargo.toml", manifest(dependencies))?;
         self.write("crates/katana-ui/src/lib.rs", "")?;
-        self.write_kle_crates()?;
+        Ok(())
+    }
+
+    fn write_ui_test_fixture(&self, module: bool, adapter: bool) -> Result<(), String> {
         self.write(
             "crates/katana-ui/tests/ui_integration_parallel.rs",
             wrapper(module),
@@ -60,6 +71,10 @@ impl RepoFixture {
                 adapter_source(),
             )?;
         }
+        Ok(())
+    }
+
+    fn write_ci_fixtures(&self) -> Result<(), String> {
         self.write("platforms/linux/ci/compose.yml", compose_fixture())?;
         self.write("platforms/windows/ci/compose.yml", compose_fixture())?;
         for workflow in [
@@ -72,7 +87,7 @@ impl RepoFixture {
                 workflow_clone_fixture(),
             )?;
         }
-        self.generate_lockfile()
+        Ok(())
     }
 
     pub(crate) fn write_adapter_with_forbidden_marker(&self) -> Result<(), String> {

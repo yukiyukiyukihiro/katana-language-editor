@@ -50,42 +50,70 @@ impl<'a> KatanaAdapterEvidenceAudit<'a> {
 
     pub(crate) fn validate(&self) -> Result<(), String> {
         let mut missing = Vec::new();
+        self.validate_source_evidence(&mut missing)?;
+        self.validate_compose_evidence(&mut missing)?;
+        self.validate_workflow_evidence(&mut missing)?;
+        if missing.is_empty() {
+            return Ok(());
+        }
+        Err(format_missing(missing))
+    }
+
+    fn validate_source_evidence(&self, missing: &mut Vec<String>) -> Result<(), String> {
+        self.validate_manifest_evidence(missing)?;
+        self.validate_wrapper_evidence(missing)?;
+        self.validate_adapter_evidence(missing)
+    }
+
+    fn validate_manifest_evidence(&self, missing: &mut Vec<String>) -> Result<(), String> {
         let manifest = self.paths.read_optional(self.paths.manifest_path())?;
         validate_document(
             "katana-ui manifest",
             manifest.as_deref(),
             MANIFEST_EVIDENCE,
-            &mut missing,
+            missing,
         );
+        Ok(())
+    }
+
+    fn validate_wrapper_evidence(&self, missing: &mut Vec<String>) -> Result<(), String> {
         let wrapper = self.paths.read_optional(self.paths.wrapper_path())?;
         validate_document(
             "ui integration wrapper",
             wrapper.as_deref(),
             WRAPPER_EVIDENCE,
-            &mut missing,
+            missing,
         );
+        Ok(())
+    }
+
+    fn validate_adapter_evidence(&self, missing: &mut Vec<String>) -> Result<(), String> {
         let adapter = self.paths.read_optional(self.paths.adapter_path())?;
         validate_document(
             "KLE downstream adapter source",
             adapter.as_deref(),
             ADAPTER_SOURCE_EVIDENCE,
-            &mut missing,
+            missing,
         );
         if let Some(adapter) = adapter.as_deref() {
             validate_absent(
                 "KLE downstream adapter source",
                 adapter,
                 FORBIDDEN_ADAPTER_EVIDENCE,
-                &mut missing,
+                missing,
             );
         }
+        Ok(())
+    }
+
+    fn validate_compose_evidence(&self, missing: &mut Vec<String>) -> Result<(), String> {
         validate_document(
             "check-linux compose mount",
             self.paths
                 .read_optional(self.paths.compose_linux_path())?
                 .as_deref(),
             COMPOSE_EVIDENCE,
-            &mut missing,
+            missing,
         );
         validate_document(
             "check-windows compose mount",
@@ -93,8 +121,12 @@ impl<'a> KatanaAdapterEvidenceAudit<'a> {
                 .read_optional(self.paths.compose_windows_path())?
                 .as_deref(),
             COMPOSE_EVIDENCE,
-            &mut missing,
+            missing,
         );
+        Ok(())
+    }
+
+    fn validate_workflow_evidence(&self, missing: &mut Vec<String>) -> Result<(), String> {
         for (label, path) in [
             (
                 "workflow test-and-build clone",
@@ -113,13 +145,10 @@ impl<'a> KatanaAdapterEvidenceAudit<'a> {
                 label,
                 self.paths.read_optional(path)?.as_deref(),
                 KLE_WORKFLOW_CLONE_EVIDENCE,
-                &mut missing,
+                missing,
             );
         }
-        if missing.is_empty() {
-            return Ok(());
-        }
-        Err(format_missing(missing))
+        Ok(())
     }
 }
 
