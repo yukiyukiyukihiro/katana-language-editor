@@ -16,7 +16,7 @@ mod ime_events;
 mod index;
 mod method_call;
 mod reference_receiver;
-mod tab_filter;
+pub(super) mod tab_filter;
 mod visitor;
 
 use index::{

@@ -13,8 +13,9 @@ pub(super) fn collect(sources: &[(String, File)]) -> Vec<ExternalUiDirectSemanti
         return Vec::new();
     };
     let default = unique_file(sources, BUILDER)
-        .and_then(|file| inherent_method(file, "TextEdit", "multiline"))
-        .and_then(multiline_tab_default)
+        .and_then(tab_constructor)
+        .and_then(|constructor| named_field(constructor, "tab"))
+        .map(Spanned::span)
         .map(|span| edge(BUILDER, "TextEdit::multiline", "event_filter_default", span));
     let branch = inherent_method(filter, "EventFilter", "matches")
         .and_then(tab_match_arm)
@@ -76,7 +77,10 @@ fn owner_type(ty: &syn::Type, owner: &str) -> bool {
         && path.path.segments.first().is_some_and(|segment| segment.ident == owner))
 }
 
-fn multiline_tab_default(method: &syn::ImplItemFn) -> Option<proc_macro2::Span> {
+pub(in crate::source_closure::external_ui_dependency::source) fn tab_constructor(
+    file: &File,
+) -> Option<&ExprStruct> {
+    let method = inherent_method(file, "TextEdit", "multiline")?;
     let Stmt::Expr(Expr::Struct(builder), None) = method.block.stmts.last()? else {
         return None;
     };
@@ -91,7 +95,7 @@ fn multiline_tab_default(method: &syn::ImplItemFn) -> Option<proc_macro2::Span> 
     }
     let field = named_field(filter, "tab")?;
     matches!(&field.expr, Expr::Lit(literal) if matches!(&literal.lit, syn::Lit::Bool(value) if !value.value))
-        .then(|| field.span())
+        .then_some(filter)
 }
 
 fn named_field<'a>(value: &'a ExprStruct, name: &str) -> Option<&'a syn::FieldValue> {

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use syn::{spanned::Spanned, visit::Visit};
 
-use super::super::{ExternalDefinition, REQUIRED, lock::LockPackage};
+use super::super::{REQUIRED, RegistrySyntaxFact, lock::LockPackage};
 use super::{archive, definition::DependencyDefinitionVisitor};
 use crate::source_closure::{
     fingerprint::sha256_hex,
@@ -19,7 +19,7 @@ const TEXT_EDIT_TYPE: &str = "TextEdit";
 pub(in crate::source_closure::external_ui_dependency) fn collect(
     archive_bytes: &[u8],
     package: &LockPackage,
-) -> Result<BTreeMap<String, ExternalDefinition>, String> {
+) -> Result<BTreeMap<String, RegistrySyntaxFact>, String> {
     let mut definitions = BTreeMap::new();
     for (path, bytes) in archive::rust_sources_from_archive(archive_bytes, package)? {
         for (symbol, definition) in file_definitions(&path, &bytes)? {
@@ -31,7 +31,7 @@ pub(in crate::source_closure::external_ui_dependency) fn collect(
     Ok(definitions)
 }
 
-fn file_definitions(path: &str, bytes: &[u8]) -> Result<Vec<(String, ExternalDefinition)>, String> {
+fn file_definitions(path: &str, bytes: &[u8]) -> Result<Vec<(String, RegistrySyntaxFact)>, String> {
     let source = std::str::from_utf8(bytes).map_err(|error| format!("{path}: {error}"))?;
     let syntax = syn::parse_file(source).map_err(|error| format!("{path}: {error}"))?;
     let mut required = required_spans(&syntax)?;
@@ -58,7 +58,7 @@ fn required_definitions(
     text: &SourceText<'_>,
     digest: &str,
     required: Vec<(&'static str, proc_macro2::Span)>,
-) -> Result<Vec<(String, ExternalDefinition)>, String> {
+) -> Result<Vec<(String, RegistrySyntaxFact)>, String> {
     if required.is_empty() {
         return Ok(Vec::new());
     }
@@ -70,7 +70,7 @@ fn required_definitions(
             let anchor = matching_anchor(&anchors, &syntax.span, symbol)?;
             Ok((
                 symbol.into(),
-                ExternalDefinition {
+                RegistrySyntaxFact {
                     path: format!("egui/{path}"),
                     file_sha256: digest.into(),
                     anchor: anchor.clone(),
@@ -84,12 +84,12 @@ fn text_edit_declaration(
     syntax: &syn::File,
     text: &SourceText<'_>,
     digest: &str,
-) -> Result<Option<ExternalDefinition>, String> {
+) -> Result<Option<RegistrySyntaxFact>, String> {
     let Some(item) = text_edit_item(syntax)? else {
         return Ok(None);
     };
     let syntax = text.evidence(item.span())?;
-    Ok(Some(ExternalDefinition {
+    Ok(Some(RegistrySyntaxFact {
         path: format!("egui/{TEXT_EDIT_BUILDER}"),
         file_sha256: digest.into(),
         anchor: TypedAnchor {

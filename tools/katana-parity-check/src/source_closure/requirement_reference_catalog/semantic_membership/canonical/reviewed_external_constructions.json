@@ -1,0 +1,16 @@
+[
+  {
+    "requirement": "text.tab-not-editor-indent",
+    "row": "sha256:705a45b7d8bab67d436075f94f3bf9d42988c174df161643ce9200997cfb9205",
+    "ordinal": 9,
+    "occurrence": "sha256:0ecaf145b5c9d1bc7ecd257574942bbd9bae286c5b5b6d76527854f296f8737b",
+    "identity": "sha256:0c2d648fcfce1f0f96c3b9bf6de2c53e0a559e03d10f77782208622c36630427"
+  },
+  {
+    "requirement": "text.shift-tab-not-editor-unindent",
+    "row": "sha256:5ef5e03ac10b40799688329fd92ef9d332092304489f671b0fe37afad57fec64",
+    "ordinal": 5,
+    "occurrence": "sha256:269e4b90d4e43851309532bf8ef6c2712c4c0d7da78421bb8f7ac92824a29fcb",
+    "identity": "sha256:77d2a582df40ba436cf6bef5dfafd01c71bfafd9c7f9274ccaf2d555c6960ad2"
+  }
+]

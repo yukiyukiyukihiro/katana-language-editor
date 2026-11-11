@@ -4,13 +4,17 @@ use super::{
     typed_facts::{FactEvidence, TypedIdentity},
 };
 use crate::source_closure::{
-    external_ui_dependency::{self, ExternalDefinition},
+    external_ui_dependency::{self, RegistrySyntaxFact},
     fingerprint::sha256_hex,
     operational_input::{EvidenceRef, FIXED_KATANA_REVISION},
     requirement_reference_catalog::model::{Catalog, Occurrence, ReferenceKind, RequirementRow},
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+
+#[path = "external_constructions.rs"]
+mod external_constructions;
+pub(super) use external_constructions::tab_filter_constructions;
 
 #[path = "external_invocations.rs"]
 mod external_invocations;
@@ -85,7 +89,7 @@ fn unique_entry(
 
 fn append_definitions(
     row: &RequirementRow,
-    definitions: &BTreeMap<String, ExternalDefinition>,
+    definitions: &BTreeMap<String, RegistrySyntaxFact>,
     facts: &mut Vec<TypedIdentity>,
 ) -> Result<(), String> {
     let row_identity = identity::digest("kle.stage-b.row-full-identity.v1", row)?;

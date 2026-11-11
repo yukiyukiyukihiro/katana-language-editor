@@ -18,6 +18,8 @@ mod semantic;
 mod source_tree;
 #[path = "source/typed_definitions.rs"]
 mod typed_definitions;
+#[path = "source/typed_tab_construction.rs"]
+mod typed_tab_construction;
 
 pub(super) use archive::read_verified_bytes;
 #[cfg(test)]
@@ -26,3 +28,4 @@ pub(super) use definition::DependencyDefinitionVisitor;
 use pipeline::parse_sources;
 pub(super) use pipeline::{captured_dependency_sources, dependency_sources};
 pub(super) use typed_definitions::collect;
+pub(super) use typed_tab_construction::capture_tab_filter;

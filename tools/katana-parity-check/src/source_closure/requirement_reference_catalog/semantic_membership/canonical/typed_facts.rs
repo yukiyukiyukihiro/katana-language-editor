@@ -55,9 +55,12 @@ pub(super) fn build(
         current.branches,
     )?;
     let index = build_source_index(&sources)?;
-    let collected = collect_row_facts(refs, &index)?;
+    let mut collected = collect_row_facts(refs, &index)?;
     let external_definition = external_facts::definitions(refs, witness, external)?;
     let external_invocation = external_facts::invocations(refs, &external_definition, &sources)?;
+    collected
+        .construction
+        .extend(external_facts::tab_filter_constructions(refs, external)?);
     Ok(TypedFacts {
         anchor: FactEvidence::Captured {
             facts: collected.anchor,

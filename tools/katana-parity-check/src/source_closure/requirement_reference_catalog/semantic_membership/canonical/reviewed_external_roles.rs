@@ -10,8 +10,8 @@ use crate::source_closure::requirement_reference_catalog::{
     },
 };
 
-#[path = "reviewed_external_definitions.rs"]
-mod definition_only;
+#[path = "reviewed_registry_roles.rs"]
+mod registry_roles;
 
 const NO_LOCAL_CANDIDATES: &str =
     "sha256:e96eb768dd8fcdbbf3e0d98db7a11ee469161034a4cf2954d3f9f7830a1564ab";
@@ -48,7 +48,7 @@ pub(super) fn entries(typed: &TypedFacts) -> Result<Vec<RoleEntry>, String> {
         (
             FactEvidence::Captured { facts: definitions },
             FactEvidence::Captured { facts: invocations },
-        ) => captured_entries(definitions, invocations),
+        ) => captured_entries(definitions, invocations, &typed.construction),
         _ => Err("external review requires matching definition and invocation capture".into()),
     }
 }
@@ -56,12 +56,20 @@ pub(super) fn entries(typed: &TypedFacts) -> Result<Vec<RoleEntry>, String> {
 fn captured_entries(
     definitions: &[TypedIdentity],
     invocations: &[TypedIdentity],
+    construction: &FactEvidence<TypedIdentity>,
 ) -> Result<Vec<RoleEntry>, String> {
+    let FactEvidence::Captured {
+        facts: constructions,
+    } = construction
+    else {
+        return Err("reviewed registry construction authority is missing".into());
+    };
     let mut entries = REVIEWED
         .iter()
         .map(|reviewed| entry(reviewed, definitions, invocations))
         .collect::<Result<Vec<_>, _>>()?;
-    entries.extend(definition_only::entries(definitions)?);
+    entries.extend(registry_roles::definitions(definitions)?);
+    entries.extend(registry_roles::constructions(constructions)?);
     Ok(entries)
 }
 
