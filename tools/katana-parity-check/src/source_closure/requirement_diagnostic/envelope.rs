@@ -120,7 +120,8 @@ impl RouteDiagnostics {
         )?;
         let tab_drag_route_diagnostic = tab_drag_route::audit(katana_root)?;
         let task_toggle_route_diagnostic = task_toggle_route::audit(katana_root)?;
-        let layout_route_diagnostic = layout_route::audit(katana_root)?;
+        let layout_route_diagnostic =
+            layout_route::audit(katana_root, &requirements.source_leaf_candidates)?;
         let file_command_route_diagnostic = file_command_route::audit(katana_root)?;
         let workspace_search_route_diagnostic = workspace_search_route::audit(katana_root)?;
         Ok(Self {

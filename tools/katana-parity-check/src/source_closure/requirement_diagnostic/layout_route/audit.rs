@@ -2,14 +2,16 @@ use std::path::Path;
 
 use super::super::checkout::read_and_verify;
 use super::{FixedSource, LayoutRouteDiagnostic, MUTATION, REOPEN, RESET, STATE, verify};
-use crate::source_closure::fingerprint::sha256_hex;
+use crate::source_closure::{
+    fingerprint::sha256_hex, structured_leaf_candidates::StructuredLeafCandidatesReport,
+};
 
-pub(super) fn audit(root: &Path) -> Result<LayoutRouteDiagnostic, String> {
+pub(super) fn audit(
+    root: &Path,
+    candidates: &StructuredLeafCandidatesReport,
+) -> Result<LayoutRouteDiagnostic, String> {
     let paths = [STATE, MUTATION, REOPEN, RESET];
-    let mut bytes = Vec::new();
-    for path in paths {
-        bytes.push(read_and_verify(root, path)?);
-    }
+    let bytes = read_fixed_sources(root, &paths)?;
     let texts = bytes
         .iter()
         .map(|b| std::str::from_utf8(b).map_err(|e| e.to_string()))
@@ -33,5 +35,13 @@ pub(super) fn audit(root: &Path) -> Result<LayoutRouteDiagnostic, String> {
             })
             .collect(),
         anchors,
+        scroll_sync: super::scroll_sync::audit(root, candidates)?,
     })
+}
+
+fn read_fixed_sources(root: &Path, paths: &[&str]) -> Result<Vec<Vec<u8>>, String> {
+    paths
+        .iter()
+        .map(|path| read_and_verify(root, path))
+        .collect()
 }

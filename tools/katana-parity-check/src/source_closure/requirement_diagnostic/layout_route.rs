@@ -1,5 +1,7 @@
 use syn::spanned::Spanned;
 
+mod scroll_sync;
+
 const STATE: &str = "crates/katana-ui/src/state/document.rs";
 const MUTATION: &str = "crates/katana-ui/src/state/app_state_impl.rs";
 const REOPEN: &str = "crates/katana-ui/src/app/workspace/open/session.rs";
@@ -14,6 +16,7 @@ pub(in crate::source_closure::requirement_diagnostic) struct LayoutRouteDiagnost
     fixture_is_disk_persistence_proof: bool,
     sources: Vec<FixedSource>,
     anchors: Vec<Anchor>,
+    scroll_sync: scroll_sync::ScrollSyncRoute,
 }
 
 #[derive(serde::Serialize)]
@@ -174,8 +177,11 @@ fn workspace_reset(file: &syn::File) -> Result<proc_macro2::Span, String> {
 #[path = "layout_route/audit.rs"]
 mod audit_impl;
 
-pub(super) fn audit(root: &std::path::Path) -> Result<LayoutRouteDiagnostic, String> {
-    audit_impl::audit(root)
+pub(super) fn audit(
+    root: &std::path::Path,
+    candidates: &super::super::structured_leaf_candidates::StructuredLeafCandidatesReport,
+) -> Result<LayoutRouteDiagnostic, String> {
+    audit_impl::audit(root, candidates)
 }
 
 #[cfg(test)]
