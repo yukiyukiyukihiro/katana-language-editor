@@ -32,7 +32,7 @@ const PROFILE_OPTIONS: [(&str, &str); 3] = [
 pub(super) fn publish(options: &CliOptions) -> Result<(), String> {
     let context = semantic::ValidationContext::new()?;
     let inputs = load_immutable_inputs_with_context(options, &context)?;
-    validate_publication_inputs(&inputs)?;
+    validate_collection_inputs(&inputs)?;
     let mapping_bytes = read_regular(Path::new(options.one("mapping")?))?;
     let mapping: GenericInteractionMapping = serde_json::from_slice(&mapping_bytes)
         .map_err(|error| format!("consumer join mapping is invalid: {error}"))?;
@@ -51,14 +51,12 @@ pub(super) fn publish(options: &CliOptions) -> Result<(), String> {
     })
 }
 
-fn validate_publication_inputs(inputs: &ImmutableMappingInputs) -> Result<(), String> {
+fn validate_collection_inputs(inputs: &ImmutableMappingInputs) -> Result<(), String> {
+    let binding = &inputs.manifest.canonical_binding;
     inputs
         .validated_membership
-        .require_publication(&inputs.manifest.canonical_binding.semantic_memberships)?;
-    let unresolved = inputs
-        .manifest
-        .canonical_binding
-        .release_completeness_errors();
+        .require_collection_ready(&binding.semantic_memberships)?;
+    let unresolved = binding.source_completeness_errors();
     if !unresolved.is_empty() {
         return Err(format!(
             "consumer join requires complete source semantics: {}",

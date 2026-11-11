@@ -16,6 +16,10 @@ const MAPPING_FILE: &str = "generic-interaction-mapping.json";
 
 pub(super) struct ConsumerReleaseEvidenceVerifier;
 
+pub(super) struct ConsumerExecutionVerified {
+    _checked: (),
+}
+
 impl ConsumerReleaseEvidenceVerifier {
     pub(super) fn validate_no_host_effect_consumer_leafs(
         leafs: &[LeafStatusRecord],
@@ -43,14 +47,15 @@ impl ConsumerReleaseEvidenceVerifier {
         source_bytes: &[u8],
         bundle_bytes: &[u8],
         context: &semantic::ValidationContext,
-    ) -> Result<(), String> {
+    ) -> Result<ConsumerExecutionVerified, String> {
         validation::validate_with_context(
             artifact_root,
             loaded,
             source_bytes,
             bundle_bytes,
             context,
-        )
+        )?;
+        Ok(ConsumerExecutionVerified { _checked: () })
     }
 }
 
@@ -69,9 +74,8 @@ fn validate_canonical_binding(
     source_bytes: &[u8],
     context: &semantic::ValidationContext,
 ) -> Result<(), String> {
-    loaded
-        .leaf_manifest
-        .canonical_binding
+    let binding = &loaded.leaf_manifest.canonical_binding;
+    let validated = binding
         .validate_with_context(
             &loaded.source_closure,
             &loaded.branch_catalog,
@@ -79,10 +83,8 @@ fn validate_canonical_binding(
             context,
         )
         .map_err(|error| format!("leaf-manifest canonical binding: {error}"))?;
-    let errors = loaded
-        .leaf_manifest
-        .canonical_binding
-        .release_completeness_errors();
+    validated.require_collection_ready(&binding.semantic_memberships)?;
+    let errors = binding.source_completeness_errors();
     if errors.is_empty() {
         Ok(())
     } else {

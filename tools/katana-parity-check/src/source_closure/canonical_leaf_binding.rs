@@ -67,11 +67,16 @@ impl CanonicalLeafBindingEvidence {
     }
 
     pub(crate) fn release_completeness_errors(&self) -> Vec<String> {
+        let mut errors = self.source_completeness_errors();
+        errors.extend(semantic::completeness_errors(&self.semantic_memberships));
+        errors
+    }
+
+    pub(super) fn source_completeness_errors(&self) -> Vec<String> {
         let mut errors = Vec::new();
         self.append_capture_completeness_errors(&mut errors);
         self.append_binding_completeness_errors(&mut errors);
         self.append_structured_completeness_errors(&mut errors);
-        errors.extend(semantic::completeness_errors(&self.semantic_memberships));
         errors
     }
 

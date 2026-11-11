@@ -2,6 +2,9 @@ use super::requirement_reference_catalog::semantic_membership::canonical as sema
 mod profile_validation;
 
 use super::artifact_paths::ArtifactPaths;
+use super::consumer_release_evidence::{
+    ConsumerExecutionVerified, ConsumerReleaseEvidenceVerifier,
+};
 use super::fingerprint::sha256_hex;
 use super::kle_release_evidence::KleReleaseEvidence;
 use super::kle_release_evidence_integrity::{
@@ -14,17 +17,14 @@ pub(super) fn validate(
     loaded: &LoadedArtifacts,
     context: &semantic::ValidationContext,
     errors: &mut Vec<String>,
-) {
-    let Some(GateInputs {
+) -> Option<ConsumerExecutionVerified> {
+    let GateInputs {
         artifact_root,
         evidence_bytes,
         source_closure_bytes,
-    }) = read_gate_inputs(artifacts, errors)
-    else {
-        return;
-    };
+    } = read_gate_inputs(artifacts, errors)?;
     if is_consumer_evidence(&evidence_bytes) {
-        validate_consumer_evidence(
+        return validate_consumer_evidence(
             &artifact_root,
             &evidence_bytes,
             &source_closure_bytes,
@@ -32,7 +32,6 @@ pub(super) fn validate(
             context,
             errors,
         );
-        return;
     }
     validate_integrity_evidence(
         &artifact_root,
@@ -41,6 +40,7 @@ pub(super) fn validate(
         loaded,
         errors,
     );
+    None
 }
 
 struct GateInputs {
@@ -116,17 +116,19 @@ fn validate_consumer_evidence(
     loaded: &LoadedArtifacts,
     context: &semantic::ValidationContext,
     errors: &mut Vec<String>,
-) {
-    if let Err(error) =
-        super::consumer_release_evidence::ConsumerReleaseEvidenceVerifier::validate_with_context(
-            artifact_root,
-            loaded,
-            source_closure_bytes,
-            evidence_bytes,
-            context,
-        )
-    {
-        errors.push(format!("KLE consumer release evidence: {error}"));
+) -> Option<ConsumerExecutionVerified> {
+    match ConsumerReleaseEvidenceVerifier::validate_with_context(
+        artifact_root,
+        loaded,
+        source_closure_bytes,
+        evidence_bytes,
+        context,
+    ) {
+        Ok(verified) => Some(verified),
+        Err(error) => {
+            errors.push(format!("KLE consumer release evidence: {error}"));
+            None
+        }
     }
 }
 

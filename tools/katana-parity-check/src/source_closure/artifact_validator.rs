@@ -75,7 +75,16 @@ fn validate_execution_artifacts(
     );
     validate_storybook_media(&artifacts.storybook_artifacts, &loaded.storybook, errors);
     if mode == ArtifactValidationMode::KleRelease {
-        kle_release_gate::validate(artifacts, loaded, context, errors);
+        let execution = kle_release_gate::validate(artifacts, loaded, context, errors);
+        /* WHY: 再構築と照合を終えた実行証跡だけが収集時の未実行状態を補える。 */
+        if execution.is_none() {
+            errors.extend(
+                loaded
+                    .leaf_manifest
+                    .canonical_binding
+                    .release_completeness_errors(),
+            );
+        }
     }
 }
 
@@ -124,7 +133,7 @@ fn validate_canonical_binding(
     {
         errors.push(format!("leaf-manifest projection: {error}"));
     }
-    if mode != ArtifactValidationMode::Rc {
+    if mode == ArtifactValidationMode::Full {
         errors.extend(
             loaded
                 .leaf_manifest
