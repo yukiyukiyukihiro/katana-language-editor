@@ -1,0 +1,171 @@
+use super::{assert_rejected, scan_host_source};
+use std::io;
+
+const HOST_SOURCES: &[&str] = &[
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_search/scan.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_search/scan/entries.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_search/scan/options.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_search/scan/ordering.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_search/scan/ordering_tests.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_search/scan_tests.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_search/scan_tests/filesystem.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_search/scan_tests/policies.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_owner/search_workspace.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/search_workspace/tests.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/search_workspace/tests/fixture.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/labels.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/projection_key.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/tests/projection.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/projection/model.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/tests.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/tests/fixture.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/tests/queries.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/tests/rejection.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/tests/selection.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/projection/scope/dialog/tests.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/projection/scope/dialog/tests/support.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/projection.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/projection/rows.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/projection_tests.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/model.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/projection.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/plan.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_owner/search_dialog/apply.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_owner/projection/dialog.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/projection/scope/dialog.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/history.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/history/actions.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/history/model.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/history/projection.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/history_tests.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/history_tests/rejected.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/history_tests/root.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_owner/markdown_selection.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/tests/markdown_selection.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/search_dialog_event.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_markdown_dialog.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/identity.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/input.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/model.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/tests.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/tests/rejected.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_markdown_dialog/tests/fixture.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/search_dialog_option.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/workspace_owner/filename_selection.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/tests/filename_selection.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/tests/filename_selection/invalid_events.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/workspace_owner/tests/filename_selection/outcomes.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/filename_dialog/projection/tests/filesystem.rs"
+    ),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/filename_dialog/projection/tests/navigation.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/filename_dialog.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/filename_dialog/model.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/filename_dialog/input.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/filename_dialog/identity.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/filename_dialog/identity_tests.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/filename_dialog/projection.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/filename_dialog/projection/model.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/filename_dialog/projection/rows.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/filename_dialog/projection/selection.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/filename_dialog/projection/tests.rs"),
+    include_str!(
+        "../../../../tools/kle-storybook-host/src/filename_dialog/projection/tests/fixture.rs"
+    ),
+    include_str!("../../../../tools/kle-storybook-host/src/tests/selection_dialog.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/tests/filename_dialog.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/tests/filename_dialog/lifecycle.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/tests/filename_dialog/rejected.rs"),
+    include_str!("../../../../tools/kle-storybook-host/src/tests/filename_dialog/submission.rs"),
+];
+
+#[test]
+fn real_dialog_data_routes_remain_inside_the_existing_host_boundary() -> io::Result<()> {
+    for source in HOST_SOURCES {
+        let (count, violations) = scan_host_source(source)?;
+        assert_eq!(count, 1);
+        assert!(violations.is_empty(), "dialog boundary: {violations:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn dialog_data_routes_do_not_permit_appended_widgets_or_renderers() -> io::Result<()> {
+    for source in HOST_SOURCES {
+        assert_rejected(&format!("{source}\nstruct LocalRenderer;"), "LocalRenderer")?;
+        assert_rejected(
+            &format!("{source}\nfn forbidden(ui: &mut Ui) {{ ui.button(\"local\"); }}"),
+            "button",
+        )?;
+    }
+    Ok(())
+}

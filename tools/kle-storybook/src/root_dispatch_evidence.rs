@@ -1,24 +1,48 @@
+use super::{RawDebugError, StorybookForwardError};
 use katana_ui_core::egui::text_command_surface::{
     EguiTextCommandSurfaceRootEventChildClass, EguiTextCommandSurfaceRootEventDispatchReceipt,
-    EguiTextCommandSurfaceRootEventTransport, KucRootEventBatchDispatcher,
-    KucRootEventBatchForwarder,
+    EguiTextCommandSurfaceRootEventTransport, KucRootEventBatchForwarder,
 };
-use katana_ui_core::molecule::command_chrome::{
-    CommandChromeSearchEvent, CommandChromeToolbarEvent, FloatingCommandToolbarEvent,
-};
-use katana_ui_core::molecule::selection::ContextMenuEvent;
-use katana_ui_core::text_surface::TextSurfaceEvent;
-use std::convert::Infallible;
+
+#[path = "root_dispatch_evidence/callbacks.rs"]
+mod callbacks;
+#[path = "root_dispatch_evidence/dispatcher.rs"]
+mod dispatcher;
+
+#[cfg(test)]
+#[path = "root_dispatch_evidence/freshness_tests.rs"]
+mod freshness_tests;
 
 #[derive(Debug)]
 pub(crate) enum StorybookDispatchEvidenceError {
     MissingDispatchReceipt,
+    CallbackTraceMismatch {
+        declared: Vec<(EguiTextCommandSurfaceRootEventChildClass, usize)>,
+        observed: Vec<(EguiTextCommandSurfaceRootEventChildClass, usize)>,
+    },
 }
+
+impl std::fmt::Display for StorybookDispatchEvidenceError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::MissingDispatchReceipt => {
+                f.write_str("generic KUC dispatch receipt was not retained")
+            }
+            Self::CallbackTraceMismatch { declared, observed } => write!(
+                f,
+                "KUC callback trace mismatch: declared={declared:?}, observed={observed:?}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for StorybookDispatchEvidenceError {}
 
 #[derive(Debug, Default)]
 pub(crate) struct StorybookGenericRootForwarder {
     dispatch_receipt: Option<EguiTextCommandSurfaceRootEventDispatchReceipt>,
     class_dispatch_records: Vec<(EguiTextCommandSurfaceRootEventChildClass, usize)>,
+    callbacks: crate::root_runtime::root_dispatch_evidence::callbacks::CallbackTrace,
 }
 
 #[derive(Debug)]
@@ -46,9 +70,10 @@ impl StorybookGenericRootForwarder {
         let dispatch_receipt = self
             .dispatch_receipt
             .ok_or(StorybookDispatchEvidenceError::MissingDispatchReceipt)?;
+        let class_dispatch_records = self.callbacks.reconcile(&self.class_dispatch_records)?;
         Ok(StorybookDispatchEvidence {
             dispatch_receipt,
-            class_dispatch_records: self.class_dispatch_records,
+            class_dispatch_records,
         })
     }
 
@@ -64,52 +89,17 @@ impl StorybookGenericRootForwarder {
     }
 }
 
-impl KucRootEventBatchDispatcher for StorybookGenericRootForwarder {
-    type Error = Infallible;
-
-    fn dispatch_text_events(&mut self, _events: Vec<TextSurfaceEvent>) -> Result<(), Self::Error> {
-        Ok(())
-    }
-
-    fn dispatch_toolbar_events(
-        &mut self,
-        _events: Vec<CommandChromeToolbarEvent>,
-    ) -> Result<(), Self::Error> {
-        Ok(())
-    }
-
-    fn dispatch_floating_events(
-        &mut self,
-        _events: Vec<FloatingCommandToolbarEvent>,
-    ) -> Result<(), Self::Error> {
-        Ok(())
-    }
-
-    fn dispatch_search_events(
-        &mut self,
-        _events: Vec<CommandChromeSearchEvent>,
-    ) -> Result<(), Self::Error> {
-        Ok(())
-    }
-
-    fn dispatch_context_menu_events(
-        &mut self,
-        _events: Vec<ContextMenuEvent>,
-    ) -> Result<(), Self::Error> {
-        Ok(())
-    }
-}
-
 impl KucRootEventBatchForwarder for StorybookGenericRootForwarder {
-    type Error = String;
+    type Error = StorybookForwardError;
 
     fn forward_root_event_batch(
         &mut self,
         transport: EguiTextCommandSurfaceRootEventTransport,
     ) -> Result<(), Self::Error> {
-        let receipt = transport
-            .dispatch_once(self)
-            .map_err(|error| format!("generic KUC root dispatch failed: {error:?}"))?;
+        self.dispatch_receipt = None;
+        self.class_dispatch_records.clear();
+        self.callbacks.clear();
+        let receipt = transport.dispatch_once(self).map_err(RawDebugError::new)?;
         self.retain_closed_class_dispatches(receipt);
         self.dispatch_receipt = Some(receipt);
         Ok(())

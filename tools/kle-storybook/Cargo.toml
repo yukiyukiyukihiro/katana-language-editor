@@ -14,9 +14,14 @@ native-acceptance = ["katana-ui-core/native-ime-evidence"]
 
 [dependencies]
 katana-language-editor = { path = "../../crates/katana-language-editor" }
+kle-storybook-host = { path = "../kle-storybook-host" }
 katana-language-editor-egui = { path = "../../crates/katana-language-editor-egui", features = ["storybook-artifacts"] }
 katana-ui-core = { workspace = true, features = ["storybook-artifacts"] }
 egui = { workspace = true }
 eframe = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+tempfile.workspace = true
+
+[dev-dependencies]
+sha2 = "0.11"

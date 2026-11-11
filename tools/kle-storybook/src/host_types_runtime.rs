@@ -1,36 +1,69 @@
+use crate::functional_run::{FunctionalRunError, FunctionalRunState};
+use crate::host_types::StorybookRootFrame;
 #[cfg(test)]
 use crate::host_types::{STORYBOOK_VIEWPORT_HEIGHT, STORYBOOK_VIEWPORT_WIDTH};
-use crate::host_types::{StorybookProjectionProvider, StorybookRootFrame};
 use crate::root_runtime::{StorybookProjection, StorybookRootError};
 #[cfg(test)]
 use katana_ui_core::egui::text_command_surface::FullTextCommandSurfaceRawInputStage;
+#[cfg(test)]
 use katana_ui_core::egui::text_command_surface::FullTextCommandSurfaceScenarioId;
 use std::path::Path;
+mod constructors;
+#[path = "host_workspace/mod.rs"]
+pub(crate) mod host_workspace;
+use crate::root_runtime::AppDomainError;
+pub(crate) use host_workspace::WorkspaceLifecycle;
+use host_workspace::diagnostics::{DiagnosticRecord, WorkspaceDiagnosticConsumer};
+pub(crate) use host_workspace::{WorkspaceStartupError, WorkspaceUpdateError};
+
+type KucInteractionLocatorCallback<'a> =
+    &'a mut dyn FnMut(&katana_ui_core::egui::text_command_surface::KucInteractionLocator);
 
 pub(crate) struct StorybookHost {
     pub(crate) projection: Box<dyn StorybookProjection>,
+    pub(crate) workspace: Option<WorkspaceLifecycle>,
+    pub(crate) diagnostics: WorkspaceDiagnosticConsumer,
+    functional_run: Option<FunctionalRunState>,
     #[cfg(test)]
     stages: Vec<FullTextCommandSurfaceRawInputStage>,
 }
 
 impl StorybookHost {
-    pub(crate) fn new() -> Result<Self, StorybookRootError> {
-        Self::for_scenario(FullTextCommandSurfaceScenarioId::WorkspaceTabs)
+    pub(crate) fn claim_functional_frame(
+        &mut self,
+        frame: u64,
+    ) -> Result<bool, FunctionalRunError> {
+        self.diagnostics
+            .ensure_active()
+            .map_err(FunctionalRunError::Host)?;
+        self.functional_run
+            .as_mut()
+            .ok_or(FunctionalRunError::DiagnosticProvider)?
+            .claim(frame)
+            .map_err(|error| {
+                FunctionalRunError::Frame(crate::root_runtime::RawDebugError::new(error))
+            })
     }
 
-    pub(crate) fn for_scenario(
-        scenario_id: FullTextCommandSurfaceScenarioId,
-    ) -> Result<Self, StorybookRootError> {
-        let (provider, stages) = StorybookProjectionProvider::for_scenario(scenario_id)
-            .map_err(StorybookRootError::Binding)?;
-        let projection = crate::root_runtime::InjectedProjection::new(provider)?;
-        #[cfg(not(test))]
-        let _ = stages;
-        Ok(Self {
-            projection: Box::new(projection),
-            #[cfg(test)]
-            stages,
-        })
+    pub(crate) fn functional_context(&self) -> Result<egui::Context, FunctionalRunError> {
+        self.functional_run
+            .as_ref()
+            .map(FunctionalRunState::context)
+            .ok_or(FunctionalRunError::DiagnosticProvider)
+    }
+
+    pub(crate) fn begin_workspace_update(
+        &mut self,
+        context: &egui::Context,
+    ) -> Result<(), StorybookRootError> {
+        self.diagnostics.ensure_active()?;
+        let (report, result) = self.workspace.as_mut().map_or((None, Ok(())), |workspace| {
+            workspace.poll_claimed_frame(context)
+        });
+        self.diagnostics.complete(
+            report.into_iter().map(DiagnosticRecord::Poll).collect(),
+            result.map_err(AppDomainError::WorkspaceUpdate),
+        )
     }
 
     #[cfg(test)]
@@ -47,15 +80,56 @@ impl StorybookHost {
             &katana_ui_core::egui::text_command_surface::KucInteractionLocator,
         ),
     ) -> Result<StorybookRootFrame, StorybookRootError> {
-        self.projection
-            .show_write_artifact_and_forward_once(ui, output_dir, stage_id, callback)
+        self.diagnostics.ensure_active()?;
+        let result = self
+            .projection
+            .show_write_artifact_and_forward_once(ui, output_dir, stage_id, callback);
+        let records = self.effect_records(ui.ctx().cumulative_frame_nr());
+        self.diagnostics.complete(records, result)
     }
 
+    #[cfg(test)]
     pub(crate) fn show_interactive(
         &mut self,
         ui: &mut egui::Ui,
     ) -> Result<katana_language_editor_egui::KucRootBindingReceipt, StorybookRootError> {
-        self.projection.show_interactive(ui)
+        self.show_interactive_with_locator(ui, None)
+    }
+
+    pub(crate) fn show_interactive_with_locator(
+        &mut self,
+        ui: &mut egui::Ui,
+        callback: Option<KucInteractionLocatorCallback<'_>>,
+    ) -> Result<katana_language_editor_egui::KucRootBindingReceipt, StorybookRootError> {
+        self.diagnostics.ensure_active()?;
+        let result = match callback {
+            Some(callback) => self.projection.show_interactive_with_locator(ui, callback),
+            None => self.projection.show_interactive(ui),
+        };
+        let records = self.effect_records(ui.ctx().cumulative_frame_nr());
+        self.diagnostics.complete(records, result)
+    }
+
+    pub(crate) fn effect_records(&self, frame: u64) -> Vec<DiagnosticRecord> {
+        self.workspace
+            .as_ref()
+            .map_or_else(Vec::new, |workspace| workspace.effect_records(frame))
+    }
+
+    #[cfg(all(test, feature = "native-acceptance"))]
+    pub(crate) fn show_interactive_with_closed_frame(
+        &mut self,
+        ui: &mut egui::Ui,
+        callback: &mut dyn FnMut(
+            katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostRootFrame,
+        ),
+    ) -> Result<katana_language_editor_egui::KucRootBindingReceipt, StorybookRootError> {
+        self.diagnostics.ensure_active()?;
+        let result = self
+            .projection
+            .show_interactive_with_closed_frame(ui, callback);
+        let records = self.effect_records(ui.ctx().cumulative_frame_nr());
+        self.diagnostics.complete(records, result)
     }
 
     #[cfg(test)]

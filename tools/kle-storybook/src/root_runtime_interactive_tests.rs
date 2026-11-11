@@ -120,7 +120,7 @@ struct CountingProjectionProvider {
 
 impl HostProjectionProvider for CountingProjectionProvider {
     type Lease = EguiTextCommandSurfaceHostProjectionLease;
-    type Error = String;
+    type Error = katana_ui_core::egui::text_command_surface::FullTextCommandSurfaceScenarioError;
 
     fn retain_lease(
         &mut self,

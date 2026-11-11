@@ -6,6 +6,9 @@ use syn::visit::Visit;
 
 use super::architecture::EGUI_CRATE;
 
+#[path = "storybook_host_guard.rs"]
+mod storybook_host_guard;
+
 const LIB_API_NAMES: &[&str] = &[
     "CursorPosition",
     "EditorConfig",
@@ -28,10 +31,14 @@ impl EguiDuplicationRule {
             if !file.is_under(&egui_src) {
                 continue;
             }
-            let mut visitor = EguiDuplicationVisitor::new(file.path().to_path_buf());
+            let mut visitor = EguiDuplicationVisitor {
+                file: file.path().to_path_buf(),
+                violations: Vec::new(),
+            };
             visitor.visit_file(file.syntax());
-            violations.extend(visitor.into_violations());
+            violations.extend(visitor.violations);
         }
+        violations.extend(storybook_host_guard::check(workspace));
         violations
     }
 }
@@ -42,17 +49,6 @@ struct EguiDuplicationVisitor {
 }
 
 impl EguiDuplicationVisitor {
-    fn new(file: PathBuf) -> Self {
-        Self {
-            file,
-            violations: Vec::new(),
-        }
-    }
-
-    fn into_violations(self) -> Vec<Violation> {
-        self.violations
-    }
-
     fn check_ident(&mut self, ident: &syn::Ident) {
         if !LIB_API_NAMES.iter().any(|it| ident == it) {
             return;

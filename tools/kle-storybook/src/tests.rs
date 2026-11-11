@@ -8,6 +8,9 @@ use std::path::PathBuf;
 
 mod test_artifact;
 use test_artifact::test_artifact_dir;
+#[path = "window_error_contract_tests.rs"]
+mod window_error_contract_tests;
+pub(crate) use window_error_contract_tests::WindowErrorContract;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 const FULL_EDITOR_SCENARIO_COUNT: usize = 8;
@@ -65,10 +68,10 @@ fn storybook_window_smoke_recipe_uses_the_bounded_native_interactive_route() -> 
 
 #[test]
 fn storybook_contract_check_renders_every_kuc_scenario() -> TestResult {
-    let output_dir = test_artifact_dir("contract-check");
+    let output_dir = test_artifact_dir("contract-check")?;
     for id in scenario_ids() {
         let mut host = StorybookHost::for_scenario(id)?;
-        let frames = host.render_scenario_frames(&output_dir, id)?;
+        let frames = host.render_scenario_frames(output_dir.path(), id)?;
         assert_eq!(frames.len(), host.scenario_stages().len());
         assert!(!frames.is_empty());
         for frame in frames {
@@ -85,7 +88,7 @@ fn storybook_contract_check_renders_every_kuc_scenario() -> TestResult {
 
 #[test]
 fn storybook_interaction_roundtrip_uses_opaque_stage_and_receipt() -> TestResult {
-    let output_dir = test_artifact_dir("interaction-roundtrip");
+    let output_dir = test_artifact_dir("interaction-roundtrip")?;
     for id in scenario_ids() {
         let mut host = StorybookHost::for_scenario(id)?;
         let stages = host.scenario_stages().to_vec();
@@ -95,7 +98,7 @@ fn storybook_interaction_roundtrip_uses_opaque_stage_and_receipt() -> TestResult
                 || id == FullTextCommandSurfaceScenarioId::Selection
                 || id == FullTextCommandSurfaceScenarioId::Find
         );
-        let frames = host.render_scenario_frames(&output_dir, id)?;
+        let frames = host.render_scenario_frames(output_dir.path(), id)?;
         assert!(
             frames
                 .iter()
@@ -107,10 +110,10 @@ fn storybook_interaction_roundtrip_uses_opaque_stage_and_receipt() -> TestResult
 
 #[test]
 fn navigation_input_roundtrip_keeps_the_kle_transit_generic() -> TestResult {
-    let output_dir = test_artifact_dir("navigation-input");
+    let output_dir = test_artifact_dir("navigation-input")?;
     let mut host = StorybookHost::for_scenario(FullTextCommandSurfaceScenarioId::NavigationInput)?;
     let frames = host.render_scenario_frames(
-        &output_dir,
+        output_dir.path(),
         FullTextCommandSurfaceScenarioId::NavigationInput,
     )?;
 
@@ -131,12 +134,12 @@ fn navigation_input_roundtrip_keeps_the_kle_transit_generic() -> TestResult {
 
 #[test]
 fn storybook_motion_artifact_uses_the_exact_kuc_plan_without_idle_frames() -> TestResult {
-    let output_dir = test_artifact_dir("motion-plan");
+    let output_dir = test_artifact_dir("motion-plan")?;
     let requested_frames = FullTextCommandSurfaceMotionPlan::minimum_frame_count();
     let mut host = StorybookHost::new()?;
-    host.write_search_motion_sequence(&output_dir, requested_frames)?;
+    host.write_search_motion_sequence(output_dir.path(), requested_frames)?;
 
-    let evidence = fs::read_to_string(output_dir.join("search-motion-evidence.txt"))?;
+    let evidence = fs::read_to_string(output_dir.path().join("search-motion-evidence.txt"))?;
     let frame_lines = evidence
         .lines()
         .filter(|line| line.starts_with("frame["))

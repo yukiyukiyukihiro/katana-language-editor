@@ -1,7 +1,5 @@
-use super::root_dispatch_evidence::{
-    StorybookDispatchEvidenceError, StorybookGenericRootForwarder,
-};
-use super::{StorybookRootError, StorybookRootFrame};
+use super::root_dispatch_evidence::StorybookGenericRootForwarder;
+use super::{AppDomainError, StorybookEvidenceError, StorybookRootFrame};
 use katana_language_editor_egui::{
     EguiTextCommandSurfaceEditor, EguiTextCommandSurfaceEditorArtifactResult,
     HostProjectionProvider, KucRootBindingReceipt,
@@ -33,12 +31,10 @@ pub(super) fn build_root_frame(
     artifact_receipt: katana_ui_core::egui::OpaqueRootArtifactReceipt,
     receipt: KucRootBindingReceipt,
     forwarder: StorybookGenericRootForwarder,
-) -> Result<StorybookRootFrame, StorybookRootError> {
-    let evidence = forwarder.into_evidence().map_err(|error| match error {
-        StorybookDispatchEvidenceError::MissingDispatchReceipt => {
-            StorybookRootError::MissingDispatchReceipt
-        }
-    })?;
+) -> Result<StorybookRootFrame, AppDomainError> {
+    let evidence = forwarder
+        .into_evidence()
+        .map_err(|error| AppDomainError::Evidence(StorybookEvidenceError::Dispatch(error)))?;
     Ok(StorybookRootFrame {
         artifact_receipt,
         receipt,

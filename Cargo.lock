@@ -3688,8 +3688,11 @@ dependencies = [
  "katana-language-editor",
  "katana-language-editor-egui",
  "katana-ui-core",
+ "kle-storybook-host",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
 ]
 
 [[package]]

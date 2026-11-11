@@ -3,6 +3,10 @@ use std::path::Path;
 pub(super) const RULE: &str = "tab-strip-ownership-boundary";
 pub(super) const MESSAGE: &str = "KLE and Storybook may forward only the opaque KUC projection, generic scenario identifiers, and closed receipts; TabStrip internals belong to KUC.";
 
+pub(super) fn is_production_source(path: &Path, attributes: &[syn::Attribute]) -> bool {
+    is_target(path) && !is_test_source(path) && !is_cfg_test_file(attributes)
+}
+
 pub(super) fn is_target(path: &Path) -> bool {
     let path = path.to_string_lossy();
     path.contains("crates/katana-language-editor/src/")
@@ -32,6 +36,20 @@ pub(super) fn normalize(value: &str) -> String {
         .filter(|character| character.is_ascii_alphanumeric())
         .flat_map(char::to_lowercase)
         .collect()
+}
+
+pub(super) fn is_cfg_test_file(attributes: &[syn::Attribute]) -> bool {
+    attributes.iter().any(|attribute| {
+        if !matches!(attribute.style, syn::AttrStyle::Inner(_)) || !attribute.path().is_ident("cfg")
+        {
+            return false;
+        }
+        let syn::Meta::List(list) = &attribute.meta else {
+            return false;
+        };
+        matches!(syn::parse2::<syn::Meta>(list.tokens.clone()),
+            Ok(syn::Meta::Path(path)) if path.is_ident("test"))
+    })
 }
 
 pub(super) fn is_forbidden_symbol(name: &str) -> bool {

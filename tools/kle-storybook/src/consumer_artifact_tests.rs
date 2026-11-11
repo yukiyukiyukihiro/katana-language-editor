@@ -4,26 +4,13 @@ use super::consumer_artifact_model::{
     SourceLeafArtifactStage, current_profile_id, validate_plan,
 };
 use super::consumer_artifact_provenance_tests::provenance;
-use super::unicode_evidence::{REQUIRED_STAR_SCALARS, UnicodeEvidenceValidator};
 use katana_ui_core::egui::text_command_surface::GenericInteractionClass;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
-
-#[test]
-fn exact_star_evidence_requires_scalar_and_variation_selector() {
-    assert_eq!(REQUIRED_STAR_SCALARS, "[11088,65039]");
-    assert_ne!(REQUIRED_STAR_SCALARS, "[11088]");
-}
-
-#[test]
-fn kuc_evidence_validator_requires_complete_shape() {
-    let evidence = br#"{"schema":"kuc.unicode-color-glyph-evidence","schema_version":1,"graphemes":[{"scalar_sequence":[11088,65039]}],"ime":{"preedit_event_seen":true,"commit_event_seen":true,"preedit_scalar_sequence":[12363],"commit_scalar_sequence":[26085]},"caret":{"bounds":{"width":1,"height":26}},"hit_tests":[{"target":"star"}],"star":{"bounds":{"width":19,"height":26},"chromatic_pixel_count":1}}"#;
-    assert!(UnicodeEvidenceValidator::validate(evidence).is_ok());
-    assert!(UnicodeEvidenceValidator::validate(br#"{"graphemes":[]}"#).is_err());
-}
-
+#[path = "consumer_artifact_unicode_tests.rs"]
+mod unicode_tests;
 #[test]
 fn consumer_artifacts_are_immutable_per_run() {
     let root = Path::new("target/acceptance/kle-storybook-consumer-artifact");
@@ -32,7 +19,6 @@ fn consumer_artifacts_are_immutable_per_run() {
         ConsumerArtifactRunner::run_output_dir(root, 2)
     );
 }
-
 #[test]
 fn source_leaf_plan_rejects_invalid_bindings() -> Result<(), Box<dyn std::error::Error>> {
     for plan in [duplicate_plan()?, unknown_plan()?, profile_drift_plan()] {
@@ -40,18 +26,15 @@ fn source_leaf_plan_rejects_invalid_bindings() -> Result<(), Box<dyn std::error:
     }
     Ok(())
 }
-
 fn duplicate_plan() -> Result<SourceLeafArtifactPlan, Box<dyn std::error::Error>> {
     source_plan(vec![
         stage("leaf-a", "text_input"),
         stage("leaf-a", "search"),
     ])
 }
-
 fn unknown_plan() -> Result<SourceLeafArtifactPlan, Box<dyn std::error::Error>> {
     source_plan(vec![stage("leaf-a", "katana_action")])
 }
-
 fn profile_drift_plan() -> SourceLeafArtifactPlan {
     SourceLeafArtifactPlan {
         schema: PLAN_SCHEMA.to_string(),
@@ -60,7 +43,6 @@ fn profile_drift_plan() -> SourceLeafArtifactPlan {
         stages: vec![stage("leaf-a", "text_input")],
     }
 }
-
 fn source_plan(
     stages: Vec<SourceLeafArtifactStage>,
 ) -> Result<SourceLeafArtifactPlan, Box<dyn std::error::Error>> {
@@ -71,14 +53,12 @@ fn source_plan(
         stages,
     })
 }
-
 fn stage(leaf_id: &str, interaction: &str) -> SourceLeafArtifactStage {
     SourceLeafArtifactStage {
         leaf_id: leaf_id.to_string(),
         interaction: interaction.to_string(),
     }
 }
-
 #[test]
 fn source_leaf_producer_writes_kuc_owned_media_and_evidence()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -88,6 +68,8 @@ fn source_leaf_producer_writes_kuc_owned_media_and_evidence()
     fs::remove_dir_all(root)?;
     Ok(())
 }
+#[path = "consumer_artifact_output_tests.rs"]
+mod output_tests;
 
 fn temporary_root() -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();

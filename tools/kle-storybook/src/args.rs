@@ -1,8 +1,10 @@
+use crate::functional_cases::FunctionalCase;
 use katana_ui_core::egui::text_command_surface::FullTextCommandSurfaceMotionPlan;
 use std::path::PathBuf;
 
 const DEFAULT_SMOKE_FRAMES: usize = 120;
 const MOTION_ARTIFACT_PATH: &str = "target/acceptance/kle-storybook-motion-artifact";
+pub(crate) const WORKSPACE_PATH: &str = "target/kle-storybook-workspace";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StorybookMode {
@@ -12,6 +14,9 @@ pub enum StorybookMode {
     ContractCheck,
     MotionArtifact,
     ConsumerArtifactPlan,
+    ComponentDiagnosticCheck,
+    ComponentDiagnosticMotion,
+    ComponentDiagnosticSmoke,
 }
 
 pub struct StorybookArgs {
@@ -20,6 +25,9 @@ pub struct StorybookArgs {
     frames_explicit: bool,
     pub artifact_output: PathBuf,
     pub consumer_plan_input: Option<PathBuf>,
+    workspace_path: PathBuf,
+    functional_case: Option<FunctionalCase>,
+    workspace_explicit: bool,
 }
 
 impl StorybookArgs {
@@ -30,6 +38,9 @@ impl StorybookArgs {
             frames_explicit: false,
             artifact_output: PathBuf::from(MOTION_ARTIFACT_PATH),
             consumer_plan_input: None,
+            workspace_path: PathBuf::from(WORKSPACE_PATH),
+            functional_case: None,
+            workspace_explicit: false,
         };
         let mut args = args.peekable();
         while let Some(arg) = args.next() {
@@ -38,6 +49,7 @@ impl StorybookArgs {
             }
             parsed.apply_option(&arg, &mut args)?;
         }
+        parsed.validate_functional_case()?;
         Ok(parsed)
     }
 
@@ -47,11 +59,19 @@ impl StorybookArgs {
         args: &mut impl Iterator<Item = String>,
     ) -> Result<(), String> {
         match option {
+            "--functional-case" => {
+                self.functional_case = Some(FunctionalCase::parse(&next_value(
+                    args,
+                    "--functional-case",
+                )?)?);
+                Ok(())
+            }
             "--frames" => self.set_frames(next_value(args, "--frames")?),
             "--artifact-output" => self.set_artifact_output(next_value(args, "--artifact-output")?),
             "--consumer-plan-input" => {
                 self.set_consumer_plan_input(next_value(args, "--consumer-plan-input")?)
             }
+            "--workspace-path" => self.set_workspace_path(next_value(args, "--workspace-path")?),
             value => Err(format!("unknown KLE Storybook argument: {value}")),
         }
     }
@@ -59,6 +79,15 @@ impl StorybookArgs {
     fn set_frames(&mut self, value: String) -> Result<(), String> {
         self.frames = parse_frames(value)?;
         self.frames_explicit = true;
+        Ok(())
+    }
+
+    fn set_workspace_path(&mut self, value: String) -> Result<(), String> {
+        if value.is_empty() {
+            return Err("--workspace-path must not be empty".into());
+        }
+        self.workspace_path = PathBuf::from(value);
+        self.workspace_explicit = true;
         Ok(())
     }
 
@@ -80,6 +109,9 @@ impl StorybookArgs {
             "--contract-check" => StorybookMode::ContractCheck,
             "--motion-artifact" => StorybookMode::MotionArtifact,
             "--consumer-artifact-plan" => StorybookMode::ConsumerArtifactPlan,
+            "--component-diagnostic-check" => StorybookMode::ComponentDiagnosticCheck,
+            "--component-diagnostic-motion" => StorybookMode::ComponentDiagnosticMotion,
+            "--component-diagnostic-smoke" => StorybookMode::ComponentDiagnosticSmoke,
             _ => return false,
         };
         self.mode = mode;
@@ -90,12 +122,47 @@ impl StorybookArgs {
         self.artifact_output.clone()
     }
 
+    pub fn workspace_path(&self) -> &std::path::Path {
+        &self.workspace_path
+    }
+
+    pub(crate) fn functional_case(&self) -> Option<FunctionalCase> {
+        self.functional_case
+    }
+
+    pub(crate) fn workspace_is_explicit(&self) -> bool {
+        self.workspace_explicit
+    }
+
+    fn validate_functional_case(&self) -> Result<(), String> {
+        if self.functional_case.is_none() {
+            return Ok(());
+        }
+        if !self.workspace_explicit {
+            return Err("--functional-case requires an explicit --workspace-path".into());
+        }
+        if !matches!(
+            self.mode,
+            StorybookMode::InteractionCheck
+                | StorybookMode::ContractCheck
+                | StorybookMode::MotionArtifact
+        ) {
+            return Err("--functional-case requires a functional check or motion mode".into());
+        }
+        Ok(())
+    }
+
     pub fn resolved_frames(&self) -> usize {
         if self.frames_explicit {
             return self.frames;
         }
         match self.mode {
-            StorybookMode::MotionArtifact => default_motion_artifact_frames(),
+            StorybookMode::MotionArtifact if self.functional_case.is_none() => {
+                crate::functional_cases::PreparedMedia::stage_count()
+            }
+            StorybookMode::MotionArtifact | StorybookMode::ComponentDiagnosticMotion => {
+                default_motion_artifact_frames()
+            }
             _ => self.frames,
         }
     }

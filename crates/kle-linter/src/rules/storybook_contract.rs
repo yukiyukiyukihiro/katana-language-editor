@@ -38,6 +38,10 @@ const FORBIDDEN_PATTERNS: &[(&str, &str)] = &[
         "EguiTextCommandSurfacePresentation",
     ),
     ("kle-owned-style", "TextCommandSurfaceStyle"),
+    ("kle-owned-dialog-presentation", "SelectionDialogProjection"),
+    ("kle-owned-dialog-presentation", "SearchResultProjection"),
+    ("kle-owned-dialog-presentation", "SearchResultMode"),
+    ("kle-owned-dialog-presentation", "SearchResultRow"),
     ("kle-owned-selection", "selection_start"),
     ("kle-owned-selection", "selection_end"),
     ("kle-owned-fixture", "FIXTURE_TEXT"),
@@ -53,9 +57,8 @@ const REQUIRED_CONSUMER_PATTERNS: &[&str] = &[
     "EguiTextCommandSurfaceRootEventDispatchReceipt",
     "dispatch_once",
     "OpaqueRootArtifactReceipt",
-    "FullTextCommandSurfaceScenarioFactory",
-    "FullTextCommandSurfaceScenarioSession",
-    "FullTextCommandSurfaceScenarioId",
+    "FunctionalEditorHost",
+    "LeaseProvider",
 ];
 
 pub struct StorybookContractRule;
@@ -139,6 +142,8 @@ impl StorybookContractRule {
 #[cfg(test)]
 mod tests {
     use super::StorybookContractRule;
+    #[path = "storybook_dialog_projection_tests.rs"]
+    mod dialog_projection_tests;
 
     #[test]
     fn exact_symbol_matching_accepts_kuc_event_types_but_rejects_owned_surfaces() {

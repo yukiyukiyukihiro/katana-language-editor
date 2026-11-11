@@ -15,6 +15,11 @@ pub mod span;
 pub mod syntax;
 pub mod workspace;
 
+/* WHY: 検査用のGit起動も既存のWindows表示抑止と同じ実装を通す。 */
+#[cfg(test)]
+#[path = "../../../tools/katana-parity-check/src/system/process.rs"]
+mod system;
+
 pub use diagnostics::{KleLintError, Violation, ViolationReport};
 
 use std::path::Path;

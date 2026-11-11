@@ -11,7 +11,7 @@ impl TabStripOwnershipBoundaryRule {
     pub(super) fn check(workspace: &WorkspaceModel) -> Result<Vec<Violation>, KleLintError> {
         let mut violations = Vec::new();
         for file in workspace.rust_files() {
-            if !patterns::is_target(file.path()) || patterns::is_test_source(file.path()) {
+            if !patterns::is_production_source(file.path(), &file.syntax().attrs) {
                 continue;
             }
             let mut visitor = Visitor::new(file.path().to_path_buf());

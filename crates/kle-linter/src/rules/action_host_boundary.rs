@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 
+#[path = "action_host_boundary_macro.rs"]
+mod macro_guard;
 #[path = "action_host_boundary_patterns.rs"]
 mod patterns;
 
@@ -16,11 +18,17 @@ pub(super) struct ActionHostBoundaryRule;
 impl ActionHostBoundaryRule {
     pub(super) fn check(workspace: &WorkspaceModel) -> Result<Vec<Violation>, KleLintError> {
         let mut violations = Vec::new();
+        let observer_bound = super::opaque_callback_observer::has_bindings(workspace);
         for file in workspace.rust_files() {
             if !is_target(file.path()) {
                 continue;
             }
             let mut visitor = Visitor::new(file.path().to_path_buf());
+            visitor.observer_bound = observer_bound
+                && file.path()
+                    == workspace
+                        .root()
+                        .join("tools/kle-storybook/src/root_dispatch_evidence/dispatcher.rs");
             visitor.visit_file(file.syntax());
             violations.extend(visitor.violations);
         }
@@ -39,6 +47,7 @@ struct Visitor {
     file: PathBuf,
     violations: Vec<Violation>,
     semantic_depth: usize,
+    observer_bound: bool,
 }
 
 impl Visitor {
@@ -47,6 +56,7 @@ impl Visitor {
             file,
             violations: Vec::new(),
             semantic_depth: 0,
+            observer_bound: false,
         }
     }
 
@@ -94,6 +104,12 @@ impl Visitor {
 }
 
 impl<'ast> Visit<'ast> for Visitor {
+    fn visit_item_impl(&mut self, node: &'ast syn::ItemImpl) {
+        if !self.observer_bound || !super::opaque_callback_observer::is_observer(node) {
+            syn::visit::visit_item_impl(self, node);
+        }
+    }
+
     fn visit_item_struct(&mut self, node: &'ast syn::ItemStruct) {
         let name = node.ident.to_string();
         self.visit_named(&name, node.ident.span(), |visitor| {
@@ -165,23 +181,7 @@ impl<'ast> Visit<'ast> for Visitor {
     }
 
     fn visit_macro(&mut self, node: &'ast syn::Macro) {
-        let name = node
-            .path
-            .segments
-            .last()
-            .map(|segment| segment.ident.to_string());
-        if matches!(
-            name.as_deref(),
-            Some("matches" | "assert" | "assert_matches")
-        ) {
-            let tokens = node.tokens.to_string();
-            if tokens.contains("EditorAction") || tokens.contains("ActionRequested") {
-                self.reject(
-                    node.span(),
-                    name.unwrap_or_else(|| "action assertion".to_string()),
-                );
-            }
-        }
+        macro_guard::inspect(self, node);
         syn::visit::visit_macro(self, node);
     }
 

@@ -6,9 +6,31 @@ fn lint(source: &str) -> Vec<Violation> {
     let Ok(file) = syn::parse_file(source) else {
         return Vec::new();
     };
+    if patterns::is_cfg_test_file(&file.attrs) {
+        return Vec::new();
+    }
     let mut visitor = Visitor::new("crates/katana-language-editor/src/fixture.rs".into());
     visitor.visit_file(&file);
     visitor.violations
+}
+
+#[test]
+fn only_compile_time_test_only_files_are_test_scoped() {
+    assert!(lint("#![cfg(test)]\nuse host::WorkspaceTabOutcome;").is_empty());
+    for condition in [
+        "#![cfg(not(test))]",
+        "#![cfg(any(test, feature = \"runtime\"))]",
+        "#![cfg_attr(test, allow(dead_code))]",
+        "// #![cfg(test)]",
+        "",
+    ] {
+        let source = format!("{condition}\nuse host::WorkspaceTabOutcome;");
+        assert!(
+            !lint(&source).is_empty(),
+            "runtime source accepted: {source}"
+        );
+    }
+    assert!(!lint("#[cfg(test)] fn fixture() {} use host::WorkspaceTabOutcome;").is_empty());
 }
 
 #[test]

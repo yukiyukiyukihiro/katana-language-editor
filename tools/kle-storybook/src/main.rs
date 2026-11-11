@@ -1,5 +1,9 @@
+mod app_update_fence;
 mod args;
 mod consumer_artifact;
+mod functional_cases;
+mod functional_input;
+mod functional_run;
 mod host_runtime;
 mod host_types;
 mod host_types_runtime;
@@ -17,6 +21,17 @@ mod window;
 
 #[cfg(test)]
 mod args_tests;
+#[cfg(test)]
+mod artifact_integrity;
+#[cfg(test)]
+#[path = "../test_support/diagnostic_pointer.rs"]
+mod diagnostic_pointer;
+#[cfg(test)]
+mod functional_run_tests;
+#[cfg(test)]
+mod host_ui_selection_tests;
+#[path = "../test_support/frame_results.rs"]
+mod test_support_frame_results;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -38,35 +53,74 @@ fn run(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
         StorybookMode::InteractionCheck | StorybookMode::ContractCheck => run_check(args),
         StorybookMode::MotionArtifact => run_motion(args),
         StorybookMode::ConsumerArtifactPlan => run_consumer_plan(args),
+        StorybookMode::ComponentDiagnosticCheck => run_component_check(),
+        StorybookMode::ComponentDiagnosticMotion => run_component_motion(args),
+        StorybookMode::ComponentDiagnosticSmoke => run_component_smoke(args),
     }
 }
 
 fn run_window(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
-    let host = StorybookHost::new()?;
     match args.mode {
         StorybookMode::Interactive => StorybookWindow::new(args.resolved_frames())
-            .run(host, args.interactive_frame_limit())?,
-        StorybookMode::Smoke => StorybookWindow::new(args.resolved_frames()).run_smoke(host)?,
+            .with_workspace(args.workspace_path())
+            .run(args.interactive_frame_limit())?,
+        StorybookMode::Smoke => {
+            StorybookWindow::new(args.resolved_frames()).run_smoke(functional_host(&args)?)?
+        }
         _ => return Err("window runner received a non-window mode".into()),
     }
     Ok(())
 }
 
 fn run_check(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
-    if args.mode == StorybookMode::ContractCheck {
-        let artifact_dir = ConsumerArtifactRunner::write_full_editor_artifact_for_run(
-            std::path::Path::new("target/acceptance/kle-storybook-consumer-artifact"),
-        )?;
-        eprintln!("KUC consumer artifact: {}", artifact_dir.display());
-    }
-    StorybookHost::new()?.run_live_check(args.mode)?;
-    Ok(())
+    run_functional_mode(args)
 }
 
 fn run_motion(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
+    if args.functional_case().is_some() {
+        return run_functional_mode(args);
+    }
+    let media = functional_cases::PreparedMedia::prepare(&args)?;
+    let mut host = functional_host(&args)?;
+    media.write(&mut host)?;
+    /* WHY: 同一rootの媒体成功だけでは、未接続の全caseを受入済みにしない。 */
+    Err(functional_run::FunctionalRunError::Incomplete(args.mode).into())
+}
+
+fn run_functional_mode(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
+    let mut host = functional_host(&args)?;
+    if let Some(case) = args.functional_case() {
+        host.run_functional_case(case, args.workspace_path())?;
+    }
+    host.run_functional_check(args.mode)?;
+    Ok(())
+}
+
+fn functional_host(
+    args: &StorybookArgs,
+) -> Result<StorybookHost, root_runtime::StorybookRootError> {
+    StorybookHost::functional_workspace(args.workspace_path())
+}
+
+fn run_component_check() -> Result<(), Box<dyn std::error::Error>> {
+    let artifact_dir = ConsumerArtifactRunner::write_full_editor_artifact_for_run(
+        std::path::Path::new("target/acceptance/kle-storybook-consumer-artifact"),
+    )?;
+    eprintln!("KUC component diagnostics only: {}", artifact_dir.display());
+    StorybookHost::new()?.run_live_check(StorybookMode::ContractCheck)?;
+    Ok(())
+}
+
+fn run_component_motion(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
+    eprintln!("KUC component motion diagnostics only; not functional editor acceptance");
     let mut host = StorybookHost::new()?;
     host.write_search_motion_sequence(&args.resolved_artifact_output(), args.resolved_frames())?;
     Ok(())
+}
+
+fn run_component_smoke(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
+    eprintln!("KUC component smoke diagnostics only; not functional editor acceptance");
+    StorybookWindow::new(args.resolved_frames()).run_component_smoke(StorybookHost::functional()?)
 }
 
 fn run_consumer_plan(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {

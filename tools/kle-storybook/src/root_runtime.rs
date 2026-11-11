@@ -3,36 +3,62 @@ use crate::host_types::StorybookRootFrame;
 mod root_dispatch_evidence;
 #[path = "root_runtime_frame.rs"]
 mod root_runtime_frame;
+use interactive_evidence::validate_interactive_evidence;
 use katana_language_editor_egui::{
     EguiTextCommandSurfaceEditor, HostProjectionProvider, KucRootBindingReceipt,
+    UnforwardedKucFrame,
 };
-use katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostProjectionLease;
-use root_dispatch_evidence::{StorybookDispatchEvidence, StorybookGenericRootForwarder};
+use katana_ui_core::egui::text_command_surface::{
+    EguiTextCommandSurfaceHostProjectionLease, EguiTextCommandSurfaceHostRootFrame,
+};
+pub(crate) use root_dispatch_evidence::StorybookGenericRootForwarder;
 use std::path::Path;
-#[derive(Debug)]
-pub enum StorybookRootError {
-    Binding(String),
-    MissingDispatchReceipt,
-    InvalidInteractiveEvidence(&'static str),
-}
-impl std::fmt::Display for StorybookRootError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Binding(error) => formatter.write_str(error),
-            Self::MissingDispatchReceipt => {
-                formatter.write_str("generic KUC dispatch receipt was not retained")
-            }
-            Self::InvalidInteractiveEvidence(reason) => formatter.write_str(reason),
-        }
-    }
-}
-impl std::error::Error for StorybookRootError {}
+mod adapter_error;
+mod domain_error;
+mod interactive_evidence;
+mod raw_error;
+mod workspace_projection;
+pub(crate) use crate::host_types_runtime::host_workspace::diagnostics::StorybookRootError;
+pub(crate) use adapter_error::{AdapterFailure, IntoAppAdapterFailure, StorybookForwardError};
+pub(crate) use domain_error::{AppDomainError, StorybookEvidenceError};
+pub(crate) use raw_error::RawDebugError;
+pub(crate) use workspace_projection::WorkspaceProjection;
 
-pub trait StorybookProjection {
+pub(crate) trait StorybookProjection {
+    fn prepare_unforwarded(&mut self) -> Result<(), AppDomainError>;
+    fn prepared_activity(&self) -> bool;
+    fn show_current_unforwarded(
+        &mut self,
+        ui: &mut egui::Ui,
+    ) -> Result<UnforwardedKucFrame, AppDomainError>;
+    fn forward_unforwarded(
+        &mut self,
+        frame: UnforwardedKucFrame,
+    ) -> Result<(EguiTextCommandSurfaceHostRootFrame, KucRootBindingReceipt), AppDomainError>;
     fn show_interactive(
         &mut self,
         ui: &mut egui::Ui,
-    ) -> Result<KucRootBindingReceipt, StorybookRootError>;
+    ) -> Result<KucRootBindingReceipt, AppDomainError> {
+        self.show_interactive_with_locator(ui, &mut |_| {})
+    }
+
+    fn show_interactive_with_locator(
+        &mut self,
+        ui: &mut egui::Ui,
+        callback: &mut dyn FnMut(
+            &katana_ui_core::egui::text_command_surface::KucInteractionLocator,
+        ),
+    ) -> Result<KucRootBindingReceipt, AppDomainError> {
+        self.show_interactive_with_closed_frame(ui, &mut |frame| {
+            callback(frame.interaction_locator());
+        })
+    }
+
+    fn show_interactive_with_closed_frame(
+        &mut self,
+        ui: &mut egui::Ui,
+        callback: &mut dyn FnMut(EguiTextCommandSurfaceHostRootFrame),
+    ) -> Result<KucRootBindingReceipt, AppDomainError>;
 
     fn show_write_artifact_and_forward_once(
         &mut self,
@@ -42,39 +68,74 @@ pub trait StorybookProjection {
         callback: &mut dyn FnMut(
             &katana_ui_core::egui::text_command_surface::KucInteractionLocator,
         ),
-    ) -> Result<StorybookRootFrame, StorybookRootError>;
+    ) -> Result<StorybookRootFrame, AppDomainError>;
 }
 
-pub struct InjectedProjection<Provider> {
+pub(crate) struct InjectedProjection<Provider> {
     editor: EguiTextCommandSurfaceEditor<Provider>,
 }
 
 impl<Provider> InjectedProjection<Provider>
 where
     Provider: HostProjectionProvider<Lease = EguiTextCommandSurfaceHostProjectionLease>,
-    Provider::Error: std::fmt::Debug,
+    Provider::Error: IntoAppAdapterFailure,
 {
-    pub(crate) fn new(provider: Provider) -> Result<Self, StorybookRootError> {
+    pub(crate) fn new(provider: Provider) -> Result<Self, AppDomainError> {
         EguiTextCommandSurfaceEditor::new(provider)
             .map(|editor| Self { editor })
-            .map_err(|error| StorybookRootError::Binding(format!("KLE provider failed: {error:?}")))
+            .map_err(Provider::Error::retain_error)
     }
 }
 
 impl<Provider> StorybookProjection for InjectedProjection<Provider>
 where
     Provider: HostProjectionProvider<Lease = EguiTextCommandSurfaceHostProjectionLease>,
-    Provider::Error: std::fmt::Debug,
+    Provider::Error: IntoAppAdapterFailure,
 {
-    fn show_interactive(
+    fn prepared_activity(&self) -> bool {
+        false
+    }
+
+    fn prepare_unforwarded(&mut self) -> Result<(), AppDomainError> {
+        self.editor
+            .synchronize_projection()
+            .map(|_| ())
+            .map_err(Provider::Error::retain_error)
+    }
+
+    fn show_current_unforwarded(
         &mut self,
         ui: &mut egui::Ui,
-    ) -> Result<KucRootBindingReceipt, StorybookRootError> {
+    ) -> Result<UnforwardedKucFrame, AppDomainError> {
+        self.editor
+            .show_current_unforwarded(ui)
+            .map_err(Provider::Error::retain_error)
+    }
+
+    fn forward_unforwarded(
+        &mut self,
+        frame: UnforwardedKucFrame,
+    ) -> Result<(EguiTextCommandSurfaceHostRootFrame, KucRootBindingReceipt), AppDomainError> {
         let mut forwarder = StorybookGenericRootForwarder::default();
-        let receipt = self.editor.show(ui, &mut forwarder).map_err(|error| {
-            StorybookRootError::Binding(format!("KLE public editor frame failed: {error:?}"))
-        })?;
+        let (closed, receipt) = self
+            .editor
+            .forward_unforwarded(frame, &mut forwarder)
+            .map_err(Provider::Error::frame_error)?;
         validate_interactive_evidence(&receipt, forwarder)?;
+        Ok((closed, receipt))
+    }
+    fn show_interactive_with_closed_frame(
+        &mut self,
+        ui: &mut egui::Ui,
+        callback: &mut dyn FnMut(EguiTextCommandSurfaceHostRootFrame),
+    ) -> Result<KucRootBindingReceipt, AppDomainError> {
+        let mut forwarder = StorybookGenericRootForwarder::default();
+        let (frame, receipt) = self
+            .editor
+            .show_with_closed_frame(ui, &mut forwarder)
+            .map_err(Provider::Error::frame_error)?;
+        validate_interactive_evidence(&receipt, forwarder)?;
+        callback(frame);
         Ok(receipt)
     }
 
@@ -86,7 +147,7 @@ where
         callback: &mut dyn FnMut(
             &katana_ui_core::egui::text_command_surface::KucInteractionLocator,
         ),
-    ) -> Result<StorybookRootFrame, StorybookRootError> {
+    ) -> Result<StorybookRootFrame, AppDomainError> {
         let mut forwarder = StorybookGenericRootForwarder::default();
         root_runtime_frame::show_editor_frame(
             &mut self.editor,
@@ -99,59 +160,14 @@ where
         .map(|(artifact, receipt)| {
             root_runtime_frame::build_root_frame(artifact, receipt, forwarder)
         })
-        .map_err(|error| {
-            StorybookRootError::Binding(format!("KLE public editor frame failed: {error:?}"))
-        })?
-        .map_err(|error| {
-            StorybookRootError::Binding(format!("generic KUC evidence failed: {error}"))
-        })
+        .map_err(Provider::Error::frame_error)?
     }
-}
-
-fn validate_interactive_evidence(
-    receipt: &KucRootBindingReceipt,
-    forwarder: StorybookGenericRootForwarder,
-) -> Result<(), StorybookRootError> {
-    let evidence = forwarder
-        .into_evidence()
-        .map_err(|_| StorybookRootError::MissingDispatchReceipt)?;
-    validate_interactive_dispatch(receipt, &evidence)?;
-    if !receipt.consumed_once() {
-        return Err(StorybookRootError::InvalidInteractiveEvidence(
-            "generic KUC root event batch was not consumed once",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_interactive_dispatch(
-    receipt: &KucRootBindingReceipt,
-    evidence: &StorybookDispatchEvidence,
-) -> Result<(), StorybookRootError> {
-    let dispatched_by_root = evidence
-        .dispatch_receipt()
-        .class_dispatches()
-        .iter()
-        .map(|record| (record.child_class, record.event_count))
-        .collect::<Vec<_>>();
-    if dispatched_by_root != evidence.class_dispatch_records() {
-        return Err(StorybookRootError::InvalidInteractiveEvidence(
-            "generic KUC dispatch receipt and Storybook record diverged",
-        ));
-    }
-    let forwarded = evidence
-        .class_dispatch_records()
-        .iter()
-        .map(|(_, count)| count)
-        .sum::<usize>();
-    if forwarded > receipt.event_cardinality() {
-        return Err(StorybookRootError::InvalidInteractiveEvidence(
-            "generic KUC dispatch count exceeds the closed root event cardinality",
-        ));
-    }
-    Ok(())
 }
 
 #[cfg(test)]
 #[path = "root_runtime_interactive_tests.rs"]
 mod interactive_tests;
+
+#[cfg(test)]
+#[path = "root_runtime_error_tests.rs"]
+mod error_tests;

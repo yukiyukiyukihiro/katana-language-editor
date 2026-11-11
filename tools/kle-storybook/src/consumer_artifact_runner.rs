@@ -9,6 +9,7 @@ use katana_ui_core::egui::text_command_surface::{
     GenericInteractionClass, IssuedConsumerArtifactPlan,
 };
 use std::fs;
+use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -39,25 +40,41 @@ impl ConsumerArtifactRunner {
     ) -> Result<PathBuf, Box<dyn std::error::Error>> {
         let plan: SourceLeafArtifactPlan = serde_json::from_slice(&fs::read(input_path)?)?;
         let validated_plan = validate_plan(plan)?;
-        if output_dir.exists() {
-            return Err(format!(
-                "refusing to overwrite source-leaf consumer artifact output: {}",
-                output_dir.display()
-            )
-            .into());
-        }
-        let evidence = Self::write_artifact_with_evidence(output_dir, &validated_plan.stages)?;
+        let mut issued_plan = Self::issue_plan(&validated_plan.stages)?;
+        Self::acquire_source_leaf_output(output_dir)?;
+        let evidence = execute_all_stages(&mut issued_plan, output_dir, &validated_plan.stages)?;
         let manifest = SourceLeafArtifactEvidence {
             schema: EVIDENCE_SCHEMA,
             provenance: validated_plan.provenance,
             profile_id: validated_plan.profile_id,
             stages: evidence,
         };
-        fs::write(
-            output_dir.join(EVIDENCE_MANIFEST),
-            serde_json::to_vec_pretty(&manifest)?,
-        )?;
+        let mut manifest_file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(output_dir.join(EVIDENCE_MANIFEST))?;
+        serde_json::to_writer_pretty(&mut manifest_file, &manifest)?;
         Ok(output_dir.to_path_buf())
+    }
+
+    fn acquire_source_leaf_output(output_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
+        if let Some(parent) = output_dir
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+        {
+            fs::create_dir_all(parent)?;
+        }
+        fs::create_dir(output_dir).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::AlreadyExists {
+                format!(
+                    "refusing to overwrite source-leaf consumer artifact output: {}",
+                    output_dir.display()
+                )
+                .into()
+            } else {
+                error.into()
+            }
+        })
     }
 
     pub(crate) fn write_artifact_for_stages(

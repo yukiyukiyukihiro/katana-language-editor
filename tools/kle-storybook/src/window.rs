@@ -1,30 +1,37 @@
 use crate::host_types::{STORYBOOK_VIEWPORT_HEIGHT, STORYBOOK_VIEWPORT_WIDTH, StorybookHost};
 use eframe::egui;
-use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+mod coordinator;
+mod exit;
+mod native;
+#[cfg(test)]
+use exit::take_lifecycle_error;
+pub(crate) use exit::{WindowExitError, WindowLifecycleFailure};
+use exit::{finish_native, has_failure, record_first};
 
 pub struct StorybookWindow {
     frames: usize,
+    workspace: PathBuf,
 }
 
 impl StorybookWindow {
-    pub const fn new(frames: usize) -> Self {
-        Self { frames }
+    pub fn new(frames: usize) -> Self {
+        Self {
+            frames,
+            workspace: PathBuf::from("target/kle-storybook-workspace"),
+        }
     }
 
-    pub fn run(
-        self,
-        host: StorybookHost,
-        frame_limit: Option<usize>,
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    pub(crate) fn with_workspace(mut self, path: &Path) -> Self {
+        self.workspace = path.to_owned();
+        self
+    }
+
+    pub(crate) fn run(self, frame_limit: Option<usize>) -> Result<(), WindowExitError> {
         let lifecycle_error = Arc::new(Mutex::new(None));
-        let app = StorybookWindowApp {
-            host,
-            frame_limit,
-            frames_rendered: 0,
-            lifecycle_error: Arc::clone(&lifecycle_error),
-        };
+        let app_error = Arc::clone(&lifecycle_error);
+        let workspace = self.workspace;
         let native_options = eframe::NativeOptions {
             viewport: egui::ViewportBuilder::default().with_inner_size([
                 STORYBOOK_VIEWPORT_WIDTH as f32,
@@ -32,36 +39,26 @@ impl StorybookWindow {
             ]),
             ..eframe::NativeOptions::default()
         };
-        eframe::run_native(
+        let native = eframe::run_native(
             "KLE Storybook",
             native_options,
-            Box::new(|_| Ok(Box::new(app))),
-        )
-        .map_err(|error| Box::new(error) as Box<dyn std::error::Error>)?;
-
-        take_lifecycle_error(&lifecycle_error)
+            Box::new(move |_| native::create(app_error, frame_limit, &workspace)),
+        );
+        finish_native(&lifecycle_error, native)
     }
 
     pub fn run_smoke(&self, mut host: StorybookHost) -> Result<(), Box<dyn std::error::Error>> {
-        host.write_live_artifact(Path::new("target/kle-storybook-smoke"), self.frames)
-    }
-}
-
-fn take_lifecycle_error(
-    lifecycle_error: &Mutex<Option<String>>,
-) -> Result<(), Box<dyn std::error::Error>> {
-    match lifecycle_error.lock() {
-        Ok(mut error) => match error.take() {
-            Some(error) => Err(io::Error::other(error).into()),
-            None => Ok(()),
-        },
-        Err(poisoned) => {
-            let error = match poisoned.into_inner().take() {
-                Some(error) => error,
-                None => "interactive Storybook lifecycle error state was poisoned".to_string(),
-            };
-            Err(io::Error::other(error).into())
+        for _ in 0..self.frames {
+            host.probe_functional_frame()?;
         }
+        Ok(())
+    }
+
+    pub(crate) fn run_component_smoke(
+        &self,
+        mut host: StorybookHost,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        host.write_live_artifact(Path::new("target/kle-storybook-smoke"), self.frames)
     }
 }
 
@@ -69,33 +66,68 @@ struct StorybookWindowApp {
     host: StorybookHost,
     frame_limit: Option<usize>,
     frames_rendered: usize,
-    lifecycle_error: Arc<Mutex<Option<String>>>,
+    lifecycle_error: Arc<Mutex<Option<WindowLifecycleFailure>>>,
+    coordinator: coordinator::NativeCoordinator,
 }
 
 impl eframe::App for StorybookWindowApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let mut rendering_error = None;
-        egui::CentralPanel::default().show(ui, |ui| {
-            if let Err(error) = self.host.show_interactive(ui) {
-                rendering_error = Some(error.to_string());
-            }
-        });
+    fn logic(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
+        self.advance_native(context);
+    }
 
-        if let Some(error) = rendering_error {
-            match self.lifecycle_error.lock() {
-                Ok(mut slot) => *slot = Some(error),
-                Err(poisoned) => *poisoned.into_inner() = Some(error),
-            }
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.render_interactive(ui);
+    }
+
+    fn on_exit(&mut self) {
+        if has_failure(&self.lifecycle_error) {
+            return;
+        }
+        if let Err(error) = self.coordinator.flush_on_exit(&mut self.host) {
+            record_first(&self.lifecycle_error, error);
+        }
+    }
+}
+
+impl StorybookWindowApp {
+    fn advance_native(&mut self, context: &egui::Context) {
+        if !has_failure(&self.lifecycle_error)
+            && let Err(error) = self.coordinator.advance(&mut self.host, context)
+        {
+            self.fail_lifecycle(context, error);
+        }
+    }
+
+    fn render_interactive(&mut self, ui: &mut egui::Ui) {
+        if has_failure(&self.lifecycle_error) {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
+        if let Err(error) = self.try_render_interactive(ui) {
+            self.fail_lifecycle(ui.ctx(), error);
+        }
+    }
 
+    fn try_render_interactive(&mut self, ui: &mut egui::Ui) -> Result<(), WindowLifecycleFailure> {
+        let claimed = self.coordinator.show(&mut self.host, ui)?;
+        if claimed {
+            self.finish_frame(ui.ctx());
+        }
+        Ok(())
+    }
+
+    fn fail_lifecycle(&self, context: &egui::Context, error: WindowLifecycleFailure) {
+        record_first(&self.lifecycle_error, error);
+        context.send_viewport_cmd(egui::ViewportCommand::Close);
+    }
+
+    fn finish_frame(&mut self, context: &egui::Context) {
         self.frames_rendered = self.frames_rendered.saturating_add(1);
         match self.frame_limit {
             Some(_) if reached_frame_limit(self.frame_limit, self.frames_rendered) => {
-                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                context.send_viewport_cmd(egui::ViewportCommand::Close);
             }
-            Some(_) => ui.ctx().request_repaint(),
+            Some(_) => context.request_repaint(),
             None => {}
         }
     }
@@ -106,28 +138,23 @@ fn reached_frame_limit(limit: Option<usize>, rendered: usize) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{reached_frame_limit, take_lifecycle_error};
-    use std::sync::Mutex;
+mod tests;
 
-    #[test]
-    fn rendering_failure_is_not_a_successful_exit() {
-        let result = take_lifecycle_error(&Mutex::new(Some("render failed".to_string())));
-        assert!(matches!(result, Err(error) if error.to_string() == "render failed"));
-        assert!(take_lifecycle_error(&Mutex::new(None)).is_ok());
-    }
+#[cfg(test)]
+#[path = "window/coordinator_tests.rs"]
+mod coordinator_tests;
 
-    #[test]
-    fn interactive_default_never_reaches_a_frame_limit() {
-        for frames in [0, 120, 121, usize::MAX] {
-            assert!(!reached_frame_limit(None, frames));
-        }
-    }
+#[cfg(test)]
+#[path = "window/coordinator_error_tests.rs"]
+mod coordinator_error_tests;
 
-    #[test]
-    fn explicit_limit_closes_only_at_its_boundary() {
-        assert!(!reached_frame_limit(Some(2), 1));
-        assert!(reached_frame_limit(Some(2), 2));
-        assert!(reached_frame_limit(Some(2), 3));
-    }
-}
+#[cfg(test)]
+#[path = "window/coordinator_text_tests.rs"]
+mod coordinator_text_tests;
+
+#[cfg(test)]
+#[path = "window/lifecycle_tests/mod.rs"]
+mod lifecycle_tests;
+
+#[cfg(all(test, target_os = "macos", feature = "native-acceptance"))]
+mod native_copy;

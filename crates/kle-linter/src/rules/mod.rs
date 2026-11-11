@@ -16,6 +16,7 @@ mod manifest_boundary;
 mod manifest_reader;
 mod method_calls;
 mod nesting_depth;
+mod opaque_callback_observer;
 mod prohibited_color_literal;
 mod prohibited_color_literal_patterns;
 mod pub_free_fn;

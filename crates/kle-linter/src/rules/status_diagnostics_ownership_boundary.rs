@@ -12,11 +12,17 @@ pub(super) struct StatusDiagnosticsOwnershipBoundaryRule;
 impl StatusDiagnosticsOwnershipBoundaryRule {
     pub(super) fn check(workspace: &WorkspaceModel) -> Result<Vec<Violation>, KleLintError> {
         let mut violations = Vec::new();
+        let observer_bound = super::opaque_callback_observer::has_bindings(workspace);
         for file in workspace.rust_files() {
             if !patterns::is_target(file.path()) || patterns::is_test_source(file.path()) {
                 continue;
             }
             let mut visitor = Visitor::new(file.path().to_path_buf());
+            visitor.observer_bound = observer_bound
+                && file.path()
+                    == workspace
+                        .root()
+                        .join("tools/kle-storybook/src/root_dispatch_evidence/dispatcher.rs");
             visitor.visit_file(file.syntax());
             violations.extend(visitor.violations);
         }
@@ -28,6 +34,7 @@ struct Visitor {
     file: PathBuf,
     violations: Vec<Violation>,
     test_depth: usize,
+    observer_bound: bool,
 }
 
 impl Visitor {
@@ -36,6 +43,7 @@ impl Visitor {
             file,
             violations: Vec::new(),
             test_depth: 0,
+            observer_bound: false,
         }
     }
 
@@ -61,6 +69,12 @@ impl Visitor {
 }
 
 impl<'ast> Visit<'ast> for Visitor {
+    fn visit_item_impl(&mut self, node: &'ast syn::ItemImpl) {
+        if !self.observer_bound || !super::opaque_callback_observer::is_observer(node) {
+            syn::visit::visit_item_impl(self, node);
+        }
+    }
+
     fn visit_item_mod(&mut self, node: &'ast syn::ItemMod) {
         if patterns::is_cfg_test_module(&node.attrs) {
             self.test_depth += 1;
@@ -119,6 +133,9 @@ impl<'ast> Visit<'ast> for Visitor {
     }
 
     fn visit_path(&mut self, node: &'ast syn::Path) {
+        if is_closed_receipt_class(node) {
+            return;
+        }
         for segment in &node.segments {
             self.check_identifier(&segment.ident);
         }
@@ -129,6 +146,22 @@ impl<'ast> Visit<'ast> for Visitor {
         self.check_identifier(&node.method);
         syn::visit::visit_expr_method_call(self, node);
     }
+}
+
+fn is_closed_receipt_class(path: &syn::Path) -> bool {
+    let segments: Vec<_> = path.segments.iter().collect();
+    let [root, egui, surface, class, variant] = segments.as_slice() else {
+        return false;
+    };
+    root.ident == "katana_ui_core"
+        && egui.ident == "egui"
+        && surface.ident == "text_command_surface"
+        && class.ident == "EguiTextCommandSurfaceRootEventChildClass"
+        && matches!(
+            variant.ident.to_string().as_str(),
+            "StatusBar" | "DiagnosticsList"
+        )
+        && segments.iter().all(|segment| segment.arguments.is_empty())
 }
 
 #[cfg(test)]
