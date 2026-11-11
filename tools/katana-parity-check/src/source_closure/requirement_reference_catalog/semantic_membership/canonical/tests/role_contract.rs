@@ -1,7 +1,7 @@
 use super::*;
 
 const REVIEWED_OCCURRENCES: usize = 21;
-const REVIEWED_LOCAL_SYMBOLS: usize = 9;
+const REVIEWED_LOCAL_SYMBOLS: usize = 21;
 
 #[test]
 fn checker_requires_the_pinned_role_contract() -> Result<(), String> {

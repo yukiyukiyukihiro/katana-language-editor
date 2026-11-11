@@ -13,8 +13,8 @@ mod reviewed_external_roles;
 #[path = "reviewed_file_roles.rs"]
 mod reviewed_file_roles;
 
-#[path = "reviewed_search_symbols.rs"]
-mod reviewed_search_symbols;
+#[path = "reviewed_local_symbols.rs"]
+mod reviewed_local_symbols;
 
 use super::super::super::model::Catalog;
 
@@ -72,7 +72,7 @@ pub(super) fn checker_owned_with_facts(
         )?);
     contract
         .entries
-        .extend(reviewed_search_symbols::entries(references)?);
+        .extend(reviewed_local_symbols::entries(references)?);
     Ok(contract)
 }
 
