@@ -14,6 +14,7 @@ from egui_definition_probe import follow_edges
 from text_buffer_definition_probe import follow_text_buffer
 from cursor_definition_probe import follow_cursor_range
 from cursor_call_hierarchy_probe import follow_cursor_call_hierarchy
+from cursor_transitive_probe import follow_cursor_transitive_hierarchy
 
 REVISION = "4f6a6287c650a38633c7baeb544a92e739c68567"
 REPO = Path(__file__).resolve().parents[2]
@@ -134,6 +135,7 @@ class Client:
 
 def run(root, output):
     verify_reference(root)
+    cargo_lock = git(root, "cat-file", "blob", f"{REVISION}:Cargo.lock")
     if not output.is_relative_to(REPO / "target" / "acceptance") or output.exists():
         raise ValueError("output must be new and inside KLE target/acceptance")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -184,6 +186,8 @@ def run(root, output):
                     report["cursor_range_edges"] = follow_cursor_range(client, result)
                     report["cursor_call_hierarchy"] = follow_cursor_call_hierarchy(
                         client, report["cursor_range_edges"])
+                    report["cursor_transitive_hierarchy"] = follow_cursor_transitive_hierarchy(
+                        client, report["cursor_call_hierarchy"], cargo_lock)
         except (OSError, ValueError, RuntimeError, TimeoutError, EOFError) as error:
             report["errors"].append(str(error))
         finally:

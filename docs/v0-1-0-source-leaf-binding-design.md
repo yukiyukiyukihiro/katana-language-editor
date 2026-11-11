@@ -125,6 +125,12 @@ crate archive、tar member、展開済みsource bytesが一致する場合に限
 これは3関数の直接呼出し採取であり、再帰的closure・分岐到達性・動的dispatch・
 macro展開の完全性ではない。canonicalやpassing leafには昇格させない。
 
+同じ診断の `cursor_transitive_hierarchy` では、固定 `Cargo.lock` のチェックサムで
+認証した registry ソースを、呼出し先の定義範囲と識別子を照合しながら再帰的にたどる。
+同じ呼出し先の循環は再訪せず、同じ識別子に複数の定義範囲が返った場合は全候補を残す。
+標準ライブラリ、未認証の外部ソース、展開できない呼出しは調査対象として出力する。
+この診断でもマクロ、動的ディスパッチ、各OSでの分岐到達性は未検証として扱う。
+
 modifier参照は既存実Context harnessでAlt単語移動、mac_cmd行境界、command上下の
 本文境界とShift固定端を観測する。プラットフォーム固有のCtrl分岐はそのOS上の
 参照のみとし、OSを偽装しない。単語境界の全Unicode規則は別途残す。
