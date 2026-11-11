@@ -151,3 +151,22 @@ an artifact from another source closure cannot seed a mapping.
 
 This order deliberately prevents a producer run from turning an unresolved
 source candidate into an apparent passing editor feature.
+
+## Source Review for Search History and File Shortcuts
+
+Fixed KatanA revision: `4f6a6287c650a38633c7baeb544a92e739c68567`.
+
+| Requirement | Fixed source | Reviewed behavior |
+| --- | --- | --- |
+| `workspace-search.markdown-history-family` | `crates/katana-ui/src/views/modals/search_tabs/md_tab.rs:129-148` | An empty query clears results. A missing workspace clears results and the saved parameters. With both inputs present, the search receives the case, word, regex and result-limit settings. |
+| `workspace-search.markdown-history-family` | `crates/katana-ui/src/views/modals/search_tabs/md_tab.rs:149-153` | The search records the query with the history capacity when `remember` is true. |
+| `workspace-search.markdown-history-family` | `crates/katana-ui/src/views/modals/search_tabs/md_tab.rs:45-80` | With an empty query and available history, clear resets the history and navigation, select sets the query and refreshes, and remove deletes the chosen term and resets navigation. |
+| `workspace-search.markdown-history-family` | `crates/katana-core/src/workspace/types.rs:15-19` | `Workspace` is an auxiliary input declaration for the search. |
+| `shortcut.command-inventory-family` | `crates/katana-ui/src/state/command_inventory/file_commands.rs:39-47` | `file.save` registers `SaveDocument` in the Global context. It is available when an active document index exists, with `primary+S` as its default binding. |
+| `shortcut.command-inventory-family` | `crates/katana-ui/src/state/command_inventory/mod.rs:14-26` | The inventory combines the file, edit and view commands. |
+| `shortcut.command-inventory-family` | `crates/katana-ui/src/shell_ui/shell_ui_shortcuts.rs:8-81` | Recording returns before matching. The router checks context and availability, considers more specific bindings first, and stops after the first consumed shortcut. |
+| `shortcut.command-inventory-family` | `crates/katana-ui/src/shell_ui/shell_ui_update.rs:69-83` | A native-menu action can replace the pending action before `take_action` and `process_action`. Save-route evidence must record the action ultimately dispatched. |
+
+The input and host effects still require same-attempt evidence. The table
+records the source review for these routes and leaves the full inventory and
+profile mapping subject to the release validator.
