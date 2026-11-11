@@ -74,41 +74,7 @@ for crate in katana-language-editor katana-language-editor-egui; do
   fi
 done
 
-if ! kuc_dependency_output="$(python3 - <<'PY'
-import json
-import pathlib
-import subprocess
-import sys
-import tomllib
-
-manifest = tomllib.loads(pathlib.Path("Cargo.toml").read_text(encoding="utf-8"))
-required = "katana-ui-core"
-required_features = {"egui", "text-raster"}
-dependencies = manifest.get("workspace", {}).get("dependencies", {})
-errors = []
-dependency = dependencies.get(required)
-if not isinstance(dependency, dict) or "path" in dependency or "git" in dependency:
-    errors.append(f"{required} must use a published registry dependency")
-else:
-    version = dependency.get("version")
-    features = set(dependency.get("features", []))
-    if version != "=0.4.2":
-        errors.append(f"{required} must pin the published v0.4.2 API exactly")
-    if not required_features.issubset(features):
-        errors.append(f"{required} must enable {sorted(required_features)}")
-metadata = json.loads(subprocess.run(
-    ["cargo", "metadata", "--no-deps", "--format-version", "1", "--locked"],
-    check=True, capture_output=True, text=True,
-).stdout)
-for package in metadata["packages"]:
-    for dependency in package["dependencies"]:
-        if dependency["name"] == required and dependency["source"] is None:
-            errors.append(f"{package['name']} resolves {required} from a local source")
-if errors:
-    print("\n".join(errors))
-    sys.exit(1)
-PY
-)"; then
+if ! kuc_dependency_output="$(python3 "${SCRIPT_DIR}/kuc_release_set.py" --manifest "${PWD}/Cargo.toml" 2>&1)"; then
   add_blocker "kuc-registry-dependency" "KLE release may not retain local path or git KUC dependencies.
 ${kuc_dependency_output}"
 fi

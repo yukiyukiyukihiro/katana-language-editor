@@ -11,6 +11,8 @@ pub(crate) const TEST_AND_BUILD_WORKFLOW: &str =
 pub(crate) const SOURCE_CLOSURE_WORKFLOW: &str =
     include_str!("../../../.github/workflows/source-closure.yml");
 pub(crate) const PUBLISH_CRATES: &str = include_str!("../../../scripts/release/publish-crates.sh");
+pub(crate) const KUC_RELEASE_SET_HELPER: &str =
+    include_str!("../../../scripts/release/kuc_release_set.py");
 pub(crate) const RELEASE_COMPLETION: &str =
     include_str!("../../../scripts/release/verify-release-completion.sh");
 pub(crate) const RELEASE_BLOCKERS: &str =

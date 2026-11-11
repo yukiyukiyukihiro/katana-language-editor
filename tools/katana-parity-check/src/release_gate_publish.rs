@@ -4,6 +4,8 @@ use crate::release_gate_sources::{
     RELEASE_READINESS_DOC, RELEASE_READINESS_EVIDENCE,
 };
 
+mod kuc;
+
 fn publish_core_line(lines: &[&str]) -> Result<usize, String> {
     ReleaseGateAudit::line_index(lines, "publish_if_needed katana-language-editor ")
         .ok_or_else(|| "publish-crates.sh must publish katana-language-editor".to_string())
@@ -25,28 +27,6 @@ fn wait_egui_line(lines: &[&str]) -> Result<usize, String> {
         .ok_or_else(|| {
             "publish-crates.sh must wait for katana-language-editor-egui visibility".to_string()
         })
-}
-
-fn validate_kuc_release_set_fields(lines: &[&str]) -> Result<(), String> {
-    for required in [
-        "workspace_manifest=",
-        "tomllib",
-        "katana-ui-core",
-        "dependency_name",
-        "version",
-        "registry_version",
-        "egui",
-        "text-raster",
-        "${package}@${registry_version}",
-        "cargo info",
-    ] {
-        if !lines.iter().any(|line| line.contains(required)) {
-            return Err(format!(
-                "publish-crates.sh must derive and verify KUC package/version: {required}"
-            ));
-        }
-    }
-    Ok(())
 }
 
 impl ReleaseGateAudit {
@@ -79,29 +59,11 @@ impl ReleaseGateAudit {
     }
 
     pub(crate) fn validate_kuc_release_set_gate_from_lines(lines: &[&str]) -> Result<(), String> {
-        let gate_line =
-            Self::exact_line_index(lines, "require_kuc_release_set").ok_or_else(|| {
-                "publish-crates.sh must verify the KUC release set before publishing KLE"
-                    .to_string()
-            })?;
-        let first_publish_line = lines
-            .iter()
-            .position(|line| line.trim_start().starts_with("publish_if_needed "))
-            .ok_or_else(|| "publish-crates.sh must contain a KLE publish step".to_string())?;
-        if gate_line > first_publish_line {
-            return Err("KUC release-set verification must precede every KLE publish".to_string());
-        }
-
-        validate_kuc_release_set_fields(lines)?;
-
-        if lines.iter().any(|line| {
-            line.contains("publish_if_needed katana-ui-core")
-                || (line.contains("cargo publish") && line.contains("katana-ui-core"))
-        }) {
-            return Err("publish-crates.sh must not publish KUC crates".to_string());
-        }
-
-        Ok(())
+        Self::validate_kuc_release_set_gate(
+            lines,
+            &RELEASE_BLOCKERS.lines().collect::<Vec<_>>(),
+            crate::release_gate_sources::KUC_RELEASE_SET_HELPER,
+        )
     }
 
     pub(crate) fn validate_completion_audit_is_read_only() -> Result<(), String> {

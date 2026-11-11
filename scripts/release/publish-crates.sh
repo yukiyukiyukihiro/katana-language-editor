@@ -2,6 +2,7 @@
 set -euo pipefail
 
 version="$(bash "$(dirname "$0")/verify-version.sh" "${1:-}" | awk -F= '$1 == "version_bare" { print $2 }')"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 require_token() {
   local name="$1"
@@ -26,34 +27,7 @@ require_kuc_release_set() {
   local workspace_manifest="${PWD}/Cargo.toml"
   local kuc_release_set
 
-  kuc_release_set="$(python3 - "${workspace_manifest}" <<'PY'
-import sys
-import tomllib
-
-manifest_path = sys.argv[1]
-with open(manifest_path, "rb") as manifest_file:
-    document = tomllib.load(manifest_file)
-
-dependencies = document.get("workspace", {}).get("dependencies")
-if not isinstance(dependencies, dict):
-    raise SystemExit("Cargo.toml is missing [workspace.dependencies].")
-
-dependency_name = "katana-ui-core"
-declaration = dependencies.get(dependency_name)
-if not isinstance(declaration, dict):
-    raise SystemExit("Cargo.toml must declare katana-ui-core as a table dependency.")
-if "path" in declaration or "git" in declaration:
-    raise SystemExit("katana-ui-core must resolve from crates.io before KLE publication.")
-version = declaration.get("version")
-features = set(declaration.get("features", []))
-if version != "=0.4.2":
-    raise SystemExit("KLE v0.1.0 requires katana-ui-core v0.4.2 exactly.")
-if not {"egui", "text-raster"}.issubset(features):
-    raise SystemExit("katana-ui-core must enable egui and text-raster features.")
-registry_version = version.removeprefix("=")
-print(f"{dependency_name}\t{registry_version}")
-PY
-)"
+  kuc_release_set="$(python3 "${SCRIPT_DIR}/kuc_release_set.py" --manifest "${workspace_manifest}")"
 
   [[ -n "${kuc_release_set}" ]] || {
     echo "KUC release set is empty; refusing to publish KLE." >&2
