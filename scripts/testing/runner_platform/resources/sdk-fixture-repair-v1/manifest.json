@@ -1,0 +1,152 @@
+{
+  "baseline": {
+    "entries": 164,
+    "sha256": "354913594c6754fc881b1555a5ed533a5736ff3cd9a9cc08d32bb8be901cab20",
+    "size": 44212
+  },
+  "diff_format": {
+    "context": 3,
+    "encoding": "UTF-8",
+    "engine": "stdlib difflib.unified_diff",
+    "headers": "a/<repo-path>, b/<repo-path>",
+    "lineterm": "LF"
+  },
+  "entries": [
+    {
+      "after": {
+        "sha256": "149d8067396a8baa1f89af16608b4b85dbe341ea97c21d2394d478334043cd06",
+        "size": 6601
+      },
+      "before": {
+        "sha256": "12d67317637c8a8cb345fffe0fed89c730b515842c6f38a7eff4642e2130d492",
+        "size": 6443
+      },
+      "diff": {
+        "sha256": "51c2551317c99c8eb357397f41a42256a434abec10a866a1c4490c60e708aa61",
+        "size": 1069
+      },
+      "path": "scripts/testing/git_object_sdk/prefixedsupport/msrv_fixtures.py"
+    },
+    {
+      "after": {
+        "sha256": "3ac5c8239034b3d60ea4d3d9e7a4f062d4d8b5d5b615b825916bf06a6e64196b",
+        "size": 11105
+      },
+      "before": {
+        "sha256": "b456548e1bb123ef89fe95f592c1b618f3d999389f8bbb3f23d30aa64e6b63e0",
+        "size": 9895
+      },
+      "diff": {
+        "sha256": "a8e14140245a1426547a7229307ded112744572ad19a27025a8b8b9d697dd997",
+        "size": 2983
+      },
+      "path": "scripts/testing/git_object_sdk/prefixedsupport/normal_entry_fixtures.py"
+    },
+    {
+      "after": {
+        "sha256": "c255e294a012464a96823eb95aebeb31f0e4303f300cae4462ecd78e99041a9f",
+        "size": 5832
+      },
+      "before": {
+        "sha256": "81af6a29894baf5a1ed7d77afd841f96a9ecca224c52155489621624a72ac724",
+        "size": 5651
+      },
+      "diff": {
+        "sha256": "365eaad922171994e77726bbb55fbeb07f4b2de7024eac1f985bf076cfe695c3",
+        "size": 687
+      },
+      "path": "scripts/testing/git_object_sdk/prefixedsupport/resolver_normal_fixtures.py"
+    },
+    {
+      "after": {
+        "sha256": "4a98ac5698119aff41660141b872b902a0ae594a0ce0342f3e2163fd9744c169",
+        "size": 2316
+      },
+      "before": {
+        "sha256": "24dc939230def09729212820c996d7d9e4bd5329b4538dcde3536204777483b3",
+        "size": 2316
+      },
+      "diff": {
+        "sha256": "79ab393d5844fa2859c9783a88e5314dc0129d2362d4727da48accf847c2d9e7",
+        "size": 968
+      },
+      "path": "scripts/testing/git_object_sdk/prefixedsupport/resources/resolver-normal/pins.json"
+    },
+    {
+      "path": "scripts/testing/git_object_sdk/test_acceptance_adapter.py",
+      "before": {
+        "sha256": "95e17706c38e05b07821069ec9ee921563cebfe0eb2838eed66dd87bbca821eb",
+        "size": 32361
+      },
+      "after": {
+        "sha256": "7bdb7c04f8eafa83a98cf6ed889e290b15cd4b9c02e3ca03e86f9cadb5e09336",
+        "size": 32245
+      },
+      "diff": {
+        "sha256": "2d9031ecdb2ef5834bb5682b6fac79ac4580eb8b9e29c2343ede3b305775f154",
+        "size": 914
+      }
+    },
+    {
+      "after": {
+        "sha256": "8d8aa1783e9a04df9a4f4fa3a67356aeb4547d4258609a64857eae853c03b94c",
+        "size": 28424
+      },
+      "before": {
+        "sha256": "26da98e5e7d60e54a6f4e827c12a17254bc9535b6c17a0cbcbe478dc25cfbb6c",
+        "size": 28173
+      },
+      "diff": {
+        "sha256": "3ed81eab3a5d6b7c2d026c643b06e3a687a1a02d40e50c71ad2132480e79c64b",
+        "size": 1837
+      },
+      "path": "scripts/testing/git_object_sdk/test_audit.py"
+    },
+    {
+      "path": "scripts/testing/git_object_sdk/test_collector_adapter.py",
+      "before": {
+        "sha256": "5c744f267b255d9410169942b72c3efcc607c7f0b52ce8ef3a216ccd7b32df96",
+        "size": 17043
+      },
+      "after": {
+        "sha256": "a0083e9630b55a402920fbec4fb7d15bc624bfacc8b07f421353263285c74da8",
+        "size": 16927
+      },
+      "diff": {
+        "sha256": "6a6a22ebe808aac5dd2f521522bbf0a625e0a48ecf926cba993f342bbdd8eb92",
+        "size": 825
+      }
+    },
+    {
+      "path": "scripts/testing/git_object_sdk/test_collector_raw_binding.py",
+      "before": {
+        "sha256": "4e1ee7d4a8836eb6ffff29203c6169793bea2094ae651a84e4b7d5d05620c5e8",
+        "size": 23797
+      },
+      "after": {
+        "sha256": "6d919d45403e15a3fee87326bcee7fd66a1b9922d1a2da54e063aa36d09c9d38",
+        "size": 23710
+      },
+      "diff": {
+        "sha256": "06fc4654a246d3849e68a8f3ac4fa7517fd39ee2698e30aa3b50cca394037870",
+        "size": 652
+      }
+    },
+    {
+      "after": {
+        "sha256": "d1626a085972adee3c74e1e6675c8e6d4c4b2abe862913e195f6482b03fec1bf",
+        "size": 17464
+      },
+      "before": {
+        "sha256": "3b9fa2e12dda33a3c98d44af67d648095d62bd69f7c68ba739b58813f9f3ec69",
+        "size": 16341
+      },
+      "diff": {
+        "sha256": "7ddb859b15bf010df9b6fab71888bc2f44cf61bb4ab56bfe480f6432c3b2df5a",
+        "size": 2524
+      },
+      "path": "scripts/testing/git_object_sdk/test_frame_builder.py"
+    }
+  ],
+  "schema": "sdk-fixture-repair-v1"
+}

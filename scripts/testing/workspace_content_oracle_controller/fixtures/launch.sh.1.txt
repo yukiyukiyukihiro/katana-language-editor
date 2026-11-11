@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=/Users/hiroyuki_furuno/works/private/katana-language-editor
+out="$root/tmp/acceptance/source-auth-clippy-types-gates-20261022"
+stage="$out/stages.sh"
+helper="$root/tmp/acceptance/resource-monitor-phase-20261021/measure.py"
+phase_launcher="$out/phase.sh"
+cd "$root"
+probe_bin=/Users/hiroyuki_furuno/.pyenv/versions/3.14.3/bin
+[[ -x "$probe_bin/python3.14" && -x "$probe_bin/python3" ]] || exit 2
+export PATH="$probe_bin:$PATH"
+python3 -I -S -B -c 'import os, sys; print(os.path.realpath(sys.executable)); print(sys.version); print(sys.flags)' > "$out/python-runtime.txt"
+[[ ${KLE_NONCOMPETING_RUN:-} == 1 ]] || { printf '%s\n' 'explicit KLE_NONCOMPETING_RUN=1 is required' >&2; exit 2; }
+[[ ! -e "$out/controller.xtrace" ]] || exit 2
+shasum -a 256 "$0" "$out/run.sh" "$out/prepare.sh" "$stage" "$helper" "$phase_launcher" > "$out/launch-inputs-before.sha256"
+exec bash -x "$out/run.sh" 2> "$out/controller.xtrace"

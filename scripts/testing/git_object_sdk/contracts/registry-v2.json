@@ -1,0 +1,22 @@
+{
+  "gix-hash": {
+    "archive": "evidence/gix-hash-0.28.1.crate",
+    "sparse": "evidence/gix-hash-index.jsonl"
+  },
+  "gix-object": {
+    "archive": "evidence/gix-object-0.66.1.crate",
+    "sparse": "evidence/gix-object-index.jsonl"
+  },
+  "gix-odb": {
+    "archive": "evidence/gix-odb-0.86.0.crate",
+    "sparse": "evidence/gix-odb-index.jsonl"
+  },
+  "gix-pack": {
+    "archive": "evidence/gix-pack-0.76.0.crate",
+    "sparse": "evidence/gix-pack-index.jsonl"
+  },
+  "gix-zlib": {
+    "archive": "evidence/gix-zlib-0.3.0.crate",
+    "sparse": "evidence/gix-zlib-index.jsonl"
+  }
+}

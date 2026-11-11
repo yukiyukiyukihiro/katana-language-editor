@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [{"$ref":"#/$defs/collection"},{"$ref":"#/$defs/collection_context"},{"$ref":"#/$defs/collection_admission"},{"$ref":"#/$defs/collection_observation"}],
+  "$defs": {
+    "hash": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "text": {"type":"string","minLength":1},
+    "os": {"enum":["linux","macos","windows"]},
+    "manifest_entry": {"type":"object","additionalProperties":false,"required":["path","sha256"],"properties":{"path":{"$ref":"#/$defs/text"},"sha256":{"$ref":"#/$defs/hash"}}},
+    "pair": {"type":"array","minItems":2,"maxItems":2,"prefixItems":[{"$ref":"#/$defs/text"},{"$ref":"#/$defs/os"}],"items":false},
+    "candidate": {
+      "type":"object","additionalProperties":false,
+      "required":["definition_file","definition_qualname","definition_hash","method","runtime_id","skipped","expected_failure"],
+      "properties":{
+        "definition_file":{"$ref":"#/$defs/text"},"definition_qualname":{"$ref":"#/$defs/text"},"definition_hash":{"$ref":"#/$defs/hash"},
+        "method":{"$ref":"#/$defs/text"},"runtime_id":{"$ref":"#/$defs/text"},"skipped":{"type":"boolean"},"expected_failure":{"type":"boolean"}
+      }
+    },
+    "collection_admission": {
+      "type":"object","additionalProperties":false,"required":["schema_version","kind","review","files"],
+      "properties":{"schema_version":{"type":"integer","const":1},"kind":{"const":"collection_admission"},"review":{"$ref":"#/$defs/text"},"files":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"#/$defs/manifest_entry"}}}
+    },
+    "collection_context": {
+      "type":"object","additionalProperties":false,
+      "required":["schema_version","kind","nonce","root","mode","script","output","source_digest","host_os","python"],
+      "properties":{
+        "schema_version":{"type":"integer","const":1},"kind":{"const":"collection_context"},"nonce":{"$ref":"#/$defs/hash"},"root":{"$ref":"#/$defs/text"},
+        "mode":{"enum":["discover","main_only"]},"script":{"type":"string"},"output":{"$ref":"#/$defs/text"},"source_digest":{"$ref":"#/$defs/hash"},"host_os":{"$ref":"#/$defs/os"},"python":{"$ref":"#/$defs/text"}
+      }
+    },
+    "collection_observation": {
+      "type":"object","additionalProperties":false,
+      "required":["schema_version","kind","nonce","root","mode","script","source_digest","host_os","python","candidates"],
+      "properties":{
+        "schema_version":{"type":"integer","const":1},"kind":{"const":"collection_observation"},"nonce":{"$ref":"#/$defs/hash"},"root":{"$ref":"#/$defs/text"},
+        "mode":{"enum":["discover","main_only"]},"script":{"type":"string"},"source_digest":{"$ref":"#/$defs/hash"},"host_os":{"$ref":"#/$defs/os"},"python":{"$ref":"#/$defs/text"},
+        "candidates":{"type":"array","items":{"$ref":"#/$defs/candidate"}}
+      }
+    },
+    "child": {
+      "type":"object","additionalProperties":false,"required":["mode","script","nonce","exit","stdout_sha256","stderr_sha256"],
+      "properties":{"mode":{"enum":["discover","main_only"]},"script":{"type":"string"},"nonce":{"$ref":"#/$defs/hash"},"exit":{"type":"integer","const":0},"stdout_sha256":{"$ref":"#/$defs/hash"},"stderr_sha256":{"$ref":"#/$defs/hash"}}
+    },
+    "collection": {
+      "type":"object","additionalProperties":false,
+      "required":["schema_version","kind","collection_only","cross_os_complete","host_os","python","inventory_digest","policy_digest","plan_digest","source_before","source_after","candidates","collected_source_ids","foreign_assignments","children"],
+      "properties":{
+        "schema_version":{"type":"integer","const":1},"kind":{"const":"collection"},"collection_only":{"type":"boolean","const":true},"cross_os_complete":{"type":"boolean","const":false},
+        "host_os":{"$ref":"#/$defs/os"},"python":{"$ref":"#/$defs/text"},"inventory_digest":{"$ref":"#/$defs/hash"},"policy_digest":{"$ref":"#/$defs/hash"},"plan_digest":{"$ref":"#/$defs/hash"},"source_before":{"$ref":"#/$defs/hash"},"source_after":{"$ref":"#/$defs/hash"},
+        "candidates":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/candidate"}},"collected_source_ids":{"type":"array","minItems":1,"uniqueItems":true,"items":{"$ref":"#/$defs/text"}},
+        "foreign_assignments":{"type":"array","uniqueItems":true,"items":{"$ref":"#/$defs/pair"}},"children":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/child"}}
+      }
+    }
+  }
+}

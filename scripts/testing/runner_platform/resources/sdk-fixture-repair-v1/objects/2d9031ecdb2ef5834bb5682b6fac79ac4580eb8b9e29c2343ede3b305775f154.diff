@@ -1,0 +1,17 @@
+--- a/scripts/testing/git_object_sdk/test_acceptance_adapter.py
++++ b/scripts/testing/git_object_sdk/test_acceptance_adapter.py
+@@ -9,10 +9,10 @@
+ import time
+ import unittest
+ 
+-from scripts.testing.git_object_sdk import acceptance as A, msrv_files as F, msrv_adapter as M
+-from scripts.testing.git_object_sdk import msrv_git as Git, msrv_cleanup as Cleanup
+-from scripts.testing.git_object_sdk import msrv_capture as Producer, msrv_capture_io as IO
+-from scripts.testing.git_object_sdk import msrv_plan as Plan, generation as G, contract as K, evidence as E
++from . import acceptance as A, msrv_files as F, msrv_adapter as M
++from . import msrv_git as Git, msrv_cleanup as Cleanup
++from . import msrv_capture as Producer, msrv_capture_io as IO
++from . import msrv_plan as Plan, generation as G, contract as K, evidence as E
+ 
+ from .prefixedsupport.normal_entry_fixtures import DATA, RESOURCES, module_fixture
+ 

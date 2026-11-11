@@ -1,0 +1,41 @@
+{
+  "existing_resources": {
+    "after.toml": "236f4859f96c8c8bb3aa5464af5df3dfd2cf96e9b01b0fe6405e349a76069133"
+  },
+  "installed": {
+    "_resolver_git_scope.py": "678236dfa4a3629f6a0b79603cecc824fac95e596554550b5d2652b383c4f43f",
+    "controller/resolver_guard.py": "5c11d31a88adf92689255c865f7abe184040618974e6feae94e99df4a2dfe482",
+    "resolver_frame_builder.py": "18a5c5a9be60a25c2e118bc5cb8173ca4e9dfd0930a1808a60d48a912712fa10"
+  },
+  "resources": {
+    "builder-inputs/correction.data": "a4ad1d79b63416a4ba194fde477e6d02726ffbd79d321b7a904fb3cdce1ad9eb",
+    "builder-inputs/history.json": "10542de5b18db6b0613134b14dd0d4dba089bfaed64cde2846da3d4bc8fc3a90",
+    "builder-inputs/retained/manifest-candidates/Cargo.toml": "164565d0684a04035cda0b58416883688ae72d76dac606eb25a410c621755e76",
+    "builder-inputs/retained/manifest-candidates/tools/katana-parity-check/Cargo.toml": "1aea539a15bd15a4bcac542597963896fd1ec6b121dffa8ef1ab6176d22af418",
+    "builder-inputs/retained/official/gix-odb.jsonl": "7dbf1f594087f93d0946e75343507758ad5172ad0632413b2e8f8ca4818c5852",
+    "builder-inputs/retained/official/gix-pack.jsonl": "cd574446fcc6fbd2af72eb1983a3e6c3b8fa45101dfed5d3f380addce73d45b7",
+    "builder-inputs/retained/official/gix-zlib.jsonl": "294a9a22233347820726e4233c66defc13df605522e15961d8a4b1b02a17c7a2",
+    "builder-inputs/retained/official/katana-ui-core.jsonl": "c62401a8504697ec64a15f9e0a0d1a4fe423d29014742f5653557cf6f4b819cc",
+    "builder-inputs/retained/old/Cargo.toml": "101df22db4daed5fd5b508205f52a294d0abf273545bd59bbca8be8a94e9a655",
+    "builder-inputs/retained/old/crates/katana-language-editor-egui/Cargo.toml": "f0c2a203fc5a03da188810a2a9ca3393e657702b0f3372fa5c4700418659131f",
+    "builder-inputs/retained/old/crates/katana-language-editor-floem/Cargo.toml": "ace2af77aaa03e10d4793c6d63d0e2ec4c5c63f6a50977d9208abee3d4ac3a57",
+    "builder-inputs/retained/old/crates/katana-language-editor/Cargo.toml": "acd69e084168cfcc712f4d0c47edf00cac58ec562ef7cb7eeb4bb65f54deb5d0",
+    "builder-inputs/retained/old/crates/kle-linter/Cargo.toml": "4924a2dc9ca893ee2d7cdffbfdfdd470c1120cc4322dc5f53e796e98d4bc3768",
+    "builder-inputs/retained/old/tools/katana-authoring-oracle/Cargo.toml": "0a41cd1667fd9f8c1fac8c933ac06a861061e0fbd475136994eba9bd849d278a",
+    "builder-inputs/retained/old/tools/katana-authoring-oracle/formatting-reference/Cargo.toml": "c39d56b2b9ba4b9bd271e657073d21ac72166b04fdb32bd852a7b8a19748f05e",
+    "builder-inputs/retained/old/tools/katana-authoring-oracle/history-locked/Cargo.toml": "aa3b84c19d67d958cfa58cf096eefc0c3d34b29d3dba3fef73b186d6b6961b29",
+    "builder-inputs/retained/old/tools/katana-authoring-oracle/history/Cargo.toml": "822541684071f75b6332dc39b73197df889e048446a9b71eaa41116b2871f413",
+    "builder-inputs/retained/old/tools/katana-downstream-check/Cargo.toml": "86cb14afae636bae0817d023e76352c0e06b67abc56fe1ab213a5e231ddd4bb5",
+    "builder-inputs/retained/old/tools/katana-host-e2e/Cargo.toml": "9120fef07f3d71dd8100ae62c86e6324bcb65ae8865c85e16759d901799df534",
+    "builder-inputs/retained/old/tools/katana-interface-check/Cargo.toml": "073381c54f5dbfed018eea446e32a03d4124691825acbbe538fc3b581611b0aa",
+    "builder-inputs/retained/old/tools/katana-parity-check/Cargo.toml": "c5aa3d737d7792e6878c081dbe7b6ac3843bc51146f6252f7697c43fbdb509b3",
+    "builder-inputs/retained/old/tools/katana-repo-adapter-check/Cargo.toml": "02abd1992bac2f88b0aa8c6cfed138586b91f9ed4b86a0e842badb52d2c6d19d",
+    "builder-inputs/retained/old/tools/kle-kuc-contract-check/Cargo.toml": "bd2657e8a5b978f7e0a33a175c19a75cb9d61805bfafff1e90cdfb32ab6808fc",
+    "builder-inputs/retained/old/tools/kle-storybook-host/Cargo.toml": "02b0e4c8b954820a95ce87b9a83e9b85745bfa03622fd8886e8394e6fe3a0e54",
+    "builder-inputs/retained/old/tools/kle-storybook/Cargo.toml": "5912dfe7e39aec2028771358a21f53054fa7a86e3a9c84a11d366a47ec733a1b",
+    "candidate/frame_builder.py.data": "13fe0a360c3e5027b5b0087b348775ffc16aadf084f2b2bfa3f83606853dba7d",
+    "candidate/resolver_guard.py.data": "b42408f724572fe56eb9530064069d76e4ef31d3abe11786cd8d8d66823a179a",
+    "preimage/frame_builder.py.data": "48e870279b449820914e91403c2c66ef14f491f6b20e9d996930f6343f95d4b1",
+    "preimage/resolver_guard.py.data": "7baf4180990c24869766e6580a278e998c5fbfa219082fdd14857124fd580cc9"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "schema": "kle-sdk-baseline-v1",
+  "frame_id": "sdk-dual-graph-actual-20261023-attempt-01",
+  "baseline_id": "post-kuc-0.4.3-plus23-proc-macro-crate-2.0.2",
+  "observation_kind": "parent_assistant_tool_observation",
+  "package_count": 724,
+  "root_manifest_sha256": "101df22db4daed5fd5b508205f52a294d0abf273545bd59bbca8be8a94e9a655",
+  "lock_sha256": "0cf7521d4e82a6da0fe8abfa318a361b1e6fd6c34764682b423aa28edfd19d79"
+}

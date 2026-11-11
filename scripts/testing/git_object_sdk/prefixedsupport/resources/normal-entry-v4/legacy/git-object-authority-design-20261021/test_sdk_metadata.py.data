@@ -1,0 +1,120 @@
+"""Unit graph fixtures for audit-sdk-metadata; not Cargo metadata or runtime proof."""
+
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+
+HERE = Path(__file__).resolve().parent
+AUDIT_PATH = HERE / "audit-sdk-metadata.py"
+SPEC = importlib.util.spec_from_file_location("audit_sdk_metadata", AUDIT_PATH)
+AUDIT = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(AUDIT)
+
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
+LOCK_FIXTURE = '''version = 4
+
+[[package]]
+name = "egui"
+version = "0.32.0"
+
+[[package]]
+name = "katana-language-editor-egui"
+version = "0.1.0"
+
+[[package]]
+name = "katana-ui-core"
+version = "0.1.0"
+
+[[package]]
+name = "katana-markdown-linter"
+version = "0.1.0"
+
+[[package]]
+name = "gix-odb"
+version = "0.86.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ca444f33f2140876ed6b5313c2b550b4af699008193c96f3bff5023afa9ef4ea"
+
+[[package]]
+name = "gix-object"
+version = "0.66.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f0e38f50177e211642af154f9a7f710b7a3a637e635f9b6adb9d51973b0f9209"
+
+[[package]]
+name = "gix-hash"
+version = "0.28.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "40ca156064e378d8c657084365846cedb8dc498c6ea4500965a64d74f12af2be"
+
+[[package]]
+name = "gix-pack"
+version = "0.76.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc5024cc503cd29461a705ae90b9eae772fa8f0e6fafc1c48513877dc374de05"
+'''
+
+
+def package(name, version, package_id, source=CRATES_IO):
+    return {"name": name, "version": version, "id": package_id,
+            "source": source, "manifest_path": f"/registry/{name}-{version}/Cargo.toml",
+            "rust_version": "1.88"}
+
+
+def metadata(runtime_version):
+    root_id = "path+file:///repo/tools/katana-parity-check#katana-parity-check@0.1.0"
+    sdk = {
+        "gix-odb": ("0.86.0", "registry+https://github.com/rust-lang/crates.io-index#gix-odb@0.86.0"),
+        "gix-object": ("0.66.0", "registry+https://github.com/rust-lang/crates.io-index#gix-object@0.66.0"),
+        "gix-hash": ("0.28.0", "registry+https://github.com/rust-lang/crates.io-index#gix-hash@0.28.0"),
+    }
+    packages = [{"name": "katana-parity-check", "version": "0.1.0", "id": root_id,
+                 "source": None, "manifest_path": "/repo/tools/katana-parity-check/Cargo.toml",
+                 "dependencies": [{"name": n, "req": "=" + v,
+                                   "uses_default_features": False, "features": ["sha1"],
+                                   "kind": None} for n, (v, _) in sdk.items()]}]
+    packages.extend(package(n, v, pid) for n, (v, pid) in sdk.items())
+    reachable_pack_id = f"registry+https://github.com/rust-lang/crates.io-index#gix-pack@{runtime_version}"
+    unrelated_version = "0.76.0" if runtime_version == "0.76.1" else "0.76.1"
+    unrelated_pack_id = f"registry+https://github.com/rust-lang/crates.io-index#gix-pack@{unrelated_version}"
+    packages.extend([package("gix-pack", runtime_version, reachable_pack_id),
+                     package("gix-pack", unrelated_version, unrelated_pack_id)])
+    nodes = [{"id": root_id, "deps": [{"pkg": pid, "dep_kinds": [{"kind": None}]}
+                                        for _, pid in sdk.values()]}]
+    for name, (_, pid) in sdk.items():
+        deps = ([{"pkg": reachable_pack_id, "dep_kinds": [{"kind": None}]}]
+                if name == "gix-odb" else [])
+        nodes.append({"id": pid, "deps": deps})
+    nodes.extend([{"id": reachable_pack_id, "deps": []}, {"id": unrelated_pack_id, "deps": []}])
+    return {"packages": packages, "resolve": {"nodes": nodes}}
+
+
+class SdkRuntimeMembershipTests(unittest.TestCase):
+    def audit_graph(self, runtime_version):
+        with tempfile.TemporaryDirectory(dir=HERE) as temp:
+            work = Path(temp)
+            metadata_path = work / "cargo-metadata.json"
+            before_path = work / "before.lock"
+            after_path = work / "after.lock"
+            metadata_path.write_text(json.dumps(metadata(runtime_version)), encoding="utf-8")
+            before_path.write_text(LOCK_FIXTURE, encoding="utf-8")
+            after_path.write_text(LOCK_FIXTURE, encoding="utf-8")
+            return AUDIT.audit(metadata_path, before_path, after_path,
+                               HERE / "registry-evidence.json")
+
+    def test_unrelated_old_gix_pack_does_not_hide_wrong_reachable_version(self):
+        result = self.audit_graph("0.76.1")
+        self.assertFalse(result["ok"])
+        self.assertTrue(any("closure" in error and "gix-pack@0.76.0" in error
+                            for error in result["errors"]), result["errors"])
+
+    def test_unrelated_new_gix_pack_does_not_invalidate_correct_closure(self):
+        result = self.audit_graph("0.76.0")
+        self.assertTrue(result["ok"], result["errors"])
+
+
+if __name__ == "__main__":
+    unittest.main()

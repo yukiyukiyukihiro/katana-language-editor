@@ -1,0 +1,116 @@
+"""Registry provenance and Cargo.lock identity helpers for the SDK audit."""
+
+import hashlib
+import json
+import re
+import tarfile
+import tomllib
+from pathlib import Path
+
+
+def sparse_record(path, name, version):
+    raw = Path(path).read_bytes()
+    for field in raw.replace(b"\0", b"\n").splitlines():
+        if not field.startswith(b"{"):
+            continue
+        try:
+            record = json.loads(field)
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if record.get("name") == name and record.get("vers") == version:
+            return record
+
+    raise ValueError(f"official sparse metadata lacks {name} {version}: {path}")
+
+
+def registry_provenance(evidence_path, sdk):
+    evidence = json.loads(Path(evidence_path).read_text(encoding="utf-8"))
+    provenance, errors, unknown_msrv = {}, [], []
+    for name, (version, expected_checksum) in sdk.items():
+        try:
+            item = evidence[name]
+            sparse_name, archive_name = item["sparse"], item["archive"]
+            if Path(sparse_name).name != f"{name}-index.jsonl":
+                raise ValueError(f"sparse filename must be {name}-index.jsonl")
+            if Path(archive_name).name != f"{name}-{version}.crate":
+                raise ValueError(f"archive filename must be {name}-{version}.crate")
+
+            sparse_path = Path(evidence_path).parent / sparse_name
+            archive = Path(evidence_path).parent / archive_name
+            sparse = sparse_record(sparse_path, name, version)
+            if sparse.get("yanked") is not False:
+                raise ValueError(f"official sparse record must explicitly mark {name}@{version} as not yanked")
+            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            if sparse.get("cksum") != expected_checksum or digest != expected_checksum:
+                raise ValueError(f"checksum mismatch: sparse={sparse.get('cksum')}, archive={digest}")
+
+            provenance[name] = {
+                "version": version,
+                "source": "registry+https://github.com/rust-lang/crates.io-index",
+                "checksum": expected_checksum,
+                "rust_version": sparse.get("rust_version"),
+                "sparse": str(sparse_path),
+                "archive": str(archive),
+            }
+            rust_version = sparse.get("rust_version")
+            if rust_version is None:
+                unknown_msrv.append(f"{name}@{version}")
+            elif tuple(map(int, re.findall(r"\d+", rust_version)[:2])) > (1, 95):
+                errors.append(f"{name}@{version} requires Rust {rust_version} > 1.95")
+
+            with tarfile.open(archive, "r:gz") as crate:
+                manifest_file = crate.extractfile(f"{name}-{version}/Cargo.toml")
+                if manifest_file is None:
+                    raise ValueError(f"archive lacks Cargo.toml for {name}@{version}")
+                manifest = tomllib.loads(manifest_file.read().decode())
+            package = manifest.get("package", {})
+            if package.get("name") != name or package.get("version") != version:
+                errors.append(f"archive manifest identity mismatch for {name}@{version}")
+        except (KeyError, OSError, ValueError, tarfile.TarError, tomllib.TOMLDecodeError) as exc:
+            errors.append(f"registry evidence unavailable for {name}@{version}: {exc}")
+
+    return provenance, errors, sorted(set(unknown_msrv))
+
+
+def lock_packages(path):
+    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    packages = {}
+    for package in data.get("package", []):
+        identity = (package["name"], package["version"], package.get("source"))
+        if identity in packages:
+            raise ValueError(f"duplicate lock identity: {identity}")
+        packages[identity] = package
+    return packages
+
+
+def lock_diff(before, after):
+    before_names = {package["name"] for package in before.values()}
+    after_names = {package["name"] for package in after.values()}
+    changed = []
+
+    def order(identity):
+        return identity[0], identity[1], identity[2] or ""
+
+    for name in sorted(before_names & after_names):
+        old = {identity: package for identity, package in before.items() if identity[0] == name}
+        new = {identity: package for identity, package in after.items() if identity[0] == name}
+        for identity in sorted(old.keys() & new.keys(), key=order):
+            if old[identity] != new[identity]:
+                changed.append({"identity": list(identity), "before": old[identity], "after": new[identity]})
+
+        removed = sorted(old.keys() - new.keys(), key=order)
+        added = sorted(new.keys() - old.keys(), key=order)
+        while removed and added:
+            old_id, new_id = removed.pop(0), added.pop(0)
+            changed.append({"identity_before": list(old_id), "identity_after": list(new_id),
+                            "before": old[old_id], "after": new[new_id]})
+        changed.extend({"identity_before": list(identity), "identity_after": None,
+                        "before": old[identity], "after": None} for identity in removed)
+        changed.extend({"identity_before": None, "identity_after": list(identity),
+                        "before": None, "after": new[identity]} for identity in added)
+
+    return {
+        "added": [package for package in after.values() if package["name"] not in before_names],
+        "removed": [package for package in before.values() if package["name"] not in after_names],
+        "changed": changed,
+    }

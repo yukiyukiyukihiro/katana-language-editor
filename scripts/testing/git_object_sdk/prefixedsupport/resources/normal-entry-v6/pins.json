@@ -1,0 +1,128 @@
+{
+  "controllers": {
+    "anchor.sh": "55cdf3ea1ddb19e3bf9d72d78af9c38469a7c3eb83fef07b981b499c0e2fe964",
+    "frame_guard.py": "3e6fbf184cae4756954a683f093c9aa4cffdd052c2a9479da6cd963442ddef9b",
+    "launch.sh": "96b1ab2538f217d7cc47971625f3230cbd57ac07fbea35ab8c7100d45355fe76",
+    "measure.py": "f1ebe679b2385ae550c380e25da521f47d5ccb728576aa845544a7ec4d4dd44c",
+    "owned_control.py": "7a7e3a70575b7705ce1cf871d1b758b0b5cd76b4ff6d3c652b30f3786065d671",
+    "phase.sh": "a31a810155332a21afb9df9f2378c5e5fd0e0dd38dab5ee397bde54a6185c0ec",
+    "prepare.sh": "f737ef264acdb44ca70596559efc62ec484761cc5cdfc648f6d94ba8e697e93f",
+    "run.sh": "7843314f2b7a01ac059346be8f827fab382fd14aa97912d79fcde700df5920a3",
+    "source_freeze.py": "54a950cc76b12dcfbfe7472a88549dcaf362a23df29d4d9367d4d194488727e2",
+    "stages.sh": "4ed53648186e67d945e4d20d7097dd95ca89bfb83a10c2963d3e3f0d66e0eb2f"
+  },
+  "data": {
+    "frame/after.toml.data": "236f4859f96c8c8bb3aa5464af5df3dfd2cf96e9b01b0fe6405e349a76069133",
+    "frame/baseline.json.data": "f6d367e57a85479233f4cf74032ec698dd69538412d30c235285f19227287533",
+    "frame/before.toml.data": "0cf7521d4e82a6da0fe8abfa318a361b1e6fd6c34764682b423aa28edfd19d79",
+    "frame/parent-observation.json.data": "ef673b4b118b78c804c0181f6e42a2bd6c2eed6642547a882b12da4809538e18",
+    "frame/sdk-pin-selection.json.data": "36f209ff851badb52697eca03f6d2ca0bc7df6d74ee4679a92d2848cfb0d9f3b",
+    "legacy/git-object-authority-design-20261021/audit-sdk-metadata-evidence.py.data": "0b31419dce2db0f1700298566dd292be157dcf52881d6fb7ab1c995165917cca",
+    "legacy/git-object-authority-design-20261021/audit-sdk-metadata.py.data": "6f40fd19488e1ca1e477fa3aa280a503a4798bf54ba2d73aa7cd05e245ada868",
+    "legacy/git-object-authority-design-20261021/gix-hash-0.28.0.crate.data": "40ca156064e378d8c657084365846cedb8dc498c6ea4500965a64d74f12af2be",
+    "legacy/git-object-authority-design-20261021/gix-hash-index.jsonl.data": "14519ca1ae0d8143c626f9ad024ce99e18ac47079ad026028a1ab69b14e57b86",
+    "legacy/git-object-authority-design-20261021/gix-object-0.66.0.crate.data": "f0e38f50177e211642af154f9a7f710b7a3a637e635f9b6adb9d51973b0f9209",
+    "legacy/git-object-authority-design-20261021/gix-object-index.jsonl.data": "f6b1156dc961c07e5e38a424947b8c8dcbf951c017d6892e89aebd3095436e2d",
+    "legacy/git-object-authority-design-20261021/gix-odb-0.86.0.crate.data": "ca444f33f2140876ed6b5313c2b550b4af699008193c96f3bff5023afa9ef4ea",
+    "legacy/git-object-authority-design-20261021/gix-odb-index.jsonl.data": "c9bddb63508ba43dd74b4a0ef73dc11c063ca1c164796bb88ac3edb9c4489114",
+    "legacy/git-object-authority-design-20261021/gix-pack-0.76.0.crate.data": "bc5024cc503cd29461a705ae90b9eae772fa8f0e6fafc1c48513877dc374de05",
+    "legacy/git-object-authority-design-20261021/gix-pack-index.jsonl.data": "0cfb8420a4b02c14eaf3b520eca2ab2830b6bef3f01254810be76e283ef4b9e9",
+    "legacy/git-object-authority-design-20261021/metadata-stage.sh.data": "99bc6f84690f6e21730e525b82b53045f5679c1403046ccede5be16c96837b2d",
+    "legacy/git-object-authority-design-20261021/registry-evidence.json.data": "8d6a871f5bde4c443fa8b7348fecab7da42d7e5690058fd8b5aa77fcbe26a6bd",
+    "legacy/git-object-authority-design-20261021/test_sdk_metadata.py.data": "ba30a7747caa1d9deb0fd0cb9e0dad4f61f3eaf3ce3da4c84adee4af9974bd59",
+    "legacy/locked-history-metadata-20261021/manifests-source.sha256.data": "17179479e03b012a07d6691bb5dcffc0e85b5231db5f338cf50f0505012eca31",
+    "original-run.sh.data": "7ecf5b815041ba58f4de748d6a06c1b630803bbae5f2dc757141527fcbb080c8"
+  },
+  "graph": {
+    "after.toml": "236f4859f96c8c8bb3aa5464af5df3dfd2cf96e9b01b0fe6405e349a76069133",
+    "metadata-full.json": "a32adf63285f501630431f81c048f3758a94f096b1a8c775d4fb1039f9a5bdfb",
+    "metadata.json": "37673adab9f22735b566462d3da5a4a738353a9dc417ae7a77882c457d1ae447",
+    "target-cfg.txt": "adcd4b01da46c1516fd65b93201d2784971bbb6e573402098d5a9234b8121cef"
+  },
+  "legacy": {
+    "Cargo.lock": {
+      "sha256": "236f4859f96c8c8bb3aa5464af5df3dfd2cf96e9b01b0fe6405e349a76069133",
+      "source": "Cargo.lock"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/audit-sdk-metadata-evidence.py": {
+      "data": "legacy/git-object-authority-design-20261021/audit-sdk-metadata-evidence.py.data",
+      "sha256": "0b31419dce2db0f1700298566dd292be157dcf52881d6fb7ab1c995165917cca"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/audit-sdk-metadata.py": {
+      "data": "legacy/git-object-authority-design-20261021/audit-sdk-metadata.py.data",
+      "sha256": "6f40fd19488e1ca1e477fa3aa280a503a4798bf54ba2d73aa7cd05e245ada868"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/gix-hash-0.28.0.crate": {
+      "data": "legacy/git-object-authority-design-20261021/gix-hash-0.28.0.crate.data",
+      "sha256": "40ca156064e378d8c657084365846cedb8dc498c6ea4500965a64d74f12af2be"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/gix-hash-index.jsonl": {
+      "data": "legacy/git-object-authority-design-20261021/gix-hash-index.jsonl.data",
+      "sha256": "14519ca1ae0d8143c626f9ad024ce99e18ac47079ad026028a1ab69b14e57b86"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/gix-object-0.66.0.crate": {
+      "data": "legacy/git-object-authority-design-20261021/gix-object-0.66.0.crate.data",
+      "sha256": "f0e38f50177e211642af154f9a7f710b7a3a637e635f9b6adb9d51973b0f9209"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/gix-object-index.jsonl": {
+      "data": "legacy/git-object-authority-design-20261021/gix-object-index.jsonl.data",
+      "sha256": "f6b1156dc961c07e5e38a424947b8c8dcbf951c017d6892e89aebd3095436e2d"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/gix-odb-0.86.0.crate": {
+      "data": "legacy/git-object-authority-design-20261021/gix-odb-0.86.0.crate.data",
+      "sha256": "ca444f33f2140876ed6b5313c2b550b4af699008193c96f3bff5023afa9ef4ea"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/gix-odb-index.jsonl": {
+      "data": "legacy/git-object-authority-design-20261021/gix-odb-index.jsonl.data",
+      "sha256": "c9bddb63508ba43dd74b4a0ef73dc11c063ca1c164796bb88ac3edb9c4489114"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/gix-pack-0.76.0.crate": {
+      "data": "legacy/git-object-authority-design-20261021/gix-pack-0.76.0.crate.data",
+      "sha256": "bc5024cc503cd29461a705ae90b9eae772fa8f0e6fafc1c48513877dc374de05"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/gix-pack-index.jsonl": {
+      "data": "legacy/git-object-authority-design-20261021/gix-pack-index.jsonl.data",
+      "sha256": "0cfb8420a4b02c14eaf3b520eca2ab2830b6bef3f01254810be76e283ef4b9e9"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/metadata-stage.sh": {
+      "data": "legacy/git-object-authority-design-20261021/metadata-stage.sh.data",
+      "sha256": "99bc6f84690f6e21730e525b82b53045f5679c1403046ccede5be16c96837b2d"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/registry-evidence.json": {
+      "data": "legacy/git-object-authority-design-20261021/registry-evidence.json.data",
+      "sha256": "8d6a871f5bde4c443fa8b7348fecab7da42d7e5690058fd8b5aa77fcbe26a6bd"
+    },
+    "tmp/acceptance/git-object-authority-design-20261021/test_sdk_metadata.py": {
+      "data": "legacy/git-object-authority-design-20261021/test_sdk_metadata.py.data",
+      "sha256": "ba30a7747caa1d9deb0fd0cb9e0dad4f61f3eaf3ce3da4c84adee4af9974bd59"
+    },
+    "tmp/acceptance/locked-history-metadata-20261021/manifests-source.sha256": {
+      "data": "legacy/locked-history-metadata-20261021/manifests-source.sha256.data",
+      "sha256": "17179479e03b012a07d6691bb5dcffc0e85b5231db5f338cf50f0505012eca31"
+    },
+    "tools/katana-authoring-oracle/Cargo.lock": {
+      "sha256": "82724ae748805337f6542eb290c0b8dcdc804d36cdee6a2270f921610a89f48f",
+      "source": "tools/katana-authoring-oracle/Cargo.lock"
+    },
+    "tools/katana-authoring-oracle/formatting-reference/Cargo.lock": {
+      "sha256": "b4f442e654ee9c271087cd23c4e068cc9a2feb85ca8dc757034919a392fbec99",
+      "source": "tools/katana-authoring-oracle/formatting-reference/Cargo.lock"
+    },
+    "tools/katana-authoring-oracle/history-locked/Cargo.lock": {
+      "sha256": "c5ae1f740d397b5d4418e862bbd2ea55fe89039f2e8f996b685e9f8bc5282577",
+      "source": "tools/katana-authoring-oracle/history-locked/Cargo.lock"
+    },
+    "tools/katana-authoring-oracle/history/Cargo.lock": {
+      "sha256": "a2739caf30b006d890c67220bb7548acb230fc523f8cf864433a30e2ab10e5f8",
+      "source": "tools/katana-authoring-oracle/history/Cargo.lock"
+    }
+  },
+  "resolver_controllers": {
+    "resolver_guard.py": "5c11d31a88adf92689255c865f7abe184040618974e6feae94e99df4a2dfe482",
+    "resolver_launch.sh": "1d9d8569b7e2aaf1ceeaf91c51330a9f797d28d17fc7be0c0aad02b545bee465",
+    "resolver_prepare.sh": "cf6753fae2e73f3b4979a8d1c2d29836a8eda45c47fb729f71ff1be5e55bf329",
+    "resolver_run.sh": "d15c6abb6518b87dbb32676c20a0dacd171907ffc217e8ff84f0c7d00ac1fbc4",
+    "resolver_stages.sh": "f5481681473fa785659e2dcdab1827146f066a90f1b0cb7fb7648fd7cb47bc8c"
+  },
+  "schema": "normal-entry-fixture-v6"
+}

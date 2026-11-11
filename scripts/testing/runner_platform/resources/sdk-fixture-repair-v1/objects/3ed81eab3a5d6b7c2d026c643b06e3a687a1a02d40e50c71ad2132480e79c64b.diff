@@ -1,0 +1,41 @@
+--- a/scripts/testing/git_object_sdk/test_audit.py
++++ b/scripts/testing/git_object_sdk/test_audit.py
+@@ -9,6 +9,8 @@
+ import unittest
+ 
+ from . import audit as A, contract as C, evidence as E, generation as G
++from .prefixedsupport.normal_entry_fixtures import authenticated_manifest17
++from .prefixedsupport.msrv_fixtures import runtime_directory
+ 
+ 
+ def lock_text(packages):
+@@ -21,7 +23,7 @@
+ 
+ class FixedSdkAuditTests(unittest.TestCase):
+     def setUp(self):
+-        self.temp = tempfile.TemporaryDirectory(dir=A.ROOT)
++        self.temp = tempfile.TemporaryDirectory(prefix="fixed-sdk-audit-", dir=runtime_directory(A.ROOT))
+         self.addCleanup(self.temp.cleanup)
+         self.work = Path(self.temp.name)
+         self.root = self.work / "root"
+@@ -37,10 +39,10 @@
+                 shutil.copyfile(source, destination)
+             return destination
+         shutil.copytree(package, target, copy_function=copy_file)
+-        for relative in self.data["manifest17_after"]:
++        for relative, raw in authenticated_manifest17().items():
+             destination = self.root / relative
+             destination.parent.mkdir(parents=True, exist_ok=True)
+-            shutil.copyfile(A.ROOT / relative, destination)
++            destination.write_bytes(raw)
+         (self.frame / "controller").mkdir()
+         for name in A.CONTROLLERS:
+             (self.frame / "controller" / name).write_text("synthetic unit only; never executed\n")
+@@ -191,6 +193,7 @@
+             self.assertTrue(any(text in error for error in result["errors"]), result["errors"])
+ 
+     def test_fixed_saved_input_control_passes_without_running_sdk(self):
++        self.assertTrue(self.work.is_relative_to(A.ROOT / "tmp/acceptance"))
+         result = A.run(self.frame, root=self.root)
+         self.assertTrue(result["ok"], result["errors"])
+ 

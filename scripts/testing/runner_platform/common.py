@@ -1,0 +1,65 @@
+"""Shared diagnostic-only data helpers."""
+
+import hashlib
+import json
+import re
+from pathlib import Path, PurePosixPath
+
+VERSION = 1
+OS = {"linux", "macos", "windows"}
+ALIASES = {
+    "scripts/testing/test_workspace_content_oracle_controller_bootstrap.py": ("BootstrapProbes", "LocalBootstrapProbes"),
+    "scripts/testing/test_workspace_content_oracle_controller_forced_bootstrap.py": ("ForcedBootstrapProbes", "LocalForcedBootstrap"),
+    "scripts/testing/test_workspace_content_oracle_controller_ipc.py": ("ControllerIPC", "LocalControllerIPC"),
+    "scripts/testing/test_workspace_content_oracle_controller_registered_bootstrap.py": ("RegisteredProbes", "LocalRegisteredProbes"),
+    "scripts/testing/test_workspace_content_oracle_producer_io.py": ("ProducerIO", "LocalProducerIO"),
+}
+
+
+class InventoryError(ValueError):
+    """Invalid source tree or policy contract."""
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def packed(value: object) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+
+
+def read_json(path: Path) -> object:
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise InventoryError(f"duplicate JSON key: {key}")
+            result[key] = value
+        return result
+
+    try:
+        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=pairs,
+                          parse_constant=lambda value: reject(f"non-JSON number: {value}"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise InventoryError(f"invalid JSON {path}: {exc}") from exc
+
+
+def reject(message):
+    raise InventoryError(message)
+
+
+def safe_path(value: str) -> bool:
+    path = PurePosixPath(value)
+    return (bool(value) and "\\" not in value and ":" not in value
+            and not any(ord(c) < 32 or ord(c) == 127 for c in value)
+            and not path.is_absolute() and path.as_posix() == value
+            and all(part not in {"", ".", ".."} for part in path.parts))
+
+
+def valid_id(value: str) -> bool:
+    if not isinstance(value, str) or value.count("::") != 1:
+        return False
+    source, definition = value.split("::")
+    return (safe_path(source) and source.startswith("scripts/testing/")
+            and source.endswith(".py") and bool(re.fullmatch(
+                r"[A-Za-z_][A-Za-z0-9_]*\.test_[A-Za-z0-9_]+", definition)))

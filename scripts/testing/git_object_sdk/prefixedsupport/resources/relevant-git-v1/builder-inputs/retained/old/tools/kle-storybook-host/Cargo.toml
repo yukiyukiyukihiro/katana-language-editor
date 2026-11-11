@@ -1,0 +1,26 @@
+[package]
+name = "kle-storybook-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+chrono.workspace = true
+katana-language-editor = { path = "../../crates/katana-language-editor" }
+katana-language-editor-egui = { path = "../../crates/katana-language-editor-egui" }
+katana-ui-core = { workspace = true }
+thiserror.workspace = true
+tempfile.workspace = true
+arboard.workspace = true
+katana-markdown-linter.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+egui.workspace = true
+tracing-subscriber.workspace = true

@@ -1,0 +1,6 @@
+{
+  "frame_id": "sdk-dual-graph-actual-20261023-attempt-01",
+  "observation_kind": "parent_assistant_tool_observation",
+  "selection": "adopted",
+  "target": "aarch64-apple-darwin"
+}

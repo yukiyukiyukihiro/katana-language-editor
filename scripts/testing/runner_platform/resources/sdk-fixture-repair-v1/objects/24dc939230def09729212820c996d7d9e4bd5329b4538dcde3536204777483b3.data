@@ -1,0 +1,35 @@
+{
+  "authority": "parent normal regression decision plus explicit v3 20-case instruction; High pending; rebind after parent freeze",
+  "baseline_sha256": "eb0861c20d292d8e91f30352b0df7ff3e082916d6b143494f19f467f672c06b1",
+  "capture_sha256": "6a0e0dd511bab48dfd8c849158b9f8499710ee70898679a2be4fd6916a37f53b",
+  "installed": {
+    "_resolver_git_scope.py": "678236dfa4a3629f6a0b79603cecc824fac95e596554550b5d2652b383c4f43f",
+    "controller/frame_guard.py": "3e6fbf184cae4756954a683f093c9aa4cffdd052c2a9479da6cd963442ddef9b",
+    "controller/measure.py": "f1ebe679b2385ae550c380e25da521f47d5ccb728576aa845544a7ec4d4dd44c",
+    "controller/owned_control.py": "7a7e3a70575b7705ce1cf871d1b758b0b5cd76b4ff6d3c652b30f3786065d671",
+    "controller/resolver_guard.py": "5c11d31a88adf92689255c865f7abe184040618974e6feae94e99df4a2dfe482",
+    "controller/resolver_launch.sh": "1d9d8569b7e2aaf1ceeaf91c51330a9f797d28d17fc7be0c0aad02b545bee465",
+    "controller/resolver_prepare.sh": "cf6753fae2e73f3b4979a8d1c2d29836a8eda45c47fb729f71ff1be5e55bf329",
+    "controller/resolver_run.sh": "d15c6abb6518b87dbb32676c20a0dacd171907ffc217e8ff84f0c7d00ac1fbc4",
+    "controller/resolver_stages.sh": "f5481681473fa785659e2dcdab1827146f066a90f1b0cb7fb7648fd7cb47bc8c",
+    "msrv_adapter.py": "442b9545a30b47882b1b6cac4b821be154aae77dc94aca5c89e81b0bd4701bbb",
+    "msrv_capture_io.py": "1ed5e576bbea2bd35b0bb83f5e3a56fbbd3149cc05120df70d65781f22544132",
+    "msrv_files.py": "9c54bca6b01cbb13f38741bcd2b962beaaea615920c442be80b2a3bf7754f80c",
+    "prefixedsupport/normal_entry_fixtures.py": "b456548e1bb123ef89fe95f592c1b618f3d999389f8bbb3f23d30aa64e6b63e0",
+    "prefixedsupport/resources/normal-entry-v5/pins.json": "429c0b590c1513d999ba82dd755564bf701fab90c66b5ce34954eb2a43ba9fd9",
+    "prefixedsupport/resources/normal-entry-v6/pins.json": "a23789130c230be447b0f8eb902de8e2c8185dde56a7430738fb9881978cc52d"
+  },
+  "postimages": [
+    "msrv_capture_io.py",
+    "msrv_adapter.py",
+    "prefixedsupport/normal_entry_fixtures.py",
+    "controller/measure.py",
+    "controller/resolver_guard.py",
+    "controller/resolver_run.sh",
+    "controller/resolver_prepare.sh",
+    "controller/resolver_launch.sh",
+    "controller/resolver_stages.sh",
+    "prefixedsupport/resources/normal-entry-v6/pins.json",
+    "_resolver_git_scope.py"
+  ]
+}

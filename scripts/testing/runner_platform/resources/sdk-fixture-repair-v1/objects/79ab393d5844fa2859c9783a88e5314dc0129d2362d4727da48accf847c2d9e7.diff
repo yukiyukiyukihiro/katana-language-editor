@@ -1,0 +1,11 @@
+--- a/scripts/testing/git_object_sdk/prefixedsupport/resources/resolver-normal/pins.json
++++ b/scripts/testing/git_object_sdk/prefixedsupport/resources/resolver-normal/pins.json
+@@ -15,7 +15,7 @@
+     "msrv_adapter.py": "442b9545a30b47882b1b6cac4b821be154aae77dc94aca5c89e81b0bd4701bbb",
+     "msrv_capture_io.py": "1ed5e576bbea2bd35b0bb83f5e3a56fbbd3149cc05120df70d65781f22544132",
+     "msrv_files.py": "9c54bca6b01cbb13f38741bcd2b962beaaea615920c442be80b2a3bf7754f80c",
+-    "prefixedsupport/normal_entry_fixtures.py": "b456548e1bb123ef89fe95f592c1b618f3d999389f8bbb3f23d30aa64e6b63e0",
++    "prefixedsupport/normal_entry_fixtures.py": "19796e485fc7fe06b9cde1b76d4ca05a0e1a838888aedd9eb3cf9b283aa0e265",
+     "prefixedsupport/resources/normal-entry-v5/pins.json": "429c0b590c1513d999ba82dd755564bf701fab90c66b5ce34954eb2a43ba9fd9",
+     "prefixedsupport/resources/normal-entry-v6/pins.json": "a23789130c230be447b0f8eb902de8e2c8185dde56a7430738fb9881978cc52d"
+   },

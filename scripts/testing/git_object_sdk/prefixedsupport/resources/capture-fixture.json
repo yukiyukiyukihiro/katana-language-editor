@@ -1,0 +1,11 @@
+{
+  "schema": "kle-sdk-msrv-finite-fixture-v1",
+  "claim": "synthetic capture structure only; not a compile success proof",
+  "host": "aarch64-apple-darwin",
+  "target": "aarch64-apple-darwin",
+  "feature_set": ["alpha", "beta"],
+  "crate_target": {"name": "sample_lib", "kind": ["lib"], "crate_types": ["lib"]},
+  "build_target": {"name": "build-script-build", "kind": ["custom-build"], "crate_types": ["bin"]},
+  "build_outputs": {"linked_libs": [], "linked_paths": [], "cfgs": [], "env": []},
+  "native_cfg": "target_arch=\"aarch64\"\ntarget_os=\"macos\"\ntarget_vendor=\"apple\"\ntarget_env=\"\"\ntarget_family=\"unix\"\ntarget_endian=\"little\"\ntarget_pointer_width=\"64\"\n"
+}

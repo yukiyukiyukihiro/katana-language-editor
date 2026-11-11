@@ -1,0 +1,151 @@
+"""Isolated stdlib-first child entry; no checkout import precedes verification."""
+
+# collectorが遅延利用するstdlibも、checkoutの検索pathを追加する前に確定する。
+
+import ast
+import hashlib
+import importlib.abc
+import importlib.machinery
+import inspect
+import json
+import os
+from pathlib import Path
+import sys
+import sysconfig
+import textwrap
+import types
+import unittest
+
+PREFIX = "--kle-collect-only="
+STDLIB = Path(sysconfig.get_path("stdlib")).resolve()
+STDLIB_PATHS = tuple(sys.path)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def unique(items):
+    result = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError("duplicate context/admission field")
+        result[key] = value
+    return result
+
+
+def read(path):
+    return json.loads(path.read_bytes(), object_pairs_hook=unique,
+                      parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
+
+
+def verified_path(root, relative):
+    path = root / relative
+    if not path.is_relative_to(root) or path != path.resolve(strict=True):
+        raise ValueError("noncanonical admission path")
+    current = root
+    for part in path.relative_to(root).parts:
+        current /= part
+        if current.is_symlink():
+            raise ValueError("symlink in admission path")
+    return path
+
+
+class SourceOnly(importlib.machinery.SourceFileLoader):
+    def get_code(self, fullname):
+        return self.source_to_code(self.get_data(self.path), self.path)
+
+
+class Origins(importlib.abc.MetaPathFinder):
+    def __init__(self, root, files, context_path):
+        self.root, self.files = root, files
+        self.context_path = context_path
+
+    def check(self, origin, name):
+        if origin in {"built-in", "frozen"}:
+            return
+        if not origin:
+            raise ImportError(f"namespace/unknown origin: {name}")
+        path = Path(origin).resolve(strict=True)
+        if path.is_relative_to(STDLIB) and not any(
+                part in {"site-packages", "dist-packages"} for part in path.parts):
+            return
+        if name.split(".")[0] in sys.stdlib_module_names:
+            raise ImportError(f"nonstdlib origin: {name}")
+        relative = path.relative_to(self.root).as_posix()
+        if not relative.startswith("scripts/testing/") or path.suffix != ".py":
+            raise ImportError(f"unreviewed import origin: {name}")
+        verified_path(self.root, relative)
+        if sha(path.read_bytes()) != self.files.get(relative):
+            raise ImportError(f"unreviewed import bytes: {name}")
+
+    def find_spec(self, fullname, path=None, target=None):
+        spec = (importlib.machinery.BuiltinImporter.find_spec(fullname)
+                or importlib.machinery.FrozenImporter.find_spec(fullname))
+        if spec is not None:
+            return spec
+        standard = fullname.split(".")[0] in sys.stdlib_module_names
+        search = (STDLIB_PATHS if path is None else path) if standard else path
+        spec = importlib.machinery.PathFinder.find_spec(fullname, search)
+        if spec is None:
+            raise ModuleNotFoundError(f"module unavailable in approved path: {fullname}", name=fullname)
+        self.check(spec.origin, fullname)
+        if not standard:
+            spec.loader = SourceOnly(fullname, spec.origin)
+        return spec
+
+    def check_modules(self):
+        verify_cache_prefix(self.context_path)
+        for name, module in tuple(sys.modules.items()):
+            if module is None:
+                continue
+            spec = getattr(module, "__spec__", None)
+            origin = spec.origin if spec else getattr(module, "__file__", None)
+            if origin is None and name in sys.builtin_module_names:
+                continue
+            self.check(origin, name)
+
+
+def verify_cache_prefix(context_path):
+    parent = context_path.parent
+    expected = parent / "pycache-prefix"
+    if (not context_path.is_absolute() or parent != parent.resolve(strict=True)
+            or sys.pycache_prefix != str(expected)
+            or sys._xoptions.get("pycache_prefix") != str(expected)
+            or not sys.dont_write_bytecode or expected.exists() or expected.is_symlink()):
+        raise ValueError("fresh child-specific pycache prefix and -B are mandatory")
+
+
+def main():
+    if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
+        raise ValueError("collection requires -I -S -B")
+    if len(sys.argv) != 2 or not sys.argv[1].startswith(PREFIX) or not sys.argv[1][len(PREFIX):]:
+        raise ValueError("exact collection sentinel required")
+    context_path = Path(sys.argv[1][len(PREFIX):])
+    verify_cache_prefix(context_path)
+    context = read(context_path)
+    root = Path(context["root"])
+    if not root.is_absolute() or root != root.resolve(strict=True):
+        raise ValueError("noncanonical checkout")
+    os.chdir(root)
+    admission_path = verified_path(root, "scripts/testing/runner_platform/collection-admission.json")
+    document = read(admission_path)
+    files = {}
+    for item in document["files"]:
+        path = verified_path(root, item["path"])
+        if item["path"] in files or sha(path.read_bytes()) != item["sha256"]:
+            raise ValueError("admission bytes differ before import")
+        files[item["path"]] = item["sha256"]
+    files[admission_path.relative_to(root).as_posix()] = sha(admission_path.read_bytes())
+    origins = Origins(root, files, context_path)
+    origins.check(__file__, "__main__")
+    origins.check_modules()
+    sys.meta_path.insert(0, origins)
+    sys.path.append(str(root / "scripts/testing"))
+    from runner_platform.collection_child import collect
+    collect(context_path, context, origins)
+    verify_cache_prefix(context_path)
+
+
+if __name__ == "__main__":
+    main()

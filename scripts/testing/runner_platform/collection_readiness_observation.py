@@ -1,0 +1,141 @@
+"""Test-only ownership observations, including unexpected primary failures."""
+
+import secrets
+import subprocess
+import sys
+import threading
+import time
+
+from workspace_content_oracle_process import LeafCleanupError, run_leaf
+
+from .collection_contract import exclusive_json
+
+
+def process_record(process, threads):
+    errors, repeated = [], None
+    try:
+        repeated = process.wait(timeout=0)
+    except BaseException as error:
+        errors.append(repr(error))
+    pipes = {name: bool(getattr(process, name, None) is not None
+                       and getattr(process, name).closed)
+             for name in ("stdin", "stdout", "stderr")}
+    workers = {name: thread.is_alive() for name, thread in threads.items()}
+    complete = process.returncode is not None and all(pipes.values()) and not any(workers.values())
+    return dict(kind="dedicated_unit_wait_observation", pid=process.pid,
+                returncode=process.returncode, repeated_wait=repeated,
+                pipes_closed=pipes, workers_alive=workers, wait_errors=errors,
+                complete=complete and not errors)
+
+
+class ProcessObservation:
+    def __init__(self, fixture, readiness):
+        self.fixture, self.readiness = fixture, readiness
+        self.processes, self.threads, self.errors, self.records = [], {}, [], []
+        self.primary = self.exception_at = self.recovered_at = self.deadline = None
+        self.checkpoint_seen = False
+
+    def profile(self, frame, event, value):
+        try:
+            self.observe(frame, event)
+        except BaseException as error:
+            self.errors.append(error)
+
+    def observe(self, frame, event):
+        caller = frame.f_back
+        if caller is None or caller.f_code is not run_leaf.__code__:
+            return
+        if event == "return" and frame.f_code is subprocess.Popen.__init__.__code__:
+            self.processes.append(frame.f_locals["self"])
+            return
+        if event != "call":
+            return
+        self.threads.update(caller.f_locals.get("threads", {}))
+        checkpoint = caller.f_locals.get("checkpoint")
+        if frame.f_code is getattr(checkpoint, "__code__", None):
+            self.checkpoint(caller)
+
+    def checkpoint(self, caller):
+        local = caller.f_locals
+        if (self.checkpoint_seen or local.get("primary") is not None
+                or len(self.processes) != 1 or local.get("process") is not self.processes[0]
+                or set(self.threads) != {"stdout", "stderr", "stdin", "wait"}
+                or not all(thread.ident is not None for thread in self.threads.values())):
+            return
+        self.checkpoint_seen = True
+        self.deadline = local["absolute_monotonic_deadline"]
+        if self.readiness is not None:
+            self.readiness.wait(self.processes[0], self.deadline)
+
+    def execute(self, action):
+        previous = sys.getprofile()
+        sys.setprofile(self.profile)
+        try:
+            self.fixture.protect_workspace(action)
+        except BaseException as error:
+            self.primary, self.exception_at = error, time.monotonic()
+        finally:
+            sys.setprofile(previous)
+            if self.readiness is not None:
+                self.readiness.close()
+
+    def capture(self):
+        self.records = [process_record(process, self.threads) for process in self.processes]
+        self.recovered_at = time.monotonic()
+        directory = self.fixture.root / "tmp/acceptance"
+        directory.mkdir(parents=True, exist_ok=True)
+        document = dict(processes=self.records, checkpoint_seen=self.checkpoint_seen,
+                        deadline=self.deadline, exception_at=self.exception_at,
+                        ownership_observed_at=self.recovered_at,
+                        launch=getattr(self.fixture, "last_launch", None),
+                        primary=None if self.primary is None else repr(self.primary),
+                        callback_errors=[repr(error) for error in self.errors],
+                        readiness=None if self.readiness is None else self.readiness.record())
+        exclusive_json(directory / ("ownership-" + secrets.token_hex(8) + ".json"), document)
+
+    def finish(self, expected):
+        try:
+            self.capture()
+        except BaseException as error:
+            self.errors.append(error)
+        if isinstance(self.primary, LeafCleanupError) and not self.primary.cleanup_complete:
+            raise self.primary
+        with self.fixture.assertRaises(expected):
+            if self.primary is not None:
+                raise self.primary
+        self.fixture.assertEqual(
+            len(self.processes), 1,
+            f"primary={self.primary!r}; callback_errors={self.errors!r}; "
+            f"checkpoint={self.checkpoint_seen}; exception_at={self.exception_at}; "
+            f"launch={getattr(self.fixture, 'last_launch', None)!r}",
+        )
+        process = self.processes[0]
+        self.fixture.assertIsNotNone(process.returncode)
+        self.fixture.assertEqual(process.wait(timeout=0), process.returncode)
+        self.fixture.assertTrue(all(getattr(process, name).closed for name in ("stdin", "stdout", "stderr")))
+        self.fixture.assertTrue(all(record["complete"] for record in self.records))
+        self.fixture.record_wait(process)
+        self.fixture.assertEqual(self.errors, [])
+        self.check_readiness()
+        return process
+
+    def check_readiness(self):
+        if self.readiness is None:
+            return
+        state = self.readiness.record()
+        self.fixture.assertTrue(state["attempted"], "readiness checkpoint not observed")
+        self.fixture.assertIsNone(self.readiness.error, "readiness failed: " + str(state))
+        self.fixture.assertTrue(state["valid"], "readiness frame not accepted")
+        self.fixture.assertEqual(state["close_errors"], [])
+        self.fixture.assertTrue(all(state["sockets_closed"]))
+        self.fixture.assertIs(type(self.primary), TimeoutError)
+        self.fixture.assertEqual(str(self.primary), "leaf deadline exceeded (stdin/stdout/stderr/wait)")
+        self.fixture.assertEqual([t.name for t in threading.enumerate()
+                                 if t.name.startswith("oracle-leaf-")], [])
+
+
+def observed_process(fixture, action, expected, readiness):
+    observation = ProcessObservation(fixture, readiness)
+    fixture.last_observation = observation
+    observation.execute(action)
+    return observation.finish(expected)

@@ -1,0 +1,54 @@
+"""Nice19 finite process capture, with the unchanged 180-second ceiling."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import resource
+import signal
+import subprocess
+import sys
+import time
+
+BASE = Path(__file__).resolve().parent
+
+
+def main():
+    assert sys.dont_write_bytecode
+    os.nice(19 - os.getpriority(os.PRIO_PROCESS, 0))
+    if sys.argv[1] == '--exec':
+        resource.setrlimit(resource.RLIMIT_CPU, (180, 180))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (128 * 1024 * 1024, 128 * 1024 * 1024))
+        resource.setrlimit(resource.RLIMIT_NOFILE, (256, 256))
+        os.execv(sys.executable, [sys.executable, '-B', *sys.argv[2:]])
+    name, cwd, *arguments = sys.argv[1:]
+    directory = BASE / 'runs' / (name + '-' + str(time.time_ns()))
+    directory.mkdir(parents=True, mode=0o700)
+    scratch = directory / 'scratch'
+    scratch.mkdir()
+    env = {**os.environ, 'TMPDIR': str(scratch), 'PYTHONDONTWRITEBYTECODE': '1',
+           'PYTHONPATH': str(Path(cwd)) + ':' + str(Path(cwd) / 'scripts/testing')}
+    argv = [sys.executable, '-B', str(Path(__file__).resolve()), '--exec', *arguments]
+    (directory / 'argv.json').write_text(json.dumps({'argv': argv, 'cwd': cwd,
+        'nice': 19, 'wall_seconds': 180, 'cpu_seconds': 180, 'file_bytes': 134217728,
+        'nofile': 256, 'capture_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}, indent=2))
+    start = time.monotonic()
+    with (directory / 'stdout.raw').open('xb') as stdout, (directory / 'stderr.raw').open('xb') as stderr:
+        process = subprocess.Popen(argv, cwd=cwd, env=env, stdout=stdout, stderr=stderr,
+                                   start_new_session=True)
+        timeout = False
+        try:
+            code = process.wait(timeout=180)
+        except subprocess.TimeoutExpired:
+            timeout = True
+            os.killpg(process.pid, signal.SIGKILL)
+            code = process.wait()
+    record = {'exit_code': code, 'timeout': timeout, 'elapsed': time.monotonic() - start,
+              'raw_sha256': {n: hashlib.sha256((directory / n).read_bytes()).hexdigest()
+                             for n in ('stdout.raw', 'stderr.raw')}}
+    (directory / 'exit.json').write_text(json.dumps(record, indent=2))
+    print(json.dumps({'directory': str(directory), **record}), flush=True)
+    return code if not timeout else 124
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

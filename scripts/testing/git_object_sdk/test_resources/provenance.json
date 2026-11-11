@@ -1,0 +1,20 @@
+{
+  "resources": {
+    "actual-frame/metadata.json": {
+      "byte_identical": true,
+      "origin": "tmp/acceptance/sdk-dual-graph-fix-v4-20261023/inputs/actual-frame/metadata.json",
+      "sha256": "37673adab9f22735b566462d3da5a4a738353a9dc417ae7a77882c457d1ae447"
+    },
+    "v2-negative-control/audit_core.py": {
+      "byte_identical": true,
+      "origin": "tmp/acceptance/sdk-dual-graph-fix-v2-20261023/afterpayload/scripts/testing/git_object_sdk/audit_core.py",
+      "sha256": "1f0b2b34a5db2bfee7e5f4e360a3981828fc8e5aeb2cff9649915994a3735528"
+    },
+    "v2-negative-control/generation.py": {
+      "byte_identical": true,
+      "origin": "tmp/acceptance/sdk-dual-graph-fix-v2-20261023/afterpayload/scripts/testing/git_object_sdk/generation.py",
+      "sha256": "57dcc36e85ff0840754c894781faa1c52582c866f8c78908f348ca6f270af57d"
+    }
+  },
+  "scope": "saved fixtures only; never runtime imports"
+}
