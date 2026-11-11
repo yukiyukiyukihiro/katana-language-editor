@@ -3,8 +3,14 @@ use crate::source_closure::ast_resolution::span_to_text;
 use syn::spanned::Spanned;
 use syn::{Expr, ExprMethodCall};
 
+#[path = "reviewed_input_mut.rs"]
+mod reviewed_input_mut;
+
 pub(super) fn visit(visitor: &mut EdgeVisitor, node: &ExprMethodCall) {
-    if node.method == "input_mut" && visit_input_mut(visitor, node) {
+    if node.method == "input_mut"
+        && !reviewed_input_mut::is_non_shortcut_callback(visitor, node.span())
+        && visit_input_mut(visitor, node)
+    {
         return;
     }
     if node.method == "consume_shortcut" && visitor.shortcut_closure_depth == 0 {

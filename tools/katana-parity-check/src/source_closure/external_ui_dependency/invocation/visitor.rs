@@ -13,6 +13,7 @@ mod visits;
 #[derive(Default)]
 pub(super) struct EdgeVisitor {
     pub(super) file: String,
+    pub(super) file_sha256: String,
     pub(super) symbols: Vec<String>,
     pub(super) edges: Vec<ExternalUiInvocationEdge>,
     pub(super) dynamic: bool,
@@ -29,8 +30,9 @@ pub(super) struct EdgeVisitor {
     pub(super) shortcut_closure_depth: usize,
 }
 impl EdgeVisitor {
-    pub(super) fn reset_file(&mut self, path: &str, imports: BTreeSet<String>) {
+    pub(super) fn reset_file(&mut self, path: &str, source: &str, imports: BTreeSet<String>) {
         self.file = path.into();
+        self.file_sha256 = crate::source_closure::fingerprint::sha256_raw_hex(source.as_bytes());
         self.symbols.clear();
         self.context_imports = imports;
         self.context_bindings.clear();

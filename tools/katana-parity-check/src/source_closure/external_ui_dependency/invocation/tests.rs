@@ -183,3 +183,35 @@ fn local_context_types_exclude_same_scope_import_alias() {
         );
     }
 }
+
+#[test]
+fn fixed_non_shortcut_callbacks_require_exact_source_bytes() -> Result<(), String> {
+    use crate::source_closure::fixed_reference::{SdkSourceRoot, fixed_reference_root};
+
+    let sdk = SdkSourceRoot::open(fixed_reference_root()?)?;
+    for path in [
+        "crates/katana-ui/src/views/panels/editor/paste.rs",
+        "crates/katana-ui/src/views/diff_viewer/split_scroll.rs",
+        "crates/katana-ui/src/settings/tabs/shortcuts/key_events.rs",
+    ] {
+        let text = String::from_utf8(sdk.read(path)?).map_err(|error| error.to_string())?;
+        let (edges, reasons) = scan_katana_sources(&[(path.into(), text.clone())]);
+        assert!(
+            !edges
+                .iter()
+                .any(|edge| edge.dependency_symbol == "InputState::consume_shortcut")
+        );
+        assert!(
+            !reasons
+                .iter()
+                .any(|reason| reason.contains("input_mut") && reason.contains(path))
+        );
+        let (_, changed) = scan_katana_sources(&[(path.into(), format!("{text}\n"))]);
+        assert!(
+            changed
+                .iter()
+                .any(|reason| reason.contains("input_mut") && reason.contains(path))
+        );
+    }
+    Ok(())
+}

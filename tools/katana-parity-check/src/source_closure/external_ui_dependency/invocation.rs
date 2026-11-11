@@ -70,7 +70,7 @@ pub(super) fn scan_katana_sources(sources: &[KatanaSource]) -> InvocationScan {
                 continue;
             }
         };
-        visitor.reset_file(path, context_imports(&file));
+        visitor.reset_file(path, source, context_imports(&file));
         visitor.visit_file(&file);
         unresolved.extend(visitor.receiver_ambiguities.iter().cloned());
     }
