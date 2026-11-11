@@ -423,3 +423,5 @@ Tab・Shift+Tabのソース照合では、固定 `TextEdit::multiline` が `Even
 要件原文の `EventFilter { tab: false }` 2参照を、固定配布物の `TextEdit::multiline` 内にある構築式に照合する。配布物の検証が欠ける場合は、この構築式を採用しない。
 
 Tabキーの要件では、同じ要件行が示す固定の `text_edit.rs` から `egui::TextEdit::multiline(buffer)` の呼び出しも照合する。他の要件行にある同名の呼び出しは、この要件の証跡に流用しない。
+
+収集用のKUC実行計画は、対応表全体を検証したうえでKUCが効果を保持する操作だけを計画する。ホスト効果を含む場合、公開用の最終結合はホスト側の実行証跡が不足していれば拒否する。
