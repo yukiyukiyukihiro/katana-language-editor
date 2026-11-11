@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from dependency import dependency_changed, locked_katana_dependencies_changed, manifest_package_name
-from git_io import blob, changed_manifests, default_branch, github_api, origin_identity, parse_git_trailers, run_git, tracked_files
+from git_io import blob, changed_manifests, default_branch, github_api, origin_identity, parse_git_trailers, run_git, tracked_manifests
 from policy import OID_RE, PolicyError, Trailers, require_open_issue, validate_ref, validate_ref_name
 
 
@@ -49,9 +49,7 @@ def require_clean_worktree(root: Path) -> None:
 
 def repository_package_names(root: Path, revision: str) -> set[str]:
     names = set()
-    for path in sorted(tracked_files(root, revision)):
-        if Path(path).name != "Cargo.toml":
-            continue
+    for path in sorted(tracked_manifests(root, revision)):
         raw = blob(root, revision, path)
         if raw is None:
             raise PolicyError(f"tracked package manifest is missing: {revision}:{path}")
@@ -65,8 +63,7 @@ def dependency_changed_in_commit(root: Path, commit: str) -> bool:
     parents = commit_parents(root, commit)
     manifests_changed = changed_manifests(root, parents[0], commit) if parents else any(
         dependency_changed(None, blob(root, commit, path), after_workspace=blob(root, commit, "Cargo.toml"))
-        for path in run_git(root, "ls-tree", "-r", "--name-only", commit).splitlines()
-        if Path(path).name == "Cargo.toml"
+        for path in sorted(tracked_manifests(root, commit))
     )
     lockfile_changed = locked_katana_dependencies_changed(
         blob(root, parents[0], "Cargo.lock") if parents else None,

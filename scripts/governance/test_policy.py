@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from dependency import dependency_changed, dependency_entries
 from cli import dependency_changed_in_commit, parse_push_lines
 from cli import require_clean_worktree
-from git_io import blob, changed_manifests, origin_identity, parse_git_trailers, run_git
+from git_io import blob, changed_manifests, origin_identity, parse_git_trailers, run_git, tracked_manifests
 from policy import PolicyError, parse_issue_json, require_open_issue, validate_ref
 
 
@@ -20,6 +20,37 @@ def git(root: Path, *args: str, input_text: str | None = None) -> str:
 
 
 class GitFixtureTests(unittest.TestCase):
+    def test_fixed_sdk_manifests_do_not_count_as_adoption(self):
+        sdk_root = Path(__file__).resolve().parents[1] / (
+            "testing/git_object_sdk/prefixedsupport/resources/relevant-git-v1"
+        )
+        manifest = "builder-inputs/retained/manifest-candidates/Cargo.toml"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            git(root, "init", "-q")
+            git(root, "config", "user.email", "test@example.com")
+            git(root, "config", "user.name", "Test")
+            (root / "Cargo.toml").write_text("[workspace]\nmembers = []\n")
+            git(root, "add", "Cargo.toml")
+            git(root, "commit", "-qm", "initial")
+            relative = sdk_root.relative_to(Path(__file__).resolve().parents[2])
+            fixture = root / relative / manifest
+            fixture.parent.mkdir(parents=True)
+            fixture.write_bytes((sdk_root / manifest).read_bytes())
+            (root / relative / "pins.json").write_bytes((sdk_root / "pins.json").read_bytes())
+            git(root, "add", ".")
+            git(root, "commit", "-qm", "retained SDK fixture")
+            self.assertFalse(dependency_changed_in_commit(root, "HEAD"))
+            self.assertNotIn((relative / manifest).as_posix(), tracked_manifests(root, "HEAD"))
+            (root / "Cargo.toml").write_text(f'[workspace]\nmembers = ["{(relative / Path(manifest).parent).as_posix()}"]\n')
+            git(root, "commit", "-qam", "use retained path as a workspace member")
+            self.assertIn((relative / manifest).as_posix(), tracked_manifests(root, "HEAD"))
+            (root / "Cargo.toml").write_text("[workspace]\nmembers = []\n")
+            fixture.write_text('[dependencies]\nkatana-ui-core = "0.6"\n')
+            git(root, "commit", "-qam", "modify the retained manifest")
+            self.assertIn((relative / manifest).as_posix(), tracked_manifests(root, "HEAD"))
+            self.assertTrue(dependency_changed_in_commit(root, "HEAD"))
+
     def test_git_trailer_parser_and_blob_error_classification(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
