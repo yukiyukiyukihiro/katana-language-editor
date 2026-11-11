@@ -94,7 +94,7 @@ fn evidence_errors_allowing(
     if catalog
         .carry_forward_obligations
         .iter()
-        .any(|o| o.mapping_state.ends_with("_open"))
+        .any(super::carry_forward::CarryForwardObligation::is_open)
     {
         errors.push("semantic publication denied: inherited_unresolved_retained".into());
     }

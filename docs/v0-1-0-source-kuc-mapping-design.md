@@ -291,6 +291,8 @@ The source audit links each of the 47 command registrations to its terminal acti
 
 The checker pins reviewed source references for cursor restoration, buffer updates, document search, reference-document editing, and shortcut routing. Each pin binds the requirement row, the exact occurrence, and every file digest in that occurrence. The reviewed file roles feed the semantic membership check. The total interaction mapping and same-run execution evidence remain required for release.
 
+The checker retains all historical records in their original order. A historical source file record is marked preserved when exactly one current record has the same full digest, the historical record has no unresolved reasons, and the recorded incoming edges resolve to that file. Preservation establishes the source inventory entry. Branches, unresolved edges, and behavior evidence retain their own checks.
+
 | Requirement | Fixed source | Reviewed behavior |
 | --- | --- | --- |
 | `shortcut.command-inventory-family` | `crates/katana-ui/src/state/command_inventory/edit_commands.rs:22-150`, `crates/katana-ui/src/app/action/dispatch_secondary.rs:53-54`, `crates/katana-ui/src/views/panels/editor/authoring.rs:14-76` | The 14 authoring registrations preserve their individual operation constructors and match arms. The code-block shortcut supplies `CodeBlockKind::Text`. |

@@ -33,7 +33,8 @@ pub(super) fn raw_from_verified_parts(
     if matches!(witness, CaptureWitnessEvidence::NotCaptured { .. }) {
         capture_open.push("verified_capture_input_unavailable".into());
     }
-    let carry_forward_obligations = carry_forward::build(context, &references, current.branches)?;
+    let carry_forward_obligations =
+        carry_forward::build(context, current.source, current.branches)?;
     Ok(RawCanonicalCapture {
         root: current.source.root.clone(),
         root_sha256: identity::hash(&current.source.root)?,
@@ -62,11 +63,17 @@ pub(in crate::source_closure) fn assemble(
     let mut open_obligations = vec![
         "external_definition_authority_unavailable".into(),
         "external_invocation_authority_unavailable".into(),
-        "inherited_unresolved_retained".into(),
         "behavior_and_execution_not_proven".into(),
     ];
     if membership_view.has_unreviewed_occurrences() {
         open_obligations.push("reviewed_selection_absent".into());
+    }
+    if raw
+        .carry_forward_obligations
+        .iter()
+        .any(carry_forward::CarryForwardObligation::is_open)
+    {
+        open_obligations.push("inherited_unresolved_retained".into());
     }
     open_obligations.append(&mut raw.capture_open);
     let catalog = build_catalog(CatalogParts {
