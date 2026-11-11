@@ -47,9 +47,10 @@ def _local_file_uri_path(path):
     return path
 
 
-def _authenticated_source(uri, member, source_suffix, label):
+def _authenticated_source(uri, member, source_suffix, label, cargo_home=None):
     path = _path_from_uri(uri)
-    cargo_src = Path.home() / ".cargo" / "registry" / "src"
+    cargo_home = Path(cargo_home) if cargo_home is not None else Path.home() / ".cargo"
+    cargo_src = cargo_home / "registry" / "src"
     try:
         relative = path.relative_to(cargo_src)
     except ValueError as error:
@@ -58,7 +59,7 @@ def _authenticated_source(uri, member, source_suffix, label):
     if len(parts) != len(source_suffix.parts) + 1 or parts[1:] != source_suffix.parts or not parts[0]:
         raise ValueError(f"show definition is not the egui 0.36.1 {label} source")
     registry_id = parts[0]
-    archive = Path.home() / ".cargo" / "registry" / "cache" / registry_id / f"egui-{VERSION}.crate"
+    archive = cargo_home / "registry" / "cache" / registry_id / f"egui-{VERSION}.crate"
     if not archive.is_file():
         raise ValueError("matching egui crate archive is missing")
     archive_bytes = archive.read_bytes()
@@ -78,8 +79,8 @@ def _authenticated_source(uri, member, source_suffix, label):
     return path, data
 
 
-def _authenticated_builder(uri):
-    return _authenticated_source(uri, BUILDER_MEMBER, BUILDER_SOURCE_SUFFIX, "builder")
+def _authenticated_builder(uri, cargo_home=None):
+    return _authenticated_source(uri, BUILDER_MEMBER, BUILDER_SOURCE_SUFFIX, "builder", cargo_home)
 
 
 def _position(text, offset):

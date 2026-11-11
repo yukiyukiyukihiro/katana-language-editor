@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import os
 from pathlib import Path
 import sys
 import tarfile
@@ -163,12 +164,14 @@ class TextBufferDefinitionTests(unittest.TestCase):
                     "uri": builder_path.as_uri(), "range": probe._range(builder, 0, 2)}])
 
     def test_real_cached_text_buffer_has_expected_definition_identifiers(self):
-        source_root = Path.home() / ".cargo" / "registry" / "src"
+        cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).resolve()
+        source_root = cargo_home / "registry" / "src"
         sources = list(source_root.glob("*/egui-0.36.1/src/widgets/text_edit/text_buffer.rs"))
         if not sources:
             self.skipTest("egui 0.36.1 is not cached")
         source, data = egui_probe._authenticated_source(
-            sources[0].as_uri(), probe.TEXT_BUFFER_MEMBER, probe.TEXT_BUFFER_SOURCE_SUFFIX, "text_buffer")
+            sources[0].as_uri(), probe.TEXT_BUFFER_MEMBER, probe.TEXT_BUFFER_SOURCE_SUFFIX, "text_buffer",
+            cargo_home=cargo_home)
         text = data.decode("utf-8")
         self.assertEqual(source, sources[0])
         self.assertEqual(egui_probe.hashlib.sha256(data).hexdigest(),

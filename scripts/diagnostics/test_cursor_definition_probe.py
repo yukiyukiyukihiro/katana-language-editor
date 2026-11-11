@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import os
 from pathlib import Path
 import sys
 import tarfile
@@ -224,12 +225,14 @@ class CursorDefinitionTests(unittest.TestCase):
                     probe.follow_cursor_range(client, show)
 
     def test_real_archive_authenticates_cursor_range_and_fixed_symbols(self):
-        sources = list((Path.home() / ".cargo" / "registry" / "src").glob(
+        cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).resolve()
+        sources = list((cargo_home / "registry" / "src").glob(
             "*/egui-0.36.1/src/text_selection/cursor_range.rs"))
         if not sources:
             self.skipTest("egui 0.36.1 is not cached")
         source, data = egui_probe._authenticated_source(
-            sources[0].as_uri(), probe.CURSOR_RANGE_MEMBER, probe.CURSOR_RANGE_SOURCE_SUFFIX, "cursor_range")
+            sources[0].as_uri(), probe.CURSOR_RANGE_MEMBER, probe.CURSOR_RANGE_SOURCE_SUFFIX, "cursor_range",
+            cargo_home=cargo_home)
         text = data.decode("utf-8")
         self.assertEqual(source, sources[0])
         self.assertEqual(len([line for line in text.splitlines() if "move_single_cursor(" in line]), 3)

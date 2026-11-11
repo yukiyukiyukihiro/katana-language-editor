@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import os
 from pathlib import Path
 import tarfile
 import tempfile
@@ -84,11 +85,12 @@ class ValidationTests(unittest.TestCase):
                 probe._authenticated_builder(source.as_uri())
 
     def test_real_cached_archive_verification(self):
-        source_root = Path.home() / ".cargo" / "registry" / "src"
+        cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).resolve()
+        source_root = cargo_home / "registry" / "src"
         sources = list(source_root.glob("*/egui-0.36.1/src/widgets/text_edit/builder.rs"))
         if not sources:
             self.skipTest("egui 0.36.1 is not cached")
-        source, data = probe._authenticated_builder(sources[0].as_uri())
+        source, data = probe._authenticated_builder(sources[0].as_uri(), cargo_home=cargo_home)
         self.assertEqual(source, sources[0])
         self.assertEqual(probe.hashlib.sha256(data).hexdigest(),
                          probe.hashlib.sha256(sources[0].read_bytes()).hexdigest())
