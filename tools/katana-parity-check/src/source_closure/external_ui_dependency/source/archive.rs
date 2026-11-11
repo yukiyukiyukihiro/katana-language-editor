@@ -46,14 +46,34 @@ pub(super) fn file_hashes_from_archive(
     lock: &LockPackage,
 ) -> Result<BTreeMap<String, String>, String> {
     let compressed = read_verified_bytes(archive_path, lock)?;
+    verified_archive_entries(&compressed, lock, |_, bytes| {
+        Some(sha256_hex(&bytes).trim_start_matches("sha256:").to_owned())
+    })
+}
+
+pub(super) fn rust_sources_from_archive(
+    compressed: &[u8],
+    lock: &LockPackage,
+) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    verify_compressed_bytes(compressed, lock)?;
+    verified_archive_entries(compressed, lock, |path, bytes| {
+        path.ends_with(".rs").then_some(bytes)
+    })
+}
+
+fn verified_archive_entries<T>(
+    compressed: &[u8],
+    lock: &LockPackage,
+    record: impl FnMut(&str, Vec<u8>) -> Option<T>,
+) -> Result<BTreeMap<String, T>, String> {
     let prefix = format!("egui-{}/", lock.version);
-    let decoder = GzDecoder::new(compressed.as_slice());
+    let decoder = GzDecoder::new(compressed);
     let mut archive = Archive::new(CappedReader::new(decoder));
-    let hashes = entries::hashes(&mut archive, &prefix)?;
+    let records = entries::collect(&mut archive, &prefix, record)?;
     let mut decoder = archive.into_inner();
     io::copy(&mut decoder, &mut io::sink())
         .map_err(|error| format!("egui registry archive is malformed: {error}"))?;
-    Ok(hashes)
+    Ok(records)
 }
 
 pub(in crate::source_closure::external_ui_dependency) fn read_verified_bytes(
@@ -66,13 +86,18 @@ pub(in crate::source_closure::external_ui_dependency) fn read_verified_bytes(
     file.take(MAX_COMPRESSED_BYTES + 1)
         .read_to_end(&mut compressed)
         .map_err(|error| format!("egui registry archive is unreadable: {error}"))?;
+    verify_compressed_bytes(&compressed, lock)?;
+    Ok(compressed)
+}
+
+fn verify_compressed_bytes(compressed: &[u8], lock: &LockPackage) -> Result<(), String> {
     if compressed.len() as u64 > MAX_COMPRESSED_BYTES {
         return Err("egui registry archive exceeds 64MiB compressed limit".into());
     }
-    if sha256_hex(&compressed).strip_prefix("sha256:") != Some(lock.checksum.as_str()) {
+    if sha256_hex(compressed).strip_prefix("sha256:") != Some(lock.checksum.as_str()) {
         return Err("egui registry archive differs from Cargo.lock checksum".into());
     }
-    Ok(compressed)
+    Ok(())
 }
 
 struct CappedReader<R> {

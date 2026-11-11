@@ -16,7 +16,7 @@ use super::edge_model::{ExternalUiDependency, ExternalUiInvocationEdge};
 use invocation::{katana_edges, scan_katana_sources};
 use lock::{LockPackage, parse_lock, resolve_package_archive, resolve_package_root};
 use output::finish;
-use source::dependency_sources;
+use source::{captured_dependency_sources, dependency_sources};
 
 #[cfg(test)]
 use invocation::read_katana_sources;
@@ -25,6 +25,10 @@ use source::DependencyDefinitionVisitor;
 
 pub(super) const PACKAGE: &str = "egui";
 pub(super) const ARCHIVE_EVIDENCE_PATH: &str = "provenance/external-ui/egui.crate";
+
+pub(super) fn is_archive_evidence_path(path: &str) -> bool {
+    path.strip_prefix("evidence/").unwrap_or(path) == ARCHIVE_EVIDENCE_PATH
+}
 pub(super) const REQUIRED: [&str; 6] = [
     "TextEdit::multiline",
     "TextEdit::load_state",
@@ -69,6 +73,9 @@ pub(super) fn materialize(
 ) -> Result<ExternalUiDependency, String> {
     let mut unresolved = Vec::new();
     let lock = binding.read_external_ui_lock()?;
+    if let Some(archive) = binding.captured_external_ui_archive() {
+        return materialize_captured(binding, &lock, archive);
+    }
     let (lock_package, locations) =
         resolve_locked_source(binding.katana_root(), &lock, &mut unresolved);
     let Some(locations) = locations else {
@@ -85,6 +92,30 @@ pub(super) fn materialize(
         source_symbols,
         symbol_spans,
         direct_semantic_edges,
+        edges,
+        unresolved,
+    ))
+}
+
+fn materialize_captured(
+    binding: &ActualReferenceBinding<'_>,
+    lock: &[u8],
+    archive: &[u8],
+) -> Result<ExternalUiDependency, String> {
+    let mut lock_errors = Vec::new();
+    let package = parse_lock(lock, &mut lock_errors)
+        .filter(|_| lock_errors.is_empty())
+        .ok_or_else(|| lock_errors.join("; "))?;
+    let (files, symbols, spans, direct_edges, mut unresolved) =
+        captured_dependency_sources(archive, &package)?;
+    let (edges, edge_unresolved) = katana_edges(binding)?;
+    unresolved.extend(edge_unresolved);
+    Ok(finish(
+        package,
+        files,
+        symbols,
+        spans,
+        direct_edges,
         edges,
         unresolved,
     ))

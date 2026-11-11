@@ -20,6 +20,6 @@ mod source_tree;
 pub(super) use archive::read_verified_bytes;
 #[cfg(test)]
 pub(super) use definition::DependencyDefinitionVisitor;
-pub(super) use pipeline::dependency_sources;
 #[cfg(test)]
 use pipeline::parse_sources;
+pub(super) use pipeline::{captured_dependency_sources, dependency_sources};

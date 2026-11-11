@@ -3,14 +3,16 @@ use std::io::Read;
 
 use tar::{Archive, EntryType};
 
-use super::super::super::super::fingerprint::sha256_hex;
 use super::CappedReader;
 
-pub(super) fn hashes<R: Read>(
+type ArchiveEntry = (String, Vec<u8>);
+
+pub(super) fn collect<R: Read, T>(
     archive: &mut Archive<CappedReader<R>>,
     prefix: &str,
-) -> Result<BTreeMap<String, String>, String> {
-    let mut hashes = BTreeMap::new();
+    mut record: impl FnMut(&str, Vec<u8>) -> Option<T>,
+) -> Result<BTreeMap<String, T>, String> {
+    let mut records = BTreeMap::new();
     let mut paths = BTreeSet::new();
     let mut rust_paths = BTreeSet::new();
     {
@@ -20,20 +22,20 @@ pub(super) fn hashes<R: Read>(
         for entry in entries {
             let entry =
                 entry.map_err(|error| format!("egui registry archive is malformed: {error}"))?;
-            if let Some((path, hash)) = hash_entry(entry, prefix, &mut paths, &mut rust_paths)? {
-                hashes.insert(path, hash);
+            if let Some((path, data)) = read_entry(entry, prefix, &mut paths, &mut rust_paths)? {
+                records.extend(record(&path, data).map(|value| (path, value)));
             }
         }
     }
-    Ok(hashes)
+    Ok(records)
 }
 
-fn hash_entry<R: Read>(
+fn read_entry<R: Read>(
     mut entry: tar::Entry<'_, CappedReader<R>>,
     prefix: &str,
     paths: &mut BTreeSet<String>,
     rust_paths: &mut BTreeSet<String>,
-) -> Result<Option<(String, String)>, String> {
+) -> Result<Option<ArchiveEntry>, String> {
     let Some(relative) = member_path(&entry, prefix, paths, rust_paths)? else {
         return Ok(None);
     };
@@ -41,11 +43,7 @@ fn hash_entry<R: Read>(
     entry
         .read_to_end(&mut bytes)
         .map_err(|error| format!("egui registry archive Rust member cannot be read: {error}"))?;
-    let hash = sha256_hex(&bytes)
-        .strip_prefix("sha256:")
-        .unwrap_or_default()
-        .to_owned();
-    Ok(Some((relative, hash)))
+    Ok(Some((relative, bytes)))
 }
 
 fn member_path<R: Read>(

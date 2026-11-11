@@ -1,6 +1,6 @@
 use super::ActualReferenceBinding;
 use crate::source_closure::external_ui_dependency::{
-    ARCHIVE_EVIDENCE_PATH, verify_archive_evidence_digest,
+    is_archive_evidence_path, verify_archive_evidence_digest,
 };
 use crate::source_closure::fingerprint::sha256_hex;
 
@@ -15,7 +15,9 @@ impl ActualReferenceBinding<'_> {
             .evidence
             .katana_external_ui
             .iter()
-            .filter(|entry| entry.path == EXTERNAL_UI_LOCK_PATH);
+            .filter(|entry| {
+                entry.path.strip_prefix("evidence/").unwrap_or(&entry.path) == EXTERNAL_UI_LOCK_PATH
+            });
         let entry = evidence
             .next()
             .ok_or_else(|| format!("missing external UI lock evidence: {EXTERNAL_UI_LOCK_PATH}"))?;
@@ -33,6 +35,10 @@ impl ActualReferenceBinding<'_> {
         Ok(bytes)
     }
 
+    pub(in crate::source_closure) fn captured_external_ui_archive(&self) -> Option<&[u8]> {
+        self.verified.external_ui_archive.as_deref()
+    }
+
     fn verify_external_ui_archive(&self, lock: &[u8]) -> Result<(), String> {
         let archive = self
             .input()
@@ -40,7 +46,7 @@ impl ActualReferenceBinding<'_> {
             .evidence
             .katana_external_ui
             .iter()
-            .find(|entry| entry.path == ARCHIVE_EVIDENCE_PATH);
+            .find(|entry| is_archive_evidence_path(&entry.path));
         /* WHY: 固定済みの旧証跡にはアーカイブが含まれていない。 */
         if let Some(entry) = archive {
             verify_archive_evidence_digest(lock, &entry.sha256)?;

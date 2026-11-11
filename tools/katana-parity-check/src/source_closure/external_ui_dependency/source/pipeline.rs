@@ -46,6 +46,14 @@ pub(in crate::source_closure::external_ui_dependency) fn dependency_sources(
     finish_source_evidence(sources, unresolved)
 }
 
+pub(in crate::source_closure::external_ui_dependency) fn captured_dependency_sources(
+    archive: &[u8],
+    lock: &LockPackage,
+) -> Result<DependencySourceEvidence, String> {
+    let sources = super::archive::rust_sources_from_archive(archive, lock)?;
+    Ok(finish_source_evidence(sources, Vec::new()))
+}
+
 fn finish_source_evidence(
     sources: BTreeMap<String, Vec<u8>>,
     mut unresolved: Vec<String>,
