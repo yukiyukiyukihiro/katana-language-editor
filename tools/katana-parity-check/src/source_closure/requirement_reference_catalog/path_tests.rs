@@ -26,6 +26,70 @@ fn direct_canonical_files_are_independent_of_alias_catalog_and_short_files_are_n
 }
 
 #[test]
+fn documented_abbreviations_resolve_only_in_authenticated_index() {
+    let inputs = [
+        (
+            "state/app_state_impl.rs",
+            "crates/katana-ui/src/state/app_state_impl.rs",
+        ),
+        (
+            "tests/integration/editor/layout_persistence.rs",
+            "crates/katana-ui/tests/integration/editor/layout_persistence.rs",
+        ),
+        (
+            "app_frame/ui.rs",
+            "crates/katana-ui/src/views/app_frame/ui.rs",
+        ),
+    ];
+    for (reference, canonical) in inputs {
+        assert_admitted_abbreviation(reference, canonical);
+    }
+}
+
+fn assert_admitted_abbreviation(reference: &str, canonical: &str) {
+    let mut index = SourceIndex::new();
+    assert_eq!(
+        sources::exact_path("R1", reference, &[], &index),
+        Err(SemanticUnresolved::PathNotAuthenticated)
+    );
+    index.insert(
+        canonical.into(),
+        AuthenticatedFile {
+            sha256: "hash".into(),
+            declarations: Vec::new(),
+        },
+    );
+    assert_eq!(
+        sources::exact_path("R1", reference, &[], &index),
+        Ok(canonical)
+    );
+}
+
+#[test]
+fn abbreviated_reference_rejects_traversal_or_suffix_inference() {
+    let index = SourceIndex::from([(
+        "crates/katana-ui/src/state/app_state_impl.rs".into(),
+        AuthenticatedFile {
+            sha256: "hash".into(),
+            declarations: Vec::new(),
+        },
+    )]);
+    for reference in [
+        "../state/app_state_impl.rs",
+        "state//app_state_impl.rs",
+        "views/../state/app_state_impl.rs",
+        "state/{app_state_impl,other}.rs",
+        "app_state_impl.rs",
+        "unknown/app_state_impl.rs",
+    ] {
+        assert_eq!(
+            sources::exact_path("R1", reference, &[], &index),
+            Err(SemanticUnresolved::PathNotAuthenticated)
+        );
+    }
+}
+
+#[test]
 fn both_file_symbol_separators_keep_the_same_full_owner_query() -> Result<(), String> {
     let text = "mod nested { impl<T> outside::Remote<T> { fn run(&self) {} } }";
     let hash = crate::source_closure::fingerprint::sha256_hex(text.as_bytes());

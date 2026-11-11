@@ -82,9 +82,18 @@ impl SourceRequirementsLedger {
             .collect()
     }
 
-    fn normalize_editor_requirement_source(source: &str) -> Option<String> {
-        if source.starts_with(SOURCE_PREFIX) || source.starts_with(KATANA_CORE_SOURCE_PREFIX) {
+    pub(super) fn normalize_editor_requirement_source(source: &str) -> Option<String> {
+        if source.starts_with(SOURCE_PREFIX)
+            || source.starts_with(KATANA_CORE_SOURCE_PREFIX)
+            || source.starts_with("crates/katana-ui/tests/")
+        {
             return Some(source.to_string());
+        }
+        if RELATIVE_PREFIXES
+            .iter()
+            .any(|prefix| source.starts_with(prefix))
+        {
+            return Some(format!("{SOURCE_PREFIX}{source}"));
         }
         for &(abbreviation, resolved_prefix) in REQUIREMENT_SOURCE_PREFIXES {
             if let Some(suffix) = source.strip_prefix(abbreviation) {

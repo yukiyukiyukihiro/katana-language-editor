@@ -7,6 +7,7 @@ use super::{
 use crate::source_closure::{
     artifact_model::SourceClosureArtifact, fingerprint::sha256_hex, fixed_reference::SdkSourceRoot,
     source_requirement_alias_ledger::AliasEntry,
+    source_requirements_ledger::SourceRequirementsLedger,
 };
 
 pub(super) struct AuthenticatedFile {
@@ -58,11 +59,23 @@ pub(super) fn exact_path<'a>(
     aliases: &'a [AliasEntry],
     sources: &'a SourceIndex,
 ) -> Result<&'a str, SemanticUnresolved> {
+    if query.contains(['{', '}', ',', '\\'])
+        || query
+            .split('/')
+            .any(|segment| matches!(segment, "" | "." | ".."))
+    {
+        return Err(SemanticUnresolved::PathNotAuthenticated);
+    }
     if let Some((path, _)) = sources.get_key_value(query) {
         return Ok(path);
     }
-    if query.contains('/') || query.contains(['{', '}']) {
-        return Err(SemanticUnresolved::PathNotAuthenticated);
+    if query.contains('/') {
+        let normalized = SourceRequirementsLedger::normalize_editor_requirement_source(query)
+            .ok_or(SemanticUnresolved::PathNotAuthenticated)?;
+        return sources
+            .get_key_value(&normalized)
+            .map(|(path, _)| path.as_str())
+            .ok_or(SemanticUnresolved::PathNotAuthenticated);
     }
     let matching = aliases
         .iter()

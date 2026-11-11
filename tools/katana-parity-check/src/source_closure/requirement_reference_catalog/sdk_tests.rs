@@ -17,6 +17,32 @@ fn fixed_sdk_catalog_covers_all_145_rows_and_binds_actual_input_bytes() -> Resul
     Ok(())
 }
 
+#[test]
+fn layout_abbreviation_binds_the_fixed_integration_source() -> Result<(), String> {
+    let relative = "tests/integration/editor/layout_persistence.rs";
+    let full = "crates/katana-ui/tests/integration/editor/layout_persistence.rs";
+    let fixture = Fixture::load_with_paths(&[full])?;
+    let row = fixture
+        .catalog
+        .rows
+        .iter()
+        .find(|row| row.requirement_id == "view.layout-persistence")
+        .ok_or("missing layout requirement")?;
+    let occurrence = row
+        .occurrences
+        .iter()
+        .find(|occurrence| occurrence.content == relative)
+        .ok_or("missing layout source abbreviation")?;
+    let source = occurrence
+        .file
+        .as_ref()
+        .ok_or("layout source was not authenticated")?;
+    assert_eq!(occurrence.selection, SelectionOutcome::FileOnly);
+    assert_eq!(source.path, full);
+    assert_eq!(source.sha256, sha256_hex(&fixture.sdk.read(full)?));
+    Ok(())
+}
+
 fn assert_catalog_is_bound_to_inputs(fixture: &Fixture) -> Result<(), String> {
     let catalog = &fixture.catalog;
     assert_eq!(catalog.rows.len(), 145);

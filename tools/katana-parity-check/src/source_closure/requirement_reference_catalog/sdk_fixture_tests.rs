@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use super::super::super::{
-    model::{SelectionOutcome, SemanticUnresolved},
+    model::{Occurrence, SelectionOutcome, SemanticUnresolved},
     rows,
 };
 use super::{Fixture, include_canonical_path, read_files};
@@ -13,7 +13,8 @@ use crate::source_closure::{
 };
 
 #[test]
-fn relative_app_occurrences_remain_verbatim_without_sdk_reads() -> Result<(), String> {
+fn relative_app_occurrences_keep_original_spans_and_use_only_admitted_sources() -> Result<(), String>
+{
     let fixture = Fixture::load()?;
     assert_relative_app_occurrences(&fixture)?;
     assert_alias_sources_are_admitted(&fixture)?;
@@ -35,10 +36,8 @@ fn assert_relative_app_occurrences(fixture: &Fixture) -> Result<(), String> {
         .collect::<Vec<_>>();
     assert!(!expected.is_empty());
     assert_eq!(actual.len(), expected.len());
-    for (mut original, item) in expected.into_iter().zip(actual) {
-        original.selection = SelectionOutcome::Unsupported;
-        original.unresolved = vec![SemanticUnresolved::PathNotAuthenticated];
-        assert_eq!(&original, item);
+    for (original, item) in expected.into_iter().zip(actual) {
+        assert_app_occurrence(fixture, original, item)?;
     }
     assert!(
         fixture
@@ -47,6 +46,36 @@ fn assert_relative_app_occurrences(fixture: &Fixture) -> Result<(), String> {
             .iter()
             .all(|file| !file.path.starts_with("app/"))
     );
+    Ok(())
+}
+
+fn assert_app_occurrence(
+    fixture: &Fixture,
+    mut original: Occurrence,
+    item: &Occurrence,
+) -> Result<(), String> {
+    if let Some(file) = &item.file {
+        let selector = super::ReferenceSelector::parse(item).ok_or("missing file selector")?;
+        assert_eq!(
+            file.path,
+            format!("crates/katana-ui/src/{}", selector.path())
+        );
+        assert!(
+            fixture
+                .closure
+                .files
+                .iter()
+                .any(|entry| { entry.path == file.path && entry.sha256 == file.sha256 })
+        );
+        original.file = item.file.clone();
+        original.candidates.clone_from(&item.candidates);
+        original.selection = item.selection.clone();
+        original.unresolved.clone_from(&item.unresolved);
+    } else {
+        original.selection = SelectionOutcome::Unsupported;
+        original.unresolved = vec![SemanticUnresolved::PathNotAuthenticated];
+    }
+    assert_eq!(&original, item);
     Ok(())
 }
 
