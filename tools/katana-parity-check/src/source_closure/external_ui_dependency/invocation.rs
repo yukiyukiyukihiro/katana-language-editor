@@ -72,7 +72,7 @@ pub(super) fn scan_katana_sources(sources: &[KatanaSource]) -> InvocationScan {
         };
         visitor.reset_file(path, source, context_imports(&file));
         visitor.visit_file(&file);
-        unresolved.extend(visitor.receiver_ambiguities.iter().cloned());
+        unresolved.append(&mut visitor.invocation_ambiguities);
     }
     finish_invocation_scan(visitor, unresolved)
 }

@@ -18,7 +18,7 @@ pub(super) struct EdgeVisitor {
     pub(super) edges: Vec<ExternalUiInvocationEdge>,
     pub(super) dynamic: bool,
     pub(super) macro_ambiguity: bool,
-    pub(super) receiver_ambiguities: Vec<String>,
+    pub(super) invocation_ambiguities: Vec<String>,
     pub(super) context_imports: BTreeSet<String>,
     pub(super) context_bindings: BTreeSet<String>,
     pub(super) non_context_bindings: BTreeSet<String>,
@@ -43,7 +43,7 @@ impl EdgeVisitor {
         self.impl_context = None;
         self.function_depth = 0;
         self.shortcut_closure_depth = 0;
-        self.receiver_ambiguities.clear();
+        self.invocation_ambiguities.clear();
     }
 
     pub(super) fn symbol(&self) -> String {

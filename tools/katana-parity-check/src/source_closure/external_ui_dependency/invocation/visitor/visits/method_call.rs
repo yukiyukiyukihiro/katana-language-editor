@@ -14,7 +14,7 @@ pub(super) fn visit(visitor: &mut EdgeVisitor, node: &ExprMethodCall) {
         return;
     }
     if node.method == "consume_shortcut" && visitor.shortcut_closure_depth == 0 {
-        visitor.receiver_ambiguities.push(format!(
+        visitor.invocation_ambiguities.push(format!(
             "consume_shortcut must be called on the immediate input_mut closure binding: {}",
             span_to_text(&visitor.file, &node.span())
         ));
@@ -41,7 +41,7 @@ fn visit_context_input_mut(visitor: &mut EdgeVisitor, node: &ExprMethodCall) -> 
             true
         }
         Err(reason) => {
-            visitor.receiver_ambiguities.push(format!(
+            visitor.invocation_ambiguities.push(format!(
                 "egui::Context::input_mut shortcut provenance rejected: {reason}: {}",
                 span_to_text(&visitor.file, &node.span())
             ));
@@ -60,7 +60,7 @@ fn reject_ambiguous_input_mut(
         None => "input_mut receiver provenance is ambiguous",
         Some(true) => unreachable!(),
     };
-    visitor.receiver_ambiguities.push(format!(
+    visitor.invocation_ambiguities.push(format!(
         "{reason}: {}",
         span_to_text(&visitor.file, &node.span())
     ));

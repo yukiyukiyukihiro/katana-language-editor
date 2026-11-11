@@ -8,7 +8,7 @@ use crate::source_closure::ast_resolution::span_to_text;
 impl EdgeVisitor {
     pub(super) fn visit_function_body(&mut self, signature: &Signature, body: &Block, span: Span) {
         if self.function_depth > 0 {
-            self.receiver_ambiguities.push(format!(
+            self.invocation_ambiguities.push(format!(
                 "local function body is outside shortcut closure provenance: {}",
                 span_to_text(&self.file, &span)
             ));

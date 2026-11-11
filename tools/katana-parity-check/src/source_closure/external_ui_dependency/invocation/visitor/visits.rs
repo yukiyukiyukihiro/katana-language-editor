@@ -7,6 +7,7 @@ use super::{
     event::is_paste_path,
     text_edit::{is_multiline_builder_chain, plain_binding_name},
 };
+use crate::source_closure::ast_resolution::span_to_text;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{
@@ -64,6 +65,10 @@ impl<'ast> Visit<'ast> for EdgeVisitor {
             }
         } else {
             self.dynamic = true;
+            self.invocation_ambiguities.push(format!(
+                "dynamic call target unresolved: {}",
+                span_to_text(&self.file, &node.span())
+            ));
         }
         syn::visit::visit_expr_call(self, node);
     }
@@ -152,6 +157,11 @@ impl<'ast> Visit<'ast> for EdgeVisitor {
 
     fn visit_macro(&mut self, node: &'ast Macro) {
         self.macro_ambiguity = true;
+        self.invocation_ambiguities.push(format!(
+            "macro expansion unresolved for {}: {}",
+            EdgeVisitor::path_symbol(&node.path),
+            span_to_text(&self.file, &node.span())
+        ));
         syn::visit::visit_macro(self, node);
     }
 }

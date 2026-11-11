@@ -215,3 +215,14 @@ fn fixed_non_shortcut_callbacks_require_exact_source_bytes() -> Result<(), Strin
     }
     Ok(())
 }
+
+#[test]
+fn macro_and_dynamic_invocations_keep_their_exact_source_spans() {
+    let input = "fn run() {\n    emit!(call);\n    (produce())();\n}";
+    let (_, reasons) = scan(input);
+    assert!(reasons.iter().any(
+        |reason| reason == "macro expansion unresolved for emit: katana:src/editor.rs:2:4-2:15"
+    ));
+    assert!(reasons.iter().any(|reason|
+        reason == "dynamic call target unresolved: katana:src/editor.rs:3:4-3:17"));
+}
