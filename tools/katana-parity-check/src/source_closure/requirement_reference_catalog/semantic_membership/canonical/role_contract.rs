@@ -16,6 +16,9 @@ mod reviewed_file_roles;
 #[path = "reviewed_local_symbols.rs"]
 mod reviewed_local_symbols;
 
+#[path = "reviewed_view_files.rs"]
+mod reviewed_view_files;
+
 use super::super::super::model::Catalog;
 
 #[cfg(test)]
@@ -73,6 +76,9 @@ pub(super) fn checker_owned_with_facts(
     contract
         .entries
         .extend(reviewed_local_symbols::entries(references)?);
+    contract
+        .entries
+        .extend(reviewed_view_files::entries(references)?);
     Ok(contract)
 }
 

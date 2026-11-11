@@ -2,6 +2,7 @@ use super::*;
 
 const REVIEWED_OCCURRENCES: usize = 21;
 const REVIEWED_LOCAL_SYMBOLS: usize = 21;
+const REVIEWED_VIEW_FIXTURE_REFERENCES: usize = 20;
 
 #[test]
 fn checker_requires_the_pinned_role_contract() -> Result<(), String> {
@@ -39,7 +40,10 @@ fn reviewed_file_and_symbol_references_bind_without_claiming_execution() -> Resu
             )
         })
         .collect::<Vec<_>>();
-    assert_eq!(bound.len(), REVIEWED_OCCURRENCES + REVIEWED_LOCAL_SYMBOLS);
+    assert_eq!(
+        bound.len(),
+        REVIEWED_OCCURRENCES + REVIEWED_LOCAL_SYMBOLS + REVIEWED_VIEW_FIXTURE_REFERENCES
+    );
     assert_eq!(
         bound
             .iter()
