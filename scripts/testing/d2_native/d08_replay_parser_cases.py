@@ -109,3 +109,6 @@ class ParserCases:
                 next(r for r in records if r["label"] == label)["exit_code"] = code
                 with self.case.assertRaisesRegex(ValueError, "actual process failed"):
                     replay_context(ctx, "coverage", records, raws)
+        failed = raw({(ROOT_TARGET, NATIVE)}).replace(b" ... ok", b" ... FAILED")
+        with self.case.assertRaisesRegex(ValueError, rf"actual process failed .*{NATIVE}"):
+            passed(failed, 101, {(ROOT_TARGET, NATIVE)})

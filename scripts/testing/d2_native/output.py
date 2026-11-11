@@ -21,8 +21,24 @@ def canonical_id(target, name):
     return name
 
 
+def failed_process_message(raw, exit_code):
+    message = f"actual process failed (exit {exit_code})"
+    failures = []
+    for line in raw.decode("utf-8", errors="replace").splitlines():
+        match = TEST.fullmatch(line)
+        if match and match[2] == "FAILED":
+            failures.append(ascii(match[1][:160]))
+            if len(failures) == 16:
+                break
+    if failures:
+        message += "; failed tests: " + ", ".join(failures)
+    return message
+
+
 def blocks(raw, exit_code):
-    require(type(exit_code) is int and exit_code == 0, "actual process failed")
+    require(type(exit_code) is int, "actual process failed")
+    if exit_code != 0:
+        raise ValueError(failed_process_message(raw, exit_code))
     text = raw.decode("utf-8", errors="strict")
     require("\x1b" not in text and "\r" not in text, "non-canonical colored/progress output")
     result, seen, current = [], set(), None
