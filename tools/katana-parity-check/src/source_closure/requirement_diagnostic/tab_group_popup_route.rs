@@ -156,13 +156,7 @@ pub(in crate::source_closure) fn reviewed_popup_candidates<'a>(
     report: &'a StructuredLeafCandidatesReport,
     sources: &[(&str, &str, &str)],
 ) -> Result<Vec<&'a StructuredLeafCandidate>, String> {
-    inspect_sources(SOURCES, |path| {
-        sources
-            .iter()
-            .find(|(candidate, _, _)| *candidate == path)
-            .map(|(_, _, text)| text.as_bytes().to_vec())
-            .ok_or_else(|| format!("reviewed group popup source is missing: {path}"))
-    })?;
+    super::reviewed_source::verify_available_sources(SOURCES, sources)?;
     ACTIONS
         .iter()
         .map(|pin| pin.route.candidate(report))

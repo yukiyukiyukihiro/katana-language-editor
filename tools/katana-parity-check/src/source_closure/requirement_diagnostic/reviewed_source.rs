@@ -40,6 +40,20 @@ pub(super) fn inspect_sources(
         .collect()
 }
 
+pub(super) fn verify_available_sources(
+    pins: &[SourcePin],
+    sources: &[(&str, &str, &str)],
+) -> Result<(), String> {
+    inspect_sources(pins, |path| {
+        sources
+            .iter()
+            .find(|(candidate, _, _)| *candidate == path)
+            .map(|(_, _, text)| text.as_bytes().to_vec())
+            .ok_or_else(|| format!("reviewed source is missing: {path}"))
+    })?;
+    Ok(())
+}
+
 pub(super) struct RoutePin {
     pub(super) requirement: &'static str,
     pub(super) action: &'static str,
