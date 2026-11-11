@@ -27,37 +27,45 @@ pub(super) fn input(
     let snapshot = AxTargetTraversal::locate_snapshot(&application.element, locator)
         .map_err(|_| AxClickError::TargetSelection)?;
     let _bounds = validate_bounds(read_bounds(&snapshot.element)?)?;
+    perform_input(&snapshot.element, input)
+}
+
+fn perform_input(
+    element: &CFRetained<AXUIElement>,
+    input: AxPhysicalInput,
+) -> Result<(), AxClickError> {
     match input {
-        AxPhysicalInput::PrimaryPointer => {
-            let bounds = validate_bounds(read_bounds(&snapshot.element)?)?;
-            let (x, y) = bounds.center();
-            post_mouse(
-                x,
-                y,
-                CGMouseButton::Left,
-                CGEventType::LeftMouseDown,
-                CGEventType::LeftMouseUp,
-            )
-        }
-        AxPhysicalInput::SecondaryPointer => {
-            let bounds = validate_bounds(read_bounds(&snapshot.element)?)?;
-            let (x, y) = bounds.center();
-            post_mouse(
-                x,
-                y,
-                CGMouseButton::Right,
-                CGEventType::RightMouseDown,
-                CGEventType::RightMouseUp,
-            )
-        }
+        AxPhysicalInput::PrimaryPointer => post_pointer_input(
+            element,
+            CGMouseButton::Left,
+            CGEventType::LeftMouseDown,
+            CGEventType::LeftMouseUp,
+        ),
+        AxPhysicalInput::SecondaryPointer => post_pointer_input(
+            element,
+            CGMouseButton::Right,
+            CGEventType::RightMouseDown,
+            CGEventType::RightMouseUp,
+        ),
         AxPhysicalInput::ShiftF10 => {
-            if !read_focused(&snapshot.element)? {
+            if !read_focused(element)? {
                 return Err(AxClickError::TargetSelection);
             }
             post_shift_f10()
         }
-        AxPhysicalInput::AccessibilityPress => perform_ax_press(&snapshot.element),
+        AxPhysicalInput::AccessibilityPress => perform_ax_press(element),
     }
+}
+
+fn post_pointer_input(
+    element: &CFRetained<AXUIElement>,
+    button: CGMouseButton,
+    down: CGEventType,
+    up: CGEventType,
+) -> Result<(), AxClickError> {
+    let bounds = validate_bounds(read_bounds(element)?)?;
+    let (x, y) = bounds.center();
+    post_mouse(x, y, button, down, up)
 }
 
 fn read_focused(element: &CFRetained<AXUIElement>) -> Result<bool, AxClickError> {

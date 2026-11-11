@@ -23,14 +23,29 @@ impl NativePhysicalRunLayout {
             "target_record",
         )?;
         let context_menu_manifest = require_file(
-            &source_closure.join(ARTIFACT_DIR).join(CONTEXT_MENU_MANIFEST),
+            &source_closure
+                .join(ARTIFACT_DIR)
+                .join(CONTEXT_MENU_MANIFEST),
             "context_menu_manifest",
         )?;
         let source_closure_profile = require_file(
             &source_closure.join(PROFILE_DIR).join(PROFILE),
             "source_closure_profile",
         )?;
+        Self::create_layout(
+            fixed_source,
+            source_closure_profile,
+            target_record,
+            context_menu_manifest,
+        )
+    }
 
+    fn create_layout(
+        fixed_source: PathBuf,
+        source_closure_profile: PathBuf,
+        target_record: PathBuf,
+        context_menu_manifest: PathBuf,
+    ) -> Result<Self, RequestValidationError> {
         let id = NEXT_LAYOUT_ID.fetch_add(1, Ordering::Relaxed);
         let root = std::env::temp_dir().join(format!(
             "katana-host-e2e-physical-{}-{id}",

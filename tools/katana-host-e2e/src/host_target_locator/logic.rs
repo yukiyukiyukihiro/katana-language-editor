@@ -34,43 +34,7 @@ impl HostTargetLocator {
         update: &TreeUpdate,
         frame_hash: [u8; SHA256_DIGEST_BYTES],
     ) -> Result<CurrentHostTarget, HostTargetSelectionError> {
-        let parents = parent_map(update);
-        let mut matching: Option<(NodeId, &Node)> = None;
-        let mut role_seen = false;
-        let mut menu_candidate_seen = false;
-        for (node_id, node) in &update.nodes {
-            if node.role() != self.role {
-                continue;
-            }
-            role_seen = true;
-            if self.requires_menu_ancestor && !has_menu_ancestor(*node_id, update, &parents) {
-                continue;
-            }
-            menu_candidate_seen = true;
-            let name = node
-                .label()
-                .filter(|value| !value.is_empty())
-                .ok_or(HostTargetSelectionError::AccessibleNameMissing)?;
-            if !self
-                .accessible_name_candidates
-                .iter()
-                .any(|digest| sha256(name.as_bytes()) == *digest)
-            {
-                continue;
-            }
-            if matching.replace((*node_id, node)).is_some() {
-                return Err(HostTargetSelectionError::AmbiguousTarget);
-            }
-        }
-        let (node_id, node) = matching.ok_or(
-            if self.requires_menu_ancestor && role_seen && !menu_candidate_seen {
-                HostTargetSelectionError::MenuAncestorMissing
-            } else if role_seen {
-                HostTargetSelectionError::AccessibleNameMismatch
-            } else {
-                HostTargetSelectionError::MissingTarget
-            },
-        )?;
+        let (node_id, node) = selection::find_matching_node(self, update)?;
         if node.is_disabled() {
             return Err(HostTargetSelectionError::DisabledTarget);
         }
@@ -132,44 +96,7 @@ fn parse_digest(value: &str) -> Result<[u8; SHA256_DIGEST_BYTES], HostTargetSele
     Ok(bytes)
 }
 
-fn parent_map(update: &TreeUpdate) -> HashMap<NodeId, Vec<NodeId>> {
-    let mut parents = HashMap::new();
-    for (parent_id, node) in &update.nodes {
-        for child_id in node.children() {
-            parents
-                .entry(*child_id)
-                .or_insert_with(Vec::new)
-                .push(*parent_id);
-        }
-    }
-    parents
-}
-
-fn has_menu_ancestor(
-    node_id: NodeId,
-    update: &TreeUpdate,
-    parents: &HashMap<NodeId, Vec<NodeId>>,
-) -> bool {
-    let mut current = vec![node_id];
-    let mut visited = Vec::new();
-    while let Some(id) = current.pop() {
-        if visited.contains(&id) {
-            return false;
-        }
-        visited.push(id);
-        for parent_id in parents.get(&id).into_iter().flatten() {
-            let Some(parent) = update
-                .nodes
-                .iter()
-                .find_map(|(candidate, node)| (*candidate == *parent_id).then_some(node))
-            else {
-                return false;
-            };
-            if parent.role() == Role::Menu {
-                return true;
-            }
-            current.push(*parent_id);
-        }
-    }
-    false
-}
+#[path = "logic/selection.rs"]
+mod selection;
+#[path = "logic/tree.rs"]
+mod tree;

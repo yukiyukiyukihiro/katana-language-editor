@@ -58,45 +58,106 @@ pub enum SourceDerivedNativeTargetError {
 impl fmt::Display for SourceDerivedNativeTargetError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ReadRecord { .. } => write!(formatter, "cannot read generated target record"),
-            Self::InvalidRecord { .. } => write!(formatter, "invalid generated target record JSON"),
-            Self::RecordFieldMismatch(field) => write!(
+            Self::ReadRecord { .. }
+            | Self::InvalidRecord { .. }
+            | Self::RecordFieldMismatch(_)
+            | Self::InvalidDigest(_) => format_record_error(self, formatter),
+            Self::ReadProfile { .. }
+            | Self::InvalidProfile { .. }
+            | Self::MissingProfileFingerprint { .. }
+            | Self::ProfileFingerprintMismatch { .. } => format_profile_error(self, formatter),
+            Self::SourceGitUnavailable
+            | Self::SourceRevisionUnavailable
+            | Self::SourceRevisionMismatch { .. }
+            | Self::SourceWorktreeUnavailable
+            | Self::SourceWorktreeDirty
+            | Self::SourceHeadAttached
+            | Self::SourceHeadUnavailable => format_source_error(self, formatter),
+        }
+    }
+}
+
+fn format_record_error(
+    error: &SourceDerivedNativeTargetError,
+    formatter: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    match error {
+        SourceDerivedNativeTargetError::ReadRecord { .. } => {
+            write!(formatter, "cannot read generated target record")
+        }
+        SourceDerivedNativeTargetError::InvalidRecord { .. } => {
+            write!(formatter, "invalid generated target record JSON")
+        }
+        SourceDerivedNativeTargetError::RecordFieldMismatch(field) => {
+            write!(
                 formatter,
                 "generated target record field {field} is invalid"
-            ),
-            Self::InvalidDigest(field) => write!(
+            )
+        }
+        SourceDerivedNativeTargetError::InvalidDigest(field) => {
+            write!(
                 formatter,
                 "generated target record field {field} is not a SHA-256 digest"
-            ),
-            Self::ReadProfile { .. } => write!(formatter, "cannot read source-closure profile"),
-            Self::InvalidProfile { .. } => write!(formatter, "invalid source-closure profile JSON"),
-            Self::MissingProfileFingerprint { .. } => {
-                write!(
-                    formatter,
-                    "source-closure profile has no release profile fingerprint"
-                )
-            }
-            Self::ProfileFingerprintMismatch { expected, actual } => write!(
+            )
+        }
+        _ => Err(fmt::Error),
+    }
+}
+
+fn format_profile_error(
+    error: &SourceDerivedNativeTargetError,
+    formatter: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    match error {
+        SourceDerivedNativeTargetError::ReadProfile { .. } => {
+            write!(formatter, "cannot read source-closure profile")
+        }
+        SourceDerivedNativeTargetError::InvalidProfile { .. } => {
+            write!(formatter, "invalid source-closure profile JSON")
+        }
+        SourceDerivedNativeTargetError::MissingProfileFingerprint { .. } => {
+            formatter.write_str("source-closure profile has no release profile fingerprint")
+        }
+        SourceDerivedNativeTargetError::ProfileFingerprintMismatch { expected, actual } => {
+            write!(
                 formatter,
                 "profile fingerprint {actual} does not match record {expected}"
-            ),
-            Self::SourceGitUnavailable => write!(formatter, "cannot invoke fixed KatanA Git check"),
-            Self::SourceRevisionUnavailable => {
-                write!(formatter, "cannot verify fixed KatanA revision")
-            }
-            Self::SourceRevisionMismatch { expected, actual } => write!(
+            )
+        }
+        _ => Err(fmt::Error),
+    }
+}
+
+fn format_source_error(
+    error: &SourceDerivedNativeTargetError,
+    formatter: &mut fmt::Formatter<'_>,
+) -> fmt::Result {
+    match error {
+        SourceDerivedNativeTargetError::SourceGitUnavailable => {
+            formatter.write_str("cannot invoke fixed KatanA Git check")
+        }
+        SourceDerivedNativeTargetError::SourceRevisionUnavailable => {
+            formatter.write_str("cannot verify fixed KatanA revision")
+        }
+        SourceDerivedNativeTargetError::SourceRevisionMismatch { expected, actual } => {
+            write!(
                 formatter,
                 "fixed KatanA revision {actual} does not match {expected}"
-            ),
-            Self::SourceWorktreeUnavailable => {
-                write!(formatter, "cannot verify fixed KatanA worktree state")
-            }
-            Self::SourceWorktreeDirty => write!(formatter, "fixed KatanA worktree is not clean"),
-            Self::SourceHeadAttached => write!(formatter, "fixed KatanA HEAD is not detached"),
-            Self::SourceHeadUnavailable => {
-                write!(formatter, "cannot verify fixed KatanA HEAD state")
-            }
+            )
         }
+        SourceDerivedNativeTargetError::SourceWorktreeUnavailable => {
+            formatter.write_str("cannot verify fixed KatanA worktree state")
+        }
+        SourceDerivedNativeTargetError::SourceWorktreeDirty => {
+            write!(formatter, "fixed KatanA worktree is not clean")
+        }
+        SourceDerivedNativeTargetError::SourceHeadAttached => {
+            write!(formatter, "fixed KatanA HEAD is not detached")
+        }
+        SourceDerivedNativeTargetError::SourceHeadUnavailable => {
+            formatter.write_str("cannot verify fixed KatanA HEAD state")
+        }
+        _ => Err(fmt::Error),
     }
 }
 

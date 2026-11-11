@@ -1,7 +1,7 @@
-use std::{
-    io,
-    path::PathBuf,
-};
+use std::{io, path::PathBuf};
+
+#[path = "fixed_source_harness_error_display.rs"]
+mod display;
 
 #[derive(Debug)]
 pub enum FixedSourceHarnessError {
@@ -83,83 +83,7 @@ pub enum FixedSourceHarnessError {
 
 impl std::fmt::Display for FixedSourceHarnessError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::MissingEnvironment { variable } => {
-                write!(formatter, "required environment variable {variable} is not set")
-            }
-            Self::Canonicalize { path, .. } => {
-                write!(formatter, "cannot canonicalize {}", path.display())
-            }
-            Self::ReadProfile { path, .. } => write!(
-                formatter,
-                "cannot read source-closure profile {}",
-                path.display()
-            ),
-            Self::InvalidProfileJson { path, .. } => write!(
-                formatter,
-                "invalid source-closure profile JSON {}",
-                path.display()
-            ),
-            Self::MissingProfileRevision { path } => write!(
-                formatter,
-                "source-closure profile has no katana_revision: {}",
-                path.display()
-            ),
-            Self::ProfileRevisionMismatch { expected, actual } => write!(
-                formatter,
-                "profile revision {actual} does not match fixed revision {expected}"
-            ),
-            Self::GitCommand { command, .. } => write!(formatter, "failed to start git {command}"),
-            Self::GitFailure {
-                command,
-                status,
-                stderr,
-            } => write!(formatter, "git {command} failed ({status:?}): {stderr}"),
-            Self::HeadMismatch { expected, actual } => write!(
-                formatter,
-                "KatanA HEAD {actual} does not match fixed revision {expected}"
-            ),
-            Self::DirtyWorktree { status } => {
-                write!(formatter, "KatanA worktree is dirty: {status}")
-            }
-            Self::CreateHarnessDirectory { path, .. } => write!(
-                formatter,
-                "cannot create harness directory {}",
-                path.display()
-            ),
-            Self::SystemTime { .. } => formatter.write_str("system clock is before the Unix epoch"),
-            Self::WriteManifest { path, .. } => write!(
-                formatter,
-                "cannot write generated manifest {}",
-                path.display()
-            ),
-            Self::CargoCommand { command, .. } => write!(formatter, "failed to start {command}"),
-            Self::CargoFailure {
-                command,
-                status,
-                stderr,
-            } => write!(formatter, "{command} failed ({status:?}): {stderr}"),
-            Self::WriteMetadata { path, .. } => {
-                write!(formatter, "cannot write cargo metadata {}", path.display())
-            }
-            Self::ReadCargoLock { path, .. } => {
-                write!(
-                    formatter,
-                    "cannot read generated Cargo.lock {}",
-                    path.display()
-                )
-            }
-            Self::InvalidMetadataJson { path, .. } => write!(
-                formatter,
-                "cargo metadata returned invalid JSON {}",
-                path.display()
-            ),
-            Self::CanonicalizeMetadataJson { path, .. } => write!(
-                formatter,
-                "cannot canonicalize cargo metadata JSON {}",
-                path.display()
-            ),
-        }
+        display::fmt(self, formatter)
     }
 }
 

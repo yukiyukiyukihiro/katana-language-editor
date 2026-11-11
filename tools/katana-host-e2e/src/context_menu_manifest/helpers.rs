@@ -87,19 +87,7 @@ fn locale_digests(root: &Path, key: &str) -> Result<Vec<String>, ContextMenuMani
         {
             continue;
         }
-        let bytes = std::fs::read(path).map_err(|_| ContextMenuManifestError::Unavailable)?;
-        let value: serde_json::Value =
-            serde_json::from_slice(&bytes).map_err(|_| ContextMenuManifestError::Invalid)?;
-        let mut current = &value;
-        for part in key.split('.') {
-            current = current.get(part).ok_or(ContextMenuManifestError::Invalid)?;
-        }
-        values.insert(digest(
-            current
-                .as_str()
-                .filter(|value| !value.is_empty())
-                .ok_or(ContextMenuManifestError::Invalid)?,
-        ));
+        values.insert(locale_digest(&path, key)?);
     }
     let values = values.into_iter().collect::<Vec<_>>();
     if values.is_empty() {
@@ -107,6 +95,21 @@ fn locale_digests(root: &Path, key: &str) -> Result<Vec<String>, ContextMenuMani
     } else {
         Ok(values)
     }
+}
+
+fn locale_digest(path: &Path, key: &str) -> Result<String, ContextMenuManifestError> {
+    let bytes = std::fs::read(path).map_err(|_| ContextMenuManifestError::Unavailable)?;
+    let value: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|_| ContextMenuManifestError::Invalid)?;
+    let mut current = &value;
+    for part in key.split('.') {
+        current = current.get(part).ok_or(ContextMenuManifestError::Invalid)?;
+    }
+    let label = current
+        .as_str()
+        .filter(|value| !value.is_empty())
+        .ok_or(ContextMenuManifestError::Invalid)?;
+    Ok(digest(label))
 }
 
 fn digest(value: &str) -> String {

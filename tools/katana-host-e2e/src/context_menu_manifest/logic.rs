@@ -17,14 +17,8 @@ impl ContextMenuManifestLoader {
         profile_path: impl AsRef<Path>,
         fixed_source: impl AsRef<Path>,
     ) -> Result<ContextMenuManifest, ContextMenuManifestError> {
-        let manifest_bytes = std::fs::read(manifest_path.as_ref())
-            .map_err(|_| ContextMenuManifestError::Unavailable)?;
-        let raw: RawManifest = serde_json::from_slice(&manifest_bytes)
-            .map_err(|_| ContextMenuManifestError::Malformed)?;
-        let profile_bytes = std::fs::read(profile_path.as_ref())
-            .map_err(|_| ContextMenuManifestError::Unavailable)?;
-        let profile: ProfileRoot = serde_json::from_slice(&profile_bytes)
-            .map_err(|_| ContextMenuManifestError::Malformed)?;
+        let raw = read_manifest(manifest_path.as_ref())?;
+        let profile = read_profile(profile_path.as_ref())?;
         validate_root(&raw, &profile)?;
         validate_fixed_source(fixed_source.as_ref())?;
         let expected = Expected::from_source(fixed_source.as_ref())?;
@@ -49,6 +43,16 @@ impl ContextMenuManifestLoader {
                 .collect(),
         })
     }
+}
+
+fn read_manifest(path: &Path) -> Result<RawManifest, ContextMenuManifestError> {
+    let bytes = std::fs::read(path).map_err(|_| ContextMenuManifestError::Unavailable)?;
+    serde_json::from_slice(&bytes).map_err(|_| ContextMenuManifestError::Malformed)
+}
+
+fn read_profile(path: &Path) -> Result<ProfileRoot, ContextMenuManifestError> {
+    let bytes = std::fs::read(path).map_err(|_| ContextMenuManifestError::Unavailable)?;
+    serde_json::from_slice(&bytes).map_err(|_| ContextMenuManifestError::Malformed)
 }
 impl fmt::Display for ContextMenuManifestError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

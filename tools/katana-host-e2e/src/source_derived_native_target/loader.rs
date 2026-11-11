@@ -16,20 +16,7 @@ impl SourceDerivedNativeTarget {
         fixed_source: impl AsRef<Path>,
         source_closure_profile: impl AsRef<Path>,
     ) -> Result<AxTargetLocator, SourceDerivedNativeTargetError> {
-        let record_path = record_path.as_ref();
-        let bytes = std::fs::read(record_path).map_err(|source| {
-            SourceDerivedNativeTargetError::ReadRecord {
-                path: record_path.to_path_buf(),
-                source,
-            }
-        })?;
-        let record: SourceDerivedNativeTargetRecord =
-            serde_json::from_slice(&bytes).map_err(|source| {
-                SourceDerivedNativeTargetError::InvalidRecord {
-                    path: record_path.to_path_buf(),
-                    source,
-                }
-            })?;
+        let record = read_record(record_path.as_ref())?;
         validate_record(&record)?;
         validate_fixed_source(fixed_source.as_ref())?;
         let profile_fingerprint = read_profile_fingerprint(source_closure_profile.as_ref())?;
@@ -54,6 +41,28 @@ impl SourceDerivedNativeTarget {
 fn validate_record(
     record: &SourceDerivedNativeTargetRecord,
 ) -> Result<(), SourceDerivedNativeTargetError> {
+    validate_record_identity(record)?;
+    validate_record_digests(record)
+}
+
+fn read_record(
+    record_path: &Path,
+) -> Result<SourceDerivedNativeTargetRecord, SourceDerivedNativeTargetError> {
+    let bytes = std::fs::read(record_path).map_err(|source| {
+        SourceDerivedNativeTargetError::ReadRecord {
+            path: record_path.to_path_buf(),
+            source,
+        }
+    })?;
+    serde_json::from_slice(&bytes).map_err(|source| SourceDerivedNativeTargetError::InvalidRecord {
+        path: record_path.to_path_buf(),
+        source,
+    })
+}
+
+fn validate_record_identity(
+    record: &SourceDerivedNativeTargetRecord,
+) -> Result<(), SourceDerivedNativeTargetError> {
     if record.schema_version != RECORD_SCHEMA_VERSION {
         return Err(SourceDerivedNativeTargetError::RecordFieldMismatch(
             "schema_version",
@@ -69,6 +78,12 @@ fn validate_record(
             "katana_revision",
         ));
     }
+    Ok(())
+}
+
+fn validate_record_digests(
+    record: &SourceDerivedNativeTargetRecord,
+) -> Result<(), SourceDerivedNativeTargetError> {
     for (field, value) in [
         ("profile_fingerprint", record.profile_fingerprint.as_str()),
         ("source_span_digest", record.source_span_digest.as_str()),

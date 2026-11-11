@@ -15,39 +15,9 @@ impl FixedSourceHarness {
                     source: io::Error::new(io::ErrorKind::InvalidInput, "manifest has no parent"),
                 })?;
         let manifest_path = self.manifest_path.as_os_str().to_string_lossy();
-        run_cargo(
-            directory,
-            "cargo generate-lockfile --manifest-path",
-            [
-                "generate-lockfile",
-                "--manifest-path",
-                manifest_path.as_ref(),
-            ],
-        )?;
-        let metadata = run_cargo(
-            directory,
-            "cargo metadata --locked --format-version 1 --manifest-path",
-            [
-                "metadata",
-                "--locked",
-                "--format-version",
-                "1",
-                "--manifest-path",
-                manifest_path.as_ref(),
-            ],
-        )?;
+        let metadata = generate_metadata(directory, manifest_path.as_ref())?;
         let metadata_path = directory.join("cargo-metadata.json");
-        let mut metadata_json = serde_json::from_slice::<serde_json::Value>(&metadata.stdout)
-            .map_err(|source| FixedSourceHarnessError::InvalidMetadataJson {
-                path: metadata_path.clone(),
-                source,
-            })?;
-        fs::write(&metadata_path, &metadata.stdout).map_err(|source| {
-            FixedSourceHarnessError::WriteMetadata {
-                path: metadata_path.clone(),
-                source,
-            }
-        })?;
+        let mut metadata_json = parse_and_write_metadata(&metadata.stdout, &metadata_path)?;
         let canonical_metadata =
             canonical_metadata_bytes(&mut metadata_json, directory, &metadata_path)?;
         let cargo_lock_path = directory.join("Cargo.lock");
@@ -63,6 +33,46 @@ impl FixedSourceHarness {
             cargo_lock_sha256: sha256_hex(&cargo_lock),
         })
     }
+}
+
+fn generate_metadata(
+    directory: &Path,
+    manifest_path: &str,
+) -> Result<Output, FixedSourceHarnessError> {
+    run_cargo(
+        directory,
+        "cargo generate-lockfile --manifest-path",
+        ["generate-lockfile", "--manifest-path", manifest_path],
+    )?;
+    run_cargo(
+        directory,
+        "cargo metadata --locked --format-version 1 --manifest-path",
+        [
+            "metadata",
+            "--locked",
+            "--format-version",
+            "1",
+            "--manifest-path",
+            manifest_path,
+        ],
+    )
+}
+
+fn parse_and_write_metadata(
+    bytes: &[u8],
+    metadata_path: &Path,
+) -> Result<serde_json::Value, FixedSourceHarnessError> {
+    let metadata = serde_json::from_slice::<serde_json::Value>(bytes).map_err(|source| {
+        FixedSourceHarnessError::InvalidMetadataJson {
+            path: metadata_path.to_path_buf(),
+            source,
+        }
+    })?;
+    fs::write(metadata_path, bytes).map_err(|source| FixedSourceHarnessError::WriteMetadata {
+        path: metadata_path.to_path_buf(),
+        source,
+    })?;
+    Ok(metadata)
 }
 
 fn run_cargo<const N: usize>(
@@ -143,16 +153,7 @@ fn normalize_harness_path(value: &str, prefix: &str) -> Option<String> {
     let mut replaced = false;
     while let Some(relative_start) = value[cursor..].find(prefix) {
         let start = cursor + relative_start;
-        let remainder = &value[start + prefix.len()..];
-        let path_boundary = remainder.is_empty()
-            || remainder.starts_with(std::path::MAIN_SEPARATOR)
-            || remainder.starts_with('/')
-            || remainder.starts_with('\\');
-        let uri_boundary = start == 0
-            || value[..start].ends_with("file://")
-            || value[..start].ends_with("file:///");
-        let uri_path_boundary = uri_boundary
-            && (path_boundary || remainder.starts_with('#') || remainder.starts_with('?'));
+        let uri_path_boundary = is_uri_path_boundary(value, start, prefix.len());
         if uri_path_boundary {
             normalized.push_str(&value[cursor..start]);
             normalized.push_str(TEMPORARY_HARNESS_MARKER);
@@ -168,6 +169,17 @@ fn normalize_harness_path(value: &str, prefix: &str) -> Option<String> {
     }
     normalized.push_str(&value[cursor..]);
     Some(normalized)
+}
+
+fn is_uri_path_boundary(value: &str, start: usize, prefix_len: usize) -> bool {
+    let remainder = &value[start + prefix_len..];
+    let path_boundary = remainder.is_empty()
+        || remainder.starts_with(std::path::MAIN_SEPARATOR)
+        || remainder.starts_with('/')
+        || remainder.starts_with('\\');
+    let uri_boundary =
+        start == 0 || value[..start].ends_with("file://") || value[..start].ends_with("file:///");
+    uri_boundary && (path_boundary || remainder.starts_with('#') || remainder.starts_with('?'))
 }
 
 #[cfg(test)]
@@ -211,8 +223,17 @@ mod tests {
         )
         .expect("canonical JSON should serialize");
 
+        assert_stable_canonical_metadata(&first, &second, &first_bytes, &second_bytes);
+    }
+
+    fn assert_stable_canonical_metadata(
+        first: &serde_json::Value,
+        second: &serde_json::Value,
+        first_bytes: &[u8],
+        second_bytes: &[u8],
+    ) {
         assert_eq!(first, second);
-        assert_eq!(sha256_hex(&first_bytes), sha256_hex(&second_bytes));
+        assert_eq!(sha256_hex(first_bytes), sha256_hex(second_bytes));
         assert_eq!(first["source"], second["source"]);
         assert_eq!(first["note"], "prefix-is-not-a-path: /tmp/unrelated-suffix");
     }

@@ -98,16 +98,7 @@ impl PhysicalFrameCapture {
             .platform_output
             .accesskit_update
             .ok_or(FrameCaptureError::TreeUpdateMissing)?;
-        let root_id = update
-            .tree
-            .as_ref()
-            .map(|tree| tree.root)
-            .ok_or(FrameCaptureError::RootMissing)?;
-        let root = update
-            .nodes
-            .iter()
-            .find_map(|(node_id, node)| (*node_id == root_id).then_some(node))
-            .ok_or(FrameCaptureError::RootMissing)?;
+        let root_hash = accesskit_root_hash(&update)?;
 
         let target = locator
             .map(|locator| {
@@ -119,13 +110,27 @@ impl PhysicalFrameCapture {
         Ok((
             FrameEvidence {
                 frame_hash,
-                accesskit: AccessKitEvidence {
-                    root_hash: digest_debug(root),
-                },
+                accesskit: AccessKitEvidence { root_hash },
             },
             target,
         ))
     }
+}
+
+fn accesskit_root_hash(
+    update: &accesskit::TreeUpdate,
+) -> Result<[u8; SHA256_DIGEST_BYTES], FrameCaptureError> {
+    let root_id = update
+        .tree
+        .as_ref()
+        .map(|tree| tree.root)
+        .ok_or(FrameCaptureError::RootMissing)?;
+    let root = update
+        .nodes
+        .iter()
+        .find_map(|(node_id, node)| (*node_id == root_id).then_some(node))
+        .ok_or(FrameCaptureError::RootMissing)?;
+    Ok(digest_debug(root))
 }
 
 fn digest_debug<T: fmt::Debug>(value: &T) -> [u8; SHA256_DIGEST_BYTES] {

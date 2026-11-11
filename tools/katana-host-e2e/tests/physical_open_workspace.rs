@@ -104,7 +104,7 @@ fn wait_for_ax_target<T, E>(mut resolve: impl FnMut() -> Result<T, E>) -> Result
     loop {
         match resolve() {
             Ok(value) => return Ok(value),
-            Err(error) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(100)),
+            Err(_) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(100)),
             Err(error) => return Err(error),
         }
     }

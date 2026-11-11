@@ -58,6 +58,21 @@ fn visit(
     if !active.insert(identity) {
         return Err(NativeAxObservationError::TraversalCycle);
     }
+    let role = append_observed_node(element, source, ancestors, depth, nodes)?;
+    ancestors.push(role);
+    visit_children(element, depth, source, ancestors, active, nodes)?;
+    ancestors.pop();
+    active.remove(&identity);
+    Ok(())
+}
+
+fn append_observed_node(
+    element: &CFRetained<AXUIElement>,
+    source: &NativeAxSourceContract,
+    ancestors: &[String],
+    depth: usize,
+    nodes: &mut Vec<RedactedNode>,
+) -> Result<String, NativeAxObservationError> {
     let role = string(element, ROLE)?.ok_or(NativeAxObservationError::AttributeMissing)?;
     let is_editor = role == source.native_role.native_ax_role();
     let is_workspace = role == "AXTab" || role == "AXStaticText";
@@ -70,10 +85,20 @@ fn visit(
             .transpose()?,
         focused: is_editor.then(|| boolean(element, FOCUSED)).transpose()?,
         read_only: is_editor.then(|| boolean(element, READ_ONLY)).transpose()?,
-        ancestor_roles: ancestors.clone(),
+        ancestor_roles: ancestors.to_vec(),
         depth,
     });
-    ancestors.push(role);
+    Ok(role)
+}
+
+fn visit_children(
+    element: &CFRetained<AXUIElement>,
+    depth: usize,
+    source: &NativeAxSourceContract,
+    ancestors: &mut Vec<String>,
+    active: &mut HashSet<usize>,
+    nodes: &mut Vec<RedactedNode>,
+) -> Result<(), NativeAxObservationError> {
     if let Some(children) = optional_array(element, CHILDREN)? {
         for index in 0..children.len() {
             let child = children
@@ -82,8 +107,6 @@ fn visit(
             visit(&child, depth + 1, source, ancestors, active, nodes)?;
         }
     }
-    ancestors.pop();
-    active.remove(&identity);
     Ok(())
 }
 

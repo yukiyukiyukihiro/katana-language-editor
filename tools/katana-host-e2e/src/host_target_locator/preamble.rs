@@ -1,6 +1,5 @@
 use accesskit::{Node, NodeId, Role, TreeUpdate};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
 use std::fmt;
 
 use crate::context_menu_manifest::ContextMenuCaseDescriptor;

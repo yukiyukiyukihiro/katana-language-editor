@@ -56,7 +56,10 @@ impl KatanACommand {
     }
 
     pub fn spawn(mut self) -> Result<KatanAChild, ChildLaunchError> {
-        let build_status = self.build_command.status().map_err(ChildLaunchError::Spawn)?;
+        let build_status = self
+            .build_command
+            .status()
+            .map_err(ChildLaunchError::Spawn)?;
         if !build_status.success() {
             return Err(ChildLaunchError::Build(build_status));
         }
@@ -76,7 +79,11 @@ impl KatanACommand {
 }
 
 fn katana_binary_path(request: &LaunchRequest) -> std::path::PathBuf {
-    let binary = if cfg!(windows) { "KatanA.exe" } else { "KatanA" };
+    let binary = if cfg!(windows) {
+        "KatanA.exe"
+    } else {
+        "KatanA"
+    };
     request.target_dir.join("debug").join(binary)
 }
 
@@ -148,6 +155,13 @@ mod tests {
         let request = LaunchRequest::new(&fixture.fixed, &fixture.sandbox, &fixture.workspace)
             .expect("valid request");
         let command = KatanACommand::from_request(&request).expect("command");
+        assert_build_invocation(&command, &request);
+        assert_build_target_directory(&command, &request);
+        assert_launch_binary(&command, &request);
+        assert_config_directory(&command, &request);
+    }
+
+    fn assert_build_invocation(command: &KatanACommand, request: &LaunchRequest) {
         assert!(request.workspace_config_path().is_file());
         let build_args: Vec<OsString> = command
             .build_command()
@@ -164,6 +178,9 @@ mod tests {
         assert_eq!(build_args[4], "katana-ui");
         assert_eq!(build_args[5], "--bin");
         assert_eq!(build_args[6], "KatanA");
+    }
+
+    fn assert_build_target_directory(command: &KatanACommand, request: &LaunchRequest) {
         assert_eq!(
             command
                 .build_command()
@@ -174,17 +191,27 @@ mod tests {
                 request
                     .execution_sandbox()
                     .join(TARGET_DIR_NAME)
-                .as_os_str()
+                    .as_os_str()
             )
         );
+    }
+
+    fn assert_launch_binary(command: &KatanACommand, request: &LaunchRequest) {
         assert_eq!(
             command.command().get_program(),
             request
                 .execution_sandbox()
                 .join(TARGET_DIR_NAME)
                 .join("debug")
-                .join(if cfg!(windows) { "KatanA.exe" } else { "KatanA" })
+                .join(if cfg!(windows) {
+                    "KatanA.exe"
+                } else {
+                    "KatanA"
+                })
         );
+    }
+
+    fn assert_config_directory(command: &KatanACommand, request: &LaunchRequest) {
         assert_eq!(
             command
                 .command()
@@ -195,7 +222,7 @@ mod tests {
                 request
                     .execution_sandbox()
                     .join(CONFIG_DIR_NAME)
-                .as_os_str()
+                    .as_os_str()
             )
         );
     }

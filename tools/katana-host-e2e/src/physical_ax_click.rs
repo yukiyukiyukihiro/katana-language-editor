@@ -135,24 +135,24 @@ mod tests {
                 height: 40.0,
             })
         );
-        for bounds in [
-            AxBounds {
-                x: 0.0,
-                y: 0.0,
-                width: 0.0,
-                height: 1.0,
-            },
-            AxBounds {
-                x: f64::NAN,
-                y: 0.0,
-                width: 1.0,
-                height: 1.0,
-            },
-        ] {
-            assert_eq!(
-                validate_bounds(bounds),
-                Err(AxClickError::BoundsValueInvalid)
-            );
-        }
+        assert_invalid_bounds(AxBounds {
+            x: 0.0,
+            y: 0.0,
+            width: 0.0,
+            height: 1.0,
+        });
+        assert_invalid_bounds(AxBounds {
+            x: f64::NAN,
+            y: 0.0,
+            width: 1.0,
+            height: 1.0,
+        });
+    }
+
+    fn assert_invalid_bounds(bounds: AxBounds) {
+        assert_eq!(
+            validate_bounds(bounds),
+            Err(AxClickError::BoundsValueInvalid)
+        );
     }
 }

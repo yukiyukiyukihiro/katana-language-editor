@@ -44,21 +44,7 @@ impl LaunchRequest {
             return Err(RequestValidationError::MissingCargoManifest);
         }
         let execution_sandbox = prepare_absolute_directory(sandbox_root.as_ref(), "sandbox_root")?;
-        let workspace_fixture = workspace_fixture.as_ref();
-        if !workspace_fixture.is_absolute() {
-            return Err(RequestValidationError::WorkspacePathNotAbsolute);
-        }
-        if workspace_fixture
-            .components()
-            .any(|component| component == std::path::Component::ParentDir)
-        {
-            return Err(RequestValidationError::WorkspacePathTraversal);
-        }
-        let workspace_fixture =
-            existing_absolute_directory(workspace_fixture, "workspace_fixture")?;
-        if !contains_markdown_file(&workspace_fixture) {
-            return Err(RequestValidationError::MarkdownFixtureMissing);
-        }
+        let workspace_fixture = Self::validate_workspace_fixture(workspace_fixture.as_ref())?;
         let target_dir =
             prepare_absolute_directory(&execution_sandbox.join(TARGET_DIR_NAME), "target_dir")?;
         let config_dir =
@@ -70,6 +56,23 @@ impl LaunchRequest {
             target_dir,
             config_dir,
         })
+    }
+
+    fn validate_workspace_fixture(path: &Path) -> Result<PathBuf, RequestValidationError> {
+        if !path.is_absolute() {
+            return Err(RequestValidationError::WorkspacePathNotAbsolute);
+        }
+        if path
+            .components()
+            .any(|component| component == std::path::Component::ParentDir)
+        {
+            return Err(RequestValidationError::WorkspacePathTraversal);
+        }
+        let workspace_fixture = existing_absolute_directory(path, "workspace_fixture")?;
+        if !contains_markdown_file(&workspace_fixture) {
+            return Err(RequestValidationError::MarkdownFixtureMissing);
+        }
+        Ok(workspace_fixture)
     }
 
     pub(crate) fn fixed_katana_root(&self) -> &Path {
