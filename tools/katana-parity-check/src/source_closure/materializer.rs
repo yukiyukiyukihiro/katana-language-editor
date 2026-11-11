@@ -108,9 +108,10 @@ impl SourceClosureMaterializer {
         let prepared =
             preparation::prepare(verified, katana_root, EvidenceCapture::FixedGit, &context)?;
         prepared.validate_memberships(&context)?;
-        Ok(SourceCandidateInspection::new(
+        SourceCandidateInspection::new(
             prepared.leaf.canonical_binding.structured,
-        ))
+            &prepared.branches.branches,
+        )
     }
 
     pub(super) fn inspect_search_mapping(
