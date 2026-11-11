@@ -17,6 +17,8 @@ use crate::source_closure::{
     structured_leaf_candidates::StructuredLeafCandidate,
 };
 
+#[path = "reviewed_text_edit_image_routes.rs"]
+mod image_routes;
 #[path = "reviewed_text_edit_source.rs"]
 mod source;
 
@@ -33,6 +35,7 @@ pub(in crate::source_closure) struct ReviewedTextEditMapping {
     total_source_candidates: usize,
     remaining_unmapped_candidates: usize,
     mapping_fragment: GenericInteractionMapping,
+    image_routes_outside_text_update: Vec<image_routes::ReviewedImageRoute>,
 }
 
 pub(in crate::source_closure) fn inspect_reviewed_text_edit(
@@ -49,6 +52,7 @@ pub(in crate::source_closure) fn inspect_reviewed_text_edit(
         .iter()
         .map(|leaf| (leaf.source_candidate_fingerprint.as_str(), leaf))
         .collect::<BTreeMap<_, _>>();
+    let image_routes = image_routes::inspect(&evidence.structured.candidates, sources)?;
     let mut mappings = Vec::new();
     for candidate in &evidence.structured.candidates {
         if candidate.requirement_binding.requirement_id != REQUIREMENT
@@ -62,12 +66,13 @@ pub(in crate::source_closure) fn inspect_reviewed_text_edit(
             .ok_or("reviewed text edit candidate has no projected leaf")?;
         mappings.push(mapping_entry(leaf, candidate)?);
     }
-    inspection(mappings, leafs.len())
+    inspection(mappings, leafs.len(), image_routes)
 }
 
 fn inspection(
     mappings: Vec<GenericInteractionMappingEntry>,
     total: usize,
+    image_routes: Vec<image_routes::ReviewedImageRoute>,
 ) -> Result<ReviewedTextEditMapping, String> {
     let mapping_fragment = GenericInteractionMapping {
         schema: validation::SCHEMA.into(),
@@ -78,7 +83,7 @@ fn inspection(
         return Err("reviewed text edit branch population is incomplete".into());
     }
     Ok(ReviewedTextEditMapping {
-        schema: "kle.reviewed-text-edit-mapping-inspection.v1",
+        schema: "kle.reviewed-text-edit-mapping-inspection.v2",
         diagnostic_only: true,
         execution_performed: false,
         passing_claimed: false,
@@ -87,6 +92,7 @@ fn inspection(
             .checked_sub(count)
             .ok_or("text edit fragment exceeds source candidate count")?,
         mapping_fragment,
+        image_routes_outside_text_update: image_routes,
     })
 }
 

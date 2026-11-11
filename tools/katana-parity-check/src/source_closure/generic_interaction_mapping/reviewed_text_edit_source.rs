@@ -2,8 +2,9 @@ use super::{
     ActionOriginsArtifact, BranchRecord, SourceActionFact, StructuredLeafCandidate, sha256_hex,
 };
 
-const EDITOR_PATH: &str = "crates/katana-ui/src/views/panels/editor/text_edit.rs";
-const EDITOR_SHA: &str = "sha256:e7de8b50b6026e9bd1b02018c95c7b2d5a42be0319f00c3b5d19b294e0b2bf71";
+pub(super) const EDITOR_PATH: &str = "crates/katana-ui/src/views/panels/editor/text_edit.rs";
+pub(super) const EDITOR_SHA: &str =
+    "sha256:e7de8b50b6026e9bd1b02018c95c7b2d5a42be0319f00c3b5d19b294e0b2bf71";
 const CHANGED_RESPONSE_LINE: usize = 164;
 
 struct ActionPin {
@@ -162,7 +163,7 @@ pub(super) fn verify_action_sources(sources: &[(&str, &str, &str)]) -> Result<()
     Ok(())
 }
 
-fn fixed_source<'a>(
+pub(super) fn fixed_source<'a>(
     sources: &[(&str, &str, &'a str)],
     path: &str,
     sha: &str,

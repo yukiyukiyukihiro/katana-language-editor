@@ -414,7 +414,7 @@ Markdown検索履歴の要件では、固定 `Workspace` 型と `search_workspac
 
 `source-closure inspect-source-candidates --input <input> --katana-repo <repo>` は、採取済みの同一実行と固定Gitの検証結果から、要件・分岐・アクション候補および未結合の根拠を標準出力に記録する。公開可否や実行結果は判定せず、公開用のファイルは生成しない。
 
-通常の文書入力では、固定ソースの `response.changed()` から `AppAction::UpdateBuffer` を生成し、文書の更新ハンドラーへ渡す3分岐を対応表に記録する。`inspect-reviewed-text-edit-mapping` は各分岐の固定ソースとアクションを照合して調査用の対応表を出力する。画像貼り付けは独立した経路で扱う。
+通常の文書入力では、固定ソースの `response.changed()` から `AppAction::UpdateBuffer` を生成し、文書の更新ハンドラーへ渡す3分岐を対応表に記録する。`inspect-reviewed-text-edit-mapping` は各分岐の固定ソースとアクションを照合して調査用の対応表を出力する。画像貼り付けの3候補は、固定ソースの優先条件と画像処理ハンドラーを照合して別欄に出力する。通常の文書入力の対応件数には加えず、候補全体にも残す。
 
 固定eguiのソースから、入力処理 `events` のIME所有条件と、`ImeEvent` のPreedit・Commit・DeleteSurroundingを受ける分岐を記録する。空文字や改行の拒否分岐も個別のソース位置を保持する。実IMEの入力、文字の描画、計測、ヒット判定には同一実行の証跡を要求する。
 
