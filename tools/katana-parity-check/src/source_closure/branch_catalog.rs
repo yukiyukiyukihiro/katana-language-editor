@@ -1,7 +1,9 @@
+mod cfg_scope;
 #[path = "branch_catalog/record.rs"]
 mod record;
 #[path = "branch_catalog/source.rs"]
 mod source;
+mod syntax_sites;
 
 use super::model::{BranchCatalogArtifact, ManifestRoot, ProfileRecord};
 use super::scan_state::{ControlFlowKind, ScanState};
@@ -16,11 +18,30 @@ pub(super) fn materialize_branch_catalog(
     profiles: &[ProfileRecord],
     katana_root: &std::path::Path,
 ) -> Result<BranchCatalogArtifact, String> {
+    let source_root = katana_root.to_path_buf();
+    materialize_branch_catalog_with_reader(root, state, profiles, |path| {
+        std::fs::read_to_string(source_root.join(path))
+            .map_err(|error| format!("failed to read branch source {}: {error}", path.display()))
+    })
+}
+
+fn materialize_branch_catalog_with_reader(
+    root: ManifestRoot,
+    state: &ScanState,
+    profiles: &[ProfileRecord],
+    mut read_source: impl FnMut(&std::path::Path) -> Result<String, String>,
+) -> Result<BranchCatalogArtifact, String> {
+    let sources = indexed_branch_sources(state, &mut read_source)?;
     let mut branches = state
         .edges
         .iter()
         .filter(|edge| is_branch_kind(&edge.kind))
-        .map(|edge| record::from_edge(edge, profiles, katana_root))
+        .map(|edge| {
+            let (source, scopes) = sources
+                .get(&edge.from_file)
+                .ok_or_else(|| format!("branch source not indexed: {}", edge.from_file))?;
+            record::from_edge(edge, profiles, source, scopes)
+        })
         .collect::<Result<Vec<_>, _>>()?;
 
     branches.sort_by(|left, right| left.branch_id.cmp(&right.branch_id));
@@ -33,4 +54,22 @@ pub(super) fn materialize_branch_catalog(
         branches,
         unclassified_branch_ids,
     })
+}
+
+type IndexedBranchSources = std::collections::BTreeMap<String, (String, cfg_scope::CfgScopeIndex)>;
+
+fn indexed_branch_sources(
+    state: &ScanState,
+    read_source: &mut impl FnMut(&std::path::Path) -> Result<String, String>,
+) -> Result<IndexedBranchSources, String> {
+    let mut sources = std::collections::BTreeMap::new();
+    for edge in state.edges.iter().filter(|edge| is_branch_kind(&edge.kind)) {
+        if sources.contains_key(&edge.from_file) {
+            continue;
+        }
+        let text = read_source(std::path::Path::new(edge.from_file.as_str()))?;
+        let scopes = cfg_scope::CfgScopeIndex::parse(&text)?;
+        sources.insert(edge.from_file.clone(), (text, scopes));
+    }
+    Ok(sources)
 }
