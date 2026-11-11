@@ -1,3 +1,4 @@
+use super::super::projection::MembershipState;
 use super::*;
 
 #[test]
@@ -9,14 +10,7 @@ fn pure_view_preserves_every_row_occurrence_branchless_open_and_candidate_order(
     super::super::validate_view(&f.binding.semantic_memberships)?;
     let c = captured(&f.binding.semantic_memberships)?;
     assert_eq!(c.membership_view.rows.len(), 145);
-    for (row, view) in c.references.rows.iter().zip(&c.membership_view.rows) {
-        assert_eq!(row, &view.source_row);
-        assert_eq!(row.occurrences.len(), view.occurrences.len());
-        for (o, m) in row.occurrences.iter().zip(&view.occurrences) {
-            assert_eq!(o.candidates.len(), m.candidate_identities.len());
-            assert!(!m.open_obligations.is_empty());
-        }
-    }
+    assert_projection_occurrences(c);
     let leafs = f.binding.project_leafs(&f.branches)?;
     assert_eq!(leafs.len(), f.binding.structured.candidates.len());
     assert_eq!(before, super::super::validation_context::observed_decodes());
@@ -27,4 +21,24 @@ fn pure_view_preserves_every_row_occurrence_branchless_open_and_candidate_order(
     catalog.membership_view.rows.pop();
     assert!(super::super::validate_view(&changed).is_err());
     Ok(())
+}
+
+fn assert_projection_occurrences(c: &super::super::model::CanonicalMembershipCatalog) {
+    let mut separators = 0;
+    for (row, view) in c.references.rows.iter().zip(&c.membership_view.rows) {
+        assert_eq!(row, &view.source_row);
+        assert_eq!(row.occurrences.len(), view.occurrences.len());
+        for (o, m) in row.occurrences.iter().zip(&view.occurrences) {
+            assert_eq!(o.candidates.len(), m.candidate_identities.len());
+            if matches!(m.membership_state, MembershipState::ReferenceSeparator) {
+                assert!(m.targets.is_empty() && m.open_obligations.is_empty());
+                assert!(matches!(o.raw.as_str(), "," | ";"));
+                assert!(!o.unresolved.is_empty());
+                separators += 1;
+            } else {
+                assert!(!m.open_obligations.is_empty());
+            }
+        }
+    }
+    assert!(separators > 0);
 }

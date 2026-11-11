@@ -1,12 +1,14 @@
 use super::super::role_contract::{CheckerRoleContract, RoleEntry};
 use super::{
-    MemberOccurrence, MembershipState, RequirementRow, Role, Target, TypedFacts, identity,
-    validate_target,
+    MemberOccurrence, RequirementRow, Role, Target, TypedFacts, identity, validate_target,
 };
 use crate::source_closure::requirement_reference_catalog::{
     model::{Occurrence, SelectionOutcome},
     semantic_membership::identity::role as candidate_role,
 };
+
+#[path = "occurrence_outcome.rs"]
+mod occurrence_outcome;
 
 pub(super) fn build(
     row: &RequirementRow,
@@ -20,7 +22,7 @@ pub(super) fn build(
     if let Some(role_targets) = role_targets {
         targets = role_targets;
     }
-    let open = open_obligations(o, bound, &targets);
+    let (membership_state, open_obligations) = occurrence_outcome::outcome(row, o, bound, &targets);
     Ok((
         MemberOccurrence {
             ordinal: o.ordinal,
@@ -30,9 +32,9 @@ pub(super) fn build(
                 &o.candidates,
             )?,
             candidate_identities: identities,
-            membership_state: membership_state(bound, &targets),
+            membership_state,
             targets,
-            open_obligations: open,
+            open_obligations,
         },
         consumed_entries,
     ))
@@ -155,31 +157,4 @@ fn bind_role_entry(
     let targets = entry.targets.clone();
     let bound = !targets.is_empty();
     Ok((Some(targets), 1, bound))
-}
-
-fn open_obligations(o: &Occurrence, bound: bool, targets: &[Target]) -> Vec<String> {
-    let mut open = vec![
-        "reviewed_selection_absent".into(),
-        "behavior_and_execution_not_proven".into(),
-    ];
-    if bound {
-        open.retain(|reason| reason != "reviewed_selection_absent");
-    }
-    if targets.is_empty() {
-        open.push("unsupported_missing_or_ambiguous_reference".into());
-    }
-    if !o.unresolved.is_empty() {
-        open.push("v1_unresolved_retained".into());
-    }
-    open
-}
-
-fn membership_state(bound: bool, targets: &[Target]) -> MembershipState {
-    if bound {
-        MembershipState::RoleContractBound
-    } else if targets.is_empty() {
-        MembershipState::Open
-    } else {
-        MembershipState::SourceOnly
-    }
 }

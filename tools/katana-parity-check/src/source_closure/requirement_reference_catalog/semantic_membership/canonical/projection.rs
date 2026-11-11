@@ -26,7 +26,12 @@ impl MemberView {
         self.rows
             .iter()
             .flat_map(|row| &row.occurrences)
-            .any(|item| !matches!(item.membership_state, MembershipState::RoleContractBound))
+            .any(|item| {
+                matches!(
+                    item.membership_state,
+                    MembershipState::SourceOnly | MembershipState::Open
+                )
+            })
     }
 }
 
@@ -53,6 +58,7 @@ pub(super) struct MemberOccurrence {
 pub(super) enum MembershipState {
     SourceOnly,
     RoleContractBound,
+    ReferenceSeparator,
     Open,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
