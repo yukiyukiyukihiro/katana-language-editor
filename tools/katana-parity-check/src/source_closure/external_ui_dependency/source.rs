@@ -19,3 +19,5 @@ mod source_tree;
 
 pub(super) use definition::DependencyDefinitionVisitor;
 pub(super) use pipeline::dependency_sources;
+#[cfg(test)]
+use pipeline::parse_sources;

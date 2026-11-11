@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::super::{LockPackage, PACKAGE};
 use crate::system::ProcessService;
 
-pub(super) fn resolve_package_root(
+pub(in crate::source_closure::external_ui_dependency) fn resolve_package_root(
     reference_root: &Path,
     lock: &LockPackage,
     unresolved: &mut Vec<String>,
@@ -95,7 +95,7 @@ fn existing_package_root(package: &Value, unresolved: &mut Vec<String>) -> Optio
     }
 }
 
-pub(super) fn resolve_package_archive(
+pub(in crate::source_closure::external_ui_dependency) fn resolve_package_archive(
     root: &Path,
     lock: &LockPackage,
     unresolved: &mut Vec<String>,

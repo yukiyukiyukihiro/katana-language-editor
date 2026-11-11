@@ -5,7 +5,7 @@ use super::super::super::edge_model::{
     ExternalUiDirectSemanticEdge, ExternalUiSymbolSpan, SourceFileHash,
 };
 use super::super::super::fingerprint::sha256_hex;
-use super::super::REQUIRED;
+use super::super::{REQUIRED, lock::LockPackage};
 use super::definition::{self, DependencyDefinitionVisitor};
 use super::semantic;
 
@@ -27,7 +27,7 @@ type ParsedSourceEvidence = (
     Vec<ExternalUiDirectSemanticEdge>,
 );
 
-pub(super) fn dependency_sources(
+pub(in crate::source_closure::external_ui_dependency) fn dependency_sources(
     root: &std::path::Path,
     archive_path: &std::path::Path,
     lock: &LockPackage,
@@ -70,7 +70,7 @@ fn empty_source_evidence(unresolved: Vec<String>) -> DependencySourceEvidence {
     (Vec::new(), Vec::new(), Vec::new(), Vec::new(), unresolved)
 }
 
-fn parse_sources(
+pub(super) fn parse_sources(
     sources: BTreeMap<String, Vec<u8>>,
     unresolved: &mut Vec<String>,
 ) -> ParsedSourceEvidence {

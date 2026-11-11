@@ -1,7 +1,6 @@
 use super::EdgeVisitor;
 use crate::source_closure::ast_resolution::span_to_text;
 use syn::spanned::Spanned;
-use syn::visit::Visit;
 use syn::{Expr, ExprMethodCall};
 
 pub(super) fn visit<'ast>(visitor: &mut EdgeVisitor, node: &'ast ExprMethodCall) {

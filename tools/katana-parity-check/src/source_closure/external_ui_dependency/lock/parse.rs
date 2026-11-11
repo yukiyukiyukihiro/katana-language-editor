@@ -1,9 +1,13 @@
 use serde_json::Value;
 
 use super::super::super::fingerprint::sha256_hex;
-use super::{LockPackage, PACKAGE};
+use super::super::PACKAGE;
+use super::LockPackage;
 
-pub(super) fn parse_lock(bytes: &[u8], unresolved: &mut Vec<String>) -> Option<LockPackage> {
+pub(in crate::source_closure::external_ui_dependency) fn parse_lock(
+    bytes: &[u8],
+    unresolved: &mut Vec<String>,
+) -> Option<LockPackage> {
     let value: Value = match toml::from_slice(bytes) {
         Ok(value) => value,
         Err(error) => {

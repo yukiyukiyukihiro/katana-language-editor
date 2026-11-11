@@ -10,8 +10,8 @@ use super::{
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{
-    ExprCall, ExprMethodCall, ExprPath, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, Macro, Pat,
-    PatTupleStruct,
+    Expr, ExprCall, ExprMethodCall, ExprPath, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, Macro,
+    Pat, PatTupleStruct,
 };
 const CALL_REQUIRED_COUNT: usize = 4;
 
