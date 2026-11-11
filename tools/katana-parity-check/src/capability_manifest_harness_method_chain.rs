@@ -31,14 +31,18 @@ pub(super) fn resolve_root_path(
             ));
         }
     }
-    Err(format!(
+    Err(unresolved_root_error(evidence, &unresolved))
+}
+
+fn unresolved_root_error(evidence: &KleActualInputEvidence, unresolved: &[String]) -> String {
+    format!(
         "missing KLE actual-input transitive harness evidence: {}::{} ExprCall cannot reach {} through {} ({})",
         evidence.source_path,
         evidence.selector,
         evidence.harness.call_path,
         evidence.harness.scenario_implementation.source_path,
         unresolved.join(", ")
-    ))
+    )
 }
 
 pub(super) fn find_scenario_implementation(source: &str, symbol: &str) -> Option<syn::ItemImpl> {

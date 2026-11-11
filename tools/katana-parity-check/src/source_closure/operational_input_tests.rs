@@ -1,4 +1,4 @@
-use super::operational_fixture::fixture;
+use super::operational_fixture::{Fixture, fixture};
 use super::operational_test_support::{TestResult, mutate_input, option_result, reject};
 
 #[test]
@@ -40,35 +40,37 @@ fn profile_runner_command_and_edge_contract_mismatches_reject() -> TestResult {
     ];
     for case in cases {
         let fixture = fixture(case)?;
-        mutate_input(&fixture, |value| {
-            match case {
-                "runner" => {
-                    value["profile_probes"][0]["runner_label"] =
-                        serde_json::json!("windows-latest");
-                }
-                "host" => {
-                    value["profile_probes"][0]["rustc_host_triple"] =
-                        serde_json::json!("wrong-host");
-                }
-                "rustc-command" => {
-                    value["profile_probes"][0]["rustc_vv_raw"]["command_or_source"] =
-                        serde_json::json!("rustc --version");
-                }
-                "cfg-command" => {
-                    value["profile_probes"][0]["rustc_cfg_raw"]["command_or_source"] =
-                        serde_json::json!("manual cfg");
-                }
-                "edge-omission" => {
-                    value["profile_probes"][0]["active_edge_ids"] =
-                        serde_json::json!(["edge:macos-latest:other"]);
-                }
-                _ => {}
-            }
-            Ok(())
-        })?;
+        mutate_profile_contract(&fixture, case)?;
         reject(fixture)?;
     }
     Ok(())
+}
+
+fn mutate_profile_contract(fixture: &Fixture, case: &str) -> TestResult {
+    mutate_input(fixture, |value| {
+        match case {
+            "runner" => {
+                value["profile_probes"][0]["runner_label"] = serde_json::json!("windows-latest");
+            }
+            "host" => {
+                value["profile_probes"][0]["rustc_host_triple"] = serde_json::json!("wrong-host");
+            }
+            "rustc-command" => {
+                value["profile_probes"][0]["rustc_vv_raw"]["command_or_source"] =
+                    serde_json::json!("rustc --version");
+            }
+            "cfg-command" => {
+                value["profile_probes"][0]["rustc_cfg_raw"]["command_or_source"] =
+                    serde_json::json!("manual cfg");
+            }
+            "edge-omission" => {
+                value["profile_probes"][0]["active_edge_ids"] =
+                    serde_json::json!(["edge:macos-latest:other"]);
+            }
+            _ => {}
+        }
+        Ok(())
+    })
 }
 
 #[test]

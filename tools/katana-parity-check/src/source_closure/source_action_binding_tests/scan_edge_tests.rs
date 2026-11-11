@@ -1,4 +1,7 @@
+use super::super::super::artifact_model::SourceClosureArtifact;
 use super::super::super::edge_model::{ClosureEdge, LexicalResolutionStatus};
+use super::super::super::requirement_binding::RequirementBindingResult;
+use super::super::super::scan_state::ScanState;
 use super::super::SourceActionBindingReport;
 use super::fixture::actual_fixture;
 
@@ -19,6 +22,13 @@ fn unresolved_scan_edge_kind_is_structured_and_fingerprinted()
     });
     let first = SourceActionBindingReport::build(&state, &facts.source, &facts.requirements)
         .map_err(std::io::Error::other)?;
+    assert_scan_edge_details(&first)?;
+    assert_scan_edge_fingerprint_changes(state, &facts.source, &facts.requirements, &first)
+}
+
+fn assert_scan_edge_details(
+    first: &SourceActionBindingReport,
+) -> Result<(), Box<dyn std::error::Error>> {
     let entry = first
         .unresolved
         .iter()
@@ -33,9 +43,18 @@ fn unresolved_scan_edge_kind_is_structured_and_fingerprinted()
         entry.source_edge_resolution,
         Some(LexicalResolutionStatus::Unresolved)
     );
+    Ok(())
+}
+
+fn assert_scan_edge_fingerprint_changes(
+    state: ScanState,
+    source: &SourceClosureArtifact,
+    requirements: &RequirementBindingResult,
+    first: &SourceActionBindingReport,
+) -> Result<(), Box<dyn std::error::Error>> {
     let mut changed = state;
     changed.unresolved_edges[0].lexical_resolution = Some(LexicalResolutionStatus::Ambiguous);
-    let second = SourceActionBindingReport::build(&changed, &facts.source, &facts.requirements)
+    let second = SourceActionBindingReport::build(&changed, source, requirements)
         .map_err(std::io::Error::other)?;
     assert_ne!(first.fingerprint, second.fingerprint);
     Ok(())

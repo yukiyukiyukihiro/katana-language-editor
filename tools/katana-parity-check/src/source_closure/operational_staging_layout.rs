@@ -1,10 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::operational_cli::PROFILE_IDS;
 use super::operational_input::{EvidenceRef, ProfileProbeInput};
 use super::operational_output::{ChecksumsFile, read_canonical_json};
+
+#[path = "operational_staging_files.rs"]
+mod staging_files;
 
 const CAPTURE_ID_PARTS: usize = 3;
 
@@ -65,9 +68,18 @@ fn validate_profile(dir: &Path, id: &str, run_id: &str) -> Result<(), String> {
     if checksums.profile_id != id {
         return Err(format!("profile {id} checksum identity mismatch"));
     }
+    validate_profile_checksums(dir, id, checksums)?;
+    validate_profile_evidence(&probe, id, run_id)
+}
+
+fn validate_profile_checksums(
+    dir: &Path,
+    id: &str,
+    checksums: ChecksumsFile,
+) -> Result<(), String> {
     let raw = dir.join("raw");
     require_dir(&raw)?;
-    let files = files(&raw)?;
+    let files = staging_files::files(&raw)?;
     if files.is_empty() {
         return Err(format!("profile {id} raw evidence is empty"));
     }
@@ -92,7 +104,7 @@ fn validate_profile(dir: &Path, id: &str, run_id: &str) -> Result<(), String> {
     if actual != expected {
         return Err(format!("profile {id} checksums do not match raw evidence"));
     }
-    validate_profile_evidence(&probe, id, run_id)
+    Ok(())
 }
 
 fn validate_profile_evidence(
@@ -158,38 +170,4 @@ fn names(path: &Path) -> Result<BTreeSet<String>, String> {
                 .ok_or_else(|| "staging path is not UTF-8".to_string())
         })
         .collect()
-}
-
-fn files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let mut result = Vec::new();
-    let mut pending = vec![root.to_path_buf()];
-    while let Some(dir) = pending.pop() {
-        reject_symlink(&dir)?;
-        for entry in fs::read_dir(&dir)
-            .map_err(|error| format!("failed to enumerate raw evidence: {error}"))?
-        {
-            let entry = entry.map_err(|error| format!("failed to read raw evidence: {error}"))?;
-            let path = entry.path();
-            reject_symlink(&path)?;
-            collect_file_entry(path, &mut pending, &mut result)?;
-        }
-    }
-    result.sort();
-    Ok(result)
-}
-
-fn collect_file_entry(
-    path: PathBuf,
-    pending: &mut Vec<PathBuf>,
-    result: &mut Vec<PathBuf>,
-) -> Result<(), String> {
-    if path.is_dir() {
-        pending.push(path);
-        return Ok(());
-    }
-    if path.is_file() {
-        result.push(path);
-        return Ok(());
-    }
-    Err("special file in raw evidence".into())
 }

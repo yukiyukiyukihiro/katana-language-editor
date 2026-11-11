@@ -30,52 +30,10 @@ pub(super) fn inputs() -> (
 ) {
     let root = root();
     let file = "src/editor.rs".to_string();
-    let branch = BranchRecord {
-        branch_id: "branch:source-a".to_string(),
-        file: file.clone(),
-        symbol: "Editor::apply".to_string(),
-        span: TextSpan {
-            start_line: BRANCH_START_LINE,
-            end_line: BRANCH_END_LINE,
-        },
-        kind: "if".to_string(),
-        condition: "has_selection".to_string(),
-        active_profile_ids: vec!["ubuntu-latest".to_string()],
-        inactive_profile_predicates: vec![],
-        outcomes: vec![],
-        incoming_edges: vec!["edge:source-a".to_string()],
-        source_excerpt_sha256: "sha256:branch".to_string(),
-    };
-    let action = ActionOrigin {
-        action_id: "AppAction::Format".to_string(),
-        definition_span: "src/actions.rs:8".to_string(),
-        construction_sites: vec!["src/menu.rs:20".to_string()],
-        origin_classification: "unresolved".to_string(),
-        active_profile_ids: vec!["ubuntu-latest".to_string()],
-        origin_input: None,
-        forward_route: vec![format!("provisional_forward_route;file={file};arm_span=20")],
-        kle_leafs: vec![],
-        fingerprint: "sha256:action".to_string(),
-        predecessor_actions: None,
-        state_span: None,
-        no_renderer_or_shortcut_rationale: None,
-    };
+    let branch = branch(&file);
+    let action = action(&file);
     (
-        SourceClosureArtifact {
-            root: root.clone(),
-            profiles: vec![],
-            files: vec![SourceClosureFile {
-                path: file,
-                sha256: "sha256:file".to_string(),
-                incoming_edges: vec![],
-                classification: "editor_source".to_string(),
-                classification_rationale: "source fact".to_string(),
-            }],
-            external_ui_semantic_dependencies: vec![],
-            unresolved_edges: vec![],
-            source_derived_native_target: None,
-            context_menu_target_manifest: None,
-        },
+        source(root.clone(), file),
         BranchCatalogArtifact {
             root: root.clone(),
             branches: vec![branch],
@@ -89,6 +47,60 @@ pub(super) fn inputs() -> (
             ],
         },
     )
+}
+
+fn branch(file: &str) -> BranchRecord {
+    BranchRecord {
+        branch_id: "branch:source-a".to_string(),
+        file: file.to_string(),
+        symbol: "Editor::apply".to_string(),
+        span: TextSpan {
+            start_line: BRANCH_START_LINE,
+            end_line: BRANCH_END_LINE,
+        },
+        kind: "if".to_string(),
+        condition: "has_selection".to_string(),
+        active_profile_ids: vec!["ubuntu-latest".to_string()],
+        inactive_profile_predicates: vec![],
+        outcomes: vec![],
+        incoming_edges: vec!["edge:source-a".to_string()],
+        source_excerpt_sha256: "sha256:branch".to_string(),
+    }
+}
+
+fn action(file: &str) -> ActionOrigin {
+    ActionOrigin {
+        action_id: "AppAction::Format".to_string(),
+        definition_span: "src/actions.rs:8".to_string(),
+        construction_sites: vec!["src/menu.rs:20".to_string()],
+        origin_classification: "unresolved".to_string(),
+        active_profile_ids: vec!["ubuntu-latest".to_string()],
+        origin_input: None,
+        forward_route: vec![format!("provisional_forward_route;file={file};arm_span=20")],
+        kle_leafs: vec![],
+        fingerprint: "sha256:action".to_string(),
+        predecessor_actions: None,
+        state_span: None,
+        no_renderer_or_shortcut_rationale: None,
+    }
+}
+
+fn source(root: ManifestRoot, file: String) -> SourceClosureArtifact {
+    SourceClosureArtifact {
+        root,
+        profiles: vec![],
+        files: vec![SourceClosureFile {
+            path: file,
+            sha256: "sha256:file".to_string(),
+            incoming_edges: vec![],
+            classification: "editor_source".to_string(),
+            classification_rationale: "source fact".to_string(),
+        }],
+        external_ui_semantic_dependencies: vec![],
+        unresolved_edges: vec![],
+        source_derived_native_target: None,
+        context_menu_target_manifest: None,
+    }
 }
 
 pub(super) fn build() -> Result<GeneratedLeafJoinArtifact, String> {

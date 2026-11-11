@@ -36,6 +36,15 @@ fn source_anchor_workflow_rejects_missing_and_reordered_steps() -> Result<(), St
             "      - name: Skip source anchor catalog",
         ),
     )?;
+    assert_reordered_catalog_steps_rejected(&original)
+}
+
+fn assert_reordered_catalog_steps_rejected(original: &str) -> Result<(), String> {
+    let reordered = reorder_catalog_steps(original)?;
+    assert_mutation_rejected(original, reordered)
+}
+
+fn reorder_catalog_steps(original: &str) -> Result<String, String> {
     let emit_start = original
         .find("      - name: Emit source anchor catalog")
         .ok_or("emit marker missing")?;
@@ -55,17 +64,14 @@ fn source_anchor_workflow_rejects_missing_and_reordered_steps() -> Result<(), St
         &emit[validation_start..upload_start],
         &emit[upload_start..],
     ];
-    assert_mutation_rejected(
-        &original,
-        format!(
-            "{}{}{}{}{}",
-            &original[..emit_start],
-            chunks[1],
-            chunks[0],
-            chunks[2],
-            rest
-        ),
-    )
+    Ok(format!(
+        "{}{}{}{}{}",
+        &original[..emit_start],
+        chunks[1],
+        chunks[0],
+        chunks[2],
+        rest
+    ))
 }
 
 #[test]

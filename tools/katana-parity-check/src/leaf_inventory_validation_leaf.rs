@@ -34,6 +34,16 @@ pub(super) fn validate_leaf_shape(
     leaf: &LeafCapability,
     ids: &mut BTreeSet<&'static str>,
 ) -> Result<(), String> {
+    validate_leaf_identity(leaf, ids)?;
+    validate_leaf_declaration_fields(leaf)?;
+    validate_leaf_effect(leaf)?;
+    validate_leaf_evidence(leaf)
+}
+
+fn validate_leaf_identity(
+    leaf: &LeafCapability,
+    ids: &mut BTreeSet<&'static str>,
+) -> Result<(), String> {
     if !ids.insert(leaf.id) {
         return Err(format!(
             "duplicate exact editor leaf capability: {}",
@@ -56,6 +66,15 @@ pub(super) fn validate_leaf_shape(
             leaf.id
         ));
     }
+    Ok(())
+}
+
+fn validate_leaf_declaration_fields(leaf: &LeafCapability) -> Result<(), String> {
+    validate_leaf_source_fields(leaf)?;
+    validate_leaf_state_fields(leaf)
+}
+
+fn validate_leaf_source_fields(leaf: &LeafCapability) -> Result<(), String> {
     if leaf.katana_source_symbol.is_empty()
         || leaf.katana_source_symbol == MISSING_LEAF_SCHEMA_FIELD
     {
@@ -67,6 +86,10 @@ pub(super) fn validate_leaf_shape(
     if leaf.visible_menu_path.is_empty() || leaf.visible_menu_path == MISSING_LEAF_SCHEMA_FIELD {
         return Err(format!("leaf {} is missing a visible/menu path", leaf.id));
     }
+    Ok(())
+}
+
+fn validate_leaf_state_fields(leaf: &LeafCapability) -> Result<(), String> {
     if leaf.state_condition.is_empty() || leaf.state_condition == MISSING_LEAF_SCHEMA_FIELD {
         return Err(format!("leaf {} is missing a state condition", leaf.id));
     }
@@ -86,6 +109,10 @@ pub(super) fn validate_leaf_shape(
             leaf.id
         ));
     }
+    Ok(())
+}
+
+fn validate_leaf_effect(leaf: &LeafCapability) -> Result<(), String> {
     if leaf.host_e2e.effect == HostEffectKind::Missing {
         return Err(format!(
             "leaf {} has missing actual KatanA host-effect coverage",
@@ -103,6 +130,10 @@ pub(super) fn validate_leaf_shape(
     if leaf.id == leaf.parent_group || !leaf.id.contains('.') {
         return Err(format!("leaf {} is a top-level group aggregate", leaf.id));
     }
+    Ok(())
+}
+
+fn validate_leaf_evidence(leaf: &LeafCapability) -> Result<(), String> {
     if !leaf.kle.selector.starts_with("public_show_")
         || leaf.kle.source_path.is_empty()
         || is_rejected_evidence(leaf.kle.kind)

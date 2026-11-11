@@ -84,41 +84,8 @@ fn build_candidate(
     );
     let unresolved_evidence = unresolved_facets::evidence(branches, actions, branch, action);
 
-    let required_profile_ids = branch
-        .active_profile_ids
-        .iter()
-        .filter(|profile| action.active_profile_ids.contains(profile))
-        .cloned()
-        .collect::<Vec<_>>();
-    let leaf_id = format!("generated-leaf:{identity_fingerprint}");
     Some(GeneratedLeafJoinCandidate {
-        leaf: LeafStatusRecord {
-            leaf_id,
-            source_candidate_fingerprint: identity_fingerprint.clone(),
-            requirement_origin: RequirementOrigin {
-                kind: "generated_source_closure".to_string(),
-                span: format!(
-                    "{}:{}-{}",
-                    branch.file, branch.span.start_line, branch.span.end_line
-                ),
-            },
-            source_branches: vec![branch.branch_id.clone()],
-            action_origin_ids: vec![action.action_id.clone()],
-            required_profile_ids,
-            visible_path: vec!["unresolved:visible-path".to_string()],
-            state_preconditions: vec!["unresolved:state-preconditions".to_string()],
-            kuc_component: "unresolved:kuc_component".to_string(),
-            kle_public_show_signature: "unresolved:kle_public_show_signature".to_string(),
-            kle_opaque_transit: "unresolved:kle_opaque_transit".to_string(),
-            declared_effect_kind: "unresolved:actual_host_effect".to_string(),
-            host_e2e: KatanaHostE2eRequirement {
-                state: KatanaHostE2eState::DownstreamRequired,
-                adoption_issue_url: KATANA_ADOPTION_ISSUE_URL.to_string(),
-            },
-            execution_id: None,
-            storybook_stage_id: "unresolved:storybook_stage".to_string(),
-            status: "candidate".to_string(),
-        },
+        leaf: candidate_leaf(branch, action, &identity_fingerprint),
         identity_fingerprint,
         candidate_fingerprint: candidate_fingerprint.clone(),
         provenance: candidate_identity::provenance(
@@ -129,6 +96,54 @@ fn build_candidate(
         ),
         unresolved_evidence,
     })
+}
+
+fn candidate_leaf(
+    branch: &BranchRecord,
+    action: &ActionOrigin,
+    identity: &str,
+) -> LeafStatusRecord {
+    let required_profile_ids = common_profiles(branch, action);
+    LeafStatusRecord {
+        leaf_id: format!("generated-leaf:{identity}"),
+        source_candidate_fingerprint: identity.to_string(),
+        requirement_origin: candidate_requirement_origin(branch),
+        source_branches: vec![branch.branch_id.clone()],
+        action_origin_ids: vec![action.action_id.clone()],
+        required_profile_ids,
+        visible_path: vec!["unresolved:visible-path".to_string()],
+        state_preconditions: vec!["unresolved:state-preconditions".to_string()],
+        kuc_component: "unresolved:kuc_component".to_string(),
+        kle_public_show_signature: "unresolved:kle_public_show_signature".to_string(),
+        kle_opaque_transit: "unresolved:kle_opaque_transit".to_string(),
+        declared_effect_kind: "unresolved:actual_host_effect".to_string(),
+        host_e2e: KatanaHostE2eRequirement {
+            state: KatanaHostE2eState::DownstreamRequired,
+            adoption_issue_url: KATANA_ADOPTION_ISSUE_URL.to_string(),
+        },
+        execution_id: None,
+        storybook_stage_id: "unresolved:storybook_stage".to_string(),
+        status: "candidate".to_string(),
+    }
+}
+
+fn common_profiles(branch: &BranchRecord, action: &ActionOrigin) -> Vec<String> {
+    branch
+        .active_profile_ids
+        .iter()
+        .filter(|profile| action.active_profile_ids.contains(profile))
+        .cloned()
+        .collect()
+}
+
+fn candidate_requirement_origin(branch: &BranchRecord) -> RequirementOrigin {
+    RequirementOrigin {
+        kind: "generated_source_closure".to_string(),
+        span: format!(
+            "{}:{}-{}",
+            branch.file, branch.span.start_line, branch.span.end_line,
+        ),
+    }
 }
 
 fn route_mentions_file(action: &ActionOrigin, file: &str) -> bool {

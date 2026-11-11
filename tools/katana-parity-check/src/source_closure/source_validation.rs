@@ -14,6 +14,11 @@ pub(super) fn validate(source: &SourceClosureArtifact, errors: &mut Vec<String>)
             source.unresolved_edges.len()
         ));
     }
+    validate_profiles(source, errors);
+    validate_files(source, errors);
+}
+
+fn validate_profiles(source: &SourceClosureArtifact, errors: &mut Vec<String>) {
     if source.profiles.len() != CANONICAL_PROFILE_IDS.len() {
         errors.push(format!(
             "source-closure must contain {} profiles, got {}",
@@ -37,6 +42,9 @@ pub(super) fn validate(source: &SourceClosureArtifact, errors: &mut Vec<String>)
     }) {
         errors.push("source-closure has placeholder profile values".to_string());
     }
+}
+
+fn validate_files(source: &SourceClosureArtifact, errors: &mut Vec<String>) {
     if source
         .files
         .iter()

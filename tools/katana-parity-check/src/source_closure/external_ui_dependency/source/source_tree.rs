@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-use std::fs;
+use std::fs::{self, DirEntry};
 use std::path::{Path, PathBuf};
 
 pub(super) fn rust_paths(root: &Path) -> Result<BTreeSet<String>, String> {
@@ -22,33 +22,43 @@ fn visit(root: &Path, relative: PathBuf, paths: &mut BTreeSet<String>) -> Result
     {
         let entry =
             entry.map_err(|error| format!("external source root cannot be read: {error}"))?;
-        let name = entry.file_name();
-        let name = name
+        visit_entry(root, &relative, entry, paths)?;
+    }
+    Ok(())
+}
+
+fn visit_entry(
+    root: &Path,
+    relative: &Path,
+    entry: DirEntry,
+    paths: &mut BTreeSet<String>,
+) -> Result<(), String> {
+    let name = entry.file_name();
+    let name = name
+        .to_str()
+        .ok_or_else(|| "external source root has a non-UTF-8 path".to_owned())?;
+    if name.contains('\\') {
+        return Err(format!(
+            "external source root has an invalid path: {name:?}"
+        ));
+    }
+    let child = relative.join(name);
+    let metadata = fs::symlink_metadata(entry.path())
+        .map_err(|error| format!("external source path is unavailable: {error}"))?;
+    if metadata.file_type().is_symlink() {
+        return Err(format!(
+            "external source root contains a symlink: {}",
+            child.display()
+        ));
+    }
+    if metadata.is_dir() {
+        visit(root, child, paths)?;
+    } else if metadata.is_file() && name.ends_with(".rs") {
+        let path = child
             .to_str()
-            .ok_or_else(|| "external source root has a non-UTF-8 path".to_owned())?;
-        if name.contains('\\') {
-            return Err(format!(
-                "external source root has an invalid path: {name:?}"
-            ));
-        }
-        let child = relative.join(name);
-        let metadata = fs::symlink_metadata(entry.path())
-            .map_err(|error| format!("external source path is unavailable: {error}"))?;
-        if metadata.file_type().is_symlink() {
-            return Err(format!(
-                "external source root contains a symlink: {}",
-                child.display()
-            ));
-        }
-        if metadata.is_dir() {
-            visit(root, child, paths)?;
-        } else if metadata.is_file() && name.ends_with(".rs") {
-            let path = child
-                .to_str()
-                .ok_or_else(|| "external source root has a non-UTF-8 path".to_owned())?
-                .replace(std::path::MAIN_SEPARATOR, "/");
-            paths.insert(path);
-        }
+            .ok_or_else(|| "external source root has a non-UTF-8 path".to_owned())?
+            .replace(std::path::MAIN_SEPARATOR, "/");
+        paths.insert(path);
     }
     Ok(())
 }

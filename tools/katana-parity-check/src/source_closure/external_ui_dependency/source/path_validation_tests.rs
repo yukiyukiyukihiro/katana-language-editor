@@ -1,5 +1,6 @@
 use std::fs;
 use std::io::Cursor;
+use std::path::Path;
 
 use flate2::{Compression, write::GzEncoder};
 use serde_json::{Map, json};
@@ -168,53 +169,68 @@ fn missing_or_non_file_checksum_sources_are_unresolved() -> Result<(), String> {
 #[cfg(unix)]
 #[test]
 fn source_and_checksum_symlinks_are_unresolved() -> Result<(), String> {
-    use std::os::unix::fs::symlink;
     let fixture = FixtureBuilder::root()?;
     let outside = FixtureBuilder::root()?;
-    fs::create_dir(fixture.path().join("src")).map_err(|error| error.to_string())?;
-    fs::write(outside.path().join("foreign.rs"), valid_source())
+    rejects_direct_source_symlink(fixture.path(), outside.path())?;
+    rejects_ancestor_symlink(fixture.path(), outside.path())?;
+    rejects_checksum_symlink(fixture.path(), outside.path())?;
+    Ok(())
+}
+
+#[cfg(unix)]
+fn rejects_direct_source_symlink(fixture: &Path, outside: &Path) -> Result<(), String> {
+    use std::os::unix::fs::symlink;
+    fs::create_dir(fixture.join("src")).map_err(|error| error.to_string())?;
+    fs::write(outside.join("foreign.rs"), valid_source()).map_err(|error| error.to_string())?;
+    symlink(outside.join("foreign.rs"), fixture.join("src/file.rs"))
         .map_err(|error| error.to_string())?;
-    symlink(
-        outside.path().join("foreign.rs"),
-        fixture.path().join("src/file.rs"),
-    )
-    .map_err(|error| error.to_string())?;
     write_manifest(
-        fixture.path(),
+        fixture,
         "lock-checksum",
         &[("src/file.rs", &hash(valid_source().as_bytes()))],
     )?;
     let (_, symbols, _, _, unresolved) = dependency_sources(
-        fixture.path(),
-        &fixture.path().join("missing.crate"),
+        fixture,
+        &fixture.join("missing.crate"),
         &lock("lock-checksum".into()),
     );
     assert!(symbols.is_empty());
     assert_rejected(&unresolved, "contains a symlink");
-    symlink(outside.path(), fixture.path().join("ancestor")).map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+#[cfg(unix)]
+fn rejects_ancestor_symlink(fixture: &Path, outside: &Path) -> Result<(), String> {
+    use std::os::unix::fs::symlink;
+    symlink(outside, fixture.join("ancestor")).map_err(|error| error.to_string())?;
     write_manifest(
-        fixture.path(),
+        fixture,
         "lock-checksum",
         &[("ancestor/foreign.rs", &hash(valid_source().as_bytes()))],
     )?;
     let (files, symbols, spans, _, unresolved) = dependency_sources(
-        fixture.path(),
-        &fixture.path().join("missing.crate"),
+        fixture,
+        &fixture.join("missing.crate"),
         &lock("lock-checksum".into()),
     );
     assert!(files.is_empty() && symbols.is_empty() && spans.is_empty());
     assert_rejected(&unresolved, "contains a symlink");
-    write_manifest(outside.path(), "lock-checksum", &[])?;
-    fs::remove_file(fixture.path().join(".cargo-checksum.json"))
-        .map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+#[cfg(unix)]
+fn rejects_checksum_symlink(fixture: &Path, outside: &Path) -> Result<(), String> {
+    use std::os::unix::fs::symlink;
+    write_manifest(outside, "lock-checksum", &[])?;
+    fs::remove_file(fixture.join(".cargo-checksum.json")).map_err(|error| error.to_string())?;
     symlink(
-        outside.path().join(".cargo-checksum.json"),
-        fixture.path().join(".cargo-checksum.json"),
+        outside.join(".cargo-checksum.json"),
+        fixture.join(".cargo-checksum.json"),
     )
     .map_err(|error| error.to_string())?;
     let (_, symbols, _, _, unresolved) = dependency_sources(
-        fixture.path(),
-        &fixture.path().join("missing.crate"),
+        fixture,
+        &fixture.join("missing.crate"),
         &lock("lock-checksum".into()),
     );
     assert!(symbols.is_empty());

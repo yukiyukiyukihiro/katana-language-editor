@@ -47,9 +47,13 @@ pub(super) fn finish(
         complete,
         fingerprint: String::new(),
     };
-    let bytes = serde_json::to_vec(&result).unwrap_or_default();
-    result.fingerprint = sha256_hex(&bytes);
+    result.fingerprint = fingerprint(&result);
     result
+}
+
+fn fingerprint(dependency: &ExternalUiDependency) -> String {
+    let bytes = serde_json::to_vec(dependency).unwrap_or_default();
+    sha256_hex(&bytes)
 }
 
 #[cfg(test)]

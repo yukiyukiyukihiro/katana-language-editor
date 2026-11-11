@@ -104,6 +104,11 @@ fn records_a_unique_inherent_method_from_a_reference_parameter() -> Result<(), s
 
 #[test]
 fn rejects_ambiguous_reference_type_and_trait_only_method() -> Result<(), syn::Error> {
+    rejects_trait_only_method()?;
+    rejects_ambiguous_reference_type()
+}
+
+fn rejects_trait_only_method() -> Result<(), syn::Error> {
     let edges = collect(&sources(
         "
         struct TextEdit;
@@ -119,7 +124,10 @@ fn rejects_ambiguous_reference_type_and_trait_only_method() -> Result<(), syn::E
         ",
     )?);
     assert!(edges.is_empty(), "{edges:?}");
+    Ok(())
+}
 
+fn rejects_ambiguous_reference_type() -> Result<(), syn::Error> {
     let ambiguous = collect(&[
         ("src/a.rs".into(), syn::parse_file("struct Ui;")?),
         ("src/b.rs".into(), syn::parse_file("struct Ui;")?),

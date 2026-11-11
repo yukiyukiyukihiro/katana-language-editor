@@ -34,6 +34,17 @@ pub(super) fn scan_source(
     let mut discovered = Vec::new();
     SourceClosureVisitor::new(root, &canonical, &relative, state, &mut discovered)
         .scan_file(&syntax);
+    enqueue_discovered(root, discovered, queue, state);
+    let _ = read_and_verify(root, &relative)?;
+    Ok(Some((relative, text.to_owned())))
+}
+
+fn enqueue_discovered(
+    root: &Path,
+    discovered: Vec<PathBuf>,
+    queue: &mut VecDeque<PathBuf>,
+    state: &mut ScanState,
+) {
     for child in discovered {
         match checked_path(root, &child) {
             Ok(child) => queue.push_back(child),
@@ -47,6 +58,4 @@ pub(super) fn scan_source(
             }
         }
     }
-    let _ = read_and_verify(root, &relative)?;
-    Ok(Some((relative, text.to_owned())))
 }

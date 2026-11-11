@@ -3,6 +3,12 @@ use std::{env, fs, path::Path, process::Output};
 use crate::system::ProcessService;
 
 pub(super) fn verify_native_profile(id: &str, host: &str, cfg: &[u8]) -> Result<(), String> {
+    validate_profile_host(id, host)?;
+    validate_profile_cfg(id, cfg)?;
+    validate_runner_os(id)
+}
+
+fn validate_profile_host(id: &str, host: &str) -> Result<(), String> {
     let host_matches = match id {
         "macos-latest" => host.ends_with("-apple-darwin"),
         "windows-latest" => host.contains("-windows-"),
@@ -14,6 +20,10 @@ pub(super) fn verify_native_profile(id: &str, host: &str, cfg: &[u8]) -> Result<
             "runner profile {id} does not match the actual rustc host {host}; local OS masquerading is rejected"
         ));
     }
+    Ok(())
+}
+
+fn validate_profile_cfg(id: &str, cfg: &[u8]) -> Result<(), String> {
     let target_os = match id {
         "macos-latest" => "macos",
         "windows-latest" => "windows",
@@ -27,6 +37,10 @@ pub(super) fn verify_native_profile(id: &str, host: &str, cfg: &[u8]) -> Result<
             "runner profile {id} has no native target_os={target_os} cfg"
         ));
     }
+    Ok(())
+}
+
+fn validate_runner_os(id: &str) -> Result<(), String> {
     let runner_os = match env::var("RUNNER_OS") {
         Err(_) => return Ok(()),
         Ok(value) => value,

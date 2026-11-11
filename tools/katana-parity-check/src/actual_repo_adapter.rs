@@ -60,22 +60,36 @@ fn resolve_katana_repo(workspace_root: &Path, configured_repo: Option<&Path>) ->
 }
 
 fn actual_repo_evidence_present_at(repo_root: &Path) -> Result<bool, String> {
-    let Some(manifest) = read_optional(repo_root.join("crates/katana-ui/Cargo.toml"))? else {
-        return Ok(false);
-    };
-    if !contains_all(&manifest, REQUIRED_ACTUAL_MANIFEST_EVIDENCE) {
-        return Ok(false);
-    }
-
-    let Some(wrapper) =
-        read_optional(repo_root.join("crates/katana-ui/tests/ui_integration_parallel.rs"))?
-    else {
-        return Ok(false);
-    };
-    if !contains_all(&wrapper, REQUIRED_ACTUAL_WRAPPER_EVIDENCE) {
+    if !file_contains_all(
+        repo_root.join("crates/katana-ui/Cargo.toml"),
+        REQUIRED_ACTUAL_MANIFEST_EVIDENCE,
+    )? {
         return Ok(false);
     }
 
+    if !file_contains_all(
+        repo_root.join("crates/katana-ui/tests/ui_integration_parallel.rs"),
+        REQUIRED_ACTUAL_WRAPPER_EVIDENCE,
+    )? {
+        return Ok(false);
+    }
+    if !adapter_has_expected_evidence(repo_root)? {
+        return Ok(false);
+    }
+
+    if !file_contains_all(
+        repo_root.join("crates/katana-ui/tests/integration/editor/ui.rs"),
+        REQUIRED_ACTUAL_BASELINE_TESTS,
+    )? {
+        return Ok(false);
+    }
+    file_contains_all(
+        repo_root.join("crates/katana-ui/src/views/panels/editor/toolbar_popup.rs"),
+        REQUIRED_ACTUAL_TOOLBAR_POPUP_TESTS,
+    )
+}
+
+fn adapter_has_expected_evidence(repo_root: &Path) -> Result<bool, String> {
     let Some(adapter) = read_optional(
         repo_root.join("crates/katana-ui/tests/integration/editor/kle_downstream_adapter.rs"),
     )?
@@ -92,25 +106,11 @@ fn actual_repo_evidence_present_at(repo_root: &Path) -> Result<bool, String> {
         return Ok(false);
     }
 
-    let Some(ui_tests) =
-        read_optional(repo_root.join("crates/katana-ui/tests/integration/editor/ui.rs"))?
-    else {
-        return Ok(false);
-    };
-    if !contains_all(&ui_tests, REQUIRED_ACTUAL_BASELINE_TESTS) {
-        return Ok(false);
-    }
-
-    let Some(toolbar_popup_tests) =
-        read_optional(repo_root.join("crates/katana-ui/src/views/panels/editor/toolbar_popup.rs"))?
-    else {
-        return Ok(false);
-    };
-    if !contains_all(&toolbar_popup_tests, REQUIRED_ACTUAL_TOOLBAR_POPUP_TESTS) {
-        return Ok(false);
-    }
-
     Ok(true)
+}
+
+fn file_contains_all(path: PathBuf, needles: &[&str]) -> Result<bool, String> {
+    Ok(read_optional(path)?.is_some_and(|document| contains_all(&document, needles)))
 }
 
 fn read_optional(path: PathBuf) -> Result<Option<String>, String> {

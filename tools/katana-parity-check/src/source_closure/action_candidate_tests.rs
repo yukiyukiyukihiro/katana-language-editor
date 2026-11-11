@@ -15,30 +15,15 @@ fn action_construction_index_records_definition_call_and_struct_spans() -> TestR
         &state,
     );
     assert_eq!(artifact.actions.len(), 2);
-    let bold = artifact
-        .actions
-        .iter()
-        .find(|action| action.action_id == "AppAction::Bold")
-        .ok_or("bold action")?;
-    assert!(
-        bold.definition_span
-            .contains("enum_span=katana:src/lib.rs:")
-    );
-    assert!(
-        bold.definition_span
-            .contains("variant_span=katana:src/lib.rs:")
-    );
-    assert_eq!(bold.construction_sites.len(), 1);
-    assert!(bold.construction_sites[0].contains("symbol=call"));
-    assert!(bold.construction_sites[0].contains("style=call"));
-    let link = artifact
-        .actions
-        .iter()
-        .find(|action| action.action_id == "AppAction::Link")
-        .ok_or("link action")?;
-    assert_eq!(link.construction_sites.len(), 1);
-    assert!(link.construction_sites[0].contains("symbol=structured"));
-    assert!(link.construction_sites[0].contains("style=struct"));
+    assert_definition_spans(&artifact, "AppAction::Bold", "bold action")?;
+    assert_action_construction(&artifact, "AppAction::Bold", "bold action", "call", "call")?;
+    assert_action_construction(
+        &artifact,
+        "AppAction::Link",
+        "link action",
+        "structured",
+        "struct",
+    )?;
     assert!(
         artifact
             .unresolved_action_origins
@@ -46,6 +31,47 @@ fn action_construction_index_records_definition_call_and_struct_spans() -> TestR
             .all(|entry| entry.contains("unproven"))
     );
     cleanup_dir(root)?;
+    Ok(())
+}
+
+fn assert_action_construction(
+    artifact: &crate::source_closure::model::ActionOriginsArtifact,
+    action_id: &str,
+    error: &'static str,
+    symbol: &str,
+    style: &str,
+) -> TestResult {
+    let action = artifact
+        .actions
+        .iter()
+        .find(|action| action.action_id == action_id)
+        .ok_or(error)?;
+    assert_eq!(action.construction_sites.len(), 1);
+    assert!(action.construction_sites[0].contains(&format!("symbol={symbol}")));
+    assert!(action.construction_sites[0].contains(&format!("style={style}")));
+    Ok(())
+}
+
+fn assert_definition_spans(
+    artifact: &crate::source_closure::model::ActionOriginsArtifact,
+    action_id: &str,
+    error: &'static str,
+) -> TestResult {
+    let action = artifact
+        .actions
+        .iter()
+        .find(|action| action.action_id == action_id)
+        .ok_or(error)?;
+    assert!(
+        action
+            .definition_span
+            .contains("enum_span=katana:src/lib.rs:")
+    );
+    assert!(
+        action
+            .definition_span
+            .contains("variant_span=katana:src/lib.rs:")
+    );
     Ok(())
 }
 
@@ -75,6 +101,11 @@ fn action_construction_index_is_deterministic_and_changes_with_variant_or_span()
 
 #[test]
 fn action_construction_alias_and_ambiguous_definition_are_explicit_unresolved() -> TestResult {
+    assert_alias_construction_is_unresolved()?;
+    assert_ambiguous_construction_is_unresolved()
+}
+
+fn assert_alias_construction_is_unresolved() -> TestResult {
     let (alias_state, _discovered, alias_root) = scan_source_fixture(
         "action-alias-unresolved",
         &[(
@@ -97,7 +128,10 @@ fn action_construction_alias_and_ambiguous_definition_are_explicit_unresolved() 
             })
     );
     cleanup_dir(alias_root)?;
+    Ok(())
+}
 
+fn assert_ambiguous_construction_is_unresolved() -> TestResult {
     let (ambiguous_state, _discovered, ambiguous_root) = scan_source_fixture(
         "action-ambiguous-definition",
         &[(

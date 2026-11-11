@@ -1,5 +1,49 @@
 use super::*;
 
+const PRIMARY_CANDIDATE_EXPECTATIONS: &[(&str, &str)] = &[
+    (
+        "AppAction::Clicked",
+        "kind=egui_response_activation_condition;condition=response.clicked",
+    ),
+    (
+        "AppAction::Shortcut",
+        "kind=keyboard_shortcut_consumption_condition;condition=ctx.consume_shortcut",
+    ),
+    (
+        "AppAction::AccessKit",
+        "kind=accesskit_action_condition;condition=node.accesskit_action_requested",
+    ),
+    (
+        "AppAction::Callback",
+        "kind=callback_closure_boundary;condition=closure",
+    ),
+    (
+        "AppAction::HostContinuation",
+        "kind=non_ui_host_continuation;condition=non_ui_host_continuation_symbol",
+    ),
+];
+const UNRESOLVED_CANDIDATE_EXPECTATIONS: &[&str] = &[
+    "AppAction::Multiple",
+    "multiple enclosing input candidates",
+    "AppAction::None",
+    "kind=absent_candidate",
+    "AppAction::MacroUnknown",
+    "macro-generated input condition cannot be proven",
+    "AppAction::UnknownCondition",
+    "if condition is not a structurally recognized input candidate",
+];
+const UNRESOLVED_CONSTRUCTION_EXPECTATIONS: &[&str] = &[
+    "input_origin_candidate_index_unresolved",
+    "action=Alias::Known",
+    "imported AppAction-like construction path",
+    "action=AppAction::Missing",
+    "direct construction has no indexed AppAction variant definition",
+    "kind=egui_response_activation_condition;condition=response.clicked",
+    "kind=callback_closure_boundary;condition=closure",
+    "multiple enclosing input candidates",
+    "action origin remains unproven",
+];
+
 #[test]
 fn input_origin_candidate_index_records_primary_candidate_kinds_unclassified() -> TestResult {
     let source = r#"
@@ -22,46 +66,34 @@ fn input_origin_candidate_index_records_primary_candidate_kinds_unclassified() -
         &state,
     );
 
-    for (action_id, expected) in [
-        (
-            "AppAction::Clicked",
-            "kind=egui_response_activation_condition;condition=response.clicked",
-        ),
-        (
-            "AppAction::Shortcut",
-            "kind=keyboard_shortcut_consumption_condition;condition=ctx.consume_shortcut",
-        ),
-        (
-            "AppAction::AccessKit",
-            "kind=accesskit_action_condition;condition=node.accesskit_action_requested",
-        ),
-        (
-            "AppAction::Callback",
-            "kind=callback_closure_boundary;condition=closure",
-        ),
-        (
-            "AppAction::HostContinuation",
-            "kind=non_ui_host_continuation;condition=non_ui_host_continuation_symbol",
-        ),
-    ] {
-        let action = artifact
-            .actions
-            .iter()
-            .find(|action| action.action_id == action_id)
-            .ok_or("action")?;
-        assert_eq!(action.origin_classification, "unresolved");
-        assert!(
-            action
-                .forward_route
-                .iter()
-                .any(|route| route.contains("input_origin_candidate")
-                    && route.contains(expected)
-                    && route.contains("unresolved=")),
-            "missing {expected} for {action_id}: {:?}",
-            action.forward_route
-        );
+    for (action_id, expected) in PRIMARY_CANDIDATE_EXPECTATIONS {
+        assert_candidate_kind(&artifact, action_id, expected)?;
     }
     cleanup_dir(root)?;
+    Ok(())
+}
+
+fn assert_candidate_kind(
+    artifact: &crate::source_closure::model::ActionOriginsArtifact,
+    action_id: &str,
+    expected: &str,
+) -> TestResult {
+    let action = artifact
+        .actions
+        .iter()
+        .find(|action| action.action_id == action_id)
+        .ok_or("action")?;
+    assert_eq!(action.origin_classification, "unresolved");
+    assert!(
+        action
+            .forward_route
+            .iter()
+            .any(|route| route.contains("input_origin_candidate")
+                && route.contains(expected)
+                && route.contains("unresolved=")),
+        "missing {expected} for {action_id}: {:?}",
+        action.forward_route
+    );
     Ok(())
 }
 
@@ -88,26 +120,30 @@ fn input_origin_candidate_index_keeps_multiple_absent_macro_and_unknown_unresolv
         &state,
     );
 
-    for expected in [
-        "AppAction::Multiple",
-        "multiple enclosing input candidates",
-        "AppAction::None",
-        "kind=absent_candidate",
-        "AppAction::MacroUnknown",
-        "macro-generated input condition cannot be proven",
-        "AppAction::UnknownCondition",
-        "if condition is not a structurally recognized input candidate",
-    ] {
+    assert_unresolved_entries(
+        &artifact,
+        UNRESOLVED_CANDIDATE_EXPECTATIONS,
+        "missing unresolved evidence",
+    )?;
+    cleanup_dir(root)?;
+    Ok(())
+}
+
+fn assert_unresolved_entries(
+    artifact: &crate::source_closure::model::ActionOriginsArtifact,
+    expected_entries: &[&str],
+    description: &str,
+) -> TestResult {
+    for expected in expected_entries {
         assert!(
             artifact
                 .unresolved_action_origins
                 .iter()
                 .any(|entry| entry.contains(expected)),
-            "missing unresolved evidence {expected}: {:?}",
+            "{description} {expected}: {:?}",
             artifact.unresolved_action_origins
         );
     }
-    cleanup_dir(root)?;
     Ok(())
 }
 
@@ -135,34 +171,23 @@ fn unresolved_constructions_retain_input_origin_candidates() -> TestResult {
         &state,
     );
 
-    for expected in [
-        "input_origin_candidate_index_unresolved",
-        "action=Alias::Known",
-        "imported AppAction-like construction path",
-        "action=AppAction::Missing",
-        "direct construction has no indexed AppAction variant definition",
-        "kind=egui_response_activation_condition;condition=response.clicked",
-        "kind=callback_closure_boundary;condition=closure",
-        "multiple enclosing input candidates",
-        "action origin remains unproven",
-    ] {
-        assert!(
-            artifact
-                .unresolved_action_origins
-                .iter()
-                .any(|entry| entry.contains(expected)),
-            "missing unresolved construction candidate evidence {expected}: {:?}",
-            artifact.unresolved_action_origins
-        );
-    }
+    assert_unresolved_entries(
+        &artifact,
+        UNRESOLVED_CONSTRUCTION_EXPECTATIONS,
+        "missing unresolved construction candidate evidence",
+    )?;
+    assert_all_actions_unresolved(&artifact);
+    cleanup_dir(root)?;
+    Ok(())
+}
+
+fn assert_all_actions_unresolved(artifact: &crate::source_closure::model::ActionOriginsArtifact) {
     assert!(
         artifact
             .actions
             .iter()
             .all(|action| action.origin_classification == "unresolved")
     );
-    cleanup_dir(root)?;
-    Ok(())
 }
 
 #[test]

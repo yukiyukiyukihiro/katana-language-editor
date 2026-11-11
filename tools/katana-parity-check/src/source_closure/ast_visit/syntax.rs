@@ -1,11 +1,13 @@
+use std::path::{MAIN_SEPARATOR, Path, PathBuf};
+
 use syn::{Expr, Pat};
 
 use super::super::lexical_resolver;
 
 pub(super) fn path_resolution_hint(
     path: &syn::Path,
-    root: &std::path::Path,
-    current: &std::path::Path,
+    root: &Path,
+    current: &Path,
     resolver: Option<&lexical_resolver::LexicalPathResolver>,
 ) -> (String, Option<String>) {
     let names = path
@@ -22,21 +24,20 @@ pub(super) fn path_resolution_hint(
     if names.len() == 1 {
         return ("bare_local_candidate".to_string(), None);
     }
-    match resolver.map(|resolver| resolver.resolve(root, current, &names)) {
+    render_resolution(
+        root,
+        resolver.map(|resolver| resolver.resolve(root, current, &names)),
+    )
+}
+
+fn render_resolution(
+    root: &Path,
+    resolution: Option<lexical_resolver::LexicalResolution>,
+) -> (String, Option<String>) {
+    match resolution {
         Some(lexical_resolver::LexicalResolution::Local(path)) => (
             "local_source_path".to_string(),
-            Some(
-                root.canonicalize()
-                    .ok()
-                    .and_then(|root| {
-                        path.strip_prefix(root)
-                            .ok()
-                            .map(std::path::Path::to_path_buf)
-                    })
-                    .unwrap_or(path)
-                    .to_string_lossy()
-                    .replace(std::path::MAIN_SEPARATOR, "/"),
-            ),
+            Some(relative_source_path(root, path)),
         ),
         Some(lexical_resolver::LexicalResolution::Ambiguous { .. })
         | Some(lexical_resolver::LexicalResolution::AmbiguousAlias { .. }) => {
@@ -47,6 +48,15 @@ pub(super) fn path_resolution_hint(
         }
         None => ("unresolved:lexical resolver unavailable".to_string(), None),
     }
+}
+
+fn relative_source_path(root: &Path, path: PathBuf) -> String {
+    root.canonicalize()
+        .ok()
+        .and_then(|root| path.strip_prefix(root).ok().map(Path::to_path_buf))
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace(MAIN_SEPARATOR, "/")
 }
 
 pub(super) fn path_to_syntax(path: &syn::Path) -> String {
@@ -66,37 +76,15 @@ pub(super) fn pat_to_syntax(pattern: &Pat) -> String {
         ),
         Pat::Ident(value) => value.ident.to_string(),
         Pat::Wild(_) => "_".to_string(),
-        Pat::Lit(value) => match &value.lit {
-            syn::Lit::Bool(lit) => lit.value.to_string(),
-            syn::Lit::Int(lit) => lit.base10_digits().to_string(),
-            _ => "<literal-unresolved>".to_string(),
-        },
+        Pat::Lit(value) => literal_syntax(&value.lit, "<literal-unresolved>"),
         Pat::Path(value) => path_to_syntax(&value.path),
-        Pat::Tuple(value) => format!(
-            "({})",
-            value
-                .elems
-                .iter()
-                .map(pat_to_syntax)
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
+        Pat::Tuple(value) => format!("({})", joined_patterns(value.elems.iter(), ", ")),
         Pat::TupleStruct(value) => format!(
             "{}({})",
             path_to_syntax(&value.path),
-            value
-                .elems
-                .iter()
-                .map(pat_to_syntax)
-                .collect::<Vec<_>>()
-                .join(", ")
+            joined_patterns(value.elems.iter(), ", ")
         ),
-        Pat::Or(value) => value
-            .cases
-            .iter()
-            .map(pat_to_syntax)
-            .collect::<Vec<_>>()
-            .join(" | "),
+        Pat::Or(value) => joined_patterns(value.cases.iter(), " | "),
         Pat::Reference(value) => format!("&{}", pat_to_syntax(&value.pat)),
         Pat::Paren(value) => format!("({})", pat_to_syntax(&value.pat)),
         Pat::Struct(value) => format!("{} {{ ... }}", path_to_syntax(&value.path)),
@@ -104,17 +92,17 @@ pub(super) fn pat_to_syntax(pattern: &Pat) -> String {
     }
 }
 
+fn joined_patterns<'a>(patterns: impl Iterator<Item = &'a Pat>, separator: &str) -> String {
+    patterns
+        .map(pat_to_syntax)
+        .collect::<Vec<_>>()
+        .join(separator)
+}
+
 pub(super) fn expr_to_syntax(expr: &Expr) -> String {
     match expr {
         Expr::Path(path) => path_to_syntax(&path.path),
-        Expr::Field(field) => format!(
-            "{}.{}",
-            expr_to_syntax(&field.base),
-            match &field.member {
-                syn::Member::Named(name) => name.to_string(),
-                syn::Member::Unnamed(index) => index.index.to_string(),
-            }
-        ),
+        Expr::Field(field) => field_syntax(field),
         Expr::Index(index) => format!(
             "{}[{}]",
             expr_to_syntax(&index.expr),
@@ -134,12 +122,25 @@ pub(super) fn expr_to_syntax(expr: &Expr) -> String {
             unary_operator_syntax(&unary.op),
             expr_to_syntax(&unary.expr)
         ),
-        Expr::Lit(lit) => match &lit.lit {
-            syn::Lit::Int(value) => value.base10_digits().to_string(),
-            syn::Lit::Bool(value) => value.value.to_string(),
-            _ => "<literal>".to_string(),
-        },
+        Expr::Lit(lit) => literal_syntax(&lit.lit, "<literal>"),
         _ => "<expr>".to_string(),
+    }
+}
+
+fn field_syntax(field: &syn::ExprField) -> String {
+    let base = expr_to_syntax(&field.base);
+    let member = match &field.member {
+        syn::Member::Named(name) => name.to_string(),
+        syn::Member::Unnamed(index) => index.index.to_string(),
+    };
+    format!("{base}.{member}")
+}
+
+fn literal_syntax(literal: &syn::Lit, fallback: &str) -> String {
+    match literal {
+        syn::Lit::Int(value) => value.base10_digits().to_string(),
+        syn::Lit::Bool(value) => value.value.to_string(),
+        _ => fallback.to_string(),
     }
 }
 
@@ -163,6 +164,12 @@ fn binary_operator_syntax(operator: &syn::BinOp) -> &'static str {
         syn::BinOp::Ne(_) => "!=",
         syn::BinOp::Ge(_) => ">=",
         syn::BinOp::Gt(_) => ">",
+        _ => assignment_operator_syntax(operator),
+    }
+}
+
+fn assignment_operator_syntax(operator: &syn::BinOp) -> &'static str {
+    match operator {
         syn::BinOp::AddAssign(_) => "+=",
         syn::BinOp::SubAssign(_) => "-=",
         syn::BinOp::MulAssign(_) => "*=",

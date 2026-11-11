@@ -51,6 +51,19 @@ impl ContextMenuDeclarationValidator {
         ids: &mut BTreeSet<&'static str>,
         root_slots: &mut Vec<(Option<usize>, &'static str)>,
     ) -> Result<(), String> {
+        Self::validate_identity(leaf, ids)?;
+        Self::validate_parent_path(leaf)?;
+        Self::validate_evidence(leaf)?;
+        if leaf.id.starts_with("context.structure.root.") {
+            root_slots.push((leaf.root_slot, leaf.id));
+        }
+        Ok(())
+    }
+
+    fn validate_identity(
+        leaf: &ContextMenuContractLeaf,
+        ids: &mut BTreeSet<&'static str>,
+    ) -> Result<(), String> {
         if !ids.insert(leaf.id) {
             return Err(format!(
                 "duplicate context-menu structural leaf: {}",
@@ -67,6 +80,10 @@ impl ContextMenuDeclarationValidator {
                 leaf.id
             ));
         }
+        Ok(())
+    }
+
+    fn validate_parent_path(leaf: &ContextMenuContractLeaf) -> Result<(), String> {
         if let Some(expected_path) = ContextMenuInventoryValidator::expected_parent_path(leaf.id)
             && leaf.parent_path != expected_path
         {
@@ -75,6 +92,10 @@ impl ContextMenuDeclarationValidator {
                 leaf.id, expected_path
             ));
         }
+        Ok(())
+    }
+
+    fn validate_evidence(leaf: &ContextMenuContractLeaf) -> Result<(), String> {
         if leaf.evidence_kind != ContextEvidenceKind::ActualHostE2e {
             return Err(format!(
                 "context-menu structural leaf has non-actual evidence: {}",
@@ -82,9 +103,6 @@ impl ContextMenuDeclarationValidator {
             ));
         }
         Self::validate_host_e2e_paths(leaf)?;
-        if leaf.id.starts_with("context.structure.root.") {
-            root_slots.push((leaf.root_slot, leaf.id));
-        }
         Ok(())
     }
 

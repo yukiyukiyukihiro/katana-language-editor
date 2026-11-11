@@ -1,4 +1,5 @@
 use super::{AliasEntry, RequirementSourceInventoryReport, source};
+use crate::source_closure::requirement_source_inventory::RequirementSourceReference;
 
 #[test]
 fn distinct_raw_and_normalized_paths_survive_reversed_input_order() -> Result<(), String> {
@@ -24,8 +25,21 @@ fn distinct_raw_and_normalized_paths_survive_reversed_input_order() -> Result<()
         &source(&[paths[1], paths[0]]),
         std::slice::from_ref(&alias),
     )?;
+    assert_inventory_order_is_independent(&first, &second);
+    assert_normalized_references(&first.rows[0].references, &first.rows[0].unresolved)
+}
+
+fn assert_inventory_order_is_independent(
+    first: &RequirementSourceInventoryReport,
+    second: &RequirementSourceInventoryReport,
+) {
     assert_eq!(first.rows[0].references, second.rows[0].references);
-    let references = &first.rows[0].references;
+}
+
+fn assert_normalized_references(
+    references: &[RequirementSourceReference],
+    unresolved: &[String],
+) -> Result<(), String> {
     assert_eq!(references.len(), 5);
     let prefix = "crates/katana-ui/src/views/app_frame/";
     for (raw_suffix, path_suffix, status) in [
@@ -43,7 +57,7 @@ fn distinct_raw_and_normalized_paths_survive_reversed_input_order() -> Result<()
                 && reference.status == status
         }));
     }
-    assert!(first.rows[0].unresolved.iter().any(
+    assert!(unresolved.iter().any(
         |reason| reason == "unscanned source: crates/katana-ui/src/views/app_frame/missing.rs"
     ));
     Ok(())

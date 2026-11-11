@@ -104,26 +104,27 @@ mod tests {
         let second_path = second.path().to_owned();
         fs::write(first.path().join("payload"), "first").map_err(|error| error.to_string())?;
         fs::write(second.path().join("payload"), "second").map_err(|error| error.to_string())?;
-        if fs::read_to_string(first.path().join("payload")).map_err(|error| error.to_string())?
-            != "first"
-        {
-            return Err("first fixture payload changed".to_owned());
-        }
-        if fs::read_to_string(second.path().join("payload")).map_err(|error| error.to_string())?
-            != "second"
-        {
-            return Err("second fixture payload changed".to_owned());
-        }
+        check_payload(&first_path, "first", "first fixture payload changed")?;
+        check_payload(&second_path, "second", "second fixture payload changed")?;
         drop(first);
         if first_path.exists() {
             return Err("dropped fixture path still exists".to_owned());
         }
-        if fs::read_to_string(second_path.join("payload")).map_err(|error| error.to_string())?
-            != "second"
-        {
-            return Err("dropping first fixture removed second payload".to_owned());
-        }
+        check_payload(
+            &second_path,
+            "second",
+            "dropping first fixture removed second payload",
+        )?;
         drop(second);
+        Ok(())
+    }
+
+    fn check_payload(root: &std::path::Path, expected: &str, message: &str) -> Result<(), String> {
+        let payload =
+            fs::read_to_string(root.join("payload")).map_err(|error| error.to_string())?;
+        if payload != expected {
+            return Err(message.to_owned());
+        }
         Ok(())
     }
 

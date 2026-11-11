@@ -28,18 +28,7 @@ fn safe_file(root: &Path, value: &str, kind: &str) -> Result<PathBuf, String> {
     {
         return Err(format!("{kind} evidence path is not a safe relative path"));
     }
-    let mut current = root.to_path_buf();
-    for component in Path::new(value).components() {
-        let Component::Normal(part) = component else {
-            return Err(format!("{kind} evidence path is not a safe relative path"));
-        };
-        current.push(part);
-        let metadata = std::fs::symlink_metadata(&current)
-            .map_err(|error| format!("{kind} evidence path is missing: {error}"))?;
-        if metadata.file_type().is_symlink() {
-            return Err(format!("{kind} evidence path contains a symlink"));
-        }
-    }
+    let current = resolve_normal_components(root, value, kind)?;
     if !std::fs::symlink_metadata(&current)
         .map_err(|error| error.to_string())?
         .is_file()
@@ -53,6 +42,22 @@ fn safe_file(root: &Path, value: &str, kind: &str) -> Result<PathBuf, String> {
         return Err(format!("{kind} evidence file escapes the artifact root"));
     }
     Ok(canonical)
+}
+
+fn resolve_normal_components(root: &Path, value: &str, kind: &str) -> Result<PathBuf, String> {
+    let mut current = root.to_path_buf();
+    for component in Path::new(value).components() {
+        let Component::Normal(part) = component else {
+            return Err(format!("{kind} evidence path is not a safe relative path"));
+        };
+        current.push(part);
+        let metadata = std::fs::symlink_metadata(&current)
+            .map_err(|error| format!("{kind} evidence path is missing: {error}"))?;
+        if metadata.file_type().is_symlink() {
+            return Err(format!("{kind} evidence path contains a symlink"));
+        }
+    }
+    Ok(current)
 }
 fn has_drive_prefix(value: &str) -> bool {
     let bytes = value.as_bytes();

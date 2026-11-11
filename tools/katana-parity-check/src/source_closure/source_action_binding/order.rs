@@ -12,6 +12,15 @@ pub(super) fn unresolved_definitions(
     for definition in definitions {
         *by_variant.entry(&definition.variant).or_default() += 1;
     }
+    let mut result = ambiguous_definitions(definitions, &by_variant);
+    result.extend(missing_source_definitions(definitions, source_files));
+    result
+}
+
+fn ambiguous_definitions(
+    definitions: &[ActionDefinition],
+    by_variant: &BTreeMap<&str, usize>,
+) -> Vec<SourceActionUnresolved> {
     definitions
         .iter()
         .filter(|definition| by_variant[definition.variant.as_str()] > 1)
@@ -29,7 +38,16 @@ pub(super) fn unresolved_definitions(
                 definition.variant
             ),
         })
-        .chain(definitions.iter().filter_map(|definition| {
+        .collect()
+}
+
+fn missing_source_definitions(
+    definitions: &[ActionDefinition],
+    source_files: &BTreeMap<String, String>,
+) -> Vec<SourceActionUnresolved> {
+    definitions
+        .iter()
+        .filter_map(|definition| {
             if source_files.contains_key(&definition.file) {
                 None
             } else {
@@ -44,7 +62,7 @@ pub(super) fn unresolved_definitions(
                     reason: "definition file is absent from closure".into(),
                 })
             }
-        }))
+        })
         .collect()
 }
 

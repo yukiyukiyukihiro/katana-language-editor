@@ -45,6 +45,13 @@ pub(super) fn validate_manifest(
 }
 
 pub(super) fn validate_manifest_shape(manifest: &ContextMenuTargetManifest) -> Result<(), String> {
+    validate_schema_and_roles(manifest)?;
+    validate_routes(manifest)?;
+    validate_leaf_count(manifest)?;
+    validate_leaves(manifest)
+}
+
+fn validate_schema_and_roles(manifest: &ContextMenuTargetManifest) -> Result<(), String> {
     if manifest.schema_version != "1" || manifest.generated_by != GENERATED_BY {
         return Err("context menu manifest schema or generator identity is invalid".into());
     }
@@ -56,6 +63,10 @@ pub(super) fn validate_manifest_shape(manifest: &ContextMenuTargetManifest) -> R
     {
         return Err("context menu manifest surface or menu evidence is invalid".into());
     }
+    Ok(())
+}
+
+fn validate_routes(manifest: &ContextMenuTargetManifest) -> Result<(), String> {
     if manifest.routes
         != [
             ContextMenuRoute::SecondaryPointer,
@@ -65,11 +76,19 @@ pub(super) fn validate_manifest_shape(manifest: &ContextMenuTargetManifest) -> R
     {
         return Err("context menu manifest routes are not the supported three routes".into());
     }
+    Ok(())
+}
+
+fn validate_leaf_count(manifest: &ContextMenuTargetManifest) -> Result<(), String> {
     if manifest.leaves.len()
         != NON_AUTHORING_LEAF_COUNT + DIRECT_AUTHORING_COUNT + CODE_BLOCK_KIND_COUNT
     {
         return Err("context menu manifest leaf inventory is incomplete".into());
     }
+    Ok(())
+}
+
+fn validate_leaves(manifest: &ContextMenuTargetManifest) -> Result<(), String> {
     let mut paths = BTreeSet::new();
     let mut spans = BTreeSet::new();
     for leaf in &manifest.leaves {

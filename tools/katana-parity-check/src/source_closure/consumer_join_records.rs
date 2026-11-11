@@ -43,28 +43,9 @@ impl ConsumerJoinRecords {
         let mut pending = BTreeMap::new();
         let stages: &[EvidenceStage] = artifact.stages();
         for stage in stages {
-            let leaf = self
-                .leafs
-                .iter()
-                .find(|leaf| leaf.leaf_id == stage.leaf_id)
-                .ok_or_else(|| format!("unknown consumer leaf: {}", stage.leaf_id))?;
-            if !leaf.required_profile_ids.iter().any(|id| id == profile_id) {
-                return Err(format!("unrequired consumer profile: {profile_id}"));
-            }
+            self.validate_profile_leaf(profile_id, stage)?;
             let key = (stage.leaf_id.clone(), profile_id.to_owned());
-            if self.stages.contains_key(&key) || pending.contains_key(&key) {
-                return Err(format!("duplicate consumer leaf/profile: {key:?}"));
-            }
-            if self
-                .stages
-                .iter()
-                .chain(pending.iter())
-                .any(|((leaf_id, _), previous)| {
-                    leaf_id == &stage.leaf_id && previous.stage_id != stage.stage_id
-                })
-            {
-                return Err(format!("consumer stage differs for leaf {}", stage.leaf_id));
-            }
+            self.validate_stage_key(&pending, &key, stage)?;
             pending.insert(
                 key,
                 ConsumerStage {
@@ -82,6 +63,40 @@ impl ConsumerJoinRecords {
         self.receipts
             .extend(artifact.receipt_fingerprints().iter().cloned());
         self.stages.extend(pending);
+        Ok(())
+    }
+
+    fn validate_profile_leaf(&self, profile_id: &str, stage: &EvidenceStage) -> Result<(), String> {
+        let leaf = self
+            .leafs
+            .iter()
+            .find(|leaf| leaf.leaf_id == stage.leaf_id)
+            .ok_or_else(|| format!("unknown consumer leaf: {}", stage.leaf_id))?;
+        if !leaf.required_profile_ids.iter().any(|id| id == profile_id) {
+            return Err(format!("unrequired consumer profile: {profile_id}"));
+        }
+        Ok(())
+    }
+
+    fn validate_stage_key(
+        &self,
+        pending: &BTreeMap<(String, String), ConsumerStage>,
+        key: &(String, String),
+        stage: &EvidenceStage,
+    ) -> Result<(), String> {
+        if self.stages.contains_key(key) || pending.contains_key(key) {
+            return Err(format!("duplicate consumer leaf/profile: {key:?}"));
+        }
+        if self
+            .stages
+            .iter()
+            .chain(pending.iter())
+            .any(|((leaf_id, _), previous)| {
+                leaf_id == &stage.leaf_id && previous.stage_id != stage.stage_id
+            })
+        {
+            return Err(format!("consumer stage differs for leaf {}", stage.leaf_id));
+        }
         Ok(())
     }
 }

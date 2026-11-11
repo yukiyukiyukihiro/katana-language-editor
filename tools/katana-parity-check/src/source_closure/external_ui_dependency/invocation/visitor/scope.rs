@@ -23,6 +23,15 @@ impl EdgeVisitor {
         self.non_context_bindings.clear();
         self.text_edit_bindings.clear();
         self.pending_text_edit_binding = None;
+        self.visit_scoped_function(signature, body);
+        self.context_bindings = saved_context;
+        self.non_context_bindings = saved_non_context;
+        self.text_edit_bindings = saved_text_edit;
+        self.pending_text_edit_binding = saved_pending_text_edit;
+        self.context_imports = saved_imports;
+    }
+
+    fn visit_scoped_function(&mut self, signature: &Signature, body: &Block) {
         for input in &signature.inputs {
             if let FnArg::Typed(PatType { pat, ty, .. }) = input {
                 register_typed_binding(
@@ -39,10 +48,5 @@ impl EdgeVisitor {
         self.visit_block(body);
         self.function_depth -= 1;
         self.symbols.pop();
-        self.context_bindings = saved_context;
-        self.non_context_bindings = saved_non_context;
-        self.text_edit_bindings = saved_text_edit;
-        self.pending_text_edit_binding = saved_pending_text_edit;
-        self.context_imports = saved_imports;
     }
 }

@@ -108,6 +108,16 @@ fn require_context_markers(source: &str) -> Result<(), String> {
 }
 
 fn derive_code_block_kinds(source: &str) -> Result<Vec<String>, String> {
+    let kinds = collect_code_block_kinds(code_block_inventory(source)?)?;
+    if kinds.len() != CODE_BLOCK_KIND_COUNT {
+        return Err(format!(
+            "fixed CodeBlockKind::all inventory is not exactly {CODE_BLOCK_KIND_COUNT} unique entries"
+        ));
+    }
+    Ok(kinds)
+}
+
+fn code_block_inventory(source: &str) -> Result<&str, String> {
     let start = source
         .find("const ALL:")
         .ok_or_else(|| "CodeBlockKind::ALL source is missing".to_string())?;
@@ -115,7 +125,10 @@ fn derive_code_block_kinds(source: &str) -> Result<Vec<String>, String> {
         .find("];\n\n    pub fn all")
         .map(|offset| start + offset)
         .ok_or_else(|| "CodeBlockKind::ALL source terminator is missing".to_string())?;
-    let block = &source[start..end];
+    Ok(&source[start..end])
+}
+
+fn collect_code_block_kinds(block: &str) -> Result<Vec<String>, String> {
     let mut kinds = Vec::new();
     let mut seen = BTreeSet::new();
     for line in block.lines() {
@@ -131,11 +144,6 @@ fn derive_code_block_kinds(source: &str) -> Result<Vec<String>, String> {
             }
             kinds.push(kind.to_string());
         }
-    }
-    if kinds.len() != CODE_BLOCK_KIND_COUNT {
-        return Err(format!(
-            "fixed CodeBlockKind::all inventory is not exactly {CODE_BLOCK_KIND_COUNT} unique entries"
-        ));
     }
     Ok(kinds)
 }

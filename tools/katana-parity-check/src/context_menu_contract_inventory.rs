@@ -15,15 +15,26 @@ impl ContextMenuInventoryValidator {
         ids: &BTreeSet<&'static str>,
         root_slots: &[(Option<usize>, &'static str)],
     ) -> Result<(), String> {
-        if root_slots.len() != ROOT_SLOT_ORDER.len()
-            || root_slots.iter().map(|(slot, _)| *slot).collect::<Vec<_>>() != ROOT_SLOT_ORDER
-        {
-            return Err(
-                "context-menu root order must be Save -> conditional Format -> Edit -> Ingest"
-                    .to_string(),
-            );
-        }
+        Self::validate_root_order(root_slots)?;
         Self::require_invariants(ids)?;
+        Self::validate_edit_count(ids)?;
+        Self::validate_code_count(ids)?;
+        Self::validate_ingest_count(ids)?;
+        Self::validate_route_count(ids)?;
+        Self::validate_exact_ids(ids)
+    }
+
+    fn validate_root_order(root_slots: &[(Option<usize>, &'static str)]) -> Result<(), String> {
+        (root_slots.len() == ROOT_SLOT_ORDER.len()
+            && root_slots.iter().map(|(slot, _)| *slot).collect::<Vec<_>>() == ROOT_SLOT_ORDER)
+            .then_some(())
+            .ok_or_else(|| {
+                "context-menu root order must be Save -> conditional Format -> Edit -> Ingest"
+                    .to_string()
+            })
+    }
+
+    fn validate_edit_count(ids: &BTreeSet<&'static str>) -> Result<(), String> {
         Self::require_count(
             ids,
             "context.structure.edit.",
@@ -33,28 +44,40 @@ impl ContextMenuInventoryValidator {
                     && id != "context.structure.edit.code-submenu"
             },
             "13 direct Markdown leaves",
-        )?;
+        )
+    }
+
+    fn validate_code_count(ids: &BTreeSet<&'static str>) -> Result<(), String> {
         Self::require_count(
             ids,
             "context.structure.code.",
             NESTED_CODE_LEAF_COUNT,
             |_| true,
             "17 nested code leaves",
-        )?;
+        )
+    }
+
+    fn validate_ingest_count(ids: &BTreeSet<&'static str>) -> Result<(), String> {
         Self::require_count(
             ids,
             "context.structure.ingest.",
             VISIBLE_INGEST_LEAF_COUNT,
             |id| id != "context.structure.ingest.parent-path",
             "2 visible ingest leaves",
-        )?;
+        )
+    }
+
+    fn validate_route_count(ids: &BTreeSet<&'static str>) -> Result<(), String> {
         Self::require_count(
             ids,
             "context.structure.route.",
             ACTUAL_INPUT_ROUTE_COUNT,
             |_| true,
             "secondary, Shift+F10, and AccessKit routes",
-        )?;
+        )
+    }
+
+    fn validate_exact_ids(ids: &BTreeSet<&'static str>) -> Result<(), String> {
         (ids == &ContextMenuContractEntries::expected_leaf_ids())
             .then_some(())
             .ok_or_else(|| {

@@ -1,12 +1,9 @@
 use super::*;
+use crate::source_closure::artifact_model::ActionOriginsArtifact;
 
 #[test]
 fn dispatch_arm_index_records_direct_forms_and_unresolved_routes() -> TestResult {
-    let (state, _discovered, root) = scan_source_fixture(
-        "dispatch-arm-index",
-        &[(
-            "src/lib.rs",
-            r#"
+    let source = r#"
                 enum AppAction { Bold(String), Link { url: String }, Other }
                 fn dispatch_action(action: AppAction) {
                     match action {
@@ -18,14 +15,15 @@ fn dispatch_arm_index_records_direct_forms_and_unresolved_routes() -> TestResult
                 }
                 fn self_handle_bold() {}
                 fn self_handle_link() {}
-            "#,
-        )],
-        "src/lib.rs",
-    )?;
-    let artifact = crate::source_closure::action_origins::materialize_action_origins(
-        test_manifest_root(),
-        &state,
-    );
+            "#;
+    let (artifact, root) = handler_artifact("dispatch-arm-index", source)?;
+    assert_bold_dispatch_route(&artifact)?;
+    assert_other_dispatch_routes(&artifact)?;
+    cleanup_dir(root)?;
+    Ok(())
+}
+
+fn assert_bold_dispatch_route(artifact: &ActionOriginsArtifact) -> TestResult {
     let bold = artifact
         .actions
         .iter()
@@ -43,6 +41,10 @@ fn dispatch_arm_index_records_direct_forms_and_unresolved_routes() -> TestResult
             && route.contains("handlers=self_handle_link")
             && route.contains("nested condition")
     }));
+    Ok(())
+}
+
+fn assert_other_dispatch_routes(artifact: &ActionOriginsArtifact) -> TestResult {
     let link = artifact
         .actions
         .iter()
@@ -66,7 +68,6 @@ fn dispatch_arm_index_records_direct_forms_and_unresolved_routes() -> TestResult
     assert!(artifact.unresolved_action_origins.iter().all(
         |entry| entry.contains("unproven") || entry.contains("dispatch_fallthrough_unresolved")
     ));
-    cleanup_dir(root)?;
     Ok(())
 }
 
@@ -101,12 +102,7 @@ fn handler_definition_index_links_only_one_compatible_inherent_method() -> TestR
             fn handle_bold(&self) {}
         }
     "#;
-    let (state, _discovered, root) =
-        scan_source_fixture("handler-unique", &[("src/lib.rs", source)], "src/lib.rs")?;
-    let artifact = crate::source_closure::action_origins::materialize_action_origins(
-        test_manifest_root(),
-        &state,
-    );
+    let (artifact, root) = handler_artifact("handler-unique", source)?;
     let route = &artifact.actions[0].forward_route[0];
     assert!(
         route.contains("handler_definition=file=src/lib.rs;implementation=inherent:Editor"),
@@ -116,6 +112,10 @@ fn handler_definition_index_links_only_one_compatible_inherent_method() -> TestR
     assert!(route.contains("handler_call_fact=syntax:self.handle_bold;kind=self_method"));
     cleanup_dir(root)?;
 
+    assert_incompatible_handlers_are_unresolved()
+}
+
+fn assert_incompatible_handlers_are_unresolved() -> TestResult {
     for (name, method_definition, expected) in [
         (
             "duplicate",
@@ -135,27 +135,22 @@ fn handler_definition_index_links_only_one_compatible_inherent_method() -> TestR
         ),
         ("static", "fn handle_bold(value: u8) {}", "static inherent"),
     ] {
-        let source = if method_definition.starts_with("trait") {
-            "enum AppAction { Bold } struct Editor; trait Handles { fn handle_bold(&self); } impl Editor { fn dispatch_action(&self, action: AppAction) { match action { AppAction::Bold => self.handle_bold(), _ => {} } } }".to_string()
-        } else {
-            format!(
-                "enum AppAction {{ Bold }} struct Editor; impl Editor {{ fn dispatch_action(&self, action: AppAction) {{ match action {{ AppAction::Bold => self.handle_bold(), _ => {{}} }} }} {method_definition} }}"
-            )
-        };
-        let (state, _discovered, root) =
-            scan_source_fixture(name, &[("src/lib.rs", &source)], "src/lib.rs")?;
-        let artifact = crate::source_closure::action_origins::materialize_action_origins(
-            test_manifest_root(),
-            &state,
-        );
-        assert!(
-            artifact.actions[0].forward_route[0].contains(expected),
-            "{name}"
-        );
-        assert!(artifact.actions[0].forward_route[0].contains("handler_definition=unresolved"));
-        cleanup_dir(root)?;
+        assert_unresolved_handler_definition(name, method_definition, expected)?;
     }
     Ok(())
+}
+
+fn assert_unresolved_handler_definition(name: &str, method: &str, expected: &str) -> TestResult {
+    let source = if method.starts_with("trait") {
+        "enum AppAction { Bold } struct Editor; trait Handles { fn handle_bold(&self); } impl Editor { fn dispatch_action(&self, action: AppAction) { match action { AppAction::Bold => self.handle_bold(), _ => {} } } }".to_string()
+    } else {
+        inherent_handler_source(method)
+    };
+    let (artifact, root) = handler_artifact(name, &source)?;
+    let route = &artifact.actions[0].forward_route[0];
+    assert!(route.contains(expected), "{name}");
+    assert!(route.contains("handler_definition=unresolved"));
+    cleanup_dir(root)
 }
 
 #[test]
@@ -167,15 +162,7 @@ fn handler_direct_path_call_records_one_local_function_as_provisional_only() -> 
         }
         fn handle_bold() {}
     "#;
-    let (state, _discovered, root) = scan_source_fixture(
-        "handler-path-unique",
-        &[("src/lib.rs", source)],
-        "src/lib.rs",
-    )?;
-    let artifact = crate::source_closure::action_origins::materialize_action_origins(
-        test_manifest_root(),
-        &state,
-    );
+    let (artifact, root) = handler_artifact("handler-path-unique", source)?;
     let action = &artifact.actions[0];
     let route = &action.forward_route[0];
     assert!(
@@ -218,12 +205,7 @@ fn handler_direct_path_call_rejects_alias_branch_and_recursive_routes() -> TestR
             "reason=recursive-function-route",
         ),
     ] {
-        let (state, _discovered, root) =
-            scan_source_fixture(name, &[("src/lib.rs", source)], "src/lib.rs")?;
-        let artifact = crate::source_closure::action_origins::materialize_action_origins(
-            test_manifest_root(),
-            &state,
-        );
+        let (artifact, root) = handler_artifact(name, source)?;
         let route = &artifact.actions[0].forward_route[0];
         assert!(route.contains(expected), "{name}: {route}");
         assert_eq!(artifact.actions[0].origin_classification, "unresolved");
@@ -233,48 +215,58 @@ fn handler_direct_path_call_rejects_alias_branch_and_recursive_routes() -> TestR
     Ok(())
 }
 
+fn inherent_handler_source(method: &str) -> String {
+    format!(
+        "enum AppAction {{ Bold }} struct Editor; impl Editor {{ fn dispatch_action(&self, action: AppAction) {{ match action {{ AppAction::Bold => self.handle_bold(), _ => {{}} }} }} {method} }}"
+    )
+}
+
+fn handler_artifact(name: &str, source: &str) -> TestResult<(ActionOriginsArtifact, PathBuf)> {
+    let (state, _discovered, root) =
+        scan_source_fixture(name, &[("src/lib.rs", source)], "src/lib.rs")?;
+    let artifact = crate::source_closure::action_origins::materialize_action_origins(
+        test_manifest_root(),
+        &state,
+    );
+    Ok((artifact, root))
+}
+
+fn handler_definition_bytes(name: &str, method: &str) -> TestResult<Vec<u8>> {
+    let (artifact, root) = handler_artifact(name, &inherent_handler_source(method))?;
+    assert!(
+        artifact
+            .actions
+            .iter()
+            .all(|action| action.origin_classification == "unresolved")
+    );
+    assert!(
+        artifact
+            .unresolved_action_origins
+            .iter()
+            .any(|entry| { entry.contains("terminal_effect_candidate=") })
+    );
+    assert!(
+        artifact
+            .unresolved_action_origins
+            .iter()
+            .any(|entry| entry.contains("action origin remains unproven"))
+    );
+    let bytes = serde_json::to_vec(&artifact)?;
+    cleanup_dir(root)?;
+    Ok(bytes)
+}
+
 #[test]
 fn handler_definition_facts_are_deterministic_and_mutate_with_definition_changes() -> TestResult {
-    fn bytes(name: &str, method: &str) -> TestResult<Vec<u8>> {
-        let source = format!(
-            "enum AppAction {{ Bold }} struct Editor; impl Editor {{ fn dispatch_action(&self, action: AppAction) {{ match action {{ AppAction::Bold => self.handle_bold(), _ => {{}} }} }} {method} }}"
-        );
-        let (state, _discovered, root) =
-            scan_source_fixture(name, &[("src/lib.rs", &source)], "src/lib.rs")?;
-        let artifact = crate::source_closure::action_origins::materialize_action_origins(
-            test_manifest_root(),
-            &state,
-        );
-        assert!(
-            artifact
-                .actions
-                .iter()
-                .all(|action| action.origin_classification == "unresolved")
-        );
-        assert!(
-            artifact
-                .unresolved_action_origins
-                .iter()
-                .any(|entry| { entry.contains("terminal_effect_candidate=") })
-        );
-        assert!(
-            artifact
-                .unresolved_action_origins
-                .iter()
-                .any(|entry| entry.contains("action origin remains unproven"))
-        );
-        let bytes = serde_json::to_vec(&artifact)?;
-        cleanup_dir(root)?;
-        Ok(bytes)
-    }
-
-    let first = bytes("handler-definition-stable-a", "fn handle_bold(&self) {}")?;
-    let identical = bytes("handler-definition-stable-b", "fn handle_bold(&self) {}")?;
-    let changed_method = bytes(
+    let first =
+        handler_definition_bytes("handler-definition-stable-a", "fn handle_bold(&self) {}")?;
+    let identical =
+        handler_definition_bytes("handler-definition-stable-b", "fn handle_bold(&self) {}")?;
+    let changed_method = handler_definition_bytes(
         "handler-definition-changed-method",
         "fn handle_bold(&mut self) {}",
     )?;
-    let changed_span = bytes(
+    let changed_span = handler_definition_bytes(
         "handler-definition-changed-span",
         "\nfn handle_bold(&self) {}",
     )?;

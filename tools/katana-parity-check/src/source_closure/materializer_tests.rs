@@ -52,6 +52,11 @@ fn scan_source_fixture(
             .map_err(|error| test_error(format!("fixture clock failed: {error}")))?
             .as_nanos()
     ));
+    write_fixture_files(&root, files)?;
+    scan_fixture_files(root.canonicalize()?, entry)
+}
+
+fn write_fixture_files(root: &Path, files: &[(&str, &str)]) -> TestResult {
     for (relative, source) in files {
         let path = root.join(relative);
         let parent = option_result(
@@ -61,8 +66,13 @@ fn scan_source_fixture(
         fs::create_dir_all(parent)?;
         fs::write(path, source)?;
     }
-    let root = root.canonicalize()?;
+    Ok(())
+}
 
+fn scan_fixture_files(
+    root: PathBuf,
+    entry: &str,
+) -> TestResult<(super::super::scan_state::ScanState, Vec<PathBuf>, PathBuf)> {
     let mut state = super::super::scan_state::ScanState::default();
     let mut discovered = Vec::new();
     let mut pending = vec![root.join(entry)];

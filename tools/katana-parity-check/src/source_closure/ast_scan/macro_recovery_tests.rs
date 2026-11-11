@@ -118,6 +118,12 @@ fn visitor_recovers_inventory_branches_once_and_keeps_macro_provenance_unresolve
         }
     "#;
     let state = scan_source(source, "inventory")?;
+    assert_inventory_macro_evidence(&state)
+}
+
+fn assert_inventory_macro_evidence(
+    state: &super::super::super::scan_state::ScanState,
+) -> Result<(), String> {
     if state.edges.iter().filter(|edge| edge.kind == "if").count() != 1 {
         return Err("inventory availability branch was not recovered exactly once".to_string());
     }
@@ -130,6 +136,12 @@ fn visitor_recovers_inventory_branches_once_and_keeps_macro_provenance_unresolve
     }) {
         return Err("inventory macro boundary was not retained".to_string());
     }
+    assert_recovered_macro_construction(state)
+}
+
+fn assert_recovered_macro_construction(
+    state: &super::super::super::scan_state::ScanState,
+) -> Result<(), String> {
     let construction = state
         .action_constructions
         .iter()

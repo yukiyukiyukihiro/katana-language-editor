@@ -41,15 +41,32 @@ impl ReplaceRouteSources {
     }
 
     fn validate(&self) -> Result<(), String> {
+        self.validate_action_type()?;
+        self.validate_replace_all_route()?;
+        self.validate_dispatch()?;
+        self.validate_document_edit()?;
+        self.validate_search_ui()?;
+        self.validate_source_mentions()
+    }
+
+    fn validate_action_type(&self) -> Result<(), String> {
         if !self.action_types.contains("ReplaceText {") {
             return Err("fixed KatanA is missing the ReplaceText single-span resolver".into());
         }
+        Ok(())
+    }
+
+    fn validate_replace_all_route(&self) -> Result<(), String> {
         if !self.replace_all_mentions.is_empty() {
             return Err(format!(
                 "fixed KatanA must not expose a general ReplaceAll route; mentions: {}",
                 self.replace_all_mentions.join(", ")
             ));
         }
+        Ok(())
+    }
+
+    fn validate_dispatch(&self) -> Result<(), String> {
         if !self
             .action_dispatch
             .contains("AppAction::ReplaceText { span, replacement }")
@@ -59,6 +76,10 @@ impl ReplaceRouteSources {
         {
             return Err("ReplaceText dispatch must remain a single-span host resolver".into());
         }
+        Ok(())
+    }
+
+    fn validate_document_edit(&self) -> Result<(), String> {
         if !self.document_edit.contains("span: std::ops::Range<usize>")
             || !self
                 .document_edit
@@ -66,6 +87,10 @@ impl ReplaceRouteSources {
         {
             return Err("ReplaceText handler must retain host-owned span replacement".into());
         }
+        Ok(())
+    }
+
+    fn validate_search_ui(&self) -> Result<(), String> {
         if self
             .document_search
             .to_ascii_lowercase()
@@ -73,6 +98,10 @@ impl ReplaceRouteSources {
         {
             return Err("fixed document search must not claim a general replace control".into());
         }
+        Ok(())
+    }
+
+    fn validate_source_mentions(&self) -> Result<(), String> {
         if self.qualified_replace_mentions.as_slice() != [ACTION_DISPATCH] {
             return Err(format!(
                 "ReplaceText must have no fixed KatanA UI origin; qualified mentions: {}",

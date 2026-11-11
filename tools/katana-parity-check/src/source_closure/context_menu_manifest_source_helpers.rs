@@ -99,11 +99,7 @@ fn add_leaf(
     source_marker: &str,
     condition: &str,
 ) -> Result<(), String> {
-    if !source.contains(source_marker) {
-        return Err(format!(
-            "fixed context menu source is missing leaf marker {source_marker}"
-        ));
-    }
+    require_leaf_marker(source, source_marker)?;
     let label_key = match name {
         "save" => "action.save",
         "format" => "action.format_markdown_file",
@@ -141,11 +137,7 @@ fn add_leaf_with_label_key(
     condition: &str,
     label_key: &str,
 ) -> Result<(), String> {
-    if !source.contains(source_marker) {
-        return Err(format!(
-            "fixed context menu source is missing leaf marker {source_marker}"
-        ));
-    }
+    require_leaf_marker(source, source_marker)?;
     let path = format!("editor.text_surface/context_menu/{name}");
     add_digest_leaf(
         leaves,
@@ -155,6 +147,15 @@ fn add_leaf_with_label_key(
         condition,
         locale_digests(locales, label_key)?,
     )
+}
+
+fn require_leaf_marker(source: &str, marker: &str) -> Result<(), String> {
+    if source.contains(marker) {
+        return Ok(());
+    }
+    Err(format!(
+        "fixed context menu source is missing leaf marker {marker}"
+    ))
 }
 
 fn add_code_leaf(

@@ -26,26 +26,10 @@ fn continuation_status(
     state: &ScanState,
     reasons: &mut Vec<String>,
 ) -> &'static str {
-    if !call.enclosing_branch_facts.is_empty() {
-        reasons.push("branch-contained continuation".to_string());
+    if reject_continuation_scope(call, reasons) {
         return "unresolved";
     }
-    if !call.boundary_kinds.is_empty() {
-        reasons.push(format!("{} boundary", call.boundary_kinds.join("/")));
-        return "unresolved";
-    }
-    if candidates.is_empty() {
-        reasons.push(format!(
-            "zero receiver-compatible inherent candidates for self.{}",
-            call.method
-        ));
-        return "unresolved";
-    }
-    if candidates.len() > 1 {
-        reasons.push(format!(
-            "multiple receiver-compatible inherent candidates for self.{}",
-            call.method
-        ));
+    if reject_candidate_count(call, candidates.len(), reasons) {
         return "unresolved";
     }
     let target = candidates[0];
@@ -68,6 +52,43 @@ fn continuation_status(
     "provisional"
 }
 
+fn reject_continuation_scope(
+    call: &super::super::super::scan_state::ContinuationCallFact,
+    reasons: &mut Vec<String>,
+) -> bool {
+    if !call.enclosing_branch_facts.is_empty() {
+        reasons.push("branch-contained continuation".to_string());
+        return true;
+    }
+    if !call.boundary_kinds.is_empty() {
+        reasons.push(format!("{} boundary", call.boundary_kinds.join("/")));
+        return true;
+    }
+    false
+}
+
+fn reject_candidate_count(
+    call: &super::super::super::scan_state::ContinuationCallFact,
+    candidate_count: usize,
+    reasons: &mut Vec<String>,
+) -> bool {
+    if candidate_count == 0 {
+        reasons.push(format!(
+            "zero receiver-compatible inherent candidates for self.{}",
+            call.method
+        ));
+        return true;
+    }
+    if candidate_count > 1 {
+        reasons.push(format!(
+            "multiple receiver-compatible inherent candidates for self.{}",
+            call.method
+        ));
+        return true;
+    }
+    false
+}
+
 fn continuation_cycle(
     origin: &MethodDefinition,
     current: &MethodDefinition,
@@ -86,23 +107,31 @@ fn continuation_cycle(
         if !call.enclosing_branch_facts.is_empty() || !call.boundary_kinds.is_empty() {
             continue;
         }
-        let candidates = state
-            .method_definitions
-            .iter()
-            .filter(|definition| {
-                definition.inherent
-                    && definition.implementation == current.implementation
-                    && definition.receiver_type == current.receiver_type
-                    && definition.method == call.method
-                    && matches!(
-                        definition.receiver_shape.as_str(),
-                        "self" | "&self" | "&mut self"
-                    )
-            })
-            .collect::<Vec<_>>();
+        let candidates = continuation_candidates(current, call.method.as_str(), state);
         if candidates.len() == 1 && continuation_cycle(origin, candidates[0], state, visited) {
             return true;
         }
     }
     false
+}
+
+fn continuation_candidates<'a>(
+    current: &MethodDefinition,
+    method: &str,
+    state: &'a ScanState,
+) -> Vec<&'a MethodDefinition> {
+    state
+        .method_definitions
+        .iter()
+        .filter(|definition| {
+            definition.inherent
+                && definition.implementation == current.implementation
+                && definition.receiver_type == current.receiver_type
+                && definition.method == method
+                && matches!(
+                    definition.receiver_shape.as_str(),
+                    "self" | "&self" | "&mut self"
+                )
+        })
+        .collect()
 }

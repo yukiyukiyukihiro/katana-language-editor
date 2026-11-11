@@ -124,6 +124,13 @@ fn validate_extension(extension: &UserMandatedExtension, required_id: &str) -> R
             "{required_id} must not claim a KatanA direct UI origin"
         ));
     }
+    validate_extension_route(extension, required_id)
+}
+
+fn validate_extension_route(
+    extension: &UserMandatedExtension,
+    required_id: &str,
+) -> Result<(), String> {
     let route = &extension.katana_host_route;
     if route.action != REQUIRED_ACTION
         || route.dispatch != REQUIRED_DISPATCH

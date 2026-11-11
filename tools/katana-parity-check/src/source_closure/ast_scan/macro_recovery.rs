@@ -104,22 +104,7 @@ fn parse_vec_macro(node: &Macro, bare_name_ambiguous: bool) -> Result<VecMacroIn
 
 impl<'a> SourceClosureVisitor<'a> {
     pub(crate) fn visit_recovered_macro(&mut self, node: &Macro) -> String {
-        let boundary = InputOriginCandidate {
-        kind: "macro_token_boundary".to_string(),
-        condition_syntax: "macro_token_boundary".to_string(),
-        condition_span: super::super::ast_resolution::span_to_text(
-            self.current_relative_path,
-            &node.span(),
-        ),
-        boundary_syntax: "macro_token_boundary".to_string(),
-        boundary_span: super::super::ast_resolution::span_to_text(
-            self.current_relative_path,
-            &node.span(),
-        ),
-        unresolved_reason: Some(
-            "macro token recovery is syntax-only and does not prove expansion, input provenance, or host effect".to_string(),
-        ),
-    };
+        let boundary = self.macro_boundary_candidate(node);
         match VecMacroInput::parse_macro(node, self.macro_recovery_ambiguous) {
             Ok(VecMacroInput::List(items)) => {
                 self.with_input_candidate(boundary, |this| {
@@ -137,6 +122,21 @@ impl<'a> SourceClosureVisitor<'a> {
                 "supported vec repeat macro recovered once; syntax-only recovery does not prove expansion, input provenance, or host effect".to_string()
             }
             Err(reason) => reason,
+        }
+    }
+
+    fn macro_boundary_candidate(&self, node: &Macro) -> InputOriginCandidate {
+        let span =
+            super::super::ast_resolution::span_to_text(self.current_relative_path, &node.span());
+        InputOriginCandidate {
+            kind: "macro_token_boundary".to_string(),
+            condition_syntax: "macro_token_boundary".to_string(),
+            condition_span: span.clone(),
+            boundary_syntax: "macro_token_boundary".to_string(),
+            boundary_span: span,
+            unresolved_reason: Some(
+                "macro token recovery is syntax-only and does not prove expansion, input provenance, or host effect".to_string(),
+            ),
         }
     }
 }

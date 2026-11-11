@@ -5,6 +5,9 @@ use super::operational_input::{
 use super::operational_repository_validation::validate_repository_metadata;
 use super::operational_validation::InputVerifier;
 
+#[path = "operational_root_fingerprints.rs"]
+mod fingerprints;
+
 impl<'a> InputVerifier<'a> {
     pub(super) fn verify_root(&mut self, root: &RootProvenance) -> Result<(), String> {
         if root.schema_version != super::operational_input::INPUT_SCHEMA_VERSION {
@@ -15,35 +18,15 @@ impl<'a> InputVerifier<'a> {
         }
         validate_repository_metadata(root)?;
         super::operational_evidence::validate_timestamp(&root.generated_at_utc)?;
-        for (value, name) in [
-            (&root.katana_tree_fingerprint, "katana_tree_fingerprint"),
-            (
-                &root.katana_external_ui_fingerprint,
-                "katana_external_ui_fingerprint",
-            ),
-            (
-                &root.user_mandated_extensions_fingerprint,
-                "user_mandated_extensions_fingerprint",
-            ),
-            (
-                &root.source_universe_fingerprint,
-                "source_universe_fingerprint",
-            ),
-            (
-                &root.requirement_source_aliases_fingerprint,
-                "requirement_source_aliases_fingerprint",
-            ),
-            (&root.kle_tree_fingerprint, "kle_tree_fingerprint"),
-            (&root.kuc_tree_fingerprint, "kuc_tree_fingerprint"),
-            (
-                &root.release_profile_matrix_fingerprint,
-                "release_profile_matrix_fingerprint",
-            ),
-            (&root.generator_fingerprint, "generator_fingerprint"),
-        ] {
-            super::operational_evidence::validate_hash(value, name)?;
-        }
+        fingerprints::validate_primary(root)?;
+        fingerprints::validate_release(root)?;
+        self.verify_root_repository_revisions(root)?;
+        self.verify_root_documents(root)?;
+        self.verify_root_source_trees(root)?;
+        self.verify_root_release_evidence(root)
+    }
 
+    fn verify_root_repository_revisions(&mut self, root: &RootProvenance) -> Result<(), String> {
         let revision =
             self.read_evidence(&root.evidence.katana_revision, "read-only-local-source")?;
         if String::from_utf8_lossy(&revision).trim() != FIXED_KATANA_REVISION {
@@ -62,7 +45,10 @@ impl<'a> InputVerifier<'a> {
             &root.evidence.kuc_revision,
             &root.evidence.kuc_worktree_status,
             "KUC",
-        )?;
+        )
+    }
+
+    fn verify_root_documents(&mut self, root: &RootProvenance) -> Result<(), String> {
         let user = self.read_evidence(
             &root.evidence.user_mandated_extensions,
             "read-only-local-source",
@@ -86,7 +72,10 @@ impl<'a> InputVerifier<'a> {
         }
         super::source_requirement_alias_ledger::RequirementSourceAliasLedger::validate_captured_bytes(
             &aliases,
-        )?;
+        )
+    }
+
+    fn verify_root_source_trees(&mut self, root: &RootProvenance) -> Result<(), String> {
         self.verify_katana_tree(
             &root.evidence.katana_tree,
             &root.katana_tree_fingerprint,
@@ -106,7 +95,10 @@ impl<'a> InputVerifier<'a> {
             &root.evidence.kuc_tree,
             &root.kuc_tree_fingerprint,
             "KUC tree",
-        )?;
+        )
+    }
+
+    fn verify_root_release_evidence(&mut self, root: &RootProvenance) -> Result<(), String> {
         self.verify_tree(
             &[
                 root.evidence.generator_binary.clone(),

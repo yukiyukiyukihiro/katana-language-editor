@@ -98,28 +98,50 @@ fn parse_inventory_row(
     if !trimmed.starts_with('|') || trimmed.contains("---") || trimmed.contains("File") {
         return Ok(None);
     }
-
-    let columns: Vec<&str> = trimmed
-        .trim_matches('|')
-        .split('|')
-        .map(str::trim)
-        .collect();
-
-    if columns.len() < MIN_SOURCE_INVENTORY_COLUMNS {
-        return Err(format!(
-            "invalid source inventory row, expected >=4 columns: {trimmed}"
-        ));
-    }
-
+    let columns = parse_inventory_columns(trimmed)?;
     let file = normalize_path(columns[SOURCE_FILE_COLUMN], repo_root);
     if file.is_empty() {
         return Ok(None);
     }
     let integration_functions = parse_backticked_tokens(columns[INTEGRATION_FUNCTIONS_COLUMN]);
     let requirement_rows = parse_backticked_tokens(columns[REQUIREMENT_ROWS_COLUMN]);
-    if requirement_rows.is_empty()
-        && !columns[STATUS_COLUMN].contains("historical planned path is not evidence")
-    {
+    validate_requirement_rows(
+        &requirement_rows,
+        columns[STATUS_COLUMN],
+        &file,
+        matrix_feature_ids,
+    )?;
+
+    Ok(Some(ParsedInventoryRow {
+        file,
+        inventory: SourceInventoryRow {
+            integration_functions,
+            feature_ids: requirement_rows,
+        },
+    }))
+}
+
+fn parse_inventory_columns(trimmed: &str) -> Result<Vec<&str>, String> {
+    let columns: Vec<&str> = trimmed
+        .trim_matches('|')
+        .split('|')
+        .map(str::trim)
+        .collect();
+    if columns.len() < MIN_SOURCE_INVENTORY_COLUMNS {
+        return Err(format!(
+            "invalid source inventory row, expected >=4 columns: {trimmed}"
+        ));
+    }
+    Ok(columns)
+}
+
+fn validate_requirement_rows(
+    requirement_rows: &[String],
+    status: &str,
+    file: &str,
+    matrix_feature_ids: &HashSet<String>,
+) -> Result<(), String> {
+    if requirement_rows.is_empty() && !status.contains("historical planned path is not evidence") {
         return Err(format!(
             "source inventory row has no mapped requirement rows: {file}"
         ));
@@ -134,13 +156,7 @@ fn parse_inventory_row(
         ));
     }
 
-    Ok(Some(ParsedInventoryRow {
-        file,
-        inventory: SourceInventoryRow {
-            integration_functions,
-            feature_ids: requirement_rows,
-        },
-    }))
+    Ok(())
 }
 
 fn normalize_path(raw: &str, repo_root: &Path) -> String {

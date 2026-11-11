@@ -5,29 +5,16 @@ pub(super) fn derive_direct_authoring_ops(source: &str) -> Result<Vec<String>, S
     let mut search_start = 0;
     while let Some(relative_start) = source[search_start..].find("Self::author_button(") {
         let start = search_start + relative_start;
-        let body_start = start + "Self::author_button(".len();
-        let body_end = source[body_start..]
-            .find(");")
-            .map(|offset| body_start + offset)
-            .ok_or_else(|| "author_button call is not terminated".to_string())?;
-        let body = &source[body_start..body_end];
-        let marker = "MarkdownAuthoringOp::";
-        let marker_start = body.find(marker).ok_or_else(|| {
-            "author_button call is missing MarkdownAuthoringOp variant".to_string()
-        })?;
-        let variant = body[marker_start + marker.len()..]
-            .split(|ch: char| !ch.is_ascii_alphanumeric())
-            .next()
-            .unwrap_or_default();
+        let (variant, body_end) = parse_author_button_variant(source, start)?;
         if variant.is_empty() || variant == "CodeBlock" {
             return Err("direct authoring source contains an invalid or container variant".into());
         }
-        if variants.iter().any(|known| known == variant) {
+        if variants.iter().any(|known| known == &variant) {
             return Err(format!(
                 "fixed direct authoring source contains duplicate variant {variant}"
             ));
         }
-        variants.push(variant.to_string());
+        variants.push(variant);
         search_start = body_end + 2;
     }
     if variants.len() != DIRECT_AUTHORING_COUNT {
@@ -37,4 +24,23 @@ pub(super) fn derive_direct_authoring_ops(source: &str) -> Result<Vec<String>, S
         ));
     }
     Ok(variants)
+}
+
+fn parse_author_button_variant(source: &str, start: usize) -> Result<(String, usize), String> {
+    let body_start = start + "Self::author_button(".len();
+    let body_end = source[body_start..]
+        .find(");")
+        .map(|offset| body_start + offset)
+        .ok_or_else(|| "author_button call is not terminated".to_string())?;
+    let body = &source[body_start..body_end];
+    let marker = "MarkdownAuthoringOp::";
+    let marker_start = body
+        .find(marker)
+        .ok_or_else(|| "author_button call is missing MarkdownAuthoringOp variant".to_string())?;
+    let variant = body[marker_start + marker.len()..]
+        .split(|ch: char| !ch.is_ascii_alphanumeric())
+        .next()
+        .unwrap_or_default()
+        .to_string();
+    Ok((variant, body_end))
 }

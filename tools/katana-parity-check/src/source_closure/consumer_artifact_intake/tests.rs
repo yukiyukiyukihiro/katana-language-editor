@@ -74,6 +74,12 @@ fn rejects_provenance_media_and_revision_drift() -> Result<(), String> {
 
 #[test]
 fn rejects_receipt_reuse_and_unicode_rebinding() -> Result<(), String> {
+    rejects_receipt_reuse()?;
+    rejects_unicode_rebinding()?;
+    rejects_unicode_payload_mutation()
+}
+
+fn rejects_receipt_reuse() -> Result<(), String> {
     let (plan, root) = fixture()?;
     let first_receipt = fs::read_to_string(root.join("consumer-stage-0000.consumer-artifact.json"))
         .map_err(|error| error.to_string())?;
@@ -97,6 +103,10 @@ fn rejects_receipt_reuse_and_unicode_rebinding() -> Result<(), String> {
         return Err(format!("unexpected receipt reuse error: {receipt_error}"));
     }
     fs::remove_dir_all(root).map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+fn rejects_unicode_rebinding() -> Result<(), String> {
     let (plan, root) = fixture()?;
     let mut evidence = read_evidence(&root)?;
     let rebound = plain_hash(b"rebound");
@@ -119,6 +129,10 @@ fn rejects_receipt_reuse_and_unicode_rebinding() -> Result<(), String> {
         return Err(format!("unexpected Unicode rebind error: {rebind_error}"));
     }
     fs::remove_dir_all(root).map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+fn rejects_unicode_payload_mutation() -> Result<(), String> {
     let (plan, root) = fixture()?;
     fs::write(
         root.join("consumer-stage-0000.unicode-evidence.json"),

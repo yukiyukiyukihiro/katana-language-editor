@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use super::operational_input::SourceClosureInput;
+use super::operational_input::{ProfileProbeInput, SourceClosureInput};
 
 pub(super) struct InputVerifier<'a> {
     pub(super) evidence_dir: &'a Path,
@@ -94,37 +94,7 @@ impl<'a> InputVerifier<'a> {
         }
 
         for probe in &input.profile_probes {
-            let prefix = format!("profiles/{}/raw/source-tree/", probe.id);
-            let published_prefix = format!("evidence/{prefix}");
-            let mut captured = BTreeMap::new();
-            for evidence in &probe.source_tree {
-                let Some(source_path) = evidence
-                    .path
-                    .strip_prefix(&prefix)
-                    .or_else(|| evidence.path.strip_prefix(&published_prefix))
-                else {
-                    return Err(format!(
-                        "{} source-tree evidence is not profile-scoped: {}",
-                        probe.id, evidence.path
-                    ));
-                };
-                if source_path.is_empty() {
-                    return Err(format!(
-                        "{} source-tree evidence has an empty source path",
-                        probe.id
-                    ));
-                }
-                if captured
-                    .insert(source_path, evidence.sha256.as_str())
-                    .is_some()
-                {
-                    return Err(format!(
-                        "{} source-tree evidence contains a duplicate source path: {}",
-                        probe.id, source_path
-                    ));
-                }
-            }
-            if captured != expected {
+            if captured_profile_tree(probe)? != expected {
                 return Err(format!(
                     "{} source tree does not match the assembled KatanA provenance",
                     probe.id
@@ -133,4 +103,43 @@ impl<'a> InputVerifier<'a> {
         }
         Ok(())
     }
+}
+
+fn captured_profile_tree(probe: &ProfileProbeInput) -> Result<BTreeMap<&str, &str>, String> {
+    let prefix = format!("profiles/{}/raw/source-tree/", probe.id);
+    let published_prefix = format!("evidence/{prefix}");
+    let mut captured = BTreeMap::new();
+    for evidence in &probe.source_tree {
+        let Some(source_path) = evidence
+            .path
+            .strip_prefix(&prefix)
+            .or_else(|| evidence.path.strip_prefix(&published_prefix))
+        else {
+            return Err(format!(
+                "{} source-tree evidence is not profile-scoped: {}",
+                probe.id, evidence.path
+            ));
+        };
+        add_captured_source(&mut captured, &probe.id, source_path, &evidence.sha256)?;
+    }
+    Ok(captured)
+}
+
+fn add_captured_source<'a>(
+    captured: &mut BTreeMap<&'a str, &'a str>,
+    profile: &str,
+    source_path: &'a str,
+    digest: &'a str,
+) -> Result<(), String> {
+    if source_path.is_empty() {
+        return Err(format!(
+            "{profile} source-tree evidence has an empty source path"
+        ));
+    }
+    if captured.insert(source_path, digest).is_some() {
+        return Err(format!(
+            "{profile} source-tree evidence contains a duplicate source path: {source_path}"
+        ));
+    }
+    Ok(())
 }

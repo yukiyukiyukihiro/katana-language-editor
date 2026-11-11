@@ -41,6 +41,17 @@ pub(in crate::source_closure) struct FixtureFacts {
 
 pub(in crate::source_closure) fn actual_fixture() -> Result<FixtureFacts, Box<dyn std::error::Error>>
 {
+    let fixture = prepare_fixture()?;
+    let state = scan_fixture(&fixture.root)?;
+    build_fixture_facts(fixture, state)
+}
+
+struct FixtureSources {
+    fixture: crate::capability_manifest::capability_manifest_test_fixtures::FixtureDirectory,
+    root: std::path::PathBuf,
+}
+
+fn prepare_fixture() -> Result<FixtureSources, Box<dyn std::error::Error>> {
     let fixture = FixtureBuilder::root().map_err(std::io::Error::other)?;
     let fixture_root = fixture.path().canonicalize()?;
     let source_root = fixture_root.join("crates/katana-ui/src");
@@ -54,9 +65,15 @@ pub(in crate::source_closure) fn actual_fixture() -> Result<FixtureFacts, Box<dy
     fs::write(source_root.join("app_action.rs"), definition_source)?;
     fs::write(source_root.join("editor.rs"), construction_source)?;
     fs::write(source_root.join("dispatch.rs"), dispatch_source)?;
+    Ok(FixtureSources {
+        fixture,
+        root: fixture_root.canonicalize()?,
+    })
+}
 
+fn scan_fixture(root: &std::path::Path) -> Result<ScanState, Box<dyn std::error::Error>> {
     let mut state = ScanState::default();
-    let mut pending = VecDeque::from([source_path]);
+    let mut pending = VecDeque::from([root.join("crates/katana-ui/src/lib.rs")]);
     let mut seen = BTreeSet::new();
     while let Some(path) = pending.pop_front() {
         let path = path.canonicalize()?;
@@ -64,7 +81,7 @@ pub(in crate::source_closure) fn actual_fixture() -> Result<FixtureFacts, Box<dy
             continue;
         }
         let relative = path
-            .strip_prefix(&fixture_root)?
+            .strip_prefix(root)?
             .to_string_lossy()
             .replace(std::path::MAIN_SEPARATOR, "/");
         let bytes = fs::read(&path)?;
@@ -72,14 +89,45 @@ pub(in crate::source_closure) fn actual_fixture() -> Result<FixtureFacts, Box<dy
         let parsed = syn::parse_file(source)?;
         state.record_file(relative.clone(), sha256_hex(&bytes));
         let mut discovered = Vec::new();
-        SourceClosureVisitor::new(&fixture_root, &path, &relative, &mut state, &mut discovered)
+        SourceClosureVisitor::new(root, &path, &relative, &mut state, &mut discovered)
             .scan_file(&parsed);
         pending.extend(discovered);
     }
 
+    Ok(state)
+}
+
+fn build_fixture_facts(
+    fixture: FixtureSources,
+    state: ScanState,
+) -> Result<FixtureFacts, Box<dyn std::error::Error>> {
     let manifest_root = root("revision");
-    let branches = materialize_branch_catalog(manifest_root.clone(), &state, &[], &fixture_root)
+    let branches = materialize_branch_catalog(manifest_root.clone(), &state, &[], &fixture.root)
         .map_err(std::io::Error::other)?;
+    let source_artifact = fixture_source_artifact(&manifest_root, &state);
+    let requirements = RequirementBindingResult::build(
+        &[AliasEntry {
+            requirement_id: "editor.one".into(),
+            short_reference: "lib.rs".into(),
+            source_path: "crates/katana-ui/src/editor.rs".into(),
+        }],
+        &source_artifact,
+        &branches,
+    )
+    .map_err(std::io::Error::other)?;
+    Ok(FixtureFacts {
+        _fixture: fixture.fixture,
+        root: manifest_root,
+        state,
+        source: source_artifact,
+        requirements,
+    })
+}
+
+fn fixture_source_artifact(
+    manifest_root: &ManifestRoot,
+    state: &ScanState,
+) -> SourceClosureArtifact {
     let files = state
         .files
         .iter()
@@ -91,7 +139,7 @@ pub(in crate::source_closure) fn actual_fixture() -> Result<FixtureFacts, Box<dy
             classification_rationale: file.classification_rationale.clone(),
         })
         .collect();
-    let source = SourceClosureArtifact {
+    SourceClosureArtifact {
         root: manifest_root.clone(),
         profiles: Vec::new(),
         files,
@@ -99,22 +147,5 @@ pub(in crate::source_closure) fn actual_fixture() -> Result<FixtureFacts, Box<dy
         unresolved_edges: Vec::new(),
         source_derived_native_target: None,
         context_menu_target_manifest: None,
-    };
-    let requirements = RequirementBindingResult::build(
-        &[AliasEntry {
-            requirement_id: "editor.one".into(),
-            short_reference: "lib.rs".into(),
-            source_path: "crates/katana-ui/src/editor.rs".into(),
-        }],
-        &source,
-        &branches,
-    )
-    .map_err(std::io::Error::other)?;
-    Ok(FixtureFacts {
-        _fixture: fixture,
-        root: manifest_root,
-        state,
-        source,
-        requirements,
-    })
+    }
 }

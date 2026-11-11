@@ -18,6 +18,10 @@ fn kle_and_kuc_revision_and_cleanliness_mismatches_reject() -> TestResult {
         reject(fixture)?;
     }
 
+    reject_untrusted_repository_evidence()
+}
+
+fn reject_untrusted_repository_evidence() -> TestResult {
     for evidence_key in [
         "kle_revision",
         "kle_worktree_status",

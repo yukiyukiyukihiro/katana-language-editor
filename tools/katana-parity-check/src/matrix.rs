@@ -187,89 +187,55 @@ mod tests {
         assert_eq!(FEATURES.len(), REQUIRED_FEATURE_COUNT);
         CapabilityManifestAudit::validate_feature_set(FEATURES)?;
         for (index, feature) in FEATURES.iter().enumerate() {
-            assert!(!feature.id.is_empty());
-            assert!(FEATURES[..index].iter().all(|prior| prior.id != feature.id));
-            assert!(
-                feature.has_open_gap(),
-                "missing explicit gap: {}",
-                feature.id
-            );
-            assert_eq!(feature.manifest.katana_sources.len(), 1);
-            assert!(feature.manifest.katana_sources[0].line > 0);
-            assert!(!feature.manifest.katana_sources[0].marker.is_empty());
-            assert_eq!(feature.manifest.owners, REQUIRED_OWNERS);
-            assert_eq!(feature.manifest.kle_actual_input.feature_id, feature.id);
-            assert!(
-                feature
-                    .manifest
-                    .kle_actual_input
-                    .selector
-                    .starts_with("public_show_")
-            );
-            assert_eq!(
-                feature
-                    .manifest
-                    .kle_actual_input
-                    .harness
-                    .public_show_callsite
-                    .source_path,
-                KLE_ACTUAL_FRAME_HARNESS.public_show_callsite.source_path
-            );
-            assert!(
-                feature
-                    .manifest
-                    .kle_actual_input
-                    .harness
-                    .public_show_callsite
-                    .line
-                    > 0
-            );
-            assert_eq!(
-                feature
-                    .manifest
-                    .kle_actual_input
-                    .harness
-                    .scenario_implementation
-                    .source_path,
-                KLE_ACTUAL_FRAME_HARNESS.scenario_implementation.source_path
-            );
-            assert!(
-                feature
-                    .manifest
-                    .kle_actual_input
-                    .harness
-                    .scenario_implementation
-                    .line
-                    > 0
-            );
-            assert_eq!(
-                feature.manifest.kle_actual_input.harness.symbol,
-                "DirectTextSurfaceScenario"
-            );
-            assert_eq!(
-                feature.manifest.kle_actual_input.harness.call_path,
-                "DirectTextSurfaceScenario::run"
-            );
-            assert!(
-                feature
-                    .manifest
-                    .kle_actual_input
-                    .harness
-                    .raw_input_root
-                    .line
-                    > 0
-            );
-            assert!(
-                feature
-                    .manifest
-                    .kle_actual_input
-                    .harness
-                    .raw_input_construction
-                    .line
-                    > 0
-            );
+            assert_feature_identity(feature, index);
+            assert_source_evidence(feature);
+            assert_kle_actual_input(feature);
         }
         Ok(())
+    }
+
+    fn assert_feature_identity(feature: &FeatureVerification, index: usize) {
+        assert!(!feature.id.is_empty());
+        assert!(FEATURES[..index].iter().all(|prior| prior.id != feature.id));
+        assert!(
+            feature.has_open_gap(),
+            "missing explicit gap: {}",
+            feature.id
+        );
+        assert_eq!(feature.manifest.katana_sources.len(), 1);
+        assert!(feature.manifest.katana_sources[0].line > 0);
+        assert!(!feature.manifest.katana_sources[0].marker.is_empty());
+        assert_eq!(feature.manifest.owners, REQUIRED_OWNERS);
+    }
+
+    fn assert_source_evidence(feature: &FeatureVerification) {
+        assert_eq!(feature.manifest.kle_actual_input.feature_id, feature.id);
+        assert!(
+            feature
+                .manifest
+                .kle_actual_input
+                .selector
+                .starts_with("public_show_")
+        );
+    }
+
+    fn assert_kle_actual_input(feature: &FeatureVerification) {
+        let input = &feature.manifest.kle_actual_input;
+        let harness = &input.harness;
+        assert_eq!(
+            harness.public_show_callsite.source_path,
+            KLE_ACTUAL_FRAME_HARNESS.public_show_callsite.source_path
+        );
+        assert!(harness.public_show_callsite.line > 0);
+        assert_eq!(
+            harness.scenario_implementation.source_path,
+            KLE_ACTUAL_FRAME_HARNESS.scenario_implementation.source_path
+        );
+        assert!(harness.scenario_implementation.line > 0);
+        assert_eq!(harness.symbol, "DirectTextSurfaceScenario");
+        assert_eq!(harness.call_path, "DirectTextSurfaceScenario::run");
+        assert!(harness.raw_input_root.line > 0);
+        assert!(harness.raw_input_construction.line > 0);
     }
 
     #[test]

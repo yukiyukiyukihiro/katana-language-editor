@@ -71,6 +71,18 @@ checksum = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
         edges.clone(),
         unresolved.clone(),
     );
+    assert_lock_changes(&first, &changed_version, &changed_source, edges, unresolved)?;
+    assert_span_change(&first, base)?;
+    Ok(())
+}
+
+fn assert_lock_changes(
+    first: &ExternalUiDependency,
+    changed_version: &str,
+    changed_source: &str,
+    edges: Vec<super::super::edge_model::ExternalUiInvocationEdge>,
+    unresolved: Vec<String>,
+) -> Result<(), Box<dyn std::error::Error>> {
     let version = finish(
         lock(changed_version.as_bytes())?,
         vec![],
@@ -91,6 +103,13 @@ checksum = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     );
     assert_ne!(first.fingerprint, version.fingerprint);
     assert_ne!(first.fingerprint, registry.fingerprint);
+    Ok(())
+}
+
+fn assert_span_change(
+    first: &ExternalUiDependency,
+    base: &[u8],
+) -> Result<(), Box<dyn std::error::Error>> {
     let (changed_edges, changed_unresolved) =
         scan_katana_sources(&source("fn edit() {\n TextEdit::multiline(\"x\");\n}"));
     let span = finish(
@@ -217,6 +236,13 @@ fn diagnostic_records_supplied_invocations_without_claiming_semantic_completion(
         "fn edit(ctx: &egui::Context) { let text_edit = TextEdit::multiline(text); text_edit.show(ui); TextEdit::load_state(ctx, id); TextEdit::store_state(ctx, id, state); let _ = Event::Paste; ctx.input_mut(|i| i.consume_shortcut(&shortcut)); }",
     );
     let report = audit_locked_sources(Path::new("/missing-reference"), b"invalid = [", &sources);
+    assert_incomplete_diagnostic(&report);
+    let repeated = audit_locked_sources(Path::new("/missing-reference"), b"invalid = [", &sources);
+    assert_eq!(report.fingerprint, repeated.fingerprint);
+    assert_empty_diagnostic(&report);
+}
+
+fn assert_incomplete_diagnostic(report: &ExternalUiDependency) {
     assert_eq!(report.katana_invoking_edges.len(), REQUIRED.len());
     assert!(!report.complete);
     assert!(report.source_files.is_empty());
@@ -233,8 +259,9 @@ fn diagnostic_records_supplied_invocations_without_claiming_semantic_completion(
             .iter()
             .any(|reason| reason.contains("does not capture transitive semantic closure"))
     );
-    let repeated = audit_locked_sources(Path::new("/missing-reference"), b"invalid = [", &sources);
-    assert_eq!(report.fingerprint, repeated.fingerprint);
+}
+
+fn assert_empty_diagnostic(report: &ExternalUiDependency) {
     let empty = audit_locked_sources(Path::new("/missing-reference"), b"invalid = [", &[]);
     assert_ne!(report.fingerprint, empty.fingerprint);
     assert!(empty.katana_invoking_edges.is_empty());

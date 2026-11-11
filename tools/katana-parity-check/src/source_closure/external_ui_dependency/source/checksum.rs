@@ -28,6 +28,14 @@ pub(super) fn optional_file_hashes(
         .map_err(|error| format!("egui source checksum evidence is unavailable: {error}"))?;
     let value: Value = serde_json::from_slice(&bytes)
         .map_err(|error| format!("egui source checksum manifest is malformed: {error}"))?;
+    parse_file_hashes(root, &value, expected_package).map(Some)
+}
+
+fn parse_file_hashes(
+    root: &Path,
+    value: &Value,
+    expected_package: &str,
+) -> Result<BTreeMap<String, String>, String> {
     if value.get("package").and_then(Value::as_str) != Some(expected_package) {
         return Err("egui source checksum differs from Cargo.lock checksum".into());
     }
@@ -48,7 +56,7 @@ pub(super) fn optional_file_hashes(
         }
         hashes.insert(relative.clone(), hash.to_owned());
     }
-    Ok(Some(hashes))
+    Ok(hashes)
 }
 
 fn is_sha256(value: &str) -> bool {

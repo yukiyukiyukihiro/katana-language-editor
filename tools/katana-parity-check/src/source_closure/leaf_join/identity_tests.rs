@@ -6,6 +6,21 @@ fn candidate_identity_and_fingerprint_are_deterministic() -> Result<(), String> 
     let first = fixtures::build()?;
     let second = fixtures::build()?;
     assert_eq!(first.candidates.len(), second.candidates.len());
+    assert_candidate_identity(&first, &second);
+    assert_eq!(first.candidates.len(), 1);
+    assert!(
+        first.candidates[0]
+            .provenance
+            .iter()
+            .any(|fact| { fact.starts_with("candidate-fingerprint:sha256:") })
+    );
+    Ok(())
+}
+
+fn assert_candidate_identity(
+    first: &GeneratedLeafJoinArtifact,
+    second: &GeneratedLeafJoinArtifact,
+) {
     assert_eq!(
         first.candidates[0].leaf.leaf_id,
         second.candidates[0].leaf.leaf_id
@@ -26,14 +41,6 @@ fn candidate_identity_and_fingerprint_are_deterministic() -> Result<(), String> 
         first.candidates[0].unresolved_evidence,
         second.candidates[0].unresolved_evidence
     );
-    assert_eq!(first.candidates.len(), 1);
-    assert!(
-        first.candidates[0]
-            .provenance
-            .iter()
-            .any(|fact| { fact.starts_with("candidate-fingerprint:sha256:") })
-    );
-    Ok(())
 }
 
 #[test]

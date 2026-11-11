@@ -19,6 +19,14 @@ fn lexical_import_fixture_resolves_aliases_and_rejects_glob_edges() -> TestResul
         "src/lib.rs",
     )?;
 
+    assert_local_import_edges(&state)?;
+    assert_discovered_target(&discovered)?;
+    assert_glob_import_is_unresolved(&state)?;
+    cleanup_dir(root)?;
+    Ok(())
+}
+
+fn assert_local_import_edges(state: &crate::source_closure::scan_state::ScanState) -> TestResult {
     for symbol in [
         "renamed",
         "grouped_target::call",
@@ -38,11 +46,21 @@ fn lexical_import_fixture_resolves_aliases_and_rejects_glob_edges() -> TestResul
             && edge.to_path.as_deref() == Some("src/target.rs")
             && edge.lexical_resolution == Some(LexicalResolutionStatus::Local)
     }));
+    Ok(())
+}
+
+fn assert_discovered_target(discovered: &[std::path::PathBuf]) -> TestResult {
     assert!(
         discovered
             .iter()
             .any(|path| path.ends_with("src/target.rs"))
     );
+    Ok(())
+}
+
+fn assert_glob_import_is_unresolved(
+    state: &crate::source_closure::scan_state::ScanState,
+) -> TestResult {
     assert!(state.unresolved_edges.iter().any(|edge| {
         edge.kind == "use"
             && edge.to_path.is_none()
@@ -52,7 +70,6 @@ fn lexical_import_fixture_resolves_aliases_and_rejects_glob_edges() -> TestResul
                 .as_deref()
                 .is_some_and(|reason| reason.contains("glob import is intentionally unresolved"))
     }));
-    cleanup_dir(root)?;
     Ok(())
 }
 

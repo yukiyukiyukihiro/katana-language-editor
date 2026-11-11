@@ -18,31 +18,14 @@ pub(super) fn assemble_input(options: &CliOptions) -> Result<(), String> {
     super::operational_staging::validate_profile_staging(&output_root)?;
     let probes = load_profile_probes(&output_root)?;
     verify_profile_revisions(&root, &probes)?;
-    if root.release_profile_matrix_fingerprint
-        != (SourceClosureInput {
-            input_schema_version: "1".into(),
-            katana_seed_paths: seed_paths.clone(),
-            root: root.clone(),
-            profile_probes: probes.clone(),
-        })
-        .matrix_fingerprint()
-    {
-        return Err(
-            "root release profile matrix fingerprint does not match profile artifacts".into(),
-        );
-    }
+    validate_profile_matrix_fingerprint(&root, &seed_paths, &probes)?;
     let input = SourceClosureInput {
         input_schema_version: "1".into(),
         katana_seed_paths: seed_paths,
         root,
         profile_probes: probes,
     };
-    let input_path = output_root
-        .join("assembled")
-        .join("source-closure-input.json");
-    write_new(&input_path, &input.canonical_json_bytes()?)?;
-    SourceClosureInputLoaderVerifier::load(&input_path)?;
-    Ok(())
+    write_and_validate_input(&output_root, &input)
 }
 
 fn resolve_seed_paths(options: &CliOptions, root: &RootProvenance) -> Result<Vec<String>, String> {
@@ -50,22 +33,7 @@ fn resolve_seed_paths(options: &CliOptions, root: &RootProvenance) -> Result<Vec
     let direct_paths = options.many("seed-path");
     match manifest_values {
         Some(values) if values.len() == 1 && direct_paths.is_empty() => {
-            let manifest = super::operational_paths::canonical_file(
-                &values[0],
-                "source-root manifest",
-            )?;
-            let katana_root = canonical_dir(options.one("katana-repo")?, "KatanA")?;
-            let source_universe = super::operational_paths::canonical_file(
-                options.one("source-universe")?,
-                "source-universe input",
-            )?;
-            verify_katana_revision(&katana_root)?;
-            super::source_roots::resolve(
-                &manifest,
-                &source_universe,
-                &katana_root,
-                &root.source_universe_fingerprint,
-            )
+            resolve_manifest_seed_paths(options, root, &values[0])
         }
         Some(values) if values.len() != 1 => {
             Err("option --seed-manifest must occur exactly once".into())
@@ -83,6 +51,53 @@ fn resolve_seed_paths(options: &CliOptions, root: &RootProvenance) -> Result<Vec
         }
         None => Ok(direct_paths.to_vec()),
     }
+}
+
+fn resolve_manifest_seed_paths(
+    options: &CliOptions,
+    root: &RootProvenance,
+    manifest_value: &str,
+) -> Result<Vec<String>, String> {
+    let manifest =
+        super::operational_paths::canonical_file(manifest_value, "source-root manifest")?;
+    let katana_root = canonical_dir(options.one("katana-repo")?, "KatanA")?;
+    let source_universe = super::operational_paths::canonical_file(
+        options.one("source-universe")?,
+        "source-universe input",
+    )?;
+    verify_katana_revision(&katana_root)?;
+    super::source_roots::resolve(
+        &manifest,
+        &source_universe,
+        &katana_root,
+        &root.source_universe_fingerprint,
+    )
+}
+
+fn validate_profile_matrix_fingerprint(
+    root: &RootProvenance,
+    seed_paths: &[String],
+    probes: &[ProfileProbeInput],
+) -> Result<(), String> {
+    let input = SourceClosureInput {
+        input_schema_version: "1".into(),
+        katana_seed_paths: seed_paths.to_vec(),
+        root: root.clone(),
+        profile_probes: probes.to_vec(),
+    };
+    if root.release_profile_matrix_fingerprint == input.matrix_fingerprint() {
+        return Ok(());
+    }
+    Err("root release profile matrix fingerprint does not match profile artifacts".into())
+}
+
+fn write_and_validate_input(output_root: &Path, input: &SourceClosureInput) -> Result<(), String> {
+    let input_path = output_root
+        .join("assembled")
+        .join("source-closure-input.json");
+    write_new(&input_path, &input.canonical_json_bytes()?)?;
+    SourceClosureInputLoaderVerifier::load(&input_path)?;
+    Ok(())
 }
 
 fn verify_profile_revisions(

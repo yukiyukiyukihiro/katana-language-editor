@@ -20,13 +20,7 @@ pub(super) fn evidence(
             branch.branch_id
         ));
     }
-    if action.origin_classification.trim().is_empty()
-        || action.origin_classification == "unresolved"
-        || actions
-            .unresolved_action_origins
-            .iter()
-            .any(|entry| entry.starts_with(&action.action_id))
-    {
+    if unresolved_action(actions, action) {
         evidence.push(format!(
             "generated unresolved: action origin is unclassified or unresolved: {}",
             action.action_id
@@ -41,4 +35,13 @@ pub(super) fn evidence(
     evidence.sort();
     evidence.dedup();
     evidence
+}
+
+fn unresolved_action(actions: &ActionOriginsArtifact, action: &ActionOrigin) -> bool {
+    action.origin_classification.trim().is_empty()
+        || action.origin_classification == "unresolved"
+        || actions
+            .unresolved_action_origins
+            .iter()
+            .any(|entry| entry.starts_with(&action.action_id))
 }
