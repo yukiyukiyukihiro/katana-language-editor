@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 
 #[path = "cursor_entry/epaint.rs"]
 pub(in crate::source_closure::external_ui_dependency) mod epaint;
+#[path = "cursor_entry/navigation.rs"]
+mod navigation;
 #[path = "cursor_entry/show.rs"]
 mod show;
 
@@ -135,6 +137,7 @@ const PINS: &[Pin] = &[
 pub(in crate::source_closure) fn reviewed_cursor_source() -> Vec<CursorSourceSpan> {
     PINS.iter()
         .chain(show::PINS)
+        .chain(navigation::PINS)
         .map(|pin| CursorSourceSpan::from_pin(pin, "egui"))
         .collect()
 }
@@ -144,7 +147,7 @@ pub(in crate::source_closure::external_ui_dependency) fn capture(
     package: &LockPackage,
 ) -> Result<Vec<CursorSourceSpan>, String> {
     let sources = archive::rust_sources_from_archive(archive_bytes, package)?;
-    for pin in PINS.iter().chain(show::PINS) {
+    for pin in PINS.iter().chain(show::PINS).chain(navigation::PINS) {
         let bytes = sources
             .get(pin.path)
             .ok_or_else(|| format!("cursor source missing: {}", pin.path))?;
