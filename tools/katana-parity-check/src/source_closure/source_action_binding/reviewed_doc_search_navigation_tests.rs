@@ -23,15 +23,16 @@ fn binding(handler: &HandlerBranches) -> RequirementBinding {
 }
 
 #[test]
-fn search_buttons_and_keys_keep_their_direction_and_handler() {
+fn search_buttons_and_keys_keep_their_direction_and_handler() -> Result<(), &'static str> {
     let [next, previous] = NAVIGATION else {
-        panic!("expected two search directions");
+        return Err("expected two search directions");
     };
     for (route, other) in [(next, previous), (previous, next)] {
         for site in [&route.button, &route.keyboard] {
             assert_direction(route, other, &fact(site));
         }
     }
+    Ok(())
 }
 
 fn assert_direction(route: &Navigation, other: &Navigation, origin: &SourceActionFact) {
