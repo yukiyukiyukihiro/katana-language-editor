@@ -1,10 +1,7 @@
 use serde::Serialize;
 
-use super::super::fixed_source;
-
-use crate::source_closure::{
-    fingerprint::sha256_hex, structured_leaf_candidates::StructuredLeafCandidate,
-};
+use super::source_range::{SourceRange, ranges};
+use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidate;
 
 const REQUIREMENT: &str = "status.message-severity";
 const STATUS: &str = "crates/katana-ui/src/views/top_bar/status_bar.rs";
@@ -41,16 +38,6 @@ pub(super) struct StatusMessageSource {
     source_ranges: Vec<SourceRange>,
     unrelated_url_action_candidates: Vec<String>,
     runtime_verified: bool,
-}
-
-#[derive(Serialize)]
-struct SourceRange {
-    role: &'static str,
-    source_path: &'static str,
-    source_sha256: &'static str,
-    start_line: usize,
-    end_line: usize,
-    source_excerpt_sha256: String,
 }
 
 pub(super) fn inspect(
@@ -92,33 +79,6 @@ fn url_candidate(candidate: &StructuredLeafCandidate) -> Result<&str, String> {
         return Err("unexpected status message action candidate source".into());
     }
     Ok(&candidate.identity_fingerprint)
-}
-
-fn ranges(
-    sources: &[(&str, &str, &str)],
-    path: &'static str,
-    sha: &'static str,
-    spans: &[(&'static str, usize, usize)],
-) -> Result<Vec<SourceRange>, String> {
-    let lines = fixed_source(sources, path, sha)?
-        .lines()
-        .collect::<Vec<_>>();
-    spans
-        .iter()
-        .map(|&(role, start, end)| {
-            let excerpt = lines
-                .get(start - 1..end)
-                .ok_or_else(|| format!("status message source span missing: {path}:{start}"))?;
-            Ok(SourceRange {
-                role,
-                source_path: path,
-                source_sha256: sha,
-                start_line: start,
-                end_line: end,
-                source_excerpt_sha256: sha256_hex(excerpt.join("\n").as_bytes()),
-            })
-        })
-        .collect()
 }
 
 #[cfg(test)]

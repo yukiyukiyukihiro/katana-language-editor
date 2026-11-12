@@ -12,6 +12,10 @@ use crate::source_closure::{
 };
 use serde::Serialize;
 
+#[path = "reviewed_problems_panel.rs"]
+mod problems_panel;
+#[path = "reviewed_source_range.rs"]
+mod source_range;
 #[path = "reviewed_status_message.rs"]
 mod status_message;
 
@@ -28,6 +32,7 @@ pub(in crate::source_closure) struct ReviewedMappingCatalog {
     unreviewed_count: usize,
     source_table: Vec<SourceRow>,
     status_message_source: status_message::StatusMessageSource,
+    problems_panel_source: problems_panel::ProblemsPanelSource,
     #[serde(skip_serializing_if = "Option::is_none")]
     clipboard_registry_source: Option<ClipboardSourceProof>,
     mapping_fragment: GenericInteractionMapping,
@@ -53,10 +58,12 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
     let text = inspect_reviewed_text_edit(evidence, branches, actions, sources)?.mapping_fragment;
     let tabs = inspect_reviewed_tab_popup(evidence, branches, sources)?.mapping_fragment;
     let status_message_source = status_message::inspect(&evidence.structured.candidates, sources)?;
+    let problems_panel_source = problems_panel::inspect(sources)?;
     catalog(
         evidence,
         [search, text, tabs],
         status_message_source,
+        problems_panel_source,
         clipboard_registry_source,
     )
 }
@@ -65,6 +72,7 @@ fn catalog(
     evidence: &CanonicalLeafBindingEvidence,
     fragments: impl IntoIterator<Item = GenericInteractionMapping>,
     status_message_source: status_message::StatusMessageSource,
+    problems_panel_source: problems_panel::ProblemsPanelSource,
     clipboard_registry_source: Option<ClipboardSourceProof>,
 ) -> Result<ReviewedMappingCatalog, String> {
     let mapping_fragment = merge(fragments)?;
@@ -82,6 +90,7 @@ fn catalog(
         unreviewed_count: source_candidate_count - reviewed_count,
         source_table,
         status_message_source,
+        problems_panel_source,
         clipboard_registry_source,
         mapping_fragment,
     })
