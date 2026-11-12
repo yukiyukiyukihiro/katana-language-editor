@@ -4,10 +4,10 @@ use super::types::{
     IndexedConstruction, IndexedDispatch, ParsedSpan, SourceActionFact, SourceActionRouteCandidate,
 };
 use super::{
-    reviewed_diagnostic_actions, reviewed_doc_search_navigation, reviewed_doc_search_toggle,
-    reviewed_document_update, reviewed_editor_input, reviewed_frame_navigation,
-    reviewed_panel_toggle, reviewed_scroll_jump, reviewed_theme_refresh, reviewed_view_controls,
-    reviewed_workspace_search,
+    reviewed_adjacent_actions, reviewed_diagnostic_actions, reviewed_doc_search_navigation,
+    reviewed_doc_search_toggle, reviewed_document_update, reviewed_editor_input,
+    reviewed_frame_navigation, reviewed_panel_toggle, reviewed_scroll_jump, reviewed_theme_refresh,
+    reviewed_view_controls, reviewed_workspace_search,
 };
 
 pub(super) fn matches_route(
@@ -56,7 +56,8 @@ fn matches_binding(
 }
 
 fn accepts_direct_requirement(action: &str, fact: &SourceActionFact, requirement: &str) -> bool {
-    reviewed_panel_toggle::accepts_requirement(action, fact, requirement)
+    reviewed_adjacent_actions::accepts_requirement(action, fact, requirement)
+        && reviewed_panel_toggle::accepts_requirement(action, fact, requirement)
         && reviewed_diagnostic_actions::accepts_requirement(action, fact, requirement)
         && reviewed_doc_search_navigation::accepts_requirement(action, fact, requirement)
         && reviewed_doc_search_toggle::accepts_requirement(action, fact, requirement)
