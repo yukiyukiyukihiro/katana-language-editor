@@ -14,6 +14,9 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 
+#[path = "root_runtime_diagnostic_tests.rs"]
+mod diagnostics;
+
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[test]
