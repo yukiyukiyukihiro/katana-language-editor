@@ -1,6 +1,6 @@
 use super::super::super::reviewed_source::SourcePin;
 use super::super::MUTATION;
-use super::{CONTROLS, DISPATCH};
+use super::{CODE_PREVIEW, CONTROLS, DISPATCH};
 
 /* WHY: 操作の発生、値の反転、アクティブ文書への書き込みは離れた位置にある。 */
 pub(super) const SOURCES: &[SourcePin] = &[
@@ -42,6 +42,11 @@ pub(super) const SOURCES: &[SourcePin] = &[
                 129,
                 "self.app.pending_action = AppAction::SetPaneOrder(new_order);",
             ),
+            (133, "} else {"),
+            (136, "if let Some(action) = (TangochouWidget {"),
+            (137, "view_mode: self.app.state.active_view_mode(),"),
+            (141, ".show(ui)"),
+            (143, "self.app.pending_action = action;"),
         ],
     },
     SourcePin {
@@ -80,6 +85,21 @@ pub(super) const SOURCES: &[SourcePin] = &[
             (104, "let Some(path) = self.active_path() else {"),
             (113, "t.state.order = order;"),
             (116, "defaults.order = order;"),
+        ],
+    },
+    SourcePin {
+        path: CODE_PREVIEW,
+        sha256: "sha256:52183b7ffdc398fbd5c4c69f6e11ade0c5bea03705a9cb15993f4c07d42b3aba",
+        lines: &[
+            (17, "let is_code = self.view_mode == ViewMode::CodeOnly;"),
+            (169, "if response.clicked() {"),
+            (170, "let next_mode = if is_code {"),
+            (171, "ViewMode::PreviewOnly"),
+            (173, "ViewMode::CodeOnly"),
+            (
+                175,
+                "return Some(crate::app_state::AppAction::SetViewMode(next_mode));",
+            ),
         ],
     },
 ];

@@ -7,7 +7,11 @@ use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidatesR
 mod pins;
 
 const CONTROLS: &str = "crates/katana-ui/src/views/panels/preview/side_panel_tools_inner.rs";
+const CODE_PREVIEW: &str = "crates/katana-ui/src/views/panels/preview/tangochou.rs";
 const DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch_secondary.rs";
+const CODE_PREVIEW_CLICK: (usize, usize) = (169, 176);
+const CODE_PREVIEW_ACTION_LINE: usize = 175;
+const SET_VIEW_MODE_DISPATCH_LINE: usize = 63;
 
 #[derive(serde::Serialize)]
 pub(super) struct ViewControlRoutes {
@@ -126,7 +130,30 @@ const TRANSITIONS: &[Transition] = &[
         before: "PreviewFirst",
         after: "EditorFirst",
     },
+    code_preview_switch("view.set-mode.code-only", "PreviewOnly", "CodeOnly"),
+    code_preview_switch("view.set-mode.preview-only", "CodeOnly", "PreviewOnly"),
 ];
+
+const fn code_preview_switch(
+    requirement: &'static str,
+    before: &'static str,
+    after: &'static str,
+) -> Transition {
+    Transition {
+        route: RoutePin {
+            binding_path: CODE_PREVIEW,
+            ..direct(
+                requirement,
+                "SetViewMode",
+                CODE_PREVIEW_CLICK,
+                CODE_PREVIEW_ACTION_LINE,
+                SET_VIEW_MODE_DISPATCH_LINE,
+            )
+        },
+        before,
+        after,
+    }
+}
 
 const fn direct(
     requirement: &'static str,
