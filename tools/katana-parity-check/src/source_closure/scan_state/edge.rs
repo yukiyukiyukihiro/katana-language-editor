@@ -1,3 +1,5 @@
+use super::super::model::{ClosureEdge, LexicalResolutionStatus};
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ControlFlowKind {
     Cfg,
@@ -109,6 +111,16 @@ impl ControlFlowKind {
     }
 }
 
+pub(super) fn set_edge_resolution(
+    edges: &mut [ClosureEdge],
+    edge_id: &str,
+    status: &LexicalResolutionStatus,
+) {
+    if let Some(edge) = edges.iter_mut().find(|edge| edge.id == edge_id) {
+        edge.lexical_resolution = Some(status.clone());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use proc_macro2::Span;
@@ -143,6 +155,33 @@ mod tests {
         assert_eq!(state.edges[0].kind, "if");
         assert_eq!(state.edges[0].to_path, None);
         assert_eq!(state.edges[0].to_symbol.as_deref(), Some("condition"));
+    }
+
+    #[test]
+    fn target_keeps_references_from_before_and_after_its_scan() {
+        let mut state = ScanState::default();
+        let target = "src/lib.rs";
+        let before = state.add_edge(
+            "src/a.rs",
+            "call",
+            "a",
+            Some(target),
+            None,
+            Span::call_site(),
+        );
+        state.record_file(target.into(), "fixture-sha".into());
+        let after = state.add_edge(
+            "src/b.rs",
+            "use",
+            "b",
+            Some(target),
+            None,
+            Span::call_site(),
+        );
+
+        state.finalize_unscanned_targets();
+        assert_eq!(state.files[target].incoming_edges, [before, after].into());
+        assert!(state.unresolved_edges.is_empty());
     }
 
     #[test]

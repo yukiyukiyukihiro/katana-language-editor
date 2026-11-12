@@ -6,7 +6,7 @@ use super::super::ast_resolution::span_to_text;
 use super::super::model::{ClosureEdge, LexicalResolutionStatus};
 use super::action::{ActionConstruction, ActionDefinition};
 use super::branch::{DispatchArm, DispatchFallthrough};
-use super::edge::ControlFlowKind;
+use super::edge::{ControlFlowKind, set_edge_resolution};
 use super::method::{FreeFunctionDefinition, MethodDefinition};
 
 mod command_edges;
@@ -147,12 +147,14 @@ impl ScanState {
         let id = edge.id.clone();
         self.edges.push(edge.clone());
         if let Some(target) = &edge.to_path {
-            if !self.files.contains_key(target) {
-                self.pending_incoming_edges
+            let incoming = match self.files.get_mut(target) {
+                Some(file) => &mut file.incoming_edges,
+                None => self
+                    .pending_incoming_edges
                     .entry(target.clone())
-                    .or_default()
-                    .insert(id.clone());
-            }
+                    .or_default(),
+            };
+            incoming.insert(id.clone());
         } else if track_unresolved {
             self.unresolved_edges.push(edge);
         }
@@ -189,11 +191,5 @@ impl ScanState {
                 }
             }
         }
-    }
-}
-
-fn set_edge_resolution(edges: &mut [ClosureEdge], edge_id: &str, status: &LexicalResolutionStatus) {
-    if let Some(edge) = edges.iter_mut().find(|edge| edge.id == edge_id) {
-        edge.lexical_resolution = Some(status.clone());
     }
 }
