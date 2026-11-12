@@ -18,7 +18,11 @@ pub(super) fn has_open_source_reason(
         [reason] if occurrence.form == ReferenceForm::CodeSpan => {
             !covered_by_typed_source(occurrence, reason, targets)
         }
-        _ => true,
+        [
+            SemanticUnresolved::ControlFlow,
+            SemanticUnresolved::ExecutionEffect,
+        ] => !covered_by_search_route(occurrence, targets),
+        _ => !covered_by_declaration(occurrence, targets),
     }
 }
 
@@ -58,4 +62,55 @@ fn has_typed_target(targets: &[Target], expected: Role, origin: &str) -> bool {
         matches!(target, Target::Typed { role, identity, .. }
             if *role == expected && identity.origin == origin)
     })
+}
+
+fn covered_by_search_route(occurrence: &Occurrence, targets: &[Target]) -> bool {
+    if occurrence.kind != ReferenceKind::FileLineRange
+        || occurrence.selection != SelectionOutcome::FileLineRange
+    {
+        return false;
+    }
+    targets.iter().any(|target| {
+        matches!(
+            target,
+            Target::LineRange {
+                role: Role::SourceLineRange,
+                ..
+            }
+        )
+    }) && targets.iter().any(|target| {
+        matches!(
+            target,
+            Target::SearchActionRoute {
+                role: Role::SearchActionRoute,
+                ..
+            }
+        )
+    })
+}
+
+fn covered_by_declaration(occurrence: &Occurrence, targets: &[Target]) -> bool {
+    use SemanticUnresolved::{
+        ControlFlow, Dispatch, ExecutionEffect, Import, MacroExpansion, TypeAlias,
+    };
+
+    /* WHY: 固定宣言の参照に、実装経路を解析していないという汎用の診断を重ねない。 */
+    occurrence.kind == ReferenceKind::FileAndSymbol
+        && occurrence.selection == SelectionOutcome::UniqueSyntacticCandidate
+        && occurrence.unresolved.as_slice()
+            == [
+                TypeAlias,
+                Import,
+                Dispatch,
+                ControlFlow,
+                MacroExpansion,
+                ExecutionEffect,
+            ]
+        && matches!(
+            targets,
+            [Target::Local {
+                role: Role::EnumVariant | Role::StructDeclaration | Role::TestDeclaration,
+                ..
+            }]
+        )
 }
