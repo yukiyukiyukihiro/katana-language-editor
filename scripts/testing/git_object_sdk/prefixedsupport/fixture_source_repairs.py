@@ -1,4 +1,4 @@
-"""Unit-fixture-only authentication of the nine reviewed source repairs."""
+"""Unit-fixture-only authentication of the eleven reviewed source repairs."""
 
 import difflib
 import hashlib
@@ -13,7 +13,7 @@ ROOT = Path(__file__).absolute().parents[4]
 RESOURCES = Path('scripts/testing/runner_platform/resources')
 REPAIRS = RESOURCES / 'sdk-fixture-repair-v1'
 ORIGINAL = RESOURCES / 'sdk-alias-reviewed-fixtures.json'
-MANIFEST_SHA256 = '85e7fe0a2e5a5b8bf21c2b2549744368053b0b7a639cb290357a2cfaf01d72f0'
+MANIFEST_SHA256 = 'c688a52273ea27942261b9a68ae083123aafd269a62bf83ff21c09de392356d0'
 BASELINE = {'sha256': '354913594c6754fc881b1555a5ed533a5736ff3cd9a9cc08d32bb8be901cab20',
             'size': 44212, 'entries': 164}
 DIFF_FORMAT = {'context': 3, 'encoding': 'UTF-8', 'engine': 'stdlib difflib.unified_diff',
@@ -24,7 +24,8 @@ PATHS = frozenset('scripts/testing/git_object_sdk/' + name for name in (
     'prefixedsupport/resources/resolver-normal/pins.json',
     'prefixedsupport/msrv_fixtures.py',
     'test_audit.py', 'test_frame_builder.py', 'test_acceptance_adapter.py',
-    'test_collector_adapter.py', 'test_collector_raw_binding.py'))
+    'test_collector_adapter.py', 'test_collector_raw_binding.py',
+    'test_git_v2.py', 'test_git_v3.py'))
 
 
 def shape(value, fields):

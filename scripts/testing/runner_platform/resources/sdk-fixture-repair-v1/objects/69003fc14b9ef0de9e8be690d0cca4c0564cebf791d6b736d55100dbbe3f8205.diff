@@ -18,11 +18,19 @@
          self.addCleanup(self.temp.cleanup)
          self.work = Path(self.temp.name)
          self.root = self.work / "root"
-@@ -37,10 +39,10 @@
-                 shutil.copyfile(source, destination)
-             return destination
-         shutil.copytree(package, target, copy_function=copy_file)
+@@ -30,17 +32,11 @@
+         self.data = C.load_contract()
+         package = A.ROOT / "scripts/testing/git_object_sdk"
+         target = self.root / "scripts/testing/git_object_sdk"
+-        def copy_file(source, destination):
+-            if str(source).endswith(".crate"):
+-                os.link(source, destination)
+-            else:
+-                shutil.copyfile(source, destination)
+-            return destination
+-        shutil.copytree(package, target, copy_function=copy_file)
 -        for relative in self.data["manifest17_after"]:
++        shutil.copytree(package, target, copy_function=shutil.copyfile)
 +        for relative, raw in authenticated_manifest17().items():
              destination = self.root / relative
              destination.parent.mkdir(parents=True, exist_ok=True)
@@ -31,7 +39,7 @@
          (self.frame / "controller").mkdir()
          for name in A.CONTROLLERS:
              (self.frame / "controller" / name).write_text("synthetic unit only; never executed\n")
-@@ -191,6 +193,7 @@
+@@ -191,6 +187,7 @@
              self.assertTrue(any(text in error for error in result["errors"]), result["errors"])
  
      def test_fixed_saved_input_control_passes_without_running_sdk(self):

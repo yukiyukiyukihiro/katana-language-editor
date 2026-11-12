@@ -73,64 +73,64 @@
       "path": "scripts/testing/git_object_sdk/prefixedsupport/resources/resolver-normal/pins.json"
     },
     {
-      "path": "scripts/testing/git_object_sdk/test_acceptance_adapter.py",
+      "after": {
+        "sha256": "adf8ac46c3eba2974e4c02c7aa80f5ed995f9b7ad31ce9a964483200d37d4b8e",
+        "size": 32456
+      },
       "before": {
         "sha256": "95e17706c38e05b07821069ec9ee921563cebfe0eb2838eed66dd87bbca821eb",
         "size": 32361
       },
-      "after": {
-        "sha256": "7bdb7c04f8eafa83a98cf6ed889e290b15cd4b9c02e3ca03e86f9cadb5e09336",
-        "size": 32245
-      },
       "diff": {
-        "sha256": "2d9031ecdb2ef5834bb5682b6fac79ac4580eb8b9e29c2343ede3b305775f154",
-        "size": 914
-      }
+        "sha256": "b23bd924903d02fc7e46d04f57d706cac8eccbfe0a836c761f042c6bb8767210",
+        "size": 2309
+      },
+      "path": "scripts/testing/git_object_sdk/test_acceptance_adapter.py"
     },
     {
       "after": {
-        "sha256": "8d8aa1783e9a04df9a4f4fa3a67356aeb4547d4258609a64857eae853c03b94c",
-        "size": 28424
+        "sha256": "a24f868701a3536d7f003e4d1b83c3ee8ae6a75a9f1d088fdb5d1a93b046016d",
+        "size": 28192
       },
       "before": {
         "sha256": "26da98e5e7d60e54a6f4e827c12a17254bc9535b6c17a0cbcbe478dc25cfbb6c",
         "size": 28173
       },
       "diff": {
-        "sha256": "3ed81eab3a5d6b7c2d026c643b06e3a687a1a02d40e50c71ad2132480e79c64b",
-        "size": 1837
+        "sha256": "69003fc14b9ef0de9e8be690d0cca4c0564cebf791d6b736d55100dbbe3f8205",
+        "size": 2231
       },
       "path": "scripts/testing/git_object_sdk/test_audit.py"
     },
     {
-      "path": "scripts/testing/git_object_sdk/test_collector_adapter.py",
+      "after": {
+        "sha256": "c1d0bf2129adecb305f55a8a429a0d97bf1da828065af676b0fb027a8a715791",
+        "size": 16768
+      },
       "before": {
         "sha256": "5c744f267b255d9410169942b72c3efcc607c7f0b52ce8ef3a216ccd7b32df96",
         "size": 17043
       },
-      "after": {
-        "sha256": "a0083e9630b55a402920fbec4fb7d15bc624bfacc8b07f421353263285c74da8",
-        "size": 16927
-      },
       "diff": {
-        "sha256": "6a6a22ebe808aac5dd2f521522bbf0a625e0a48ecf926cba993f342bbdd8eb92",
-        "size": 825
-      }
+        "sha256": "5eadac14dcb805214adc8798bb9fb3540cede2b332a0c317a9ac6adf7383ba4c",
+        "size": 4030
+      },
+      "path": "scripts/testing/git_object_sdk/test_collector_adapter.py"
     },
     {
-      "path": "scripts/testing/git_object_sdk/test_collector_raw_binding.py",
+      "after": {
+        "sha256": "7d0871df317355e7f0a861810eb2ffa825be649e65326d6357fce6c0c3e17d2e",
+        "size": 23581
+      },
       "before": {
         "sha256": "4e1ee7d4a8836eb6ffff29203c6169793bea2094ae651a84e4b7d5d05620c5e8",
         "size": 23797
       },
-      "after": {
-        "sha256": "6d919d45403e15a3fee87326bcee7fd66a1b9922d1a2da54e063aa36d09c9d38",
-        "size": 23710
-      },
       "diff": {
-        "sha256": "06fc4654a246d3849e68a8f3ac4fa7517fd39ee2698e30aa3b50cca394037870",
-        "size": 652
-      }
+        "sha256": "533b4e5c654d327a2290975a42130fda983d5466b31b3ac20b46fcc202388533",
+        "size": 1588
+      },
+      "path": "scripts/testing/git_object_sdk/test_collector_raw_binding.py"
     },
     {
       "after": {
@@ -146,6 +146,36 @@
         "size": 2524
       },
       "path": "scripts/testing/git_object_sdk/test_frame_builder.py"
+    },
+    {
+      "after": {
+        "sha256": "636e6fd65e4eb0fee22f2eccf4cfb38706225199d562d7bd090fe13e7864d2e3",
+        "size": 21053
+      },
+      "before": {
+        "sha256": "792171ce615181d5ae9cd0ba774ad2b57d4d578663c5482fe32c120566d1ffa9",
+        "size": 19846
+      },
+      "diff": {
+        "sha256": "1adea83ccfc9d679de3e6eb38d6249ef00529505057bee4fd4f99935b5f0e77d",
+        "size": 6124
+      },
+      "path": "scripts/testing/git_object_sdk/test_git_v2.py"
+    },
+    {
+      "after": {
+        "sha256": "1515a5417faefe9e26ede0cc12de9c6482c293cdfd363c2fdf44252892cb6663",
+        "size": 15783
+      },
+      "before": {
+        "sha256": "9b7c4a8f9782bfc7671c05c2b1f8c1569912bf40f6b9cb9a23bd86c7569db8e1",
+        "size": 15852
+      },
+      "diff": {
+        "sha256": "bc80e994cf1dbf6b6dca13d50cc8f5d6d781bc856a9cb09d2fe7c21d69c8c876",
+        "size": 626
+      },
+      "path": "scripts/testing/git_object_sdk/test_git_v3.py"
     }
   ],
   "schema": "sdk-fixture-repair-v1"
