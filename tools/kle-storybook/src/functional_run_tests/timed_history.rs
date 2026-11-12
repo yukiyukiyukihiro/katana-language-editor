@@ -16,6 +16,7 @@ const EDITED_SHORT_LINE_END: usize = 9;
 const LAST_LINE_END: usize = 15;
 const HORIZONTAL_START_DELAY: f64 = 0.2;
 const FIRST_DOWN_DELAY: f64 = 0.9;
+const PREFERRED_COLUMN_DOCUMENT: &str = "abcdef\nx\nabcdef";
 
 fn setup() -> TestResult<Scenario> {
     let mut scenario = Scenario::new(SEED)?;
@@ -33,23 +34,39 @@ fn undo() -> Vec<egui::Event> {
 
 #[test]
 fn undo_preserves_preferred_column_through_storybook_host() -> TestResult {
-    const DOCUMENT: &str = "abcdef\nx\nabcdef";
-    let mut scenario = Scenario::new(DOCUMENT)?;
-    scenario.focus_and_select()?;
-    move_to_short_line_end(&mut scenario, DOCUMENT)?;
+    let mut scenario = preferred_column_scenario()?;
     scenario.frame(PREFERRED_IDLE_TIME, Vec::new())?;
-    scenario.check(DOCUMENT, SHORT_LINE_END..SHORT_LINE_END)?;
+    scenario.check(PREFERRED_COLUMN_DOCUMENT, SHORT_LINE_END..SHORT_LINE_END)?;
     let edited = "abcdef\nx?\nabcdef";
     scenario.frame(PREFERRED_TEXT_TIME, vec![egui::Event::Text("?".into())])?;
     scenario.check_input_text(edited);
     scenario.check(edited, EDITED_SHORT_LINE_END..EDITED_SHORT_LINE_END)?;
-    scenario.frame(PREFERRED_UNDO_TIME, undo())?;
-    scenario.check(DOCUMENT, SHORT_LINE_END..SHORT_LINE_END)?;
+    for (index, event) in undo().into_iter().enumerate() {
+        scenario.frame(PREFERRED_UNDO_TIME + index as f64 * 0.01, vec![event])?;
+        scenario.check(PREFERRED_COLUMN_DOCUMENT, SHORT_LINE_END..SHORT_LINE_END)?;
+    }
+    assert_preferred_column_after_down(&mut scenario)
+}
+
+#[test]
+fn down_without_undo_preserves_preferred_column_through_storybook_host() -> TestResult {
+    let mut scenario = preferred_column_scenario()?;
+    assert_preferred_column_after_down(&mut scenario)
+}
+
+fn preferred_column_scenario() -> TestResult<Scenario> {
+    let mut scenario = Scenario::new(PREFERRED_COLUMN_DOCUMENT)?;
+    scenario.focus_and_select()?;
+    move_to_short_line_end(&mut scenario, PREFERRED_COLUMN_DOCUMENT)?;
+    Ok(scenario)
+}
+
+fn assert_preferred_column_after_down(scenario: &mut Scenario) -> TestResult {
     scenario.frame(
         PREFERRED_DOWN_TIME,
         FunctionalRunState::key(egui::Key::ArrowDown, egui::Modifiers::default()),
     )?;
-    scenario.check(DOCUMENT, LAST_LINE_END..LAST_LINE_END)
+    scenario.check(PREFERRED_COLUMN_DOCUMENT, LAST_LINE_END..LAST_LINE_END)
 }
 
 fn move_to_short_line_end(scenario: &mut Scenario, document: &str) -> TestResult {

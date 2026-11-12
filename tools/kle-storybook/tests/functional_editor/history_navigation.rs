@@ -16,11 +16,10 @@ fn undo_restores_short_line_cursor_after_stable_interval() -> Result<(), String>
     assert_state(&session, "abcdef\nx?\nabcdef", (9, 9), 2, true)?;
 
     let pressed = send_history_key(&mut session, 13.2, true)?;
+    assert_state(&session, SEED, (8, 8), 3, true)?;
     let released = send_history_key(&mut session, 13.21, false)?;
     assert_single_undo_request(&pressed, &released)?;
-    assert_state(&session, SEED, (8, 8), 3, true)?;
-    send_key(&mut session, Key::ArrowDown, 13.4)?;
-    assert_state(&session, SEED, (15, 15), 3, true)
+    assert_state(&session, SEED, (8, 8), 3, true)
 }
 
 #[test]
