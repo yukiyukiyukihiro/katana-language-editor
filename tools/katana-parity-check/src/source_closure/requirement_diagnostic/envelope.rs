@@ -17,6 +17,7 @@ use super::workspace_search_route::{self, WorkspaceSearchRouteDiagnostic};
 use super::{DIAGNOSTIC_SCHEMA, analysis::DiagnosticCapture};
 use super::{
     exact_no_action_branch::{ExactNoActionBranchEvidence, capture_exact_no_action_branch},
+    image_ingest_route::{self, ImageIngestRouteDiagnostic},
     layout_route::{self, LayoutRouteDiagnostic},
     no_branch_reference::{NoBranchReferenceEvidence, build_no_branch_reference_evidence},
     tab_drag_route::{self, TabDragRouteDiagnostic},
@@ -40,16 +41,8 @@ pub(super) struct DiagnosticEnvelope {
     pub(super) all_requirement_bindings: RequirementBindingResult,
     pub(super) source_action_bindings: SourceActionBindingReport,
     pub(super) source_leaf_candidates: StructuredLeafCandidatesReport,
-    pub(super) no_branch_reference_evidence: NoBranchReferenceEvidence,
-    pub(super) exact_no_action_branch: ExactNoActionBranchEvidence,
-    pub(super) toggle_collapse_diagnostic: ToggleCollapseDiagnostic,
-    pub(super) collapse_relation_diagnostic: CollapseRelationDiagnostic,
-    pub(super) tab_drag_route_diagnostic: TabDragRouteDiagnostic,
-    pub(super) tab_group_popup_diagnostic: TabGroupPopupDiagnostic,
-    pub(super) task_toggle_route_diagnostic: TaskToggleRouteDiagnostic,
-    pub(super) layout_route_diagnostic: LayoutRouteDiagnostic,
-    pub(super) file_command_route_diagnostic: FileCommandRouteDiagnostic,
-    pub(super) workspace_search_route_diagnostic: WorkspaceSearchRouteDiagnostic,
+    #[serde(flatten)]
+    routes: RouteDiagnostics,
 }
 
 struct RequirementAnalysis {
@@ -93,6 +86,7 @@ impl RequirementAnalysis {
     }
 }
 
+#[derive(serde::Serialize)]
 struct RouteDiagnostics {
     no_branch_reference_evidence: NoBranchReferenceEvidence,
     exact_no_action_branch: ExactNoActionBranchEvidence,
@@ -103,6 +97,7 @@ struct RouteDiagnostics {
     task_toggle_route_diagnostic: TaskToggleRouteDiagnostic,
     layout_route_diagnostic: LayoutRouteDiagnostic,
     file_command_route_diagnostic: FileCommandRouteDiagnostic,
+    image_ingest_route_diagnostic: ImageIngestRouteDiagnostic,
     workspace_search_route_diagnostic: WorkspaceSearchRouteDiagnostic,
 }
 
@@ -120,7 +115,6 @@ impl RouteDiagnostics {
         let collapse_relation_diagnostic =
             collapse_relation::build(candidates, branches, &toggle_collapse_diagnostic)?;
         let tab_drag_route_diagnostic = tab_drag_route::audit(katana_root)?;
-        let task_toggle_route_diagnostic = task_toggle_route::audit(katana_root)?;
         let layout_route_diagnostic = layout_route::audit(katana_root, candidates)?;
         let file_command_route_diagnostic = file_command_route::audit(katana_root)?;
         let workspace_search_route_diagnostic = workspace_search_route::audit(katana_root)?;
@@ -131,9 +125,10 @@ impl RouteDiagnostics {
             collapse_relation_diagnostic,
             tab_drag_route_diagnostic,
             tab_group_popup_diagnostic: tab_group_popup_route::audit(katana_root, candidates)?,
-            task_toggle_route_diagnostic,
+            task_toggle_route_diagnostic: task_toggle_route::audit(katana_root)?,
             layout_route_diagnostic,
             file_command_route_diagnostic,
+            image_ingest_route_diagnostic: image_ingest_route::audit(katana_root)?,
             workspace_search_route_diagnostic,
         })
     }
@@ -159,16 +154,7 @@ impl DiagnosticEnvelope {
             all_requirement_bindings: requirements.all_bindings,
             source_action_bindings: requirements.source_action_bindings,
             source_leaf_candidates: requirements.source_leaf_candidates,
-            no_branch_reference_evidence: routes.no_branch_reference_evidence,
-            exact_no_action_branch: routes.exact_no_action_branch,
-            toggle_collapse_diagnostic: routes.toggle_collapse_diagnostic,
-            collapse_relation_diagnostic: routes.collapse_relation_diagnostic,
-            tab_drag_route_diagnostic: routes.tab_drag_route_diagnostic,
-            tab_group_popup_diagnostic: routes.tab_group_popup_diagnostic,
-            task_toggle_route_diagnostic: routes.task_toggle_route_diagnostic,
-            layout_route_diagnostic: routes.layout_route_diagnostic,
-            file_command_route_diagnostic: routes.file_command_route_diagnostic,
-            workspace_search_route_diagnostic: routes.workspace_search_route_diagnostic,
+            routes,
         })
     }
 }
