@@ -144,16 +144,21 @@ fn locate_current(
     current: &CurrentRecords<'_>,
 ) -> (MappingState, Option<String>) {
     let located = current.locate(kind, record, no_historical_reasons);
-    if located.1.is_none()
-        && matches!(kind, "branches" | "unclassified_branch_ids" | "t2_unbound")
-        && let Some(anchor) = context
-            .baseline_source_anchors
-            .branches
-            .get(record.id.as_str())
-        && let Some(locator) = current.locate_source_anchor(anchor)
-    {
-        /* WHY: 同じ固定ソースを指しても、旧分岐の実行や到達性は確定しない。 */
-        return (MappingState::MappedOpen, Some(locator));
+    if located.1.is_some() {
+        return located;
     }
-    located
+    let anchors = &context.baseline_source_anchors;
+    let locator = match kind {
+        "source_files" => anchors
+            .files
+            .get(&record.id)
+            .and_then(|sha| current.locate_file_anchor(&record.id, sha)),
+        "branches" | "unclassified_branch_ids" | "t2_unbound" => anchors
+            .branches
+            .get(&record.id)
+            .and_then(|anchor| current.locate_source_anchor(anchor)),
+        _ => None,
+    };
+    /* WHY: 同じ固定ソースへの対応を示し、旧記録の分類・到達性・未解決理由を保持する。 */
+    locator.map_or(located, |pointer| (MappingState::MappedOpen, Some(pointer)))
 }

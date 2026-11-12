@@ -54,11 +54,23 @@ fn changed_record_or_duplicate_file_cannot_clear_the_obligation() -> Result<(), 
         index.locate("source_files", &record, true),
         (MappingState::UnmappedOpen, None)
     );
+    assert_eq!(
+        index
+            .locate_file_anchor(&file.path, &file.sha256)
+            .as_deref(),
+        Some(record.pointer.as_str()),
+    );
+    assert!(
+        index
+            .locate_file_anchor(&file.path, "sha256:other")
+            .is_none()
+    );
     index.add_file(1, &file)?;
     assert_eq!(
         index.locate("source_files", &record, true),
         (MappingState::UnmappedOpen, None)
     );
+    assert!(index.locate_file_anchor(&file.path, &file.sha256).is_none());
     Ok(())
 }
 

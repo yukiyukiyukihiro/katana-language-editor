@@ -9,9 +9,10 @@ use crate::source_closure::{
 
 const RETAINED_RECORD: &str = "kle.stage-a.retained-record.v1";
 
-struct SourceRecord {
+struct SourceRecord<'a> {
     ordinal: usize,
     digest: String,
+    source_sha256: &'a str,
     has_resolved_incoming_edges: bool,
 }
 
@@ -19,7 +20,7 @@ struct SourceRecord {
 pub(super) struct CurrentRecords<'a> {
     branches: BTreeMap<&'a str, Vec<(usize, String)>>,
     source_anchors: BTreeMap<String, Vec<usize>>,
-    files: BTreeMap<&'a str, Vec<SourceRecord>>,
+    files: BTreeMap<&'a str, Vec<SourceRecord<'a>>>,
 }
 
 impl<'a> CurrentRecords<'a> {
@@ -52,6 +53,7 @@ impl<'a> CurrentRecords<'a> {
             .push(SourceRecord {
                 ordinal,
                 digest: identity::digest(RETAINED_RECORD, &value)?,
+                source_sha256: &file.sha256,
                 has_resolved_incoming_edges: file.incoming_edges.iter().all(|edge| {
                     edge.to_path.as_deref() == Some(file.path.as_str())
                         && matches!(
@@ -101,6 +103,14 @@ impl<'a> CurrentRecords<'a> {
             state,
             Some(format!("/source_closure/files/{}", current.ordinal)),
         )
+    }
+
+    pub(super) fn locate_file_anchor(&self, path: &str, source_sha256: &str) -> Option<String> {
+        let [current] = self.files.get(path)?.as_slice() else {
+            return None;
+        };
+        (current.source_sha256 == source_sha256)
+            .then(|| format!("/source_closure/files/{}", current.ordinal))
     }
 
     pub(super) fn locate_source_anchor(&self, anchor: &str) -> Option<String> {
