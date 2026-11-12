@@ -141,6 +141,11 @@ fn verify_route_guards(
     ))
 }
 
+mod reviewed_effects;
+pub(in crate::source_closure) use reviewed_effects::{
+    REORDER_START, SAME_SLOT_UNGROUP_START, reviewed_tab_drag_candidates,
+};
+
 #[path = "tab_drag_route/audit.rs"]
 mod audit_impl;
 pub(super) use audit_impl::audit;

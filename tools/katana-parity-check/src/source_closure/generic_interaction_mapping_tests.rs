@@ -269,3 +269,25 @@ fn rejects_a_mapping_without_source_matched_semantic_evidence() -> Result<(), St
     ));
     Ok(())
 }
+
+#[test]
+fn drag_drop_only_describes_in_process_document_reorder() -> Result<(), String> {
+    let (evidence, branches) = fixture_inputs()?;
+    let mut mapping = mapping_for(&evidence, &branches)?;
+    let entry = &mut mapping.mappings[0];
+    entry.interaction = validation::HOST_DRAG_INTERACTION.into();
+    entry.action_origin_id = "katana:AppAction::ReorderDocument".into();
+
+    for effect in [
+        DeclaredEffectKind::KucRetainedUi,
+        DeclaredEffectKind::NativeExternalHost,
+    ] {
+        entry.declared_effect_kind = effect;
+        assert!(validation::validate_semantics(entry).is_err());
+    }
+    entry.declared_effect_kind = DeclaredEffectKind::InProcessHost;
+    validation::validate_semantics(entry)?;
+    entry.action_origin_id = "katana:AppAction::SelectDocument".into();
+    assert!(validation::validate_semantics(entry).is_err());
+    Ok(())
+}

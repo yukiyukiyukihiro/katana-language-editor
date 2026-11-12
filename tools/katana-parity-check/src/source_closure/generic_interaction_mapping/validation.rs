@@ -4,8 +4,9 @@ use super::super::artifact_model::LeafStatusRecord;
 use super::super::canonical_leaf_binding::CanonicalLeafBindingEvidence;
 use super::super::structured_leaf_candidates::StructuredLeafCandidate;
 use super::super::validator_helpers::{is_canonical_profile_set_list, is_placeholder};
-use super::{GenericInteractionMapping, GenericInteractionMappingEntry};
+use super::{DeclaredEffectKind, GenericInteractionMapping, GenericInteractionMappingEntry};
 
+pub(super) const HOST_DRAG_INTERACTION: &str = "drag_drop";
 pub(crate) const SCHEMA: &str = "generic-interaction-mapping-v2";
 const KUC_INTERACTIONS: [&str; 10] = [
     "text_input",
@@ -98,7 +99,7 @@ pub(super) fn validate_identity(
 }
 
 pub(super) fn validate_semantics(entry: &GenericInteractionMappingEntry) -> Result<(), String> {
-    if !KUC_INTERACTIONS.contains(&entry.interaction.as_str()) {
+    if !supports_interaction(entry) {
         return Err(format!(
             "generic interaction mapping has unsupported KUC interaction: {}",
             entry.interaction
@@ -120,6 +121,13 @@ pub(super) fn validate_semantics(entry: &GenericInteractionMappingEntry) -> Resu
         return Err("generic interaction mapping has unresolved semantic fields".into());
     }
     Ok(())
+}
+
+fn supports_interaction(entry: &GenericInteractionMappingEntry) -> bool {
+    KUC_INTERACTIONS.contains(&entry.interaction.as_str())
+        || (entry.interaction == HOST_DRAG_INTERACTION
+            && entry.declared_effect_kind == DeclaredEffectKind::InProcessHost
+            && entry.action_origin_id == "katana:AppAction::ReorderDocument")
 }
 
 fn singleton<'a>(values: &'a [String], name: &str) -> Result<&'a str, String> {

@@ -6,17 +6,20 @@ use crate::source_closure::{
     artifact_model::{BranchCatalogArtifact, LeafStatusRecord},
     canonical_leaf_binding::CanonicalLeafBindingEvidence,
     requirement_diagnostic::{
-        reviewed_popup_candidates, reviewed_tab_activation_candidates, reviewed_tab_menu_candidates,
+        reviewed_popup_candidates, reviewed_tab_activation_candidates,
+        reviewed_tab_drag_candidates, reviewed_tab_menu_candidates,
     },
     structured_leaf_candidates::StructuredLeafCandidate,
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-const REVIEWED_POPUP_ROUTE_COUNT: usize = 15;
+const REVIEWED_POPUP_ROUTE_COUNT: usize = 17;
 
 #[path = "reviewed_tab_activation_presentation.rs"]
 mod tab_activation;
+#[path = "reviewed_tab_drag_presentation.rs"]
+mod tab_drag;
 #[path = "reviewed_tab_group_presentation.rs"]
 mod tab_group;
 
@@ -39,12 +42,7 @@ pub(in crate::source_closure) fn inspect_reviewed_tab_popup(
     branches: &BranchCatalogArtifact,
     sources: &[(&str, &str, &str)],
 ) -> Result<ReviewedTabPopupMapping, String> {
-    let mut candidates = reviewed_popup_candidates(&evidence.structured, sources)?;
-    candidates.extend(reviewed_tab_menu_candidates(&evidence.structured, sources)?);
-    candidates.extend(reviewed_tab_activation_candidates(
-        &evidence.structured,
-        sources,
-    )?);
+    let candidates = reviewed_candidates(evidence, sources)?;
     let leafs = evidence.project_leafs(branches)?;
     let leaf_index = leafs
         .iter()
@@ -60,6 +58,18 @@ pub(in crate::source_closure) fn inspect_reviewed_tab_popup(
         })
         .collect::<Result<Vec<_>, _>>()?;
     report(mappings, leafs.len())
+}
+
+fn reviewed_candidates<'a>(
+    evidence: &'a CanonicalLeafBindingEvidence,
+    sources: &[(&str, &str, &str)],
+) -> Result<Vec<&'a StructuredLeafCandidate>, String> {
+    let report = &evidence.structured;
+    let mut candidates = reviewed_popup_candidates(report, sources)?;
+    candidates.extend(reviewed_tab_menu_candidates(report, sources)?);
+    candidates.extend(reviewed_tab_activation_candidates(report, sources)?);
+    candidates.extend(reviewed_tab_drag_candidates(report, sources)?);
+    Ok(candidates)
 }
 
 fn report(
@@ -129,6 +139,7 @@ fn mapping(
     let view = tab_group::presentation(action)
         .or_else(|| tab_menu::presentation(action, &binding.source_path))
         .or_else(|| tab_activation::presentation(action, binding))
+        .or_else(|| tab_drag::presentation(action, binding.span_start_line))
         .ok_or_else(|| format!("unreviewed tab action: {action}"))?;
     let entry = GenericInteractionMappingEntry {
         source_candidate_fingerprint: candidate.identity_fingerprint.clone(),
