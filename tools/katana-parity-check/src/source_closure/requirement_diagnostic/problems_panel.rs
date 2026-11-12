@@ -6,6 +6,7 @@ use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidatesR
 
 mod effects;
 mod pins;
+mod status;
 use pins::{DISPATCH, FRAME, PANEL, RENDERER, SCOPE, STATE, STATUS};
 
 #[derive(serde::Serialize)]
@@ -17,6 +18,7 @@ pub(super) struct ProblemsPanelDiagnostic {
     requirements: &'static [RequirementSources],
     toggle_candidate_fingerprint: String,
     diagnostic_effects: effects::DiagnosticEffects,
+    status_bar: status::StatusBarDiagnostic,
 }
 
 #[derive(serde::Serialize)]
@@ -46,6 +48,7 @@ pub(super) fn audit(
         requirements: REQUIREMENTS,
         toggle_candidate_fingerprint: toggle.identity_fingerprint.clone(),
         diagnostic_effects: effects::audit(root, candidates)?,
+        status_bar: status::audit(root)?,
     })
 }
 
