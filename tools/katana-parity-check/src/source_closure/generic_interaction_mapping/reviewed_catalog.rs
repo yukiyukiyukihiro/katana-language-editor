@@ -12,6 +12,8 @@ use crate::source_closure::{
 };
 use serde::Serialize;
 
+#[path = "reviewed_context_save.rs"]
+mod context_save;
 #[path = "reviewed_problems_panel.rs"]
 mod problems_panel;
 #[path = "reviewed_source_range.rs"]
@@ -57,11 +59,12 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
     let search = inspect_reviewed_search(evidence, branches, actions, sources)?.mapping_fragment;
     let text = inspect_reviewed_text_edit(evidence, branches, actions, sources)?.mapping_fragment;
     let tabs = inspect_reviewed_tab_popup(evidence, branches, sources)?.mapping_fragment;
+    let context_save = context_save::inspect(evidence, branches, sources)?;
     let status_message_source = status_message::inspect(&evidence.structured.candidates, sources)?;
     let problems_panel_source = problems_panel::inspect(sources)?;
     catalog(
         evidence,
-        [search, text, tabs],
+        [search, text, tabs, context_save],
         status_message_source,
         problems_panel_source,
         clipboard_registry_source,
