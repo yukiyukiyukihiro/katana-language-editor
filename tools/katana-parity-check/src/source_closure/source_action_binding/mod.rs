@@ -4,6 +4,7 @@ mod handler_route;
 mod order;
 mod requirement_route;
 mod reviewed_diagnostic_actions;
+mod reviewed_doc_search_navigation;
 mod reviewed_doc_search_toggle;
 mod reviewed_document_update;
 mod reviewed_editor_input;

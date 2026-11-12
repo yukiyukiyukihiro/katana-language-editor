@@ -73,6 +73,8 @@ fn navigate_matches(session: &mut Session) -> Result<(), String> {
     for (control, summary) in [
         ("next", "2 of 3"),
         ("next", "3 of 3"),
+        ("next", "1 of 3"),
+        ("previous", "3 of 3"),
         ("previous", "2 of 3"),
     ] {
         let before = session.state();
