@@ -8,6 +8,7 @@ use super::reviewed_frame_navigation;
 use super::reviewed_panel_toggle;
 use super::reviewed_theme_refresh;
 use super::reviewed_view_controls;
+use super::reviewed_workspace_search;
 use super::span::parse_span;
 use super::types::{
     BRANCH_SPAN_PRECISION, IndexedConstruction, IndexedDefinition, IndexedDispatch,
@@ -43,6 +44,7 @@ fn accepts_reviewed_requirement(action: &str, fact: &SourceActionFact, requireme
         && reviewed_frame_navigation::accepts_requirement(action, fact, requirement)
         && reviewed_theme_refresh::accepts_requirement(action, fact, requirement)
         && reviewed_view_controls::accepts_requirement(action, fact, requirement)
+        && reviewed_workspace_search::accepts_requirement(action, fact, requirement)
 }
 
 impl ConstructionRoutes {
