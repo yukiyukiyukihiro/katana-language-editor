@@ -42,6 +42,8 @@ mod search_routes;
 mod typed_facts;
 #[path = "canonical/validation_context.rs"]
 mod validation_context;
+#[path = "canonical/verified_reexports.rs"]
+mod verified_reexports;
 #[path = "canonical/workspace_admission.rs"]
 mod workspace_admission;
 

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::super::{branch_anchors::BaselineAnchors, file_graph::FileGraph};
+use super::super::{branch_anchors::BaselineAnchors, file_graph::FileGraph, verified_reexports};
 use super::{MappingState, identity};
 use crate::source_closure::{
     artifact_model::{BranchCatalogArtifact, SourceClosureArtifact},
@@ -23,6 +23,7 @@ pub(super) struct CurrentRecords<'a> {
     branches: BTreeMap<&'a str, Vec<(usize, String)>>,
     source_anchors: BTreeMap<String, Vec<usize>>,
     files: BTreeMap<&'a str, Vec<SourceRecord<'a>>>,
+    reexports: BTreeMap<String, FileGraph>,
 }
 
 impl<'a> CurrentRecords<'a> {
@@ -32,6 +33,7 @@ impl<'a> CurrentRecords<'a> {
     ) -> Result<Self, String> {
         let mut records = Self {
             source_anchors: super::super::branch_anchors::current(source, branches)?,
+            reexports: verified_reexports::capture(source)?,
             ..Self::default()
         };
         for (ordinal, branch) in branches.branches.iter().enumerate() {
@@ -145,12 +147,14 @@ impl<'a> CurrentRecords<'a> {
             return false;
         };
         record.has_resolved_incoming_edges
-            && record.graph.preserves(previous, |caller| {
-                let Some([current]) = self.files.get(caller).map(Vec::as_slice) else {
-                    return false;
-                };
-                baseline.files.get(caller).map(String::as_str) == Some(current.source_sha256)
-            })
+            && record
+                .graph
+                .preserves(previous, self.reexports.get(path), |caller| {
+                    let Some([current]) = self.files.get(caller).map(Vec::as_slice) else {
+                        return false;
+                    };
+                    baseline.files.get(caller).map(String::as_str) == Some(current.source_sha256)
+                })
     }
 
     pub(super) fn locate_source_anchor(&self, anchor: &str) -> Option<String> {

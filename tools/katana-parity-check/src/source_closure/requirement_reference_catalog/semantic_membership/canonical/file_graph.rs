@@ -13,8 +13,15 @@ pub(super) struct FileGraph {
 
 impl FileGraph {
     pub(super) fn from_file(file: &SourceClosureFile) -> Result<Self, String> {
+        Self::from_edges(file, &file.incoming_edges)
+    }
+
+    pub(super) fn from_edges(
+        file: &SourceClosureFile,
+        edges: &[ClosureEdge],
+    ) -> Result<Self, String> {
         let mut edges_by_caller = BTreeMap::<_, EdgeCounts>::new();
-        for edge in &file.incoming_edges {
+        for edge in edges {
             let count = edges_by_caller
                 .entry(edge.from_file.clone())
                 .or_default()
@@ -32,18 +39,27 @@ impl FileGraph {
     pub(super) fn preserves(
         &self,
         previous: &Self,
+        reexports: Option<&Self>,
         caller_unchanged: impl Fn(&str) -> bool,
     ) -> bool {
         self.classification == previous.classification
             && self.rationale == previous.rationale
             && previous.edges_by_caller.iter().all(|(caller, required)| {
                 caller_unchanged(caller)
-                    && self.edges_by_caller.get(caller).is_some_and(|current| {
-                        required.iter().all(|(edge, count)| {
-                            current.get(edge).is_some_and(|actual| actual >= count)
-                        })
+                    && required.iter().all(|(edge, count)| {
+                        self.edge_count(caller, edge) >= *count
+                            || reexports
+                                .is_some_and(|graph| graph.edge_count(caller, edge) >= *count)
                     })
             })
+    }
+
+    fn edge_count(&self, caller: &str, edge: &str) -> usize {
+        self.edges_by_caller
+            .get(caller)
+            .and_then(|edges| edges.get(edge))
+            .copied()
+            .unwrap_or_default()
     }
 }
 

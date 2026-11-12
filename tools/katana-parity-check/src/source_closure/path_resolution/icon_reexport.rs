@@ -6,10 +6,10 @@ use syn::{
     punctuated::Punctuated,
 };
 
-use super::identity::SourcePathIdentity;
-use crate::source_closure::fingerprint::sha256_hex;
+use super::fixed_ui_source::{fixed_source, is_ui_source};
 
-const UI_SOURCE: &str = "crates/katana-ui/src";
+#[cfg(test)]
+use super::fixed_ui_source::UI_SOURCE;
 const ROOT_SHA: &str = "sha256:f13117b1d8f8a092bd183fa336fa8c02252836b819c77bce1a4476f9767fd564";
 const EXPORT_SHA: &str = "sha256:9ce8de1521788dac8194ff6c78c1e329e0dea487840b995041961e39b7b87deb";
 const DECLARATION_SHA: &str =
@@ -37,20 +37,21 @@ pub(super) fn resolve(root: &Path, crate_src: &Path, segments: &[String]) -> Opt
     includes_variant(&declarations, variant).then_some(path)
 }
 
-fn is_ui_source(root: &Path, crate_src: &Path) -> bool {
-    crate_src == root.join(UI_SOURCE)
-        || root
-            .canonicalize()
-            .is_ok_and(|canonical| crate_src == canonical.join(UI_SOURCE))
-}
-
-fn fixed_source(root: &Path, crate_src: &Path, file: &str, sha: &str) -> Option<(PathBuf, String)> {
-    let file = SourcePathIdentity::new(root, &crate_src.join(file)).ok()?;
-    let bytes = std::fs::read(file.path()).ok()?;
-    if sha256_hex(&bytes) != sha {
-        return None;
-    }
-    Some((file.path().to_path_buf(), String::from_utf8(bytes).ok()?))
+pub(super) fn previous_module(
+    target: &str,
+    symbol: &str,
+    verify: &impl Fn(&str, &str) -> bool,
+) -> Option<&'static str> {
+    let icon = symbol.strip_prefix("crate::Icon")?;
+    let is_icon = icon.is_empty()
+        || icon
+            .strip_prefix("::")
+            .is_some_and(|member| syn::parse_str::<Ident>(member).is_ok());
+    (is_icon
+        && target == "icon/types.rs"
+        && verify("icon/mod.rs", EXPORT_SHA)
+        && verify(target, DECLARATION_SHA))
+    .then_some("icon/mod.rs")
 }
 
 fn includes_variant(source: &str, requested: Option<&str>) -> bool {

@@ -28,9 +28,11 @@ fn file(edges: Vec<ClosureEdge>) -> SourceClosureFile {
 fn preserves_renumbered_edges_with_original_caller_and_multiplicity() -> Result<(), String> {
     let previous = FileGraph::from_file(&file(vec![edge("old-1"), edge("old-2")]))?;
     let current = FileGraph::from_file(&file(vec![edge("new-1"), edge("new-2")]))?;
-    assert!(current.preserves(&previous, |caller| caller == "caller.rs"));
-    assert!(!current.preserves(&previous, |_| false));
-    assert!(!FileGraph::from_file(&file(vec![edge("new-1")]))?.preserves(&previous, |_| true));
+    assert!(current.preserves(&previous, None, |caller| caller == "caller.rs"));
+    assert!(!current.preserves(&previous, None, |_| false));
+    assert!(
+        !FileGraph::from_file(&file(vec![edge("new-1")]))?.preserves(&previous, None, |_| true)
+    );
     Ok(())
 }
 
@@ -39,9 +41,24 @@ fn changed_edge_semantics_and_file_role_are_rejected() -> Result<(), String> {
     let previous = FileGraph::from_file(&file(vec![edge("old")]))?;
     let mut changed = edge("new");
     changed.lexical_resolution = Some(LexicalResolutionStatus::Unresolved);
-    assert!(!FileGraph::from_file(&file(vec![changed]))?.preserves(&previous, |_| true));
+    assert!(!FileGraph::from_file(&file(vec![changed]))?.preserves(&previous, None, |_| true));
     let mut changed = file(vec![edge("new")]);
     changed.classification_rationale = "changed role".into();
-    assert!(!FileGraph::from_file(&changed)?.preserves(&previous, |_| true));
+    assert!(!FileGraph::from_file(&changed)?.preserves(&previous, None, |_| true));
+    Ok(())
+}
+
+#[test]
+fn verified_redirect_preserves_the_edge_without_counting_two_views_as_two_calls()
+-> Result<(), String> {
+    let prior = FileGraph::from_file(&file(vec![edge("original")]))?;
+    let duplicate = FileGraph::from_file(&file(vec![edge("original"), edge("another")]))?;
+    let direct = FileGraph::from_file(&file(vec![edge("direct")]))?;
+    let empty = FileGraph::from_file(&file(vec![]))?;
+    let redirected = FileGraph::from_file(&file(vec![edge("redirected")]))?;
+
+    assert!(empty.preserves(&prior, Some(&redirected), |_| true));
+    assert!(!empty.preserves(&prior, Some(&redirected), |_| false));
+    assert!(!direct.preserves(&duplicate, Some(&redirected), |_| true));
     Ok(())
 }

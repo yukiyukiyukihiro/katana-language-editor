@@ -1,8 +1,10 @@
 use std::path::MAIN_SEPARATOR;
 use std::path::{Path, PathBuf};
 
+mod fixed_ui_source;
 mod icon_reexport;
 mod identity;
+mod widget_reexport;
 
 use identity::{ProbeResult, SourcePathIdentity};
 
@@ -44,6 +46,7 @@ pub(super) fn resolve_rust_name_path_candidates(
     }
     if first == "crate"
         && let Some(target) = icon_reexport::resolve(root, &crate_src, &segments[1..])
+            .or_else(|| widget_reexport::resolve(root, &crate_src, &segments[1..]))
     {
         return vec![target];
     }
@@ -54,6 +57,19 @@ pub(super) fn resolve_rust_name_path_candidates(
         _ => local_depth,
     };
     deepest_source_candidates(root, &crate_src, &module_segments, base_len)
+}
+
+pub(super) fn verified_reexport_path(
+    target: &str,
+    symbol: &str,
+    verify: impl Fn(&str, &str) -> bool,
+) -> Option<String> {
+    let prefix = format!("{}/", fixed_ui_source::UI_SOURCE);
+    let target = target.strip_prefix(&prefix)?;
+    let pinned = |path: &str, sha: &str| verify(&format!("{prefix}{path}"), sha);
+    let previous = icon_reexport::previous_module(target, symbol, &pinned)
+        .or_else(|| widget_reexport::previous_module(target, symbol, &pinned))?;
+    Some(format!("{prefix}{previous}"))
 }
 
 fn deepest_source_candidates(
