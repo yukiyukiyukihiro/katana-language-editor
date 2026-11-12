@@ -15,6 +15,7 @@ from text_buffer_definition_probe import follow_text_buffer
 from cursor_definition_probe import follow_cursor_range
 from cursor_call_hierarchy_probe import follow_cursor_call_hierarchy
 from cursor_transitive_probe import follow_cursor_transitive_hierarchy
+from cursor_stdlib_calls import authenticate_macro_call_sites
 from cursor_stdlib_source import authenticate_macro_expansions, authenticate_stdlib_boundaries
 
 REVISION = "4f6a6287c650a38633c7baeb544a92e739c68567"
@@ -196,6 +197,7 @@ def run(root, output, rust_source_archive=None):
                         boundaries = report["cursor_transitive_hierarchy"]["boundaries"]
                         authenticate_stdlib_boundaries(boundaries, Path(sysroot), rust_source_archive)
                         authenticate_macro_expansions(boundaries, client)
+                        authenticate_macro_call_sites(report["cursor_transitive_hierarchy"])
         except (OSError, ValueError, RuntimeError, TimeoutError, EOFError) as error:
             report["errors"].append(str(error))
         finally:
