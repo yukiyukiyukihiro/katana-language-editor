@@ -1,4 +1,4 @@
-use super::{BUILDER, BUILDER_SHA256, Pin};
+use super::{BUILDER, BUILDER_SHA256, CursorSourceSpan, Pin};
 
 /* WHY: 描画経路の両方からフォーカス中の入力がカーソル処理へ届く位置を固定する。 */
 pub(super) const PINS: &[Pin] = &[
@@ -43,3 +43,43 @@ pub(super) const PINS: &[Pin] = &[
         excerpt_sha256: "sha256:487d9cefcf50d8c96e3b3217a1c70e886881a0a45869c801e902cc48aa2a4c2e",
     },
 ];
+
+impl CursorSourceSpan {
+    pub(in crate::source_closure) fn covers_transitive_call(spans: &[Self]) -> bool {
+        [
+            "show_definition",
+            "focused_event_callback",
+            "hint_galley_event_callback",
+            "layout_galley_event_callback",
+            "filtered_event_iteration",
+            "cursor_receiver_type",
+            "cursor_receiver_initialization",
+            "cursor_invocation",
+            "cursor_event_definition",
+        ]
+        .into_iter()
+        .all(|role| {
+            super::PINS
+                .iter()
+                .chain(PINS)
+                .find(|pin| pin.role == role)
+                .is_some_and(|pin| spans.contains(&Self::from_pin(pin, "egui")))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{super::reviewed_cursor_source, CursorSourceSpan};
+
+    #[test]
+    fn transitive_path_requires_each_authenticated_call_site() {
+        let complete = reviewed_cursor_source();
+        assert!(CursorSourceSpan::covers_transitive_call(&complete));
+        for role in ["cursor_invocation", "layout_galley_event_callback"] {
+            let mut altered = complete.clone();
+            altered.retain(|span| span.role != role);
+            assert!(!CursorSourceSpan::covers_transitive_call(&altered));
+        }
+    }
+}

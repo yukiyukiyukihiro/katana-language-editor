@@ -1,6 +1,7 @@
 use super::{
     CheckerRoleContract, Occurrence, RequirementRow, Role, Target, TypedFacts, source_qualifier,
 };
+use crate::source_closure::external_ui_dependency::CursorSourceSpan;
 use crate::source_closure::requirement_reference_catalog::model::{
     ReferenceForm, ReferenceKind, SelectionOutcome, SemanticUnresolved,
 };
@@ -31,8 +32,7 @@ pub(super) fn reviewed_cursor_entry(
         || row.source_cell != CURSOR_CELL
         || typed.cursor_entry_source.is_empty()
         || row.occurrences.get(occurrence.ordinal) != Some(occurrence)
-        || !((occurrence.raw == "locked" && source_qualifier::bare_unsupported(occurrence))
-            || cursor_call_alias(occurrence))
+        || !(cursor_call_qualifier(occurrence) || cursor_call_alias(occurrence))
     {
         return Ok(false);
     }
@@ -45,7 +45,15 @@ pub(super) fn reviewed_cursor_entry(
     if occurrence.raw == "locked" {
         return Ok(true);
     }
-    source_qualifier::has_reviewed_target(row, reference, contract, is_cursor_invocation)
+    Ok(
+        source_qualifier::has_reviewed_target(row, reference, contract, is_cursor_invocation)?
+            && (occurrence.raw != "transitive"
+                || CursorSourceSpan::covers_transitive_call(&typed.cursor_entry_source)),
+    )
+}
+
+fn cursor_call_qualifier(item: &Occurrence) -> bool {
+    matches!(item.raw.as_str(), "locked" | "transitive") && source_qualifier::bare_unsupported(item)
 }
 
 fn is_cursor_definition(target: &Target) -> bool {
