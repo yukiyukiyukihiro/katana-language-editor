@@ -1,5 +1,10 @@
-use super::{identity, validation_context::ValidationContext};
-use crate::source_closure::artifact_model::{BranchCatalogArtifact, SourceClosureArtifact};
+use super::{
+    identity, requirement_anchors::CurrentRequirements, validation_context::ValidationContext,
+};
+use crate::source_closure::{
+    artifact_model::{BranchCatalogArtifact, SourceClosureArtifact},
+    requirement_reference_catalog::model::Catalog,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -60,11 +65,13 @@ pub(super) fn build(
     context: &ValidationContext,
     source: &SourceClosureArtifact,
     branches: &BranchCatalogArtifact,
+    references: &Catalog,
 ) -> Result<Vec<CarryForwardObligation>, String> {
     if context.baseline.sets.len() != KINDS.len() {
         return Err("baseline must contain ten ordered sets".into());
     }
     let current = CurrentRecords::build(source, branches)?;
+    let requirements = CurrentRequirements::new(references);
     let mut obligations = Vec::new();
     for (set_ordinal, set) in context.baseline.sets.iter().enumerate() {
         for (record_ordinal, record) in set.records.iter().enumerate() {
@@ -74,6 +81,7 @@ pub(super) fn build(
                 set_ordinal,
                 record_ordinal,
                 &current,
+                &requirements,
             ));
         }
     }
@@ -117,11 +125,17 @@ fn project_obligation(
     set_ordinal: usize,
     record_ordinal: usize,
     current: &CurrentRecords<'_>,
+    requirements: &CurrentRequirements<'_>,
 ) -> CarryForwardObligation {
     let original_reasons = &context.retained_reasons[set_ordinal][record_ordinal];
     let kind = KINDS[set_ordinal];
     let (mapping_state, current_locator) =
         locate_current(context, record, kind, original_reasons.is_empty(), current);
+    let (mapping_state, current_locator) = requirements
+        .locate(context, record, kind)
+        .map_or((mapping_state, current_locator), |locator| {
+            (MappingState::MappedOpen, Some(locator))
+        });
     CarryForwardObligation {
         baseline_actual_bytes_sha256: context.baseline.actual_bytes_sha256.clone(),
         set_ordinal,

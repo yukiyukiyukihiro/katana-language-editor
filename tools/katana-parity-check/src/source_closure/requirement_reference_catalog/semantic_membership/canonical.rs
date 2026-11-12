@@ -18,6 +18,8 @@ mod projection;
 mod publication_eligibility;
 #[path = "canonical/publication_proof.rs"]
 mod publication_proof;
+#[path = "canonical/requirement_anchors.rs"]
+mod requirement_anchors;
 #[path = "canonical/retained_action_diagnostics.rs"]
 mod retained_action_diagnostics;
 #[path = "canonical/reviewed_breadcrumb_source.rs"]

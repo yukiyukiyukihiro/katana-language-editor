@@ -1,10 +1,11 @@
 use super::super::{fixed_baseline, retention};
-use super::{branch_anchors, carry_forward, identity};
+use super::{branch_anchors, carry_forward, identity, requirement_anchors::BaselineRequirements};
 use serde_json::Value;
 
 pub(in crate::source_closure) struct ValidationContext {
     pub(super) baseline: retention::Baseline,
     pub(super) baseline_source_anchors: branch_anchors::BaselineAnchors,
+    pub(super) baseline_requirements: BaselineRequirements,
     pub(super) retained_reasons: Vec<Vec<Vec<carry_forward::RetainedReason>>>,
     #[cfg(test)]
     decode_count: usize,
@@ -21,11 +22,13 @@ impl ValidationContext {
             &crate::source_closure::fingerprint::sha256_hex(&raw),
         )?;
         let baseline_source_anchors = branch_anchors::baseline(&value)?;
+        let baseline_requirements = BaselineRequirements::from_retained(&value)?;
         let retained_reasons = reasons(&baseline, &value)?;
         /* WHY: 大きなraw/Valueをcontextにもpayloadにも保持しない。 */
         Ok(Self {
             baseline,
             baseline_source_anchors,
+            baseline_requirements,
             retained_reasons,
             #[cfg(test)]
             decode_count: 1,

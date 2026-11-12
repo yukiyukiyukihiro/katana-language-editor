@@ -38,7 +38,7 @@ pub(super) fn raw_from_verified_parts(
         capture_open.push("verified_capture_input_unavailable".into());
     }
     let carry_forward_obligations =
-        carry_forward::build(context, current.source, current.branches)?;
+        carry_forward::build(context, current.source, current.branches, &references)?;
     Ok(RawCanonicalCapture {
         root: current.source.root.clone(),
         root_sha256: identity::hash(&current.source.root)?,
