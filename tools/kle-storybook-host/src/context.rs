@@ -21,7 +21,7 @@ impl ContextProjection {
             items.push(format);
         }
         items.push(Self::edit_menu(no_selection));
-        items.push(Self::ingest_menu());
+        items.push(Self::ingest_menu(state.can_pick_image_file()));
         ContextMenuPresentation {
             visible: true,
             items,
@@ -62,12 +62,11 @@ impl ContextProjection {
         code
     }
 
-    fn ingest_menu() -> ContextMenuPresentationItem {
+    fn ingest_menu(can_pick_file: bool) -> ContextMenuPresentationItem {
         let mut ingest = submenu("ingest", "Ingest");
-        ingest.children = vec![
-            unavailable("ingest_file", "Ingest file"),
-            unavailable("ingest_clipboard", "Ingest clipboard"),
-        ];
+        let mut file = unavailable("ingest_file", "Ingest file");
+        file.enabled = can_pick_file;
+        ingest.children = vec![file, unavailable("ingest_clipboard", "Ingest clipboard")];
         ingest
     }
 }

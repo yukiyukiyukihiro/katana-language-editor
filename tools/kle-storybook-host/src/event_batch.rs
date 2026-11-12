@@ -109,7 +109,7 @@ impl EventBatch {
             )
         }) || self.toolbar.iter().any(|event| match event {
             CommandChromeToolbarEvent::CommandActivated { action_id } => {
-                action_id.as_str() == "format"
+                matches!(action_id.as_str(), "format" | "ingest_file")
                     || crate::commands::CommandCatalog::operation(action_id.as_str()).is_some()
             }
             CommandChromeToolbarEvent::DropdownItemActivated { item_id, .. } => {

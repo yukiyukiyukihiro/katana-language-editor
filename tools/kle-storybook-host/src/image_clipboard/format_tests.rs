@@ -63,7 +63,7 @@ fn extension_selection_matches_supported_formats() {
         ("image.txt", None),
         ("no-extension", None),
     ] {
-        assert_eq!(files::supported_extension(Path::new(file)), expected);
+        assert_eq!(files::ImageFileTypes::extension(Path::new(file)), expected);
     }
 }
 

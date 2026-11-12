@@ -27,7 +27,7 @@ impl<'a> FloatingBuilder<'a> {
             .collect::<Vec<_>>();
         let mut actions = actions;
         actions.push(ToolbarBuilder::code_dropdown(readonly));
-        actions.push(Self::image_action());
+        actions.push(Self::image_action(self.state.can_pick_image_file()));
         EguiTextCommandSurfaceFloatingPresentation {
             toolbar: CommandChromeToolbarPresentation {
                 actions,
@@ -47,12 +47,12 @@ impl<'a> FloatingBuilder<'a> {
         }
     }
 
-    fn image_action() -> CommandChromeAction {
+    fn image_action(can_pick_file: bool) -> CommandChromeAction {
         CommandChromeAction::new("ingest_file", "Insert image")
             .icon(CommandChromeIcon::Image.icon_props())
             .tooltip("Insert image")
             .accessibility_label("Insert image")
-            .disabled(true)
+            .disabled(!can_pick_file)
             .group_id("ingest")
     }
 }

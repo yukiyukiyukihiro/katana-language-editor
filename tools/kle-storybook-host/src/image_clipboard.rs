@@ -5,6 +5,7 @@ use image::ImageEncoder;
 use crate::ClipboardError;
 
 mod files;
+pub(crate) use files::ImageFileTypes;
 mod native;
 
 #[derive(Debug)]

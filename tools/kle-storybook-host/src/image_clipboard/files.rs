@@ -3,15 +3,16 @@ use std::path::{Path, PathBuf};
 use super::{ClipboardImagePayload, payload_error};
 use crate::ClipboardError;
 
-pub(super) fn supported_extension(path: &Path) -> Option<&'static str> {
-    match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
-        "png" => Some("png"),
-        "jpg" => Some("jpg"),
-        "jpeg" => Some("jpeg"),
-        "gif" => Some("gif"),
-        "webp" => Some("webp"),
-        "bmp" => Some("bmp"),
-        _ => None,
+pub(crate) struct ImageFileTypes;
+
+impl ImageFileTypes {
+    pub(crate) const EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "gif", "webp", "bmp"];
+
+    pub(crate) fn extension(path: &Path) -> Option<&'static str> {
+        let extension = path.extension()?.to_str()?;
+        Self::EXTENSIONS
+            .into_iter()
+            .find(|allowed| extension.eq_ignore_ascii_case(allowed))
     }
 }
 
@@ -20,7 +21,7 @@ pub(super) fn from_paths(
 ) -> Result<Option<ClipboardImagePayload>, ClipboardError> {
     let Some((path, extension)) = paths
         .iter()
-        .find_map(|path| supported_extension(path).map(|extension| (path, extension)))
+        .find_map(|path| ImageFileTypes::extension(path).map(|extension| (path, extension)))
     else {
         return Ok(None);
     };
@@ -50,13 +51,13 @@ pub(super) fn first_image_url(text: &str) -> Option<PathBuf> {
         .map(str::trim)
         .filter(|line| !line.is_empty())
         .filter_map(file_url_path)
-        .find(|path| supported_extension(path).is_some())
+        .find(|path| ImageFileTypes::extension(path).is_some())
 }
 
 pub(super) fn is_image_url_request(text: &str) -> bool {
     let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
     let is_image =
-        |line| file_url_path(line).is_some_and(|path| supported_extension(&path).is_some());
+        |line| file_url_path(line).is_some_and(|path| ImageFileTypes::extension(&path).is_some());
     lines.next().is_some_and(is_image) && lines.all(is_image)
 }
 

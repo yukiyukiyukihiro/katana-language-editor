@@ -17,7 +17,7 @@ impl TextHostFactory {
         let host = FunctionalEditorHost::with_file(path, read_only)?;
         Ok(match self {
             Self::Disabled => host,
-            Self::System => host.with_system_clipboard(),
+            Self::System => host.with_system_clipboard().with_native_image_file_picker(),
         })
     }
 }

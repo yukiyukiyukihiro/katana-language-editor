@@ -11,6 +11,8 @@ mod tests;
 pub enum ImageAssetError {
     #[error("image paste requires a saved document path")]
     UnsavedDocument,
+    #[error("unsupported image file extension at {path}")]
+    UnsupportedFile { path: PathBuf },
     #[error("invalid image ingest setting: {field}")]
     InvalidSettings { field: &'static str },
     #[error("image paste cannot share a batch with another image or document revision change")]

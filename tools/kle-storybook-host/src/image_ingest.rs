@@ -7,10 +7,13 @@ use crate::{
 use katana_language_editor::markdown::MarkdownEditor;
 use std::{path::PathBuf, sync::Arc};
 
+mod file_picker;
+
 #[derive(Clone, Default)]
 pub(crate) struct ImageIngestState {
     pub(crate) settings: ImageAssetSettings,
     pub(crate) workspace_settings: Option<serde_json::Value>,
+    native_file_picker: bool,
     pending: Option<PendingImage>,
 }
 

@@ -17,6 +17,7 @@ impl HostEffectApplier {
             "format" => return state.prepare_format(),
             "search" => return SearchEventHandler::open(state),
             "ingest_clipboard" => return state.ingest_clipboard_image(),
+            "ingest_file" => return state.ingest_selected_image_file(),
             _ => {}
         }
         match CommandCatalog::operation(id) {
