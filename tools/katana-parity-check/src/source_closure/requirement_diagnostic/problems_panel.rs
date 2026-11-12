@@ -4,6 +4,7 @@ use super::checkout::read_and_verify;
 use super::reviewed_source::{RoutePin, SourceEvidence, inspect_sources};
 use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidatesReport;
 
+mod effects;
 mod pins;
 use pins::{DISPATCH, FRAME, PANEL, RENDERER, SCOPE, STATE, STATUS};
 
@@ -15,6 +16,7 @@ pub(super) struct ProblemsPanelDiagnostic {
     sources: Vec<SourceEvidence>,
     requirements: &'static [RequirementSources],
     toggle_candidate_fingerprint: String,
+    diagnostic_effects: effects::DiagnosticEffects,
 }
 
 #[derive(serde::Serialize)]
@@ -43,6 +45,7 @@ pub(super) fn audit(
         sources,
         requirements: REQUIREMENTS,
         toggle_candidate_fingerprint: toggle.identity_fingerprint.clone(),
+        diagnostic_effects: effects::audit(root, candidates)?,
     })
 }
 
