@@ -1,5 +1,6 @@
 mod build;
 mod facts;
+mod handler_route;
 mod order;
 mod requirement_route;
 mod reviewed_diagnostic_actions;
@@ -10,6 +11,7 @@ mod reviewed_frame_navigation;
 mod reviewed_inline;
 mod reviewed_layout;
 mod reviewed_panel_toggle;
+mod reviewed_scroll_jump;
 mod reviewed_theme_refresh;
 mod reviewed_view_controls;
 mod reviewed_workspace_search;
