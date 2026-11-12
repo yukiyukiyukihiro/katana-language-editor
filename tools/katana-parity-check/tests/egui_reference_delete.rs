@@ -3,6 +3,8 @@ use egui::{
     text::{CCursor, CCursorRange},
 };
 
+#[path = "support/reference_clipboard.rs"]
+mod clipboard_cases;
 #[path = "support/reference_history.rs"]
 mod history_cases;
 #[path = "support/reference_delete_modifiers.rs"]

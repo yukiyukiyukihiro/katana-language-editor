@@ -1,5 +1,5 @@
 use egui::{
-    Context, Event, Id, RawInput, TextEdit,
+    Context, Event, Id, OutputCommand, RawInput, TextEdit,
     text::{CCursor, CCursorRange},
     widgets::text_edit::TextEditState,
 };
@@ -14,6 +14,7 @@ pub struct FrameObservation {
     pub text: String,
     pub cursor: CCursorRange,
     pub changed: bool,
+    pub copied_texts: Vec<String>,
 }
 
 pub struct ReferenceEditor {
@@ -87,12 +88,22 @@ impl ReferenceEditor {
         });
         frame.textures_delta.clear();
 
+        let copied_texts = frame
+            .platform_output
+            .commands
+            .into_iter()
+            .filter_map(|command| match command {
+                OutputCommand::CopyText(text) => Some(text),
+                _ => None,
+            })
+            .collect();
         let state = TextEditState::load(&self.ctx, self.edit_id).ok_or("TextEditState missing")?;
         let cursor = state.cursor.char_range().ok_or("cursor missing")?;
         Ok(FrameObservation {
             text: self.text.clone(),
             cursor,
             changed,
+            copied_texts,
         })
     }
 }
