@@ -121,6 +121,14 @@ SHA-256は`bd22c635a5922797beac6397d54afdfb030f19e32a7fe220e83a9342492649c4`。
 `e9a1e616d04c6845895c827a178b9227f7c7199f3f4a80af81ab3aff7b80156b`。
 [公式rust-srcアーカイブ](https://static.rust-lang.org/dist/2026-07-16/rust-src-1.97.1.tar.xz)
 
+同じ固定ソースを再採取し、`CharIndex`、`Id`、`IdSalt` の3件を、archive内の
+型宣言と位置からタプル構造体のコンストラクターと確認した。既存の197件の呼出しに
+差はなかった。残る境界は標準ライブラリ33件とマクロ位置が競合する1件である。
+固定rust-srcの `core/src/num/mod.rs:1317–1321` は `u64` に `uint_impl!` を展開し、
+`uint_macros.rs:472,700,2659` はそれぞれ `rotate_left`、`swap_bytes`、
+`wrapping_mul` の宣言を含む。LSPの候補は同じマクロ位置を返すため、競合の記録を維持する。
+再採取のSHA-256は `0327bd55a8f4702d9e4cfb9631fbeeeb9caf1abbfa5c19a3fbc44d9af4d3ede7`。
+
 ### Modifier参照
 
 `reference_navigation_modifiers.rs`に6ケースを追加し、固定egui参照は合計38件成功。

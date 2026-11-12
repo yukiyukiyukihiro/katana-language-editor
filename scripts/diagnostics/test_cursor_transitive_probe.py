@@ -5,7 +5,7 @@ import tarfile
 import tempfile
 import unittest
 
-from cursor_transitive_probe import follow_cursor_transitive_hierarchy
+from cursor_transitive_probe import _tuple_constructor, follow_cursor_transitive_hierarchy
 from locked_registry_source_probe import CRATES_IO, LockedRegistrySources
 
 SOURCE = b"fn first() { second(); }\nfn second() { first(); }\n"
@@ -101,6 +101,19 @@ class CursorTransitiveTests(unittest.TestCase):
             self.assertEqual(conflict["reason"], "conflicting_call_hierarchy_item")
             self.assertEqual(conflict["item"], first)
             self.assertEqual(conflict["alternatives"], [alternate])
+
+    def test_recognizes_only_the_reviewed_tuple_struct_declaration(self):
+        item = dict(name="CharIndex", kind=23)
+        source = dict(member="epaint-0.36.1/src/text/index.rs")
+        self.assertTrue(_tuple_constructor(item, source, "#[derive(Clone)]\npub struct CharIndex(pub usize)"))
+        self.assertFalse(_tuple_constructor(item, source, "pub struct CharIndex { value: usize }"))
+        self.assertFalse(_tuple_constructor(item, source, "pub struct CharIndex(pub u8)"))
+        wrong_source = dict(member="epaint-0.36.1/src/lib.rs")
+        self.assertFalse(_tuple_constructor(item, wrong_source, "pub struct CharIndex(pub usize)"))
+        id_item = dict(name="Id", kind=23)
+        id_source = dict(member="egui-0.36.1/src/id.rs")
+        self.assertTrue(_tuple_constructor(id_item, id_source, "pub struct Id(NonZeroU64);"))
+        self.assertFalse(_tuple_constructor(id_item, id_source, "pub struct Id(NonZero<u64>);"))
 
     def test_range_identifier_mismatch_does_not_admit_a_node(self):
         with tempfile.TemporaryDirectory() as directory:

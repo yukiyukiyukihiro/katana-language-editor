@@ -8,6 +8,12 @@ from locked_registry_source_probe import LockedRegistrySources
 
 MAX_NODES = 256
 MAX_CALLS = 2048
+STRUCT_KIND = 23
+TUPLE_CONSTRUCTORS = {
+    ("epaint-0.36.1/src/text/index.rs", "CharIndex"): "pub struct CharIndex(pub usize)",
+    ("egui-0.36.1/src/id.rs", "Id"): "pub struct Id(NonZeroU64)",
+    ("egui-0.36.1/src/id_salt.rs", "IdSalt"): "pub struct IdSalt(NonZeroU64)",
+}
 
 
 def _identity(item):
@@ -21,11 +27,25 @@ def _process_node(client, registry, item, direct):
     source, text = verified
     identifier = _excerpt(text, item["selectionRange"], "recursive target identifier")
     _contains(item["range"], item["selectionRange"], "recursive target", nonempty=True)
-    _excerpt(text, item["range"], "recursive target definition")
-    if item.get("kind") not in FUNCTION_OR_METHOD_KINDS or identifier != item["name"]:
+    declaration = _excerpt(text, item["range"], "recursive target definition")
+    if identifier != item["name"]:
         return None, "unverified_callable_name_or_kind"
-    outgoing = direct if direct is not None else _outgoing(client, item, text)
+    if _tuple_constructor(item, source, declaration):
+        outgoing = dict(outcome="authenticated_tuple_struct_constructor", calls=[])
+    elif item.get("kind") in FUNCTION_OR_METHOD_KINDS:
+        outgoing = direct if direct is not None else _outgoing(client, item, text)
+    else:
+        return None, "unverified_callable_name_or_kind"
     return dict(item=item, source=source, outgoing=outgoing), None
+
+
+def _tuple_constructor(item, source, declaration):
+    expected = TUPLE_CONSTRUCTORS.get((source["member"], item["name"]))
+    return (
+        item.get("kind") == STRUCT_KIND
+        and expected is not None
+        and declaration.rstrip(";").splitlines()[-1].strip() == expected
+    )
 
 
 def _record_item(known, pending, conflicts, item):
