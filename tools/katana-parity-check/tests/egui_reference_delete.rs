@@ -3,7 +3,7 @@ use egui::{
     text::{CCursor, CCursorRange},
 };
 
-#[path = "support/reference_clipboard.rs"]
+#[path = "../../katana-authoring-oracle/history-locked/tests/support/reference_clipboard.rs"]
 mod clipboard_cases;
 #[path = "support/reference_history.rs"]
 mod history_cases;
@@ -15,7 +15,7 @@ mod navigation_cases;
 mod navigation_modifier_cases;
 #[path = "support/reference_navigation_unicode.rs"]
 mod navigation_unicode_cases;
-#[path = "support/reference_editor.rs"]
+#[path = "../../katana-authoring-oracle/history-locked/tests/support/reference_editor.rs"]
 mod reference_editor;
 
 use reference_editor::{FrameObservation, ReferenceEditor, cursor};
