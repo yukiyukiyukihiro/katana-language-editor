@@ -7,8 +7,6 @@ use crate::source_closure::{
     artifact_model::{ActionOriginsArtifact, BranchCatalogArtifact},
     canonical_leaf_binding::CanonicalLeafBindingEvidence,
     external_ui_dependency::{EditorInputRegistryProof, RegistryInputSourceProof},
-    requirement_binding::RequirementBinding,
-    structured_leaf_candidates::StructuredLeafCandidate,
 };
 use serde::Serialize;
 
@@ -32,8 +30,11 @@ mod problems_panel;
 mod source_address;
 #[path = "reviewed_source_range.rs"]
 mod source_range;
+mod source_row;
 #[path = "reviewed_status_message.rs"]
 mod status_message;
+
+use source_row::{SourceRow, row};
 
 #[derive(Serialize)]
 pub(in crate::source_closure) struct ReviewedMappingCatalog {
@@ -54,15 +55,6 @@ pub(in crate::source_closure) struct ReviewedMappingCatalog {
     #[serde(skip_serializing_if = "Option::is_none")]
     ime_registry_source: Option<RegistryInputSourceProof>,
     mapping_fragment: GenericInteractionMapping,
-}
-
-#[derive(Serialize)]
-struct SourceRow {
-    source_candidate_fingerprint: String,
-    #[serde(flatten)]
-    requirement_binding: RequirementBinding,
-    action_variant: String,
-    mapping_reviewed: bool,
 }
 
 pub(in crate::source_closure) fn inspect_reviewed_catalog(
@@ -180,13 +172,4 @@ fn merge(
         schema: validation::SCHEMA.into(),
         mappings,
     })
-}
-
-fn row(candidate: &StructuredLeafCandidate, mapping_reviewed: bool) -> SourceRow {
-    SourceRow {
-        source_candidate_fingerprint: candidate.identity_fingerprint.clone(),
-        requirement_binding: candidate.requirement_binding.clone(),
-        action_variant: candidate.route.action_variant.clone(),
-        mapping_reviewed,
-    }
 }
