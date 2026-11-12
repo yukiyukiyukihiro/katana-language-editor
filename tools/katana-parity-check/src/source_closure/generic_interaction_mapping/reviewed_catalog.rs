@@ -24,6 +24,8 @@ mod context_save;
 mod diagnostic_panel_toggle;
 #[path = "reviewed_diagnostic_quickfix.rs"]
 mod diagnostic_quickfix;
+#[path = "reviewed_document_search_navigation.rs"]
+mod document_search_navigation;
 #[path = "reviewed_problems_panel.rs"]
 mod problems_panel;
 #[path = "reviewed_source_address.rs"]
@@ -103,6 +105,7 @@ fn collect_fragments(
         source_address::inspect(evidence, branches, sources)?,
         diagnostic_quickfix::inspect(evidence, branches, sources)?,
         diagnostic_panel_toggle::inspect(evidence, branches, sources)?,
+        document_search_navigation::inspect(evidence, branches, sources)?,
     ])
 }
 
