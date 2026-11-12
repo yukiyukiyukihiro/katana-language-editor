@@ -1,7 +1,6 @@
 use super::ActualReferenceBinding;
 use crate::source_closure::external_ui_dependency::{
-    is_archive_evidence_path, is_epaint_archive_evidence_path, verify_archive_evidence_digest,
-    verify_epaint_archive_evidence_digest,
+    is_archive_evidence_path, verified_epaint_cursor_spans, verify_archive_evidence_digest,
 };
 use crate::source_closure::fingerprint::sha256_hex;
 
@@ -49,12 +48,6 @@ impl ActualReferenceBinding<'_> {
         {
             verify_archive_evidence_digest(lock, &entry.sha256)?;
         }
-        if let Some(entry) = evidence
-            .iter()
-            .find(|entry| is_epaint_archive_evidence_path(&entry.path))
-        {
-            verify_epaint_archive_evidence_digest(lock, &entry.sha256)?;
-        }
-        Ok(())
+        verified_epaint_cursor_spans(lock, evidence).map(|_| ())
     }
 }

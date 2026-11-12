@@ -34,18 +34,25 @@ pub(super) struct ExternalSourceWitness {
 
 pub(super) fn cursor_entry(
     external: Option<&ExternalSourceWitness>,
+    witness: &CaptureWitnessEvidence,
 ) -> Result<Vec<CursorSourceSpan>, String> {
-    external.map_or_else(
-        || Ok(Vec::new()),
-        |source| external_ui_dependency::captured_cursor_entry(&source.lock, &source.archive),
-    )
+    let Some(source) = external else {
+        return Ok(Vec::new());
+    };
+    let mut spans = external_ui_dependency::captured_cursor_entry(&source.lock, &source.archive)?;
+    spans.extend(external_ui_dependency::verified_epaint_cursor_spans(
+        &source.lock,
+        external_evidence(witness),
+    )?);
+    Ok(spans)
 }
 
 pub(super) fn validate_cursor_entry(
     facts: &[CursorSourceSpan],
     external: Option<&ExternalSourceWitness>,
+    witness: &CaptureWitnessEvidence,
 ) -> Result<(), String> {
-    let expected = if external.is_some_and(|source| {
+    let mut expected = if external.is_some_and(|source| {
         sha256_hex(&source.archive) == FIXED_EGUI_ARCHIVE_SHA256
             && sha256_hex(&source.lock) == FIXED_EGUI_LOCK_SHA256
     }) {
@@ -53,6 +60,12 @@ pub(super) fn validate_cursor_entry(
     } else {
         Vec::new()
     };
+    if let Some(source) = external {
+        expected.extend(external_ui_dependency::verified_epaint_cursor_spans(
+            &source.lock,
+            external_evidence(witness),
+        )?);
+    }
     if facts != expected {
         return Err("reviewed cursor entry source differs from the registry witness".into());
     }
@@ -64,12 +77,7 @@ pub(super) fn definitions(
     witness: &CaptureWitnessEvidence,
     external: Option<&ExternalSourceWitness>,
 ) -> Result<FactEvidence<TypedIdentity>, String> {
-    let evidence = match witness {
-        CaptureWitnessEvidence::Captured { witness } => {
-            &witness.input.root.evidence.katana_external_ui[..]
-        }
-        CaptureWitnessEvidence::NotCaptured { .. } => &[],
-    };
+    let evidence = external_evidence(witness);
     let archive = unique_entry(evidence, external_ui_dependency::is_archive_evidence_path)?;
     match (archive, external) {
         (None, None) => Ok(FactEvidence::NotCaptured {
@@ -77,6 +85,15 @@ pub(super) fn definitions(
         }),
         (Some(entry), Some(external)) => capture_definitions(refs, evidence, entry, external),
         _ => Err("external source witness differs from captured archive provenance".into()),
+    }
+}
+
+fn external_evidence(witness: &CaptureWitnessEvidence) -> &[EvidenceRef] {
+    match witness {
+        CaptureWitnessEvidence::Captured { witness } => {
+            &witness.input.root.evidence.katana_external_ui
+        }
+        CaptureWitnessEvidence::NotCaptured { .. } => &[],
     }
 }
 

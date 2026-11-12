@@ -55,8 +55,16 @@ pub(super) fn rust_sources_from_archive(
     compressed: &[u8],
     lock: &LockPackage,
 ) -> Result<BTreeMap<String, Vec<u8>>, String> {
-    verify_compressed_bytes(compressed, lock)?;
-    verified_archive_entries(compressed, lock, |path, bytes| {
+    rust_sources_from_named_archive(compressed, "egui", lock)
+}
+
+pub(super) fn rust_sources_from_named_archive(
+    compressed: &[u8],
+    name: &str,
+    lock: &LockPackage,
+) -> Result<BTreeMap<String, Vec<u8>>, String> {
+    verify_named_compressed_bytes(compressed, name, lock)?;
+    verified_named_archive_entries(compressed, name, lock, |path, bytes| {
         path.ends_with(".rs").then_some(bytes)
     })
 }
@@ -66,13 +74,22 @@ fn verified_archive_entries<T>(
     lock: &LockPackage,
     record: impl FnMut(&str, Vec<u8>) -> Option<T>,
 ) -> Result<BTreeMap<String, T>, String> {
-    let prefix = format!("egui-{}/", lock.version);
+    verified_named_archive_entries(compressed, "egui", lock, record)
+}
+
+fn verified_named_archive_entries<T>(
+    compressed: &[u8],
+    name: &str,
+    lock: &LockPackage,
+    record: impl FnMut(&str, Vec<u8>) -> Option<T>,
+) -> Result<BTreeMap<String, T>, String> {
+    let prefix = format!("{name}-{}/", lock.version);
     let decoder = GzDecoder::new(compressed);
     let mut archive = Archive::new(CappedReader::new(decoder));
     let records = entries::collect(&mut archive, &prefix, record)?;
     let mut decoder = archive.into_inner();
     io::copy(&mut decoder, &mut io::sink())
-        .map_err(|error| format!("egui registry archive is malformed: {error}"))?;
+        .map_err(|error| format!("{name} registry archive is malformed: {error}"))?;
     Ok(records)
 }
 
@@ -96,10 +113,6 @@ pub(in crate::source_closure::external_ui_dependency) fn read_named_verified_byt
         .map_err(|error| format!("{name} registry archive is unreadable: {error}"))?;
     verify_named_compressed_bytes(&compressed, name, lock)?;
     Ok(compressed)
-}
-
-fn verify_compressed_bytes(compressed: &[u8], lock: &LockPackage) -> Result<(), String> {
-    verify_named_compressed_bytes(compressed, "egui", lock)
 }
 
 fn verify_named_compressed_bytes(

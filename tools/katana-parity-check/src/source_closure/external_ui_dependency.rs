@@ -15,10 +15,12 @@ mod archive_layout_tests;
 
 use super::actual_reference::ActualReferenceBinding;
 use super::edge_model::{ExternalUiDependency, ExternalUiInvocationEdge};
+#[cfg(test)]
+use archive_evidence::verify_epaint_archive_evidence_digest;
 pub(super) use archive_evidence::{
-    ARCHIVE_EVIDENCE_PATH, EPAINT_ARCHIVE_EVIDENCE_PATH, capture_locked_archive,
-    capture_locked_epaint_archive, is_archive_evidence_path, is_epaint_archive_evidence_path,
-    verify_archive_evidence_digest, verify_epaint_archive_evidence_digest,
+    ARCHIVE_EVIDENCE_PATH, EPAINT_ARCHIVE_EVIDENCE_PATH, EPAINT_CURSOR_EVIDENCE_PATH,
+    capture_epaint_cursor_proof, capture_locked_archive, capture_locked_epaint_archive,
+    is_archive_evidence_path, verified_epaint_cursor_spans, verify_archive_evidence_digest,
 };
 pub(super) use invocation::qualified_call_anchors;
 use invocation::{katana_edges, scan_katana_sources};

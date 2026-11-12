@@ -79,7 +79,7 @@ pub(super) fn build(
         toc_scroll_source: reviewed_toc_source::capture(witness),
         breadcrumb_source: reviewed_breadcrumb_source::capture(witness),
         document_navigation_source: reviewed_document_navigation::capture(witness),
-        cursor_entry_source: external_facts::cursor_entry(external)?,
+        cursor_entry_source: external_facts::cursor_entry(external, witness)?,
     })
 }
 

@@ -2,6 +2,9 @@ use super::{super::lock::LockPackage, archive};
 use crate::source_closure::fingerprint::sha256_hex;
 use serde::{Deserialize, Serialize};
 
+#[path = "cursor_entry/epaint.rs"]
+pub(in crate::source_closure::external_ui_dependency) mod epaint;
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::source_closure) struct CursorSourceSpan {
@@ -126,7 +129,9 @@ const PINS: &[Pin] = &[
 ];
 
 pub(in crate::source_closure) fn reviewed_cursor_source() -> Vec<CursorSourceSpan> {
-    PINS.iter().map(CursorSourceSpan::from).collect()
+    PINS.iter()
+        .map(|pin| CursorSourceSpan::from_pin(pin, "egui"))
+        .collect()
 }
 
 pub(in crate::source_closure::external_ui_dependency) fn capture(
@@ -157,11 +162,11 @@ fn verify_pin(pin: &Pin, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-impl From<&Pin> for CursorSourceSpan {
-    fn from(pin: &Pin) -> Self {
+impl CursorSourceSpan {
+    fn from_pin(pin: &Pin, package: &str) -> Self {
         Self {
             role: pin.role.into(),
-            path: format!("egui/{}", pin.path),
+            path: format!("{package}/{}", pin.path),
             file_sha256: pin.file_sha256.into(),
             first_line: pin.first_line,
             last_line: pin.last_line,

@@ -27,6 +27,7 @@ pub(super) use archive::read_named_verified_bytes;
 pub(in crate::source_closure) use clipboard_entry::ClipboardSourceProof;
 pub(super) use clipboard_entry::capture as capture_clipboard_entry;
 pub(super) use cursor_entry::capture as capture_cursor_entry;
+pub(super) use cursor_entry::epaint as epaint_cursor;
 pub(in crate::source_closure) use cursor_entry::{
     CursorSourceSpan, FIXED_EGUI_ARCHIVE_SHA256, FIXED_EGUI_LOCK_SHA256, reviewed_cursor_source,
 };

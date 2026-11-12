@@ -122,6 +122,7 @@ fn validate_reviewed_dependency_sources(
     external_facts::validate_cursor_entry(
         &typed.cursor_entry_source,
         catalog.workspace_admissions.external_sources.as_ref(),
+        &catalog.workspace_admissions.capture_witness,
     )
 }
 
