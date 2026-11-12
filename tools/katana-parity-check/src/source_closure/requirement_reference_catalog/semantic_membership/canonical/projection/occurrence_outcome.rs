@@ -155,11 +155,7 @@ fn open_obligations(o: &Occurrence, bound: bool, targets: &[Target]) -> Vec<Stri
     if targets.is_empty() {
         open.push("unsupported_missing_or_ambiguous_reference".into());
     }
-    /* WHY: ソースの役割が照合済みの場合、実行効果だけの未解決理由は実行証跡の取得段階へ引き継ぐ。 */
-    let only_execution_is_open = bound
-        && !targets.is_empty()
-        && o.unresolved.as_slice() == [SemanticUnresolved::ExecutionEffect];
-    if !o.unresolved.is_empty() && !only_execution_is_open {
+    if source_reason::has_open_source_reason(o, bound, targets) {
         open.push("v1_unresolved_retained".into());
     }
     open
@@ -174,6 +170,9 @@ fn membership_state(bound: bool, targets: &[Target]) -> MembershipState {
         MembershipState::SourceOnly
     }
 }
+
+#[path = "source_reason.rs"]
+mod source_reason;
 
 #[cfg(test)]
 #[path = "separator_tests.rs"]

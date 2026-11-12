@@ -1,5 +1,5 @@
 use super::{
-    Occurrence, RequirementRow, Role, SelectionOutcome, SemanticUnresolved, Target,
+    Occurrence, ReferenceKind, RequirementRow, Role, SelectionOutcome, SemanticUnresolved, Target,
     between_references, open_obligations,
 };
 use crate::source_closure::requirement_reference_catalog::{model::FileIdentity, rows};
@@ -99,4 +99,44 @@ fn execution_only_fixture() -> Result<(Occurrence, [Target; 1]), String> {
             identity,
         }],
     ))
+}
+
+const MISSING_TYPED_SOURCE_CASES: [(SemanticUnresolved, ReferenceKind, SelectionOutcome); 3] = [
+    (
+        SemanticUnresolved::NoDeclaration,
+        ReferenceKind::FileAndSymbol,
+        SelectionOutcome::NoCandidate,
+    ),
+    (
+        SemanticUnresolved::ExternalMeaning,
+        ReferenceKind::Symbol,
+        SelectionOutcome::Unsupported,
+    ),
+    (
+        SemanticUnresolved::UnsupportedSyntax,
+        ReferenceKind::Unknown,
+        SelectionOutcome::Unsupported,
+    ),
+];
+
+#[test]
+fn a_file_role_alone_cannot_resolve_a_missing_typed_source() -> Result<(), String> {
+    let (mut occurrence, targets) = execution_only_fixture()?;
+    let file = occurrence.file.clone();
+    for (reason, kind, selection) in MISSING_TYPED_SOURCE_CASES {
+        occurrence.file = if kind == ReferenceKind::FileAndSymbol {
+            file.clone()
+        } else {
+            None
+        };
+        occurrence.unresolved = vec![reason];
+        occurrence.kind = kind;
+        occurrence.selection = selection;
+        assert!(
+            open_obligations(&occurrence, true, &targets)
+                .iter()
+                .any(|reason| reason == "v1_unresolved_retained")
+        );
+    }
+    Ok(())
 }
