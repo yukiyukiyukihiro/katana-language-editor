@@ -36,14 +36,14 @@ pub(in crate::source_closure) fn captured_cursor_entry(
     source::capture_cursor_entry(archive, &authenticated_package(lock)?)
 }
 
-pub(in crate::source_closure) fn captured_clipboard_entry(
+pub(in crate::source_closure) fn captured_editor_input_entries(
     lock: &[u8],
     archive: &[u8],
-) -> Result<source::ClipboardSourceProof, String> {
+) -> Result<source::EditorInputRegistryProof, String> {
     if !is_fixed_egui_witness(lock, archive) {
-        return Err("clipboard source differs from the fixed egui registry witness".into());
+        return Err("editor input source differs from the fixed egui registry witness".into());
     }
-    source::capture_clipboard_entry(archive, &authenticated_package(lock)?)
+    source::capture_editor_input_entries(archive, &authenticated_package(lock)?)
 }
 
 fn is_fixed_egui_witness(lock: &[u8], archive: &[u8]) -> bool {

@@ -6,7 +6,7 @@ use super::{
 use crate::source_closure::{
     artifact_model::{ActionOriginsArtifact, BranchCatalogArtifact},
     canonical_leaf_binding::CanonicalLeafBindingEvidence,
-    external_ui_dependency::ClipboardSourceProof,
+    external_ui_dependency::{EditorInputRegistryProof, RegistryInputSourceProof},
     requirement_binding::RequirementBinding,
     structured_leaf_candidates::StructuredLeafCandidate,
 };
@@ -48,7 +48,9 @@ pub(in crate::source_closure) struct ReviewedMappingCatalog {
     status_message_source: status_message::StatusMessageSource,
     problems_panel_source: problems_panel::ProblemsPanelSource,
     #[serde(skip_serializing_if = "Option::is_none")]
-    clipboard_registry_source: Option<ClipboardSourceProof>,
+    clipboard_registry_source: Option<RegistryInputSourceProof>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ime_registry_source: Option<RegistryInputSourceProof>,
     mapping_fragment: GenericInteractionMapping,
 }
 
@@ -66,7 +68,7 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
     branches: &BranchCatalogArtifact,
     actions: &ActionOriginsArtifact,
     sources: &[(&str, &str, &str)],
-    clipboard_registry_source: Option<ClipboardSourceProof>,
+    editor_input: Option<EditorInputRegistryProof>,
 ) -> Result<ReviewedMappingCatalog, String> {
     let fragments = [
         inspect_reviewed_search(evidence, branches, actions, sources)?.mapping_fragment,
@@ -87,7 +89,7 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
         fragments,
         status_message_source,
         problems_panel_source,
-        clipboard_registry_source,
+        editor_input,
     )
 }
 
@@ -96,11 +98,14 @@ fn catalog(
     fragments: impl IntoIterator<Item = GenericInteractionMapping>,
     status_message_source: status_message::StatusMessageSource,
     problems_panel_source: problems_panel::ProblemsPanelSource,
-    clipboard_registry_source: Option<ClipboardSourceProof>,
+    editor_input: Option<EditorInputRegistryProof>,
 ) -> Result<ReviewedMappingCatalog, String> {
     let mapping_fragment = merge(fragments)?;
     let (source_table, reviewed_count) = source_rows(evidence, &mapping_fragment)?;
     let source_candidate_count = source_table.len();
+    let (clipboard_registry_source, ime_registry_source) = editor_input
+        .map(|proof| (proof.clipboard, proof.ime))
+        .unzip();
     Ok(ReviewedMappingCatalog {
         schema: "kle.reviewed-source-mapping-catalog.v1",
         diagnostic_only: true,
@@ -115,6 +120,7 @@ fn catalog(
         status_message_source,
         problems_panel_source,
         clipboard_registry_source,
+        ime_registry_source,
         mapping_fragment,
     })
 }

@@ -4,7 +4,7 @@ use crate::source_closure::{
     artifact_model::{ActionOriginsArtifact, BranchCatalogArtifact},
     branch_catalog::ValidatedScopeSourceBytes,
     canonical_leaf_binding::CanonicalLeafBindingEvidence,
-    external_ui_dependency::captured_clipboard_entry,
+    external_ui_dependency::captured_editor_input_entries,
     generic_interaction_mapping::{
         self,
         reviewed_catalog::{ReviewedMappingCatalog, inspect_reviewed_catalog},
@@ -38,19 +38,19 @@ impl SourceClosureMaterializer {
         verified: &VerifiedSourceClosureInput,
         katana_root: &Path,
     ) -> Result<ReviewedMappingCatalog, String> {
-        let clipboard = verified
+        let editor_input = verified
             .external_ui_archive
             .as_deref()
             .map(|archive| {
                 let reference = ActualReferenceVerifier::bind(verified, katana_root)?;
-                captured_clipboard_entry(&reference.read_external_ui_lock()?, archive)
+                captured_editor_input_entries(&reference.read_external_ui_lock()?, archive)
             })
             .transpose()?;
         inspect(
             verified,
             katana_root,
             |binding, branches, actions, sources| {
-                inspect_reviewed_catalog(binding, branches, actions, sources, clipboard)
+                inspect_reviewed_catalog(binding, branches, actions, sources, editor_input)
             },
         )
     }

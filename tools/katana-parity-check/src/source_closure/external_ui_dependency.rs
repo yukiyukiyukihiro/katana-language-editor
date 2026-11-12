@@ -32,12 +32,12 @@ use lock::{
 use output::finish;
 use registry_facts::authenticated_package;
 pub(super) use registry_facts::{
-    RegistrySyntaxFact, captured_clipboard_entry, captured_cursor_entry, captured_definitions,
+    RegistrySyntaxFact, captured_cursor_entry, captured_definitions, captured_editor_input_entries,
     captured_tab_filter_construction,
 };
 pub(super) use source::{
-    ClipboardSourceProof, CursorSourceSpan, FIXED_EGUI_ARCHIVE_SHA256, FIXED_EGUI_LOCK_SHA256,
-    reviewed_cursor_source,
+    CursorSourceSpan, EditorInputRegistryProof, FIXED_EGUI_ARCHIVE_SHA256, FIXED_EGUI_LOCK_SHA256,
+    RegistryInputSourceProof, reviewed_cursor_source,
 };
 use source::{captured_dependency_sources, dependency_sources};
 

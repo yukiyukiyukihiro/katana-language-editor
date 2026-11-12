@@ -2,9 +2,9 @@ mod archive;
 #[cfg(test)]
 mod archive_tests;
 mod checksum;
-mod clipboard_entry;
 mod cursor_entry;
 mod definition;
+mod editor_input_entry;
 #[cfg(test)]
 mod inventory_archive_tests;
 #[cfg(test)]
@@ -24,8 +24,6 @@ mod typed_definitions;
 mod typed_tab_construction;
 
 pub(super) use archive::read_named_verified_bytes;
-pub(in crate::source_closure) use clipboard_entry::ClipboardSourceProof;
-pub(super) use clipboard_entry::capture as capture_clipboard_entry;
 pub(super) use cursor_entry::capture as capture_cursor_entry;
 pub(super) use cursor_entry::epaint as epaint_cursor;
 pub(in crate::source_closure) use cursor_entry::{
@@ -33,6 +31,10 @@ pub(in crate::source_closure) use cursor_entry::{
 };
 #[cfg(test)]
 pub(super) use definition::DependencyDefinitionVisitor;
+pub(super) use editor_input_entry::capture as capture_editor_input_entries;
+pub(in crate::source_closure) use editor_input_entry::{
+    EditorInputRegistryProof, RegistryInputSourceProof,
+};
 #[cfg(test)]
 use pipeline::parse_sources;
 pub(super) use pipeline::{captured_dependency_sources, dependency_sources};
