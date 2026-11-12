@@ -2,18 +2,27 @@ use super::super::{
     DeclaredEffectKind, GenericInteractionMapping, GenericInteractionMappingEntry, fixed_source,
     reviewed_search::semantic_evidence, validation,
 };
+use super::source_range::source_route_digest;
 use crate::source_closure::{
     artifact_model::{BranchCatalogArtifact, LeafStatusRecord},
     canonical_leaf_binding::CanonicalLeafBindingEvidence,
     structured_leaf_candidates::StructuredLeafCandidate,
 };
 
-const CANDIDATE: &str = "sha256:a88084e0dbd6d322eda9ddb1c439392294cd2c41c730af529d185f95a84a8bd8";
+const REQUIREMENT: &str = "diagnostic.fix-entry";
+const RENDERER: &str = "crates/katana-ui/src/views/panels/problems/diagnostics_renderer.rs";
+const RENDERER_SHA: &str =
+    "sha256:d8dea7e8a969a49e1a2704504187f62212d7fde3d414861df3ef75bade9a41e3";
+const SOURCE_ROUTE: &str =
+    "sha256:e7a34761558c2531f737baecfc90cf21753cbb330cb9506aa1460bb26b1d008e";
+const DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch.rs";
+const DISPATCH_SHA: &str =
+    "sha256:24f0a03a6ba9b83b0fd03b0c1b2f7bd5ef5e652c0e4fbe12ac09a0438dc1c5fc";
 const ACTION: &str = "ApplyLintFixesForFiles";
 const SOURCES: &[(&str, &str, &[&str])] = &[
     (
-        "crates/katana-ui/src/views/panels/problems/diagnostics_renderer.rs",
-        "sha256:d8dea7e8a969a49e1a2704504187f62212d7fde3d414861df3ef75bade9a41e3",
+        RENDERER,
+        RENDERER_SHA,
         &[
             "has_applicable_fix_for_content(",
             "&& let Some(fix_info) = &diag.fix_info",
@@ -22,8 +31,8 @@ const SOURCES: &[(&str, &str, &[&str])] = &[
         ],
     ),
     (
-        "crates/katana-ui/src/app/action/dispatch.rs",
-        "sha256:24f0a03a6ba9b83b0fd03b0c1b2f7bd5ef5e652c0e4fbe12ac09a0438dc1c5fc",
+        DISPATCH,
+        DISPATCH_SHA,
         &["self.handle_apply_lint_fixes_for_files(ctx, batches)"],
     ),
     (
@@ -44,16 +53,11 @@ pub(super) fn inspect(
     sources: &[(&str, &str, &str)],
 ) -> Result<GenericInteractionMapping, String> {
     verify_sources(sources)?;
-    let candidate = evidence
-        .structured
-        .candidates
-        .iter()
-        .find(|candidate| candidate.identity_fingerprint == CANDIDATE)
-        .ok_or("reviewed single diagnostic quick fix has no source candidate")?;
+    let candidate = exact_candidate(&evidence.structured.candidates)?;
     let leaves = evidence.project_leafs(branches)?;
     let leaf = leaves
         .iter()
-        .find(|leaf| leaf.source_candidate_fingerprint == CANDIDATE)
+        .find(|leaf| leaf.source_candidate_fingerprint == candidate.identity_fingerprint)
         .ok_or("reviewed single diagnostic quick fix has no projected leaf")?;
     let entry = mapping(leaf, candidate);
     validation::validate_identity(leaf, &entry, candidate)?;
@@ -62,6 +66,26 @@ pub(super) fn inspect(
         schema: validation::SCHEMA.into(),
         mappings: vec![entry],
     })
+}
+
+fn exact_candidate(
+    candidates: &[StructuredLeafCandidate],
+) -> Result<&StructuredLeafCandidate, String> {
+    let mut selected = None;
+    for candidate in candidates.iter().filter(|candidate| {
+        candidate.requirement_binding.requirement_id == REQUIREMENT
+            && candidate.route.action_variant == ACTION
+    }) {
+        if source_route_digest(candidate)? != SOURCE_ROUTE {
+            continue;
+        }
+        if selected.replace(candidate).is_some() {
+            return Err(
+                "reviewed single diagnostic quick fix has multiple source candidates".into(),
+            );
+        }
+    }
+    selected.ok_or_else(|| "reviewed single diagnostic quick fix has no source candidate".into())
 }
 
 fn verify_sources(sources: &[(&str, &str, &str)]) -> Result<(), String> {

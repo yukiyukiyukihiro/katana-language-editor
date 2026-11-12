@@ -1,7 +1,7 @@
 mod build;
 mod facts;
 mod order;
-mod reviewed_diagnostic_bulk_fix;
+mod reviewed_diagnostic_actions;
 mod reviewed_inline;
 mod reviewed_layout;
 mod reviewed_panel_toggle;

@@ -1,9 +1,7 @@
 use serde::Serialize;
 
-use super::source_range::{SourceRange, ranges};
-use crate::source_closure::{
-    fingerprint::sha256_hex, structured_leaf_candidates::StructuredLeafCandidate,
-};
+use super::source_range::{SourceRange, ranges, source_route_digest};
+use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidate;
 
 const REQUIREMENT: &str = "status.message-severity";
 const STATUS: &str = "crates/katana-ui/src/views/top_bar/status_bar.rs";
@@ -98,22 +96,6 @@ fn url_candidate(candidate: &StructuredLeafCandidate) -> Result<(String, &str), 
         source_route_digest(candidate)?,
         &candidate.identity_fingerprint,
     ))
-}
-
-/* WHY: 同じ構文の別要件への結び付けは、このURL経路の固定ソース証拠を変えない。 */
-fn source_route_digest(candidate: &StructuredLeafCandidate) -> Result<String, String> {
-    let route = &candidate.route;
-    let bytes = serde_json::to_vec(&(
-        &candidate.requirement_binding,
-        &route.action_variant,
-        &route.definition,
-        &route.construction,
-        &route.dispatch,
-        &route.dispatch_variant_pattern,
-        &route.branch_span_precision,
-    ))
-    .map_err(|error| error.to_string())?;
-    Ok(sha256_hex(&bytes))
 }
 
 #[cfg(test)]

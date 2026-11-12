@@ -1,7 +1,9 @@
 use serde::Serialize;
 
 use super::super::fixed_source;
-use crate::source_closure::fingerprint::sha256_hex;
+use crate::source_closure::{
+    fingerprint::sha256_hex, structured_leaf_candidates::StructuredLeafCandidate,
+};
 
 pub(super) type Span = (&'static str, usize, usize);
 
@@ -40,4 +42,20 @@ pub(super) fn ranges(
             })
         })
         .collect()
+}
+
+/* WHY: 同じ構文の別要件への結び付けは、このURL経路の固定ソース証拠を変えない。 */
+pub(super) fn source_route_digest(candidate: &StructuredLeafCandidate) -> Result<String, String> {
+    let route = &candidate.route;
+    let bytes = serde_json::to_vec(&(
+        &candidate.requirement_binding,
+        &route.action_variant,
+        &route.definition,
+        &route.construction,
+        &route.dispatch,
+        &route.dispatch_variant_pattern,
+        &route.branch_span_precision,
+    ))
+    .map_err(|error| error.to_string())?;
+    Ok(sha256_hex(&bytes))
 }
