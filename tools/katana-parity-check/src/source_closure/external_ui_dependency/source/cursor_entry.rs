@@ -29,6 +29,11 @@ pub(in crate::source_closure) const FIXED_EGUI_LOCK_SHA256: &str =
 
 const BUILDER: &str = "src/widgets/text_edit/builder.rs";
 const CURSOR: &str = "src/text_selection/cursor_range.rs";
+const ACCESSKIT_TEXT: &str = "src/text_selection/accesskit_text.rs";
+const CURSOR_SHA256: &str =
+    "sha256:ba2d32c55f92c472a58ea51fa2df7798cf8dd95dbf3b9bb414fa3119edba0161";
+const ACCESSKIT_TEXT_SHA256: &str =
+    "sha256:eaf1372240eb7d952b0b1f99dd887c2002e106cf10ebe38c97cb89d44ae992a3";
 const PINS: &[Pin] = &[
     Pin {
         role: "cursor_receiver_type",
@@ -57,7 +62,7 @@ const PINS: &[Pin] = &[
     Pin {
         role: "cursor_event_definition",
         path: CURSOR,
-        file_sha256: "sha256:ba2d32c55f92c472a58ea51fa2df7798cf8dd95dbf3b9bb414fa3119edba0161",
+        file_sha256: CURSOR_SHA256,
         first_line: 172,
         last_line: 214,
         excerpt_sha256: "sha256:6975f528fd56a829211bb1b42b8a767d5750e18881302b22a6c43609104c9156",
@@ -65,7 +70,7 @@ const PINS: &[Pin] = &[
     Pin {
         role: "cursor_keyboard_dispatch",
         path: CURSOR,
-        file_sha256: "sha256:ba2d32c55f92c472a58ea51fa2df7798cf8dd95dbf3b9bb414fa3119edba0161",
+        file_sha256: CURSOR_SHA256,
         first_line: 108,
         last_line: 167,
         excerpt_sha256: "sha256:53c90af790c7172c99b6ba6182b85a7c94cb948825ba172699ccd01d2b14869a",
@@ -73,10 +78,50 @@ const PINS: &[Pin] = &[
     Pin {
         role: "cursor_single_move_definition",
         path: CURSOR,
-        file_sha256: "sha256:ba2d32c55f92c472a58ea51fa2df7798cf8dd95dbf3b9bb414fa3119edba0161",
+        file_sha256: CURSOR_SHA256,
         first_line: 256,
         last_line: 337,
         excerpt_sha256: "sha256:65d5022ef98fac6b0a9f8dde21c05ddf48781b782c1cd5760795ddc2aeb2dceb",
+    },
+    Pin {
+        role: "cursor_accesskit_endpoint",
+        path: CURSOR,
+        file_sha256: CURSOR_SHA256,
+        first_line: 219,
+        last_line: 250,
+        excerpt_sha256: "sha256:afc4ee27363092e2fdc3f3ff1da464309aed5394bbf523697fddc5ca7ef0130c",
+    },
+    Pin {
+        role: "accesskit_text_run_limit",
+        path: ACCESSKIT_TEXT,
+        file_sha256: ACCESSKIT_TEXT_SHA256,
+        first_line: 9,
+        last_line: 9,
+        excerpt_sha256: "sha256:8888074ffeaa73200f2033e1c0e1f5e705c2f7987a87b651e76a07d3bb6ba2d7",
+    },
+    Pin {
+        role: "accesskit_selection_output",
+        path: ACCESSKIT_TEXT,
+        file_sha256: ACCESSKIT_TEXT_SHA256,
+        first_line: 38,
+        last_line: 48,
+        excerpt_sha256: "sha256:3707839f85403f78cd4e3fd634d2fee4378350e282ee0ab5ec157ad13b6cffd0",
+    },
+    Pin {
+        role: "accesskit_single_text_run",
+        path: ACCESSKIT_TEXT,
+        file_sha256: ACCESSKIT_TEXT_SHA256,
+        first_line: 96,
+        last_line: 125,
+        excerpt_sha256: "sha256:5d85a83316ebee1fc61f7ee6783715020d7aa032fa0be3119228a6573c0b8116",
+    },
+    Pin {
+        role: "accesskit_chunked_text_runs",
+        path: ACCESSKIT_TEXT,
+        file_sha256: ACCESSKIT_TEXT_SHA256,
+        first_line: 127,
+        last_line: 194,
+        excerpt_sha256: "sha256:512262628c47aeb5188de6674ad28c6755b35c454af7e1770390cfa11391f0d5",
     },
 ];
 
