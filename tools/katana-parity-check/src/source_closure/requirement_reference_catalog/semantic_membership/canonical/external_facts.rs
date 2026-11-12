@@ -21,7 +21,7 @@ pub(super) use external_constructions::tab_filter_constructions;
 
 #[path = "external_invocations.rs"]
 mod external_invocations;
-pub(super) use external_invocations::invocations;
+pub(super) use external_invocations::{invocations, scopes_match};
 
 const LOCK_PATH: &str = "provenance/external-ui/KatanA-Cargo.lock";
 

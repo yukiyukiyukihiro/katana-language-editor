@@ -1,13 +1,15 @@
 use std::collections::BTreeSet;
 
 use super::super::super::{
-    identity,
+    external_facts, identity,
     projection::{MemberView, MembershipState, Target},
-    typed_facts::{FactEvidence, TypedIdentity},
+    typed_facts::{FactEvidence, TypedFacts, TypedIdentity},
 };
-use crate::source_closure::requirement_reference_catalog::semantic_membership::model::Role;
+use crate::source_closure::requirement_reference_catalog::{
+    model::Catalog, semantic_membership::model::Role,
+};
 
-pub(super) fn obligation<'a>(
+pub(super) fn definition_obligation<'a>(
     evidence: &'a FactEvidence<TypedIdentity>,
     view: &MemberView,
 ) -> Result<Option<&'a str>, String> {
@@ -15,15 +17,42 @@ pub(super) fn obligation<'a>(
         FactEvidence::Captured { facts } => facts,
         FactEvidence::NotCaptured { reason } => return Ok(Some(reason)),
     };
+    let complete = has_reviewed_coverage(facts, view, Role::ExternalDefinition)?;
+    Ok((!complete).then_some("external_definition_membership_unreviewed"))
+}
+
+pub(super) fn invocation_obligation<'a>(
+    references: &Catalog,
+    evidence: &'a TypedFacts,
+    view: &MemberView,
+) -> Result<Option<&'a str>, String> {
+    let invocations = match &evidence.external_invocation {
+        FactEvidence::Captured { facts } => facts,
+        FactEvidence::NotCaptured { reason } => return Ok(Some(reason)),
+    };
+    let complete =
+        if let FactEvidence::Captured { facts: definitions } = &evidence.external_definition {
+            external_facts::scopes_match(references, definitions, invocations)?
+                && has_reviewed_coverage(invocations, view, Role::ExternalInvocation)?
+        } else {
+            false
+        };
+    Ok((!complete).then_some("external_invocation_coverage_incomplete"))
+}
+
+fn has_reviewed_coverage(
+    facts: &[TypedIdentity],
+    view: &MemberView,
+    role: Role,
+) -> Result<bool, String> {
     let captured = facts
         .iter()
         .map(|fact| identity::digest("kle.stage-b.typed-full-identity.v1", fact))
         .collect::<Result<Vec<_>, _>>()?;
-    let complete = exactly_reviewed(&captured, reviewed_digests(view));
-    Ok((!complete).then_some("external_definition_membership_unreviewed"))
+    Ok(exactly_reviewed(&captured, reviewed_digests(view, role)))
 }
 
-fn reviewed_digests(view: &MemberView) -> impl Iterator<Item = &str> {
+fn reviewed_digests(view: &MemberView, expected_role: Role) -> impl Iterator<Item = &str> {
     view.rows
         .iter()
         .flat_map(|row| &row.occurrences)
@@ -34,12 +63,12 @@ fn reviewed_digests(view: &MemberView) -> impl Iterator<Item = &str> {
             )
         })
         .flat_map(|occurrence| &occurrence.targets)
-        .filter_map(|target| match target {
+        .filter_map(move |target| match target {
             Target::Typed {
-                role: Role::ExternalDefinition,
+                role,
                 identity_sha256,
                 ..
-            } => Some(identity_sha256.as_str()),
+            } if *role == expected_role => Some(identity_sha256.as_str()),
             _ => None,
         })
 }

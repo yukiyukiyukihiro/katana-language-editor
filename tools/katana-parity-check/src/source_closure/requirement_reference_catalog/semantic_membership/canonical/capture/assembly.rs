@@ -11,8 +11,8 @@ use super::super::{
 };
 use super::{CurrentSourceContext, RawCanonicalCapture, anchors};
 
-#[path = "external_definition_coverage.rs"]
-mod external_definition_coverage;
+#[path = "external_role_coverage.rs"]
+mod external_role_coverage;
 use crate::source_closure::{
     fingerprint::sha256_hex,
     operational_input::FIXED_KATANA_REVISION,
@@ -81,17 +81,19 @@ fn collect_open_obligations(
     raw: &mut RawCanonicalCapture,
     membership_view: &projection::MemberView,
 ) -> Result<Vec<String>, String> {
-    let definition = external_definition_coverage::obligation(
+    let definition = external_role_coverage::definition_obligation(
         &raw.typed_facts.external_definition,
         membership_view,
     )?;
-    let invocation = match &raw.typed_facts.external_invocation {
-        typed_facts::FactEvidence::Captured { .. } => "external_invocation_coverage_incomplete",
-        typed_facts::FactEvidence::NotCaptured { reason } => reason,
-    };
+    let invocation = external_role_coverage::invocation_obligation(
+        &raw.references,
+        &raw.typed_facts,
+        membership_view,
+    )?;
     let mut open_obligations = definition
         .into_iter()
-        .chain([invocation, "behavior_and_execution_not_proven"])
+        .chain(invocation)
+        .chain(["behavior_and_execution_not_proven"])
         .map(str::to_owned)
         .collect::<Vec<_>>();
     if membership_view.has_unreviewed_occurrences() {

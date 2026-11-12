@@ -11,6 +11,10 @@ use crate::source_closure::{
 };
 use std::{borrow::Cow, collections::BTreeMap};
 
+#[path = "external_invocation_scopes.rs"]
+mod scopes;
+pub(in crate::source_closure::requirement_reference_catalog::semantic_membership::canonical) use scopes::scopes_match;
+
 pub(in crate::source_closure::requirement_reference_catalog::semantic_membership::canonical) fn invocations(
     refs: &Catalog,
     definitions: &FactEvidence<TypedIdentity>,

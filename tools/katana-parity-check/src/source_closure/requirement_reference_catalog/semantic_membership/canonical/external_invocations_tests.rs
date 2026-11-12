@@ -77,3 +77,60 @@ fn assert_changed_references_are_rejected(
     assert!(reviewed_tab_source(&changed, call).is_none());
     Ok(())
 }
+
+#[test]
+fn invocation_scope_needs_each_exact_requirement_occurrence_and_source() -> Result<(), String> {
+    let context = ValidationContext::new()?;
+    let fixture = OpenFixture::load(&context)?;
+    let CanonicalMembershipEvidence::Captured { catalog } = &fixture.binding.semantic_memberships
+    else {
+        return Err("missing captured source references".into());
+    };
+    let references = &catalog.references;
+    let editable = invocation_for_test(references, "text.editable")?;
+    let commit = invocation_for_test(references, "text.ime-commit")?;
+    let expected = [editable.clone(), commit.clone()];
+    assert!(super::scopes_match(references, &expected, &expected)?);
+    assert!(!super::scopes_match(references, &expected, &[])?);
+    assert!(!super::scopes_match(
+        references,
+        &expected,
+        std::slice::from_ref(&editable)
+    )?);
+
+    let mut incorrect = commit.clone();
+    incorrect.file_sha256.push('0');
+    assert!(!super::scopes_match(
+        references,
+        &expected,
+        &[editable, incorrect]
+    )?);
+    Ok(())
+}
+
+fn invocation_for_test(
+    references: &super::Catalog,
+    requirement_id: &str,
+) -> Result<super::TypedIdentity, String> {
+    let row = references
+        .rows
+        .iter()
+        .find(|row| row.requirement_id == requirement_id)
+        .ok_or("test requirement missing")?;
+    let reference = row.occurrences.first().ok_or("test reference missing")?;
+    let (name, file) =
+        super::referenced_call_source(row, reference).ok_or("test invocation source missing")?;
+    let source = "fn call() { let _ = egui::TextEdit::multiline(buffer); }";
+    let anchors = super::qualified_call_anchors(&file.path, source)?;
+    let anchor = anchors
+        .iter()
+        .find(|anchor| anchor.name == name)
+        .ok_or("test invocation anchor missing")?;
+    Ok(super::invocation_identity(
+        &file,
+        &super::identity::digest("kle.stage-b.row-full-identity.v1", row)?,
+        &super::occurrence_identity(reference)?,
+        reference.ordinal,
+        anchor,
+    ))
+}
