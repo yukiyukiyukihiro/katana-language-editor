@@ -1,0 +1,125 @@
+use super::super::reviewed_source::SourcePin;
+use super::{DISPATCH, RAIL, REFRESH, TERTIARY};
+
+/* WHY: 同じサイドバーに複数の操作があり、各ボタンから対応する状態更新までを照合する。 */
+pub(super) const SOURCES: &[SourcePin] = &[
+    SourcePin {
+        path: RAIL,
+        sha256: "sha256:beb505ee951fc7ec2c28e0a5f66f2390aeec67b3b0e3618313a64c5a424a1e6f",
+        lines: &[
+            (
+                45,
+                "let toc_visible = self.app.state.config.settings.settings().layout.toc_visible;",
+            ),
+            (46, "if toc_visible {"),
+            (54, "self.toc_btn_rect = Some(resp_toc.rect);"),
+            (55, "if resp_toc.clicked() {"),
+            (56, "self.app.pending_action = AppAction::ToggleToc;"),
+            (
+                60,
+                "d.insert_temp(egui::Id::new(\"toc_hover_cooldown\"), true);",
+            ),
+            (72, "if resp_refresh.clicked() {"),
+            (
+                73,
+                "self.app.pending_action = AppAction::RefreshDocument { is_manual: true };",
+            ),
+            (96, "if resp_export.clicked() {"),
+            (
+                97,
+                "self.app.pending_action = AppAction::ToggleExportPanel;",
+            ),
+            (108, "if resp_story.clicked() {"),
+            (
+                109,
+                "self.app.pending_action = AppAction::ToggleStoryPanel;",
+            ),
+            (120, "if resp_tools.clicked() {"),
+            (
+                121,
+                "self.app.pending_action = AppAction::ToggleToolsPanel;",
+            ),
+            (132, "if resp_info.clicked()"),
+            (133, "&& let Some(doc) = self.app.state.active_document()"),
+            (
+                135,
+                "self.app.pending_action = AppAction::ShowMetaInfo(doc.path.clone());",
+            ),
+        ],
+    },
+    SourcePin {
+        path: DISPATCH,
+        sha256: "sha256:24f0a03a6ba9b83b0fd03b0c1b2f7bd5ef5e652c0e4fbe12ac09a0438dc1c5fc",
+        lines: &[
+            (79, "AppAction::RefreshDocument { is_manual } => {"),
+            (80, "self.handle_action_refresh_document(ctx, is_manual)"),
+            (
+                84,
+                "AppAction::ToggleExportPanel => self.handle_toggle_panel(\"export\"),",
+            ),
+            (
+                85,
+                "AppAction::ToggleStoryPanel => self.handle_toggle_panel(\"story\"),",
+            ),
+            (
+                86,
+                "AppAction::ToggleToolsPanel => self.handle_toggle_panel(\"tools\"),",
+            ),
+            (
+                88,
+                "AppAction::ToggleToc => self.handle_toggle_panel(\"toc\"),",
+            ),
+            (154, "let open = match p {"),
+            (161, "if !open {"),
+            (162, "self.state.layout.show_export_panel = false;"),
+            (163, "self.state.layout.show_story_panel = false;"),
+            (164, "self.state.layout.show_tools_panel = false;"),
+            (165, "self.state.layout.show_toc = false;"),
+            (
+                168,
+                "\"export\" => self.state.layout.show_export_panel ^= true,",
+            ),
+            (
+                169,
+                "\"story\" => self.state.layout.show_story_panel ^= true,",
+            ),
+            (
+                170,
+                "\"tools\" => self.state.layout.show_tools_panel ^= true,",
+            ),
+            (171, "\"toc\" => self.state.layout.show_toc ^= true,"),
+        ],
+    },
+    SourcePin {
+        path: TERTIARY,
+        sha256: "sha256:115375ae436daeb437d16e6847c70c5b229284a5c1f6f684c36e6c744573d2ea",
+        lines: &[(
+            21,
+            "AppAction::ShowMetaInfo(path) => self.show_meta_info_for = Some(path),",
+        )],
+    },
+    SourcePin {
+        path: REFRESH,
+        sha256: "sha256:98c5200a0364f80f55df0b9300838a440c9adf1a756dbb3d092fb14d18117a7d",
+        lines: &[
+            (
+                108,
+                "pub(super) fn handle_action_refresh_document(&mut self, ctx: &egui::Context, is_manual: bool) {",
+            ),
+            (
+                109,
+                "let Some(idx) = self.state.document.active_doc_idx else {",
+            ),
+            (
+                112,
+                "let path = self.state.document.open_documents[idx].path.clone();",
+            ),
+            (148, "if is_manual {"),
+            (162, "self.full_refresh_preview(&path, \"\", is_manual, 1);"),
+            (
+                167,
+                "self.apply_refreshed_content(ctx, idx, &path, new_content, is_manual)",
+            ),
+        ],
+    },
+];

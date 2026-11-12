@@ -20,6 +20,7 @@ use super::{
     image_ingest_route::{self, ImageIngestRouteDiagnostic},
     layout_route::{self, LayoutRouteDiagnostic},
     no_branch_reference::{NoBranchReferenceEvidence, build_no_branch_reference_evidence},
+    preview_side_rail::{self, PreviewSideRailRoutes},
     tab_drag_route::{self, TabDragRouteDiagnostic},
     tab_group_popup_route::{self, TabGroupPopupDiagnostic},
     task_toggle_route::{self, TaskToggleRouteDiagnostic},
@@ -98,6 +99,7 @@ struct RouteDiagnostics {
     layout_route_diagnostic: LayoutRouteDiagnostic,
     file_command_route_diagnostic: FileCommandRouteDiagnostic,
     image_ingest_route_diagnostic: ImageIngestRouteDiagnostic,
+    preview_side_rail_diagnostic: PreviewSideRailRoutes,
     workspace_search_route_diagnostic: WorkspaceSearchRouteDiagnostic,
 }
 
@@ -117,7 +119,6 @@ impl RouteDiagnostics {
         let tab_drag_route_diagnostic = tab_drag_route::audit(katana_root)?;
         let layout_route_diagnostic = layout_route::audit(katana_root, candidates)?;
         let file_command_route_diagnostic = file_command_route::audit(katana_root)?;
-        let workspace_search_route_diagnostic = workspace_search_route::audit(katana_root)?;
         Ok(Self {
             no_branch_reference_evidence,
             exact_no_action_branch,
@@ -129,7 +130,8 @@ impl RouteDiagnostics {
             layout_route_diagnostic,
             file_command_route_diagnostic,
             image_ingest_route_diagnostic: image_ingest_route::audit(katana_root)?,
-            workspace_search_route_diagnostic,
+            preview_side_rail_diagnostic: preview_side_rail::audit(katana_root, candidates)?,
+            workspace_search_route_diagnostic: workspace_search_route::audit(katana_root)?,
         })
     }
 }

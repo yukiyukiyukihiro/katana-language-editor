@@ -12,6 +12,7 @@ mod inputs;
 mod layout_route;
 mod no_branch_reference;
 mod output;
+mod preview_side_rail;
 mod reviewed_source;
 mod root;
 mod source_scan;
