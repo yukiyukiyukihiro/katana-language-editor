@@ -15,6 +15,7 @@ mod reviewed_layout;
 mod reviewed_panel_toggle;
 mod reviewed_scroll_jump;
 mod reviewed_theme_refresh;
+mod reviewed_view_commands;
 mod reviewed_view_controls;
 mod reviewed_workspace_search;
 mod routes;
