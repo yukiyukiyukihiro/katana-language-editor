@@ -15,6 +15,7 @@ from text_buffer_definition_probe import follow_text_buffer
 from cursor_definition_probe import follow_cursor_range
 from cursor_call_hierarchy_probe import follow_cursor_call_hierarchy
 from cursor_transitive_probe import follow_cursor_transitive_hierarchy
+from cursor_stdlib_source import authenticate_stdlib_boundaries
 
 REVISION = "4f6a6287c650a38633c7baeb544a92e739c68567"
 REPO = Path(__file__).resolve().parents[2]
@@ -133,7 +134,7 @@ class Client:
             self.selector.close()
 
 
-def run(root, output):
+def run(root, output, rust_source_archive=None):
     verify_reference(root)
     cargo_lock = git(root, "cat-file", "blob", f"{REVISION}:Cargo.lock")
     if not output.is_relative_to(REPO / "target" / "acceptance") or output.exists():
@@ -188,6 +189,13 @@ def run(root, output):
                         client, report["cursor_range_edges"])
                     report["cursor_transitive_hierarchy"] = follow_cursor_transitive_hierarchy(
                         client, report["cursor_call_hierarchy"], cargo_lock)
+                    if rust_source_archive is not None:
+                        sysroot = subprocess.run(
+                            ["rustc", "--print", "sysroot"], cwd=root, check=True,
+                            capture_output=True, text=True).stdout.strip()
+                        authenticate_stdlib_boundaries(
+                            report["cursor_transitive_hierarchy"]["boundaries"],
+                            Path(sysroot), rust_source_archive)
         except (OSError, ValueError, RuntimeError, TimeoutError, EOFError) as error:
             report["errors"].append(str(error))
         finally:
@@ -204,5 +212,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--rust-source-archive", type=Path,
+                        help="authenticate standard-library boundaries against rust-src 1.97.1")
     args = parser.parse_args()
-    raise SystemExit(run(args.reference.resolve(strict=True), args.output.resolve()))
+    raise SystemExit(run(args.reference.resolve(strict=True), args.output.resolve(),
+                         args.rust_source_archive))

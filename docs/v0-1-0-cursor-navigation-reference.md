@@ -129,6 +129,12 @@ SHA-256は`bd22c635a5922797beac6397d54afdfb030f19e32a7fe220e83a9342492649c4`。
 `wrapping_mul` の宣言を含む。LSPの候補は同じマクロ位置を返すため、競合の記録を維持する。
 再採取のSHA-256は `0327bd55a8f4702d9e4cfb9631fbeeeb9caf1abbfa5c19a3fbc44d9af4d3ede7`。
 
+`rust-analyzer-probe.py` の `--rust-source-archive` に上記の公式アーカイブを渡すと、
+固定SHA-256、インストール済みファイルのバイト列、LSPの範囲と識別子を同じ
+診断で照合できる。実採取では87ノードと197呼出しを保持し、標準ライブラリ
+15ファイルから31定義と2件の `uint_impl!` 呼び出し箇所を記録した。
+マクロ呼び出し箇所の2件は生成メソッドの定義照合とは区別し、定義位置競合1件も保持した。
+
 ### Modifier参照
 
 `reference_navigation_modifiers.rs`に6ケースを追加し、固定egui参照は合計38件成功。
