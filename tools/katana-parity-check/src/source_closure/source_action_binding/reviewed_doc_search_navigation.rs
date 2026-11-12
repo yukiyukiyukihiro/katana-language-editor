@@ -7,6 +7,11 @@ const BUTTON_SHA: &str = "sha256:ce3cbd6e5fd90eb1f8e0d90dc7b6f407e2608f28c7c1194
 const KEYBOARD: &str = "crates/katana-ui/src/views/top_bar/search_logic.rs";
 const KEYBOARD_SHA: &str =
     "sha256:bedb9759bf22a7f6ef913eadc6861e126d2c154640130856c13f5a61acda1d69";
+const QUERY_EDIT: ActionSite = ActionSite {
+    path: KEYBOARD,
+    sha256: KEYBOARD_SHA,
+    span: "katana:crates/katana-ui/src/views/top_bar/search_logic.rs:40:27-40:59",
+};
 const DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch_secondary.rs";
 const DISPATCH_SHA: &str =
     "sha256:ec1e95d3233b8f5454c408dc59b533d214923ed58f1e85abb2abcdf7a80ce315";
@@ -88,19 +93,17 @@ fn navigation(action: &str, fact: &SourceActionFact) -> Option<&'static Navigati
     })
 }
 
-/* WHY: 検索結果の移動は、検索の開閉や結果ゼロ時の操作可否とは別の条件で発生する。 */
+/* WHY: 検索語の編集、結果の移動、検索の開閉は異なる入力分岐で発生する。 */
 pub(super) fn accepts_requirement(
     action: &str,
     construction: &SourceActionFact,
     requirement: &str,
 ) -> bool {
-    navigation(action, construction).is_none()
-        || ![
-            "search.open-focus",
-            "search.escape-close",
-            "search.zero-result",
-        ]
-        .contains(&requirement)
+    let opening_or_closing = ["search.open-focus", "search.escape-close"].contains(&requirement);
+    let query_edit = action == "DocSearchQueryChanged" && QUERY_EDIT.matches(construction);
+    let navigation = navigation(action, construction).is_some();
+    !(opening_or_closing && (query_edit || navigation)
+        || requirement == "search.zero-result" && navigation)
 }
 
 pub(super) fn accepts_handler(

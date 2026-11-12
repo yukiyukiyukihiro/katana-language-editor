@@ -69,3 +69,15 @@ fn navigation_sites_do_not_supply_open_close_or_disabled_control_requirements() 
         }
     }
 }
+
+#[test]
+fn changing_the_query_does_not_prove_focus_or_escape() {
+    let action = "DocSearchQueryChanged";
+    let mut origin = fact(&QUERY_EDIT);
+    for requirement in ["search.open-focus", "search.escape-close"] {
+        assert!(!accepts_requirement(action, &origin, requirement));
+    }
+    assert!(accepts_requirement(action, &origin, "search.query-filter"));
+    origin.span.push_str("-different");
+    assert!(accepts_requirement(action, &origin, "search.open-focus"));
+}
