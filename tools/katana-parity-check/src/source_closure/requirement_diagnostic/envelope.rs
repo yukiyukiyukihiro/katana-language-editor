@@ -21,6 +21,7 @@ use super::{
     layout_route::{self, LayoutRouteDiagnostic},
     no_branch_reference::{NoBranchReferenceEvidence, build_no_branch_reference_evidence},
     preview_side_rail::{self, PreviewSideRailRoutes},
+    problems_panel::{self, ProblemsPanelDiagnostic},
     tab_drag_route::{self, TabDragRouteDiagnostic},
     tab_group_popup_route::{self, TabGroupPopupDiagnostic},
     task_toggle_route::{self, TaskToggleRouteDiagnostic},
@@ -100,6 +101,7 @@ struct RouteDiagnostics {
     file_command_route_diagnostic: FileCommandRouteDiagnostic,
     image_ingest_route_diagnostic: ImageIngestRouteDiagnostic,
     preview_side_rail_diagnostic: PreviewSideRailRoutes,
+    problems_panel_diagnostic: ProblemsPanelDiagnostic,
     workspace_search_route_diagnostic: WorkspaceSearchRouteDiagnostic,
 }
 
@@ -131,6 +133,7 @@ impl RouteDiagnostics {
             file_command_route_diagnostic,
             image_ingest_route_diagnostic: image_ingest_route::audit(katana_root)?,
             preview_side_rail_diagnostic: preview_side_rail::audit(katana_root, candidates)?,
+            problems_panel_diagnostic: problems_panel::audit(katana_root, candidates)?,
             workspace_search_route_diagnostic: workspace_search_route::audit(katana_root)?,
         })
     }
