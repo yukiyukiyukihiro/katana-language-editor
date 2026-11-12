@@ -34,6 +34,7 @@ pub(super) use tab_menu_route::{
     RESTORE_OFFER_LINES, TRAILING_CLOSE, TRAILING_UNPIN, reviewed_tab_menu_candidates,
 };
 mod task_toggle_route;
+mod theme_refresh;
 pub(super) mod toggle_collapse;
 mod workspace_search_route;
 

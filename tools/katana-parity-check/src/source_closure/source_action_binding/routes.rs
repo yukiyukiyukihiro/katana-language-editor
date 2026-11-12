@@ -5,6 +5,7 @@ use super::reviewed_diagnostic_actions;
 use super::reviewed_doc_search_toggle;
 use super::reviewed_editor_input;
 use super::reviewed_panel_toggle;
+use super::reviewed_theme_refresh;
 use super::reviewed_view_controls;
 use super::span::parse_span;
 use super::types::{
@@ -38,6 +39,7 @@ fn accepts_reviewed_requirement(action: &str, fact: &SourceActionFact, requireme
         && reviewed_diagnostic_actions::accepts_requirement(action, fact, requirement)
         && reviewed_doc_search_toggle::accepts_requirement(action, fact, requirement)
         && reviewed_editor_input::accepts_requirement(action, fact, requirement)
+        && reviewed_theme_refresh::accepts_requirement(action, fact, requirement)
         && reviewed_view_controls::accepts_requirement(action, fact, requirement)
 }
 

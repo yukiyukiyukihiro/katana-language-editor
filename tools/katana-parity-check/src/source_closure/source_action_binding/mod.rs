@@ -7,6 +7,7 @@ mod reviewed_editor_input;
 mod reviewed_inline;
 mod reviewed_layout;
 mod reviewed_panel_toggle;
+mod reviewed_theme_refresh;
 mod reviewed_view_controls;
 mod routes;
 mod span;

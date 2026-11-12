@@ -27,6 +27,7 @@ use super::{
     tab_drag_route::{self, TabDragRouteDiagnostic},
     tab_group_popup_route::{self, TabGroupPopupDiagnostic},
     task_toggle_route::{self, TaskToggleRouteDiagnostic},
+    theme_refresh::{self, ThemeRefreshDiagnostic},
     toggle_collapse::{self, ToggleCollapseDiagnostic},
 };
 
@@ -105,6 +106,7 @@ struct RouteDiagnostics {
     file_command_route_diagnostic: FileCommandRouteDiagnostic,
     image_ingest_route_diagnostic: ImageIngestRouteDiagnostic,
     preview_side_rail_diagnostic: PreviewSideRailRoutes,
+    theme_refresh_diagnostic: ThemeRefreshDiagnostic,
     problems_panel_diagnostic: ProblemsPanelDiagnostic,
     workspace_search_route_diagnostic: WorkspaceSearchRouteDiagnostic,
 }
@@ -139,6 +141,7 @@ impl RouteDiagnostics {
             file_command_route_diagnostic,
             image_ingest_route_diagnostic: image_ingest_route::audit(katana_root)?,
             preview_side_rail_diagnostic: preview_side_rail::audit(katana_root, candidates)?,
+            theme_refresh_diagnostic: theme_refresh::audit(katana_root, candidates)?,
             problems_panel_diagnostic: problems_panel::audit(katana_root, candidates)?,
             workspace_search_route_diagnostic: workspace_search_route::audit(katana_root)?,
         })
