@@ -35,7 +35,7 @@ pub(in crate::source_closure) struct ReviewedTextEditMapping {
     passing_claimed: bool,
     total_source_candidates: usize,
     remaining_unmapped_candidates: usize,
-    mapping_fragment: GenericInteractionMapping,
+    pub(super) mapping_fragment: GenericInteractionMapping,
     image_routes_outside_text_update: Vec<image_routes::ReviewedImageRoute>,
 }
 

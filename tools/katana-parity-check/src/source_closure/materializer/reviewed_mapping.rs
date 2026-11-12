@@ -5,6 +5,7 @@ use crate::source_closure::{
     canonical_leaf_binding::CanonicalLeafBindingEvidence,
     generic_interaction_mapping::{
         self,
+        reviewed_catalog::{ReviewedMappingCatalog, inspect_reviewed_catalog},
         reviewed_tab_popup::{ReviewedTabPopupMapping, inspect_reviewed_tab_popup},
         reviewed_text_edit::{ReviewedTextEditMapping, inspect_reviewed_text_edit},
     },
@@ -29,6 +30,13 @@ impl SourceClosureMaterializer {
         katana_root: &Path,
     ) -> Result<ReviewedTextEditMapping, String> {
         inspect(verified, katana_root, inspect_reviewed_text_edit)
+    }
+
+    pub(in crate::source_closure) fn inspect_reviewed_catalog(
+        verified: &VerifiedSourceClosureInput,
+        katana_root: &Path,
+    ) -> Result<ReviewedMappingCatalog, String> {
+        inspect(verified, katana_root, inspect_reviewed_catalog)
     }
 
     pub(in crate::source_closure) fn inspect_tab_popup_mapping(

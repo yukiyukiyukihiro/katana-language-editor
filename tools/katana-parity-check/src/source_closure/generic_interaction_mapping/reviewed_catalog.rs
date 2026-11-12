@@ -1,0 +1,120 @@
+use super::{
+    GenericInteractionMapping, inspect_reviewed_search,
+    reviewed_tab_popup::inspect_reviewed_tab_popup, reviewed_text_edit::inspect_reviewed_text_edit,
+    validation,
+};
+use crate::source_closure::{
+    artifact_model::{ActionOriginsArtifact, BranchCatalogArtifact},
+    canonical_leaf_binding::CanonicalLeafBindingEvidence,
+    requirement_binding::RequirementBinding,
+    structured_leaf_candidates::StructuredLeafCandidate,
+};
+use serde::Serialize;
+
+#[derive(Serialize)]
+pub(in crate::source_closure) struct ReviewedMappingCatalog {
+    schema: &'static str,
+    diagnostic_only: bool,
+    execution_performed: bool,
+    passing_claimed: bool,
+    katana_revision: String,
+    source_candidates_fingerprint: String,
+    source_candidate_count: usize,
+    reviewed_count: usize,
+    unreviewed_count: usize,
+    source_table: Vec<SourceRow>,
+    mapping_fragment: GenericInteractionMapping,
+}
+
+#[derive(Serialize)]
+struct SourceRow {
+    source_candidate_fingerprint: String,
+    #[serde(flatten)]
+    requirement_binding: RequirementBinding,
+    action_variant: String,
+    mapping_reviewed: bool,
+}
+
+pub(in crate::source_closure) fn inspect_reviewed_catalog(
+    evidence: &CanonicalLeafBindingEvidence,
+    branches: &BranchCatalogArtifact,
+    actions: &ActionOriginsArtifact,
+    sources: &[(&str, &str, &str)],
+) -> Result<ReviewedMappingCatalog, String> {
+    let search = inspect_reviewed_search(evidence, branches, actions, sources)?.mapping_fragment;
+    let text = inspect_reviewed_text_edit(evidence, branches, actions, sources)?.mapping_fragment;
+    let tabs = inspect_reviewed_tab_popup(evidence, branches, sources)?.mapping_fragment;
+    catalog(evidence, [search, text, tabs])
+}
+
+fn catalog(
+    evidence: &CanonicalLeafBindingEvidence,
+    fragments: impl IntoIterator<Item = GenericInteractionMapping>,
+) -> Result<ReviewedMappingCatalog, String> {
+    let mapping_fragment = merge(fragments)?;
+    let (source_table, reviewed_count) = source_rows(evidence, &mapping_fragment)?;
+    let source_candidate_count = source_table.len();
+    Ok(ReviewedMappingCatalog {
+        schema: "kle.reviewed-source-mapping-catalog.v1",
+        diagnostic_only: true,
+        execution_performed: false,
+        passing_claimed: false,
+        katana_revision: evidence.structured.root.katana_revision.clone(),
+        source_candidates_fingerprint: evidence.structured.fingerprint.clone(),
+        source_candidate_count,
+        reviewed_count,
+        unreviewed_count: source_candidate_count - reviewed_count,
+        source_table,
+        mapping_fragment,
+    })
+}
+
+fn source_rows(
+    evidence: &CanonicalLeafBindingEvidence,
+    mapping_fragment: &GenericInteractionMapping,
+) -> Result<(Vec<SourceRow>, usize), String> {
+    let entries = validation::index_entries(mapping_fragment)?;
+    let candidates = validation::candidate_index(evidence)?;
+    if !entries.keys().all(|key| candidates.contains_key(key)) {
+        return Err(
+            "reviewed mapping contains a candidate outside the checked source population".into(),
+        );
+    }
+    let source_table = candidates
+        .values()
+        .map(|candidate| {
+            row(
+                candidate,
+                entries.contains_key(candidate.identity_fingerprint.as_str()),
+            )
+        })
+        .collect();
+    Ok((source_table, entries.len()))
+}
+
+fn merge(
+    fragments: impl IntoIterator<Item = GenericInteractionMapping>,
+) -> Result<GenericInteractionMapping, String> {
+    let mut mappings = Vec::new();
+    for fragment in fragments {
+        validation::validate_schema(&fragment)?;
+        mappings.extend(fragment.mappings);
+    }
+    mappings.sort_by(|a, b| {
+        a.source_candidate_fingerprint
+            .cmp(&b.source_candidate_fingerprint)
+    });
+    Ok(GenericInteractionMapping {
+        schema: validation::SCHEMA.into(),
+        mappings,
+    })
+}
+
+fn row(candidate: &StructuredLeafCandidate, mapping_reviewed: bool) -> SourceRow {
+    SourceRow {
+        source_candidate_fingerprint: candidate.identity_fingerprint.clone(),
+        requirement_binding: candidate.requirement_binding.clone(),
+        action_variant: candidate.route.action_variant.clone(),
+        mapping_reviewed,
+    }
+}

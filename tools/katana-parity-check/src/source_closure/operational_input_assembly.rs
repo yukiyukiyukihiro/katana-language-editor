@@ -8,9 +8,10 @@ use super::operational_paths::{canonical_dir, staging_root, verify_katana_revisi
 
 mod materialization;
 pub(super) use materialization::{
-    inspect_canonical_memberships, inspect_reviewed_search_mapping,
-    inspect_reviewed_tab_popup_mapping, inspect_reviewed_text_edit_mapping,
-    inspect_source_candidates, materialize_closure, stage_source_closure,
+    inspect_canonical_memberships, inspect_reviewed_mapping_catalog,
+    inspect_reviewed_search_mapping, inspect_reviewed_tab_popup_mapping,
+    inspect_reviewed_text_edit_mapping, inspect_source_candidates, materialize_closure,
+    stage_source_closure,
 };
 
 pub(super) fn assemble_input(options: &CliOptions) -> Result<(), String> {

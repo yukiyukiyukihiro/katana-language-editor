@@ -9,6 +9,7 @@ const SHA256_HEX_LENGTH: usize = 64;
 
 mod consumer_plan;
 mod declared_effect_kind;
+pub(super) mod reviewed_catalog;
 mod reviewed_search;
 pub(super) mod reviewed_tab_popup;
 pub(super) mod reviewed_text_edit;

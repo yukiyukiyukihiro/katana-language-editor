@@ -34,7 +34,7 @@ pub(in crate::source_closure) struct ReviewedTabPopupMapping {
     passing_claimed: bool,
     total_source_candidates: usize,
     remaining_unmapped_candidates: usize,
-    mapping_fragment: GenericInteractionMapping,
+    pub(super) mapping_fragment: GenericInteractionMapping,
 }
 
 pub(in crate::source_closure) fn inspect_reviewed_tab_popup(
