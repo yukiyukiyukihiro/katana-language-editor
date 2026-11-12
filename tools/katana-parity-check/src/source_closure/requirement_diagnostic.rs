@@ -1,6 +1,7 @@
 use std::path::Path;
 
 mod analysis;
+mod breadcrumb_route;
 mod checkout;
 pub(super) mod collapse_relation;
 mod envelope;

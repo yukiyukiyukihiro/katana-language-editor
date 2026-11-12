@@ -11,6 +11,7 @@ use super::super::{
     source_requirement_alias_ledger::RequirementSourceAliasLedger,
     structured_leaf_candidates::StructuredLeafCandidatesReport,
 };
+use super::breadcrumb_route::{self, BreadcrumbDiagnostic};
 use super::collapse_relation::{self, CollapseRelationDiagnostic};
 use super::file_command_route::{self, FileCommandRouteDiagnostic};
 use super::workspace_search_route::{self, WorkspaceSearchRouteDiagnostic};
@@ -94,6 +95,7 @@ struct RouteDiagnostics {
     exact_no_action_branch: ExactNoActionBranchEvidence,
     toggle_collapse_diagnostic: ToggleCollapseDiagnostic,
     collapse_relation_diagnostic: CollapseRelationDiagnostic,
+    breadcrumb_route_diagnostic: BreadcrumbDiagnostic,
     tab_drag_route_diagnostic: TabDragRouteDiagnostic,
     tab_group_popup_diagnostic: TabGroupPopupDiagnostic,
     task_toggle_route_diagnostic: TaskToggleRouteDiagnostic,
@@ -126,6 +128,7 @@ impl RouteDiagnostics {
             exact_no_action_branch,
             toggle_collapse_diagnostic,
             collapse_relation_diagnostic,
+            breadcrumb_route_diagnostic: breadcrumb_route::audit(katana_root)?,
             tab_drag_route_diagnostic,
             tab_group_popup_diagnostic: tab_group_popup_route::audit(katana_root, candidates)?,
             task_toggle_route_diagnostic: task_toggle_route::audit(katana_root)?,
