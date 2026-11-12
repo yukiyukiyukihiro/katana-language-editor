@@ -9,6 +9,7 @@ mod pins;
 const RAIL: &str = "crates/katana-ui/src/views/panels/preview/side_panels.rs";
 const DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch.rs";
 const TERTIARY: &str = "crates/katana-ui/src/app/action/dispatch_tertiary.rs";
+const TOC: &str = "crates/katana-ui/src/views/panels/preview/side_panel_toc.rs";
 const REFRESH: &str = "crates/katana-ui/src/app/action/refresh_content.rs";
 
 #[derive(serde::Serialize)]
@@ -18,6 +19,7 @@ pub(super) struct PreviewSideRailRoutes {
     passing_claimed: bool,
     sources: Vec<SourceEvidence>,
     direct_candidates: Vec<DirectCandidate>,
+    toc_requirements: [&'static str; 2],
 }
 
 #[derive(serde::Serialize)]
@@ -49,6 +51,10 @@ pub(super) fn audit(
         passing_claimed: false,
         sources,
         direct_candidates,
+        toc_requirements: [
+            "preview.side-rail.toc-capability",
+            "preview.toc.hover-cooldown",
+        ],
     })
 }
 

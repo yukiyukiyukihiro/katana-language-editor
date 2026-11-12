@@ -1,5 +1,5 @@
 use super::super::reviewed_source::SourcePin;
-use super::{DISPATCH, RAIL, REFRESH, TERTIARY};
+use super::{DISPATCH, RAIL, REFRESH, TERTIARY, TOC};
 
 /* WHY: 同じサイドバーに複数の操作があり、各ボタンから対応する状態更新までを照合する。 */
 pub(super) const SOURCES: &[SourcePin] = &[
@@ -119,6 +119,46 @@ pub(super) const SOURCES: &[SourcePin] = &[
             (
                 167,
                 "self.apply_refreshed_content(ctx, idx, &path, new_content, is_manual)",
+            ),
+        ],
+    },
+    SourcePin {
+        path: TOC,
+        sha256: "sha256:708f1de82e731c529386ec7cec328d91d2204b6e359eb2758fd1d08762891023",
+        lines: &[
+            (15, "egui::Id::new(\"toc_hover_cooldown\")"),
+            (
+                20,
+                "let toc_visible = self.app.state.config.settings.settings().layout.toc_visible;",
+            ),
+            (21, "if !toc_visible {"),
+            (22, "return;"),
+            (30, "if show_toc {"),
+            (32, "self.render_toc_as_panel(ui, doc_path.as_deref());"),
+            (
+                43,
+                "let in_cooldown: bool = ctx.data(|d| d.get_temp(toc_cooldown_id()).unwrap_or(false));",
+            ),
+            (45, "if in_cooldown && !over_btn {"),
+            (
+                46,
+                "ctx.data_mut(|d| d.insert_temp(toc_cooldown_id(), false));",
+            ),
+            (
+                48,
+                "let should_open = over_btn && !in_cooldown && !current_open;",
+            ),
+            (50, "ctx.data_mut(|d| d.insert_temp(toc_hover_id(), true));"),
+            (53, "if !toc_hover_open {"),
+            (54, "return;"),
+            (128, "if over_overlay || over_toc_btn {"),
+            (
+                132,
+                "if !keep_open && ui.input(|i| i.pointer.hover_pos().is_some()) {",
+            ),
+            (
+                133,
+                "ui.ctx().data_mut(|d| d.insert_temp(toc_hover_id(), false));",
             ),
         ],
     },
