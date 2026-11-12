@@ -80,22 +80,42 @@ pub(in crate::source_closure::external_ui_dependency) fn read_verified_bytes(
     archive_path: &Path,
     lock: &LockPackage,
 ) -> Result<Vec<u8>, String> {
+    read_named_verified_bytes(archive_path, "egui", lock)
+}
+
+pub(in crate::source_closure::external_ui_dependency) fn read_named_verified_bytes(
+    archive_path: &Path,
+    name: &str,
+    lock: &LockPackage,
+) -> Result<Vec<u8>, String> {
     let file = File::open(archive_path)
-        .map_err(|error| format!("egui registry archive is unavailable: {error}"))?;
+        .map_err(|error| format!("{name} registry archive is unavailable: {error}"))?;
     let mut compressed = Vec::new();
     file.take(MAX_COMPRESSED_BYTES + 1)
         .read_to_end(&mut compressed)
-        .map_err(|error| format!("egui registry archive is unreadable: {error}"))?;
-    verify_compressed_bytes(&compressed, lock)?;
+        .map_err(|error| format!("{name} registry archive is unreadable: {error}"))?;
+    verify_named_compressed_bytes(&compressed, name, lock)?;
     Ok(compressed)
 }
 
 fn verify_compressed_bytes(compressed: &[u8], lock: &LockPackage) -> Result<(), String> {
+    verify_named_compressed_bytes(compressed, "egui", lock)
+}
+
+fn verify_named_compressed_bytes(
+    compressed: &[u8],
+    name: &str,
+    lock: &LockPackage,
+) -> Result<(), String> {
     if compressed.len() as u64 > MAX_COMPRESSED_BYTES {
-        return Err("egui registry archive exceeds 64MiB compressed limit".into());
+        return Err(format!(
+            "{name} registry archive exceeds 64MiB compressed limit"
+        ));
     }
     if sha256_hex(compressed).strip_prefix("sha256:") != Some(lock.checksum.as_str()) {
-        return Err("egui registry archive differs from Cargo.lock checksum".into());
+        return Err(format!(
+            "{name} registry archive differs from Cargo.lock checksum"
+        ));
     }
     Ok(())
 }

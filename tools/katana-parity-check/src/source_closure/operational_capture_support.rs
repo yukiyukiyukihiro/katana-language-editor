@@ -1,6 +1,9 @@
 use std::path::Path;
 
-use super::external_ui_dependency::{ARCHIVE_EVIDENCE_PATH, capture_locked_archive};
+use super::external_ui_dependency::{
+    ARCHIVE_EVIDENCE_PATH, EPAINT_ARCHIVE_EVIDENCE_PATH, capture_locked_archive,
+    capture_locked_epaint_archive,
+};
 use super::fixed_reference::SdkSourceRoot;
 use super::operational_input::{EvidenceRef, KatanaTreeEvidence};
 use super::operational_output::capture_bytes;
@@ -43,12 +46,44 @@ pub(super) fn capture_external_ui(
 ) -> Result<Vec<EvidenceRef>, String> {
     let sdk = SdkSourceRoot::open(katana_root)?;
     let lock = sdk.read("Cargo.lock")?;
-    let archive = capture_locked_archive(katana_root, &lock)?;
+    let archives = [
+        (
+            ARCHIVE_EVIDENCE_PATH,
+            "egui",
+            capture_locked_archive(katana_root, &lock)?,
+        ),
+        (
+            EPAINT_ARCHIVE_EVIDENCE_PATH,
+            "epaint",
+            capture_locked_epaint_archive(katana_root, &lock)?,
+        ),
+    ];
+    let mut refs = capture_external_ui_metadata(output_root, katana_root, &lock, run_id, evidence)?;
+    for (path, package, bytes) in archives {
+        refs.push(capture_external_ui_archive(
+            output_root,
+            path,
+            package,
+            &bytes,
+            run_id,
+            evidence,
+        )?);
+    }
+    Ok(refs)
+}
+
+fn capture_external_ui_metadata(
+    output_root: &Path,
+    katana_root: &Path,
+    lock: &[u8],
+    run_id: &str,
+    evidence: &mut Vec<EvidenceRef>,
+) -> Result<Vec<EvidenceRef>, String> {
     let (symbols, symbol_command) = external_ui_symbols(katana_root)?;
     let lock_ref = capture_bytes(
         output_root,
         "provenance/external-ui/KatanA-Cargo.lock",
-        &lock,
+        lock,
         run_id,
         "read-only-local-source",
         "KatanA/Cargo.lock",
@@ -63,23 +98,24 @@ pub(super) fn capture_external_ui(
         &symbol_command,
         evidence,
     )?;
-    let archive_ref = capture_external_ui_archive(output_root, &archive, run_id, evidence)?;
-    Ok(vec![lock_ref, symbols_ref, archive_ref])
+    Ok(vec![lock_ref, symbols_ref])
 }
 
 fn capture_external_ui_archive(
     output_root: &Path,
+    path: &str,
+    package: &str,
     archive: &[u8],
     run_id: &str,
     evidence: &mut Vec<EvidenceRef>,
 ) -> Result<EvidenceRef, String> {
     capture_bytes(
         output_root,
-        ARCHIVE_EVIDENCE_PATH,
+        path,
         archive,
         run_id,
         "read-only-local-source",
-        "egui registry archive authenticated by fixed KatanA/Cargo.lock",
+        &format!("{package} registry archive authenticated by fixed KatanA/Cargo.lock"),
         evidence,
     )
 }

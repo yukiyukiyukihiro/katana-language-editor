@@ -23,7 +23,7 @@ mod typed_definitions;
 #[path = "source/typed_tab_construction.rs"]
 mod typed_tab_construction;
 
-pub(super) use archive::read_verified_bytes;
+pub(super) use archive::read_named_verified_bytes;
 pub(in crate::source_closure) use clipboard_entry::ClipboardSourceProof;
 pub(super) use clipboard_entry::capture as capture_clipboard_entry;
 pub(super) use cursor_entry::capture as capture_cursor_entry;

@@ -1,6 +1,7 @@
 use super::ActualReferenceBinding;
 use crate::source_closure::external_ui_dependency::{
-    is_archive_evidence_path, verify_archive_evidence_digest,
+    is_archive_evidence_path, is_epaint_archive_evidence_path, verify_archive_evidence_digest,
+    verify_epaint_archive_evidence_digest,
 };
 use crate::source_closure::fingerprint::sha256_hex;
 
@@ -40,16 +41,19 @@ impl ActualReferenceBinding<'_> {
     }
 
     fn verify_external_ui_archive(&self, lock: &[u8]) -> Result<(), String> {
-        let archive = self
-            .input()
-            .root
-            .evidence
-            .katana_external_ui
-            .iter()
-            .find(|entry| is_archive_evidence_path(&entry.path));
+        let evidence = &self.input().root.evidence.katana_external_ui;
         /* WHY: 固定済みの旧証跡にはアーカイブが含まれていない。 */
-        if let Some(entry) = archive {
+        if let Some(entry) = evidence
+            .iter()
+            .find(|entry| is_archive_evidence_path(&entry.path))
+        {
             verify_archive_evidence_digest(lock, &entry.sha256)?;
+        }
+        if let Some(entry) = evidence
+            .iter()
+            .find(|entry| is_epaint_archive_evidence_path(&entry.path))
+        {
+            verify_epaint_archive_evidence_digest(lock, &entry.sha256)?;
         }
         Ok(())
     }

@@ -3,8 +3,10 @@ mod parse;
 #[path = "lock/resolution.rs"]
 mod resolution;
 
-pub(super) use parse::parse_lock;
-pub(super) use resolution::{resolve_package_archive, resolve_package_root};
+pub(super) use parse::{parse_lock, parse_named_lock};
+#[cfg(test)]
+pub(super) use resolution::resolve_package_archive;
+pub(super) use resolution::{resolve_named_package_archive, resolve_named_package_root};
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct LockPackage {

@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+mod archive_evidence;
 mod invocation;
 mod lock;
 mod output;
@@ -14,9 +15,18 @@ mod archive_layout_tests;
 
 use super::actual_reference::ActualReferenceBinding;
 use super::edge_model::{ExternalUiDependency, ExternalUiInvocationEdge};
+pub(super) use archive_evidence::{
+    ARCHIVE_EVIDENCE_PATH, EPAINT_ARCHIVE_EVIDENCE_PATH, capture_locked_archive,
+    capture_locked_epaint_archive, is_archive_evidence_path, is_epaint_archive_evidence_path,
+    verify_archive_evidence_digest, verify_epaint_archive_evidence_digest,
+};
 pub(super) use invocation::qualified_call_anchors;
 use invocation::{katana_edges, scan_katana_sources};
-use lock::{LockPackage, parse_lock, resolve_package_archive, resolve_package_root};
+#[cfg(test)]
+use lock::resolve_package_archive;
+use lock::{
+    LockPackage, parse_named_lock, resolve_named_package_archive, resolve_named_package_root,
+};
 use output::finish;
 use registry_facts::authenticated_package;
 pub(super) use registry_facts::{
@@ -35,11 +45,6 @@ use invocation::read_katana_sources;
 use source::DependencyDefinitionVisitor;
 
 pub(super) const PACKAGE: &str = "egui";
-pub(super) const ARCHIVE_EVIDENCE_PATH: &str = "provenance/external-ui/egui.crate";
-
-pub(super) fn is_archive_evidence_path(path: &str) -> bool {
-    path.strip_prefix("evidence/").unwrap_or(path) == ARCHIVE_EVIDENCE_PATH
-}
 pub(super) const REQUIRED: [&str; 6] = [
     "TextEdit::multiline",
     "TextEdit::load_state",
@@ -48,36 +53,6 @@ pub(super) const REQUIRED: [&str; 6] = [
     "Event::Paste",
     "InputState::consume_shortcut",
 ];
-
-pub(super) fn capture_locked_archive(katana_root: &Path, lock: &[u8]) -> Result<Vec<u8>, String> {
-    let mut unresolved = Vec::new();
-    let (package, locations) = resolve_locked_source(katana_root, lock, &mut unresolved);
-    match locations {
-        Some(locations) if unresolved.is_empty() => {
-            source::read_verified_bytes(&locations.archive, &package)
-        }
-        _ => Err(format!(
-            "cannot capture fixed egui archive: {}",
-            unresolved.join("; ")
-        )),
-    }
-}
-
-pub(super) fn verify_archive_evidence_digest(lock: &[u8], digest: &str) -> Result<(), String> {
-    let mut unresolved = Vec::new();
-    let package = parse_lock(lock, &mut unresolved);
-    if !unresolved.is_empty() {
-        return Err(format!(
-            "cannot authenticate captured egui archive: {}",
-            unresolved.join("; ")
-        ));
-    }
-    let package = package.ok_or("missing egui package in fixed Cargo.lock")?;
-    if digest.strip_prefix("sha256:") != Some(package.checksum.as_str()) {
-        return Err("captured egui archive differs from fixed Cargo.lock checksum".into());
-    }
-    Ok(())
-}
 
 pub(super) fn materialize(
     binding: &ActualReferenceBinding<'_>,
@@ -165,11 +140,20 @@ fn resolve_locked_source(
     lock: &[u8],
     unresolved: &mut Vec<String>,
 ) -> (LockPackage, Option<PackageSourceLocations>) {
-    let Some(package) = parse_lock(lock, unresolved) else {
+    resolve_named_locked_source(root, lock, PACKAGE, unresolved)
+}
+
+fn resolve_named_locked_source(
+    root: &Path,
+    lock: &[u8],
+    name: &str,
+    unresolved: &mut Vec<String>,
+) -> (LockPackage, Option<PackageSourceLocations>) {
+    let Some(package) = parse_named_lock(lock, name, unresolved) else {
         return (LockPackage::default(), None);
     };
-    let locations = resolve_package_root(root, &package, unresolved).and_then(|root| {
-        let archive = resolve_package_archive(&root, &package, unresolved)?;
+    let locations = resolve_named_package_root(root, name, &package, unresolved).and_then(|root| {
+        let archive = resolve_named_package_archive(&root, name, &package, unresolved)?;
         Some(PackageSourceLocations { root, archive })
     });
     (package, locations)

@@ -3,7 +3,29 @@ use std::path::Path;
 
 use syn::visit::Visit;
 
+use super::lock::parse_lock;
 use super::*;
+
+#[test]
+fn captured_epaint_archive_rejects_the_egui_checksum() {
+    let lock = br#"[[package]]
+name = "egui"
+version = "0.36.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+[[package]]
+name = "epaint"
+version = "0.36.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+"#;
+    let egui = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    let epaint = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    assert!(verify_archive_evidence_digest(lock, egui).is_ok());
+    assert!(verify_epaint_archive_evidence_digest(lock, epaint).is_ok());
+    assert!(verify_epaint_archive_evidence_digest(lock, egui).is_err());
+}
 
 fn lock(bytes: &[u8]) -> Result<LockPackage, String> {
     let mut unresolved = Vec::new();

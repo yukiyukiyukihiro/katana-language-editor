@@ -8,6 +8,14 @@ pub(in crate::source_closure::external_ui_dependency) fn parse_lock(
     bytes: &[u8],
     unresolved: &mut Vec<String>,
 ) -> Option<LockPackage> {
+    parse_named_lock(bytes, PACKAGE, unresolved)
+}
+
+pub(in crate::source_closure::external_ui_dependency) fn parse_named_lock(
+    bytes: &[u8],
+    name: &str,
+    unresolved: &mut Vec<String>,
+) -> Option<LockPackage> {
     let value: Value = match toml::from_slice(bytes) {
         Ok(value) => value,
         Err(error) => {
@@ -15,8 +23,8 @@ pub(in crate::source_closure::external_ui_dependency) fn parse_lock(
             return None;
         }
     };
-    let package = unique_egui_package(&value, unresolved)?;
-    let (version, source, checksum) = package_fields(package, unresolved);
+    let package = unique_package(&value, name, unresolved)?;
+    let (version, source, checksum) = package_fields(package, name, unresolved);
     Some(LockPackage {
         version,
         source,
@@ -25,7 +33,11 @@ pub(in crate::source_closure::external_ui_dependency) fn parse_lock(
     })
 }
 
-fn package_fields(package: &Value, unresolved: &mut Vec<String>) -> (String, String, String) {
+fn package_fields(
+    package: &Value,
+    name: &str,
+    unresolved: &mut Vec<String>,
+) -> (String, String, String) {
     let version = package
         .get("version")
         .and_then(Value::as_str)
@@ -39,21 +51,27 @@ fn package_fields(package: &Value, unresolved: &mut Vec<String>) -> (String, Str
         .and_then(Value::as_str)
         .unwrap_or_default();
     if version.is_empty() || source.is_empty() || checksum.is_empty() {
-        unresolved.push("egui lock package lacks fixed version/source/checksum evidence".into());
+        unresolved.push(format!(
+            "{name} lock package lacks fixed version/source/checksum evidence"
+        ));
     }
     (version.into(), source.into(), checksum.into())
 }
 
-fn unique_egui_package<'a>(value: &'a Value, unresolved: &mut Vec<String>) -> Option<&'a Value> {
+fn unique_package<'a>(
+    value: &'a Value,
+    name: &str,
+    unresolved: &mut Vec<String>,
+) -> Option<&'a Value> {
     let packages = value.get("package").and_then(Value::as_array);
     let matches = packages
         .into_iter()
         .flatten()
-        .filter(|package| package.get("name").and_then(Value::as_str) == Some(PACKAGE))
+        .filter(|package| package.get("name").and_then(Value::as_str) == Some(name))
         .collect::<Vec<_>>();
     if matches.len() != 1 {
         unresolved.push(format!(
-            "egui package is {} in fixed-reference Cargo.lock; exactly one is required",
+            "{name} package is {} in fixed-reference Cargo.lock; exactly one is required",
             if matches.is_empty() {
                 "missing".into()
             } else {
