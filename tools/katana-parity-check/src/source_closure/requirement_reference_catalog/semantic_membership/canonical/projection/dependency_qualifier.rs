@@ -39,10 +39,28 @@ pub(super) fn reviewed_cursor_entry(
     let Some(reference) = row.occurrences.get(1) else {
         return Ok(false);
     };
-    source_qualifier::has_reviewed_target(row, reference, contract, |target| {
-        matches!(target, Target::Typed { identity, .. } if is_registry_definition(target)
-            && identity.path == "egui/src/widgets/text_edit/builder.rs")
-    })
+    if !source_qualifier::has_reviewed_target(row, reference, contract, is_cursor_definition)? {
+        return Ok(false);
+    }
+    if occurrence.raw == "locked" {
+        return Ok(true);
+    }
+    source_qualifier::has_reviewed_target(row, reference, contract, is_cursor_invocation)
+}
+
+fn is_cursor_definition(target: &Target) -> bool {
+    matches!(target, Target::Typed { identity, .. } if is_registry_definition(target)
+        && identity.path == "egui/src/widgets/text_edit/builder.rs")
+}
+
+fn is_cursor_invocation(target: &Target) -> bool {
+    matches!(
+        target,
+        Target::Typed { role: Role::ExternalInvocation, identity, .. }
+            if identity.origin == "fixed_katana_workspace"
+                && identity.path == "crates/katana-ui/src/views/panels/editor/text_edit.rs"
+                && identity.anchor.name == "TextEdit::show"
+    )
 }
 
 fn cursor_call_alias(item: &Occurrence) -> bool {
