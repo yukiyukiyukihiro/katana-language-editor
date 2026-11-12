@@ -70,7 +70,29 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
     sources: &[(&str, &str, &str)],
     editor_input: Option<EditorInputRegistryProof>,
 ) -> Result<ReviewedMappingCatalog, String> {
-    let fragments = [
+    let fragments = collect_fragments(evidence, branches, actions, sources)?;
+    let ime_mapping = editor_input
+        .as_ref()
+        .map(|_| super::reviewed_text_edit::inspect_ime_commit(evidence, branches))
+        .transpose()?;
+    let status_message_source = status_message::inspect(&evidence.structured.candidates, sources)?;
+    let problems_panel_source = problems_panel::inspect(sources)?;
+    catalog(
+        evidence,
+        fragments.into_iter().chain(ime_mapping),
+        status_message_source,
+        problems_panel_source,
+        editor_input,
+    )
+}
+
+fn collect_fragments(
+    evidence: &CanonicalLeafBindingEvidence,
+    branches: &BranchCatalogArtifact,
+    actions: &ActionOriginsArtifact,
+    sources: &[(&str, &str, &str)],
+) -> Result<Vec<GenericInteractionMapping>, String> {
+    Ok(vec![
         inspect_reviewed_search(evidence, branches, actions, sources)?.mapping_fragment,
         inspect_reviewed_text_edit(evidence, branches, actions, sources)?.mapping_fragment,
         inspect_reviewed_tab_popup(evidence, branches, sources)?.mapping_fragment,
@@ -81,16 +103,7 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
         source_address::inspect(evidence, branches, sources)?,
         diagnostic_quickfix::inspect(evidence, branches, sources)?,
         diagnostic_panel_toggle::inspect(evidence, branches, sources)?,
-    ];
-    let status_message_source = status_message::inspect(&evidence.structured.candidates, sources)?;
-    let problems_panel_source = problems_panel::inspect(sources)?;
-    catalog(
-        evidence,
-        fragments,
-        status_message_source,
-        problems_panel_source,
-        editor_input,
-    )
+    ])
 }
 
 fn catalog(

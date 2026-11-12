@@ -40,6 +40,7 @@ const DISPATCH: ActionPin = ActionPin {
 
 pub(super) struct BranchPin {
     fingerprint: &'static str,
+    ime_fingerprint: &'static str,
     id: &'static str,
     excerpt: &'static str,
     lines: (usize, usize),
@@ -48,18 +49,21 @@ pub(super) struct BranchPin {
 pub(super) const BRANCHES: &[BranchPin] = &[
     BranchPin {
         fingerprint: "sha256:8286f734649e8f69a0305be9dc01306b173beb6ea5153fc81e66ef89cd152f6e",
+        ime_fingerprint: "sha256:7f586439947097618f3f5b79c7eb7549e59616df9cc192507285d7968a51e435",
         id: "branch:sha256:403284350235ab08c6f07ea0ee9d5aec18549b50f2f2cb512f665a3f431b8b68",
         excerpt: "sha256:1c571cc3a20f090632f023deff6efa5298866b74264b169c77aa03cf88b6194e",
         lines: (183, 185),
     },
     BranchPin {
         fingerprint: "sha256:64eec3e22154f430ccbec4d788901997b963dc3abf43741235a841a5695412ce",
+        ime_fingerprint: "sha256:cacc062c8c8526e8cfdc65a21314e0e6889c36885308b76ab17888dceac44809",
         id: "branch:sha256:9558fb54d0b90cc22d79d9870c1395ab86d2e85329904f26558a3c510056ce0f",
         excerpt: "sha256:4e9dde8bedcd27d9537a8ffb1ceceb388b3b6ab01a6d84074e14fba59f603f0c",
         lines: (183, 185),
     },
     BranchPin {
         fingerprint: "sha256:d7815cf5cf86d6618d8af89537312397b2c51d35112d0acdbc8b10a54ccfabd0",
+        ime_fingerprint: "sha256:db6bbee41b7fc3c95828f6f2863e8acee42c212da67ce3afe43593c33c234d49",
         id: "branch:sha256:85ae58bab3934e27114149e6dc1aec65a6fea6b86c6232eb5d711dced4e67d8b",
         excerpt: "sha256:40c8c4126f7d0838c8adb63deceb05d5da02e5fd691263bfaa1e38004a9b0536",
         lines: (178, 185),
@@ -86,11 +90,15 @@ pub(super) fn verify_candidate(
     candidate: &StructuredLeafCandidate,
     branches: &[BranchRecord],
 ) -> Result<(), String> {
+    let binding = &candidate.requirement_binding;
     let pin = BRANCHES
         .iter()
-        .find(|pin| pin.fingerprint == candidate.identity_fingerprint)
+        .find(|pin| match binding.requirement_id.as_str() {
+            "text.editable" => pin.fingerprint == candidate.identity_fingerprint,
+            "text.ime-commit" => pin.ime_fingerprint == candidate.identity_fingerprint,
+            _ => false,
+        })
         .ok_or("unreviewed text edit source candidate")?;
-    let binding = &candidate.requirement_binding;
     if binding.branch_id != pin.id
         || binding.source_path != EDITOR_PATH
         || binding.source_sha256 != EDITOR_SHA
@@ -181,20 +189,5 @@ pub(super) fn verify_action_sources(sources: &[(&str, &str, &str)]) -> Result<()
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{CONSTRUCTION, DEFINITION, DISPATCH, SourceActionFact, verify_action_fact};
-
-    #[test]
-    fn reviewed_update_buffer_requires_the_pinned_construction_span_and_digest() {
-        let mut fact = SourceActionFact {
-            path: CONSTRUCTION.path.into(),
-            sha256: CONSTRUCTION.sha.into(),
-            span: CONSTRUCTION.span.into(),
-        };
-        assert!(verify_action_fact(&CONSTRUCTION, &fact).is_ok());
-        assert!(verify_action_fact(&DISPATCH, &fact).is_err());
-        assert!(verify_action_fact(&DEFINITION, &fact).is_err());
-        fact.span = fact.span.replace("184:26", "182:26");
-        assert!(verify_action_fact(&CONSTRUCTION, &fact).is_err());
-    }
-}
+#[path = "reviewed_text_edit_source_tests.rs"]
+mod tests;

@@ -23,9 +23,28 @@ mod image_routes;
 mod source;
 pub(in crate::source_closure) use source::matches_reviewed_host_update;
 
-const REQUIREMENT: &str = "text.editable";
 const ACTION: &str = "UpdateBuffer";
 const ORIGIN: &str = "katana:AppAction::UpdateBuffer";
+
+struct TextInputMode {
+    requirement: &'static str,
+    interaction: &'static str,
+    condition: &'static str,
+    component: &'static str,
+}
+
+const TEXT: TextInputMode = TextInputMode {
+    requirement: "text.editable",
+    interaction: "text_input",
+    condition: "Text input changes the buffer without a clipboard image interception",
+    component: "EguiTextCommandSurface editor text input",
+};
+const IME: TextInputMode = TextInputMode {
+    requirement: "text.ime-commit",
+    interaction: "ime_commit",
+    condition: "The focused editor owns IME input and accepts a nonempty commit with a final caret",
+    component: "EguiTextCommandSurface editor IME commit",
+};
 
 #[derive(Serialize)]
 pub(in crate::source_closure) struct ReviewedTextEditMapping {
@@ -48,15 +67,39 @@ pub(in crate::source_closure) fn inspect_reviewed_text_edit(
     RequirementBindingResult::ensure_same_root(&branches.root, &actions.root)?;
     source::verify_action_origins(actions)?;
     source::verify_action_sources(sources)?;
+    let (mappings, total) = collect_mappings(evidence, branches, &TEXT)?;
+    let image_routes = image_routes::inspect(&evidence.structured.candidates, sources)?;
+    inspection(mappings, total, image_routes)
+}
+
+pub(super) fn inspect_ime_commit(
+    evidence: &CanonicalLeafBindingEvidence,
+    branches: &BranchCatalogArtifact,
+) -> Result<GenericInteractionMapping, String> {
+    let (mappings, _) = collect_mappings(evidence, branches, &IME)?;
+    let fragment = GenericInteractionMapping {
+        schema: validation::SCHEMA.into(),
+        mappings,
+    };
+    if validation::index_entries(&fragment)?.len() != source::BRANCHES.len() {
+        return Err("reviewed IME commit branch population is incomplete".into());
+    }
+    Ok(fragment)
+}
+
+fn collect_mappings(
+    evidence: &CanonicalLeafBindingEvidence,
+    branches: &BranchCatalogArtifact,
+    mode: &TextInputMode,
+) -> Result<(Vec<GenericInteractionMappingEntry>, usize), String> {
     let projected = evidence.project_leafs(branches)?;
     let leafs = projected
         .iter()
         .map(|leaf| (leaf.source_candidate_fingerprint.as_str(), leaf))
         .collect::<BTreeMap<_, _>>();
-    let image_routes = image_routes::inspect(&evidence.structured.candidates, sources)?;
     let mut mappings = Vec::new();
     for candidate in &evidence.structured.candidates {
-        if candidate.requirement_binding.requirement_id != REQUIREMENT
+        if candidate.requirement_binding.requirement_id != mode.requirement
             || candidate.route.action_variant != ACTION
         {
             continue;
@@ -65,9 +108,9 @@ pub(in crate::source_closure) fn inspect_reviewed_text_edit(
         let leaf = leafs
             .get(candidate.identity_fingerprint.as_str())
             .ok_or("reviewed text edit candidate has no projected leaf")?;
-        mappings.push(mapping_entry(leaf, candidate)?);
+        mappings.push(mapping_entry(leaf, candidate, mode)?);
     }
-    inspection(mappings, leafs.len(), image_routes)
+    Ok((mappings, leafs.len()))
 }
 
 fn inspection(
@@ -100,6 +143,7 @@ fn inspection(
 fn mapping_entry(
     leaf: &LeafStatusRecord,
     candidate: &StructuredLeafCandidate,
+    mode: &TextInputMode,
 ) -> Result<GenericInteractionMappingEntry, String> {
     let binding = &candidate.requirement_binding;
     let entry = GenericInteractionMappingEntry {
@@ -108,10 +152,10 @@ fn mapping_entry(
         source_branch_id: binding.branch_id.clone(),
         action_origin_id: ORIGIN.into(),
         required_profile_ids: leaf.required_profile_ids.clone(),
-        interaction: "text_input".into(),
+        interaction: mode.interaction.into(),
         visible_path: vec!["Editor".into(), "Document text".into()],
-        state_preconditions: vec!["Editable non-reference document".into(), "Text input changes the buffer without a clipboard image interception".into()],
-        kuc_component: "EguiTextCommandSurface editor text input".into(),
+        state_preconditions: vec!["Editable non-reference document".into(), mode.condition.into()],
+        kuc_component: mode.component.into(),
         kle_public_show_signature: "EguiTextCommandSurfaceEditor::show_with_closed_frame<Forwarder>(&mut self, ui: &mut egui::Ui, forwarder: &mut Forwarder)".into(),
         kle_opaque_transit: "KucRootEventBatchForwarder forwards the opaque root batch once; the workspace host applies the document text update".into(),
         declared_effect_kind: DeclaredEffectKind::InProcessHost,
