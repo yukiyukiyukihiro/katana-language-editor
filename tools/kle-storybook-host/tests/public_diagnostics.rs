@@ -1,11 +1,11 @@
 use egui::{Context, Event, Pos2, RawInput, Rect, Vec2, accesskit};
+use katana_language_editor_egui::KucRootBinding;
 use katana_markdown_linter::{LintOptions, MarkdownLinter};
 use katana_ui_core::{
     atom::TextArea,
     egui::text_command_surface::{
         EguiTextCommandSurfaceHostProjectionEncoder, EguiTextCommandSurfaceHostProjectionLease,
-        EguiTextCommandSurfaceHostRoot, EguiTextCommandSurfacePresentation,
-        EguiTextCommandSurfaceRootFactory, KucRootEventBatchContext,
+        EguiTextCommandSurfacePresentation, KucRootEventBatchContext,
         StatusDiagnosticsProjectionLease, TextCommandSurfaceStyle,
     },
     molecule::{
@@ -14,7 +14,11 @@ use katana_ui_core::{
     },
     text_surface::{TextSurface, TextSurfacePresentation, TextSurfaceProps, TextSurfaceViewport},
 };
-use std::{cell::RefCell, fs, path::Path, rc::Rc};
+use std::{fs, path::Path};
+
+#[path = "public_diagnostics/transport.rs"]
+mod transport;
+use transport::DiagnosticDispatch;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -23,8 +27,8 @@ const RULE_ID: &str = "MD047";
 
 struct RetainedDiagnostics {
     context: Context,
-    root: EguiTextCommandSurfaceHostRoot,
-    delivered: Rc<RefCell<Vec<DiagnosticsListEvent>>>,
+    root: KucRootBinding,
+    dispatch: DiagnosticDispatch,
 }
 
 #[test]
@@ -36,22 +40,25 @@ fn public_root_forwards_accesskit_selection_for_an_actual_markdown_diagnostic() 
     let label = format!("Warning: {}", diagnostic.message);
     let mut root = RetainedDiagnostics::new(diagnostic)?;
     let node = root.target(&label)?;
-    root.frame(vec![Event::AccessKitActionRequest(
-        accesskit::ActionRequest {
-            action: accesskit::Action::Click,
-            target_node: node,
-            target_tree: accesskit::TreeId::ROOT,
-            data: None,
-        },
-    )])?;
+    root.frame(vec![accesskit_click(node)])?;
+    root.frame(Vec::new())?;
     assert_eq!(
-        root.delivered.borrow().as_slice(),
+        root.dispatch.delivered.as_slice(),
         &[DiagnosticsListEvent::DiagnosticSelected {
             id: DiagnosticId::new(RULE_ID),
         }]
     );
     assert_eq!(fs::read_to_string(path)?, SOURCE);
     Ok(())
+}
+
+fn accesskit_click(target_node: accesskit::NodeId) -> Event {
+    Event::AccessKitActionRequest(accesskit::ActionRequest {
+        action: accesskit::Action::Click,
+        target_node,
+        target_tree: accesskit::TreeId::ROOT,
+        data: None,
+    })
 }
 
 fn lint_document(path: &Path) -> TestResult<DiagnosticItem> {
@@ -76,26 +83,19 @@ impl RetainedDiagnostics {
     fn new(item: DiagnosticItem) -> TestResult<Self> {
         let context = Context::default();
         context.enable_accesskit();
-        let delivered = Rc::new(RefCell::new(Vec::new()));
-        let target = Rc::clone(&delivered);
         let lease = EguiTextCommandSurfaceHostProjectionLease::new(
             presentation_token()?,
-            move |frame: KucRootEventBatchContext| {
-                target
-                    .borrow_mut()
-                    .extend_from_slice(frame.diagnostics_list_events());
-                Ok(None)
-            },
+            |_: KucRootEventBatchContext| Ok(None),
         )
         .with_status_diagnostics(
             StatusDiagnosticsProjectionLease::new()
                 .with_diagnostics_list(DiagnosticsList::new("Problems").item(item)),
         );
-        let root = EguiTextCommandSurfaceRootFactory::new().retain_with_lease(lease)?;
         Ok(Self {
             context,
-            root,
-            delivered,
+            root: KucRootBinding::new(lease)
+                .map_err(|error| format!("diagnostics root: {error:?}"))?,
+            dispatch: DiagnosticDispatch::default(),
         })
     }
 
@@ -106,16 +106,23 @@ impl RetainedDiagnostics {
             ..RawInput::default()
         };
         let mut rendered = None;
-        let output = self.context.run_ui(input, |ui| {
+        let mut output = self.context.run_ui(input, |ui| {
             rendered = Some(
                 egui::CentralPanel::default()
-                    .show(ui, |ui| self.root.show(ui))
+                    .show(ui, |ui| self.root.show_current_unforwarded(ui))
                     .inner,
             );
         });
-        let tree = output.platform_output.accesskit_update.clone();
+        let tree = output.platform_output.accesskit_update.take();
         output.drop_without_applying_deltas();
-        rendered.ok_or("diagnostics root did not render")??;
+        let pending = rendered
+            .ok_or("diagnostics root did not render")?
+            .map_err(|error| format!("diagnostics render: {error:?}"))?;
+        let (_, receipt) = self
+            .root
+            .forward_unforwarded(pending, &mut self.dispatch)
+            .map_err(|error| format!("diagnostics forward: {error:?}"))?;
+        assert!(receipt.consumed_once());
         Ok(tree)
     }
 
