@@ -8,6 +8,7 @@ mod pins;
 
 const RAIL: &str = "crates/katana-ui/src/views/panels/preview/side_panels.rs";
 const DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch.rs";
+const SECONDARY: &str = "crates/katana-ui/src/app/action/dispatch_secondary.rs";
 const TERTIARY: &str = "crates/katana-ui/src/app/action/dispatch_tertiary.rs";
 const TOC: &str = "crates/katana-ui/src/views/panels/preview/side_panel_toc.rs";
 const REFRESH: &str = "crates/katana-ui/src/app/action/refresh_content.rs";
@@ -74,6 +75,14 @@ const ROUTES: &[RoutePin] = &[
         73,
         DISPATCH,
         (79, 81),
+    ),
+    route(
+        "preview.side-rail.search-toggle",
+        "ToggleDocSearch",
+        (84, 86),
+        85,
+        SECONDARY,
+        (89, 101),
     ),
     route(
         "preview.side-rail.export-panel",

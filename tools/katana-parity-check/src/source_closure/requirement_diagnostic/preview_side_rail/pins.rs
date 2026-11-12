@@ -1,5 +1,5 @@
 use super::super::reviewed_source::SourcePin;
-use super::{DISPATCH, RAIL, REFRESH, TERTIARY, TOC};
+use super::{DISPATCH, RAIL, REFRESH, SECONDARY, TERTIARY, TOC};
 
 /* WHY: 同じサイドバーに複数の操作があり、各ボタンから対応する状態更新までを照合する。 */
 pub(super) const SOURCES: &[SourcePin] = &[
@@ -24,6 +24,8 @@ pub(super) const SOURCES: &[SourcePin] = &[
                 73,
                 "self.app.pending_action = AppAction::RefreshDocument { is_manual: true };",
             ),
+            (84, "if resp_search.clicked() {"),
+            (85, "self.app.pending_action = AppAction::ToggleDocSearch;"),
             (96, "if resp_export.clicked() {"),
             (
                 97,
@@ -88,6 +90,22 @@ pub(super) const SOURCES: &[SourcePin] = &[
                 "\"tools\" => self.state.layout.show_tools_panel ^= true,",
             ),
             (171, "\"toc\" => self.state.layout.show_toc ^= true,"),
+        ],
+    },
+    SourcePin {
+        path: SECONDARY,
+        sha256: "sha256:ec1e95d3233b8f5454c408dc59b533d214923ed58f1e85abb2abcdf7a80ce315",
+        lines: &[
+            (89, "AppAction::ToggleDocSearch => {"),
+            (90, "if !self.state.search.doc_search_open {"),
+            (91, "self.state.search.doc_search_open = true;"),
+            (
+                94,
+                ".insert_temp(egui::Id::new(\"search_newly_opened\"), true)",
+            ),
+            (96, "self.trigger_action(AppAction::DocSearchQueryChanged);"),
+            (98, "self.state.search.doc_search_open = false;"),
+            (99, "self.state.search.doc_search_matches.clear();"),
         ],
     },
     SourcePin {

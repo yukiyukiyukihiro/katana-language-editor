@@ -119,6 +119,7 @@ pub(super) fn dispatch_fact(
         unresolved_reasons: if super::reviewed_inline::proves_ungroup(arm, source_files)
             || super::reviewed_layout::proves_layout_dispatch(arm, source_files)
             || super::reviewed_panel_toggle::proves_panel_toggle(arm, source_files)
+            || super::reviewed_doc_search_toggle::proves_toggle(arm, source_files)
         {
             Vec::new()
         } else {
