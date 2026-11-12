@@ -12,11 +12,14 @@ pub(super) fn execute_all_stages(
 ) -> Result<Vec<SourceLeafArtifactEvidenceStage>, Box<dyn std::error::Error>> {
     let context = egui::Context::default();
     let mut records = Vec::with_capacity(stages.len());
-    for stage in stages {
-        let evidence = plan.execute_next(&context, output_dir)?;
-        UnicodeEvidenceValidator::validate(evidence.unicode_evidence_json())?;
-        let record = record_stage(&evidence, output_dir, stage)?;
-        plan.consume_forwarding_receipt_once(evidence.into_forwarding_receipt())?;
+    for (index, stage) in stages.iter().enumerate() {
+        let record = execute_stage(plan, &context, output_dir, stage).map_err(|error| {
+            format!(
+                "consumer-stage-{index:04} (leaf {:?}, interaction {}): {error}",
+                stage.leaf_id,
+                interaction_name(stage.interaction),
+            )
+        })?;
         records.push(record);
     }
     if plan.remaining_stage_count() != 0 {
@@ -27,6 +30,19 @@ pub(super) fn execute_all_stages(
         .into());
     }
     Ok(records)
+}
+
+fn execute_stage(
+    plan: &mut IssuedConsumerArtifactPlan,
+    context: &egui::Context,
+    output_dir: &Path,
+    stage: &ConsumerArtifactStageRequest,
+) -> Result<SourceLeafArtifactEvidenceStage, Box<dyn std::error::Error>> {
+    let evidence = plan.execute_next(context, output_dir)?;
+    UnicodeEvidenceValidator::validate(evidence.unicode_evidence_json())?;
+    let record = record_stage(&evidence, output_dir, stage)?;
+    plan.consume_forwarding_receipt_once(evidence.into_forwarding_receipt())?;
+    Ok(record)
 }
 
 fn record_stage(
