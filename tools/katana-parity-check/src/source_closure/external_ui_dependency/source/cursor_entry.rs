@@ -2,6 +2,8 @@ use super::{super::lock::LockPackage, archive};
 use crate::source_closure::fingerprint::sha256_hex;
 use serde::{Deserialize, Serialize};
 
+#[path = "cursor_entry/direct_calls.rs"]
+pub(super) mod direct_calls;
 #[path = "cursor_entry/epaint.rs"]
 pub(in crate::source_closure::external_ui_dependency) mod epaint;
 #[path = "cursor_entry/navigation.rs"]

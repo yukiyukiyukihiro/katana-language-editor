@@ -49,7 +49,7 @@ fn expression_ident(expr: &syn::Expr, name: &str) -> bool {
     matches!(expr, syn::Expr::Path(path) if path.qself.is_none() && path.path.is_ident(name))
 }
 
-fn sort_edges(edges: &mut Vec<ExternalUiDirectSemanticEdge>) {
+pub(super) fn sort_edges(edges: &mut Vec<ExternalUiDirectSemanticEdge>) {
     edges.sort_by(|left, right| {
         (
             left.source_file.as_str(),

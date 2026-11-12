@@ -99,7 +99,9 @@ pub(super) fn parse_sources(
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
     symbol_spans.sort_by(|a, b| (&a.symbol, &a.span).cmp(&(&b.symbol, &b.span)));
-    let direct_semantic_edges = semantic::collect(&parsed);
+    let mut direct_semantic_edges = semantic::collect(&parsed);
+    direct_semantic_edges.extend(super::cursor_entry::direct_calls::collect(&files));
+    semantic::sort_edges(&mut direct_semantic_edges);
     (files, symbols, symbol_spans, direct_semantic_edges)
 }
 
