@@ -1,6 +1,7 @@
 use std::path::MAIN_SEPARATOR;
 use std::path::{Path, PathBuf};
 
+mod icon_reexport;
 mod identity;
 
 use identity::{ProbeResult, SourcePathIdentity};
@@ -31,32 +32,26 @@ pub(super) fn resolve_rust_name_path_candidates(
     current: &Path,
     segments: &[String],
 ) -> Vec<PathBuf> {
-    if segments.is_empty() {
+    let Some(first) = segments.first().map(String::as_str) else {
         return Vec::new();
-    }
+    };
     let Some((_, crate_src)) = crate_roots(root, current) else {
         return Vec::new();
     };
-    let first = segments.first().map(String::as_str).unwrap_or_default();
-    if first == "Self"
-        || (first == "super" && current_module_segments(current, &crate_src).is_empty())
+    let local_depth = current_module_segments(current, &crate_src).len();
+    if first == "Self" || (first == "super" && local_depth == 0) {
+        return Vec::new();
+    }
+    if first == "crate"
+        && let Some(target) = icon_reexport::resolve(root, &crate_src, &segments[1..])
     {
-        return Vec::new();
+        return vec![target];
     }
-
     let module_segments = module_segments(first, segments, current, &crate_src);
-
-    if module_segments.is_empty() {
-        return Vec::new();
-    }
-
     let base_len = match first {
         "crate" => 0,
-        "self" => current_module_segments(current, &crate_src).len(),
-        "super" => current_module_segments(current, &crate_src)
-            .len()
-            .saturating_sub(1),
-        _ => current_module_segments(current, &crate_src).len(),
+        "super" => local_depth.saturating_sub(1),
+        _ => local_depth,
     };
     deepest_source_candidates(root, &crate_src, &module_segments, base_len)
 }
