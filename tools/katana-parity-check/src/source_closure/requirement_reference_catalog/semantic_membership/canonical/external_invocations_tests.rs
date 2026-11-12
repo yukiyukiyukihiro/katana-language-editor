@@ -1,7 +1,10 @@
 use super::super::super::{
     ValidationContext, model::CanonicalMembershipEvidence, tests::OpenFixture,
 };
-use super::{TAB_CALL_ORDINAL, TAB_FILE, TAB_FILE_ORDINAL, TAB_REQUIREMENT, reviewed_tab_source};
+use super::{
+    CURSOR_EDITOR_ORDINAL, CURSOR_REQUIREMENT, EDITOR_FILE, TAB_CALL_ORDINAL, TAB_FILE_ORDINAL,
+    TAB_REQUIREMENT, reviewed_cursor_source, reviewed_tab_source,
+};
 
 #[test]
 fn tab_call_requires_the_fixed_same_row_reference_and_file_identity() -> Result<(), String> {
@@ -23,9 +26,38 @@ fn tab_call_requires_the_fixed_same_row_reference_and_file_identity() -> Result<
         .ok_or("missing Tab call reference")?;
     assert_eq!(
         reviewed_tab_source(row, call).map(|file| file.path.as_str()),
-        Some(TAB_FILE)
+        Some(EDITOR_FILE)
     );
     assert_changed_references_are_rejected(row, call)
+}
+
+#[test]
+fn cursor_show_requires_the_fixed_editor_reference() -> Result<(), String> {
+    let context = ValidationContext::new()?;
+    let fixture = OpenFixture::load(&context)?;
+    let CanonicalMembershipEvidence::Captured { catalog } = &fixture.binding.semantic_memberships
+    else {
+        return Err("missing captured source references".into());
+    };
+    let row = catalog
+        .references
+        .rows
+        .iter()
+        .find(|row| row.requirement_id == CURSOR_REQUIREMENT)
+        .ok_or("missing cursor requirement")?;
+    let editor = row
+        .occurrences
+        .get(CURSOR_EDITOR_ORDINAL)
+        .ok_or("missing editor reference")?;
+    assert_eq!(
+        reviewed_cursor_source(row, editor).map(|file| file.path),
+        Some(EDITOR_FILE.into())
+    );
+    let mut changed = row.clone();
+    changed.raw_row.push(' ');
+    assert!(reviewed_cursor_source(&changed, editor).is_none());
+    assert!(reviewed_cursor_source(row, &row.occurrences[0]).is_none());
+    Ok(())
 }
 
 fn assert_changed_references_are_rejected(

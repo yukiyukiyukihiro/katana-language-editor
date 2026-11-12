@@ -93,10 +93,9 @@ impl<'ast> Visit<'ast> for EdgeVisitor {
 
     fn visit_local(&mut self, node: &'ast syn::Local) {
         if let Some(name) = plain_binding_name(&node.pat)
-            && node
-                .init
-                .as_ref()
-                .is_some_and(|init| is_multiline_builder_chain(init.expr.as_ref()))
+            && node.init.as_ref().is_some_and(|init| {
+                is_multiline_builder_chain(init.expr.as_ref(), self.qualified_calls.is_some())
+            })
         {
             self.text_edit_bindings
                 .insert(name.clone(), self.closure_depth);

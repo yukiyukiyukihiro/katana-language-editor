@@ -73,9 +73,13 @@ impl EdgeVisitor {
 
     pub(super) fn record_call(&mut self, symbol: &str, dependency: &str, span: Span) {
         self.add("call", dependency, span);
-        if symbol.strip_prefix("egui::") == Some(dependency)
-            && let Some(calls) = &mut self.qualified_calls
-        {
+        if symbol.strip_prefix("egui::") == Some(dependency) {
+            self.record_qualified_call(dependency, span);
+        }
+    }
+
+    pub(super) fn record_qualified_call(&mut self, dependency: &str, span: Span) {
+        if let Some(calls) = &mut self.qualified_calls {
             calls.push(QualifiedCall {
                 target: dependency.into(),
                 span,

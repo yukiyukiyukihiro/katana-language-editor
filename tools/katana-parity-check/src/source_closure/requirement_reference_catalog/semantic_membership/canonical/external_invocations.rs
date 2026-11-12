@@ -9,7 +9,7 @@ use crate::source_closure::{
     },
     source_anchor::typed_context::TypedAnchor,
 };
-use std::collections::BTreeMap;
+use std::{borrow::Cow, collections::BTreeMap};
 
 pub(in crate::source_closure::requirement_reference_catalog::semantic_membership::canonical) fn invocations(
     refs: &Catalog,
@@ -48,14 +48,14 @@ fn append_row(
         }) {
             continue;
         }
-        let anchors = lookup_calls(file, sources, calls)?;
+        let anchors = lookup_calls(file.as_ref(), sources, calls)?;
         facts.extend(
             anchors
                 .iter()
                 .filter(|anchor| anchor.name == symbol)
                 .map(|anchor| {
                     invocation_identity(
-                        file,
+                        file.as_ref(),
                         &row_identity,
                         &occurrence_identity,
                         occurrence.ordinal,
@@ -70,13 +70,16 @@ fn append_row(
 fn referenced_call_source<'a>(
     row: &'a RequirementRow,
     occurrence: &'a Occurrence,
-) -> Option<(&'a str, &'a FileIdentity)> {
+) -> Option<(&'a str, Cow<'a, FileIdentity>)> {
+    if let Some(file) = reviewed_cursor_source(row, occurrence) {
+        return Some(("TextEdit::show", Cow::Owned(file)));
+    }
     let file = match occurrence.kind {
         ReferenceKind::FileAndSymbol => occurrence.file.as_ref(),
         ReferenceKind::Symbol => reviewed_tab_source(row, occurrence),
         _ => None,
     };
-    explicit_symbol(occurrence).zip(file)
+    explicit_symbol(occurrence).zip(file.map(Cow::Borrowed))
 }
 
 const TAB_REQUIREMENT: &str = "text.tab-not-editor-indent";
@@ -84,9 +87,26 @@ const TAB_ROW_SHA256: &str =
     "sha256:aeb7d4ffa1840f766e6945d210241bd619569efd06af8000f4123c35a571765d";
 const TAB_CALL_ORDINAL: usize = 4;
 const TAB_FILE_ORDINAL: usize = 1;
-const TAB_FILE: &str = "crates/katana-ui/src/views/panels/editor/text_edit.rs";
-const TAB_FILE_SHA256: &str =
+const EDITOR_FILE: &str = "crates/katana-ui/src/views/panels/editor/text_edit.rs";
+const EDITOR_FILE_SHA256: &str =
     "sha256:e7de8b50b6026e9bd1b02018c95c7b2d5a42be0319f00c3b5d19b294e0b2bf71";
+const CURSOR_REQUIREMENT: &str = "text.cursor-navigation-family";
+const CURSOR_ROW_SHA256: &str =
+    "sha256:b40135b70913a066a5c0487fe66d228a9988a66cbdb264e775ce002620605524";
+const CURSOR_EDITOR_ORDINAL: usize = 1;
+
+fn reviewed_cursor_source(row: &RequirementRow, occurrence: &Occurrence) -> Option<FileIdentity> {
+    (row.requirement_id == CURSOR_REQUIREMENT
+        && sha256_hex(row.raw_row.as_bytes()) == CURSOR_ROW_SHA256
+        && occurrence.ordinal == CURSOR_EDITOR_ORDINAL
+        && occurrence.kind == ReferenceKind::Symbol
+        && occurrence.content == "egui::TextEdit"
+        && row.occurrences.get(CURSOR_EDITOR_ORDINAL) == Some(occurrence))
+    .then(|| FileIdentity {
+        path: EDITOR_FILE.into(),
+        sha256: EDITOR_FILE_SHA256.into(),
+    })
+}
 
 fn reviewed_tab_source<'a>(
     row: &'a RequirementRow,
@@ -104,8 +124,8 @@ fn reviewed_tab_source<'a>(
     let file = anchor.file.as_ref()?;
     (anchor.kind == ReferenceKind::File
         && anchor.content == "text_edit.rs"
-        && file.path == TAB_FILE
-        && file.sha256 == TAB_FILE_SHA256)
+        && file.path == EDITOR_FILE
+        && file.sha256 == EDITOR_FILE_SHA256)
         .then_some(file)
 }
 

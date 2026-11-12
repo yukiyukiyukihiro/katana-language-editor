@@ -20,6 +20,7 @@ pub(super) fn visit(visitor: &mut EdgeVisitor, node: &ExprMethodCall) {
         ));
     } else if is_text_edit_show(visitor, node) {
         visitor.add("method", "TextEdit::show", node.span());
+        visitor.record_qualified_call("TextEdit::show", node.span());
     }
     syn::visit::visit_expr_method_call(visitor, node);
 }

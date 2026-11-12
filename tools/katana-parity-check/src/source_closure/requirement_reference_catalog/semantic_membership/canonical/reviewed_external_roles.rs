@@ -44,6 +44,14 @@ const REVIEWED: &[ExternalRole] = &[
         file_reference: true,
     },
     ExternalRole {
+        requirement: "text.cursor-navigation-family",
+        row: "sha256:98befbccf5ae070105327ed9f403e3a1b1825ffa8b1cd8f40fc68a8b3dcea83a",
+        occurrence: "sha256:35874a99b97691a777356dab2e1cd2766c03c89ecf2e1e14c50974b56245af2c",
+        definition: "sha256:b5df5e3f683d0919ae90096a816daab015a3e8e144a55f2a958373525fd67d1e",
+        invocation: "sha256:65e8aa662207b956d8c8c6d35b3154398d7f3e0c653363d72eb21f22bdc65e1c",
+        file_reference: false,
+    },
+    ExternalRole {
         requirement: "text.tab-not-editor-indent",
         row: "sha256:705a45b7d8bab67d436075f94f3bf9d42988c174df161643ce9200997cfb9205",
         occurrence: "sha256:26b177826b036f2525641d93b6ca5bce8d0d0f2adb8f88cb8058aec009a151e1",

@@ -241,3 +241,25 @@ fn qualified_calls_keep_exact_call_and_function_syntax() -> Result<(), String> {
     assert!(owner.evidence.raw.starts_with("fn render("));
     Ok(())
 }
+
+#[test]
+fn qualified_text_edit_show_requires_the_egui_constructor_and_live_binding() -> Result<(), String> {
+    let source = r#"fn render() {
+        let live = egui::TextEdit::multiline(buffer).id(id);
+        live.show(ui);
+        let unrelated = mock::egui::TextEdit::multiline(buffer);
+        unrelated.show(ui);
+        let live = unrelated;
+        live.show(ui);
+    }"#;
+    let anchors = super::qualified_call_anchors("src/editor.rs", source)?;
+    let mut calls = anchors
+        .iter()
+        .filter(|anchor| anchor.name == "TextEdit::show");
+    assert_eq!(
+        calls.next().map(|anchor| anchor.syntax.raw.as_str()),
+        Some("live.show(ui)")
+    );
+    assert!(calls.next().is_none());
+    Ok(())
+}

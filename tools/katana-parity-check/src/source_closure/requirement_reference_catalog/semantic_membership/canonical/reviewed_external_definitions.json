@@ -63,13 +63,6 @@
     "definition": "sha256:527e300c3e8d943aeb79a89a90887f26a637f2062a103ee7367dd99e3b26b4e1"
   },
   {
-    "requirement": "text.cursor-navigation-family",
-    "row": "sha256:98befbccf5ae070105327ed9f403e3a1b1825ffa8b1cd8f40fc68a8b3dcea83a",
-    "ordinal": 1,
-    "occurrence": "sha256:35874a99b97691a777356dab2e1cd2766c03c89ecf2e1e14c50974b56245af2c",
-    "definition": "sha256:b5df5e3f683d0919ae90096a816daab015a3e8e144a55f2a958373525fd67d1e"
-  },
-  {
     "requirement": "clipboard.text-copy-selection",
     "row": "sha256:76fe2b3f5b182f9479b28be1e156dafd3349e949f7d28730723cb895f871b279",
     "ordinal": 3,
