@@ -13,15 +13,32 @@ use katana_ui_core::{
     },
     text_surface::TextSurfaceEvent,
 };
-use std::convert::Infallible;
+type DiagnosticsHandler = Box<dyn FnMut(&DiagnosticsListEvent) -> Result<(), String>>;
 
-#[derive(Default)]
 pub(super) struct RootDispatch {
     pub(super) diagnostics: Vec<DiagnosticsListEvent>,
+    handle_diagnostic: DiagnosticsHandler,
+}
+
+impl Default for RootDispatch {
+    fn default() -> Self {
+        Self::with_diagnostics_handler(|_| Ok(()))
+    }
+}
+
+impl RootDispatch {
+    pub(super) fn with_diagnostics_handler(
+        handler: impl FnMut(&DiagnosticsListEvent) -> Result<(), String> + 'static,
+    ) -> Self {
+        Self {
+            diagnostics: Vec::new(),
+            handle_diagnostic: Box::new(handler),
+        }
+    }
 }
 
 impl KucRootEventBatchForwarder for RootDispatch {
-    type Error = EguiTextCommandSurfaceRootEventBatchDispatchError<Infallible>;
+    type Error = EguiTextCommandSurfaceRootEventBatchDispatchError<String>;
 
     fn forward_root_event_batch(
         &mut self,
@@ -32,12 +49,15 @@ impl KucRootEventBatchForwarder for RootDispatch {
 }
 
 impl KucRootEventBatchDispatcher for RootDispatch {
-    type Error = Infallible;
+    type Error = String;
 
     fn dispatch_diagnostics_list_events(
         &mut self,
         events: Vec<DiagnosticsListEvent>,
     ) -> Result<(), Self::Error> {
+        for event in &events {
+            (self.handle_diagnostic)(event)?;
+        }
         self.diagnostics.extend(events);
         Ok(())
     }

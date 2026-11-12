@@ -1,4 +1,4 @@
-use egui::{Context, Event, Pos2, RawInput, Rect, Vec2, accesskit};
+use egui::{Context, Event, Key, Modifiers, Pos2, RawInput, Rect, Vec2, accesskit};
 use katana_language_editor_egui::KucRootBinding;
 use katana_markdown_linter::{LintOptions, MarkdownLinter};
 use katana_ui_core::{
@@ -18,6 +18,8 @@ use std::{fs, path::Path};
 
 #[path = "support/root_transport.rs"]
 mod transport;
+#[path = "public_diagnostics/workspace.rs"]
+mod workspace;
 use transport::RootDispatch;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -50,6 +52,46 @@ fn public_root_forwards_accesskit_selection_for_an_actual_markdown_diagnostic() 
     );
     assert_eq!(fs::read_to_string(path)?, SOURCE);
     Ok(())
+}
+
+#[test]
+fn diagnostic_enter_opens_the_workspace_document_and_requests_the_linted_line() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("document.md");
+    fs::write(&path, SOURCE)?;
+    let diagnostic = lint_document(&path)?;
+    let line = usize::try_from(diagnostic.location.line)?;
+    let label = format!("Warning: {}", diagnostic.message);
+    let target = workspace::WorkspaceDiagnosticTarget::new(directory.path(), path, line)?;
+    let dispatch = target.dispatcher(diagnostic.id.clone());
+    let mut root = RetainedDiagnostics::new(diagnostic)?;
+    root.dispatch = dispatch;
+    let node = root.target(&label)?;
+    root.frame(vec![accesskit_click(node)])?;
+    root.frame(vec![enter()])?;
+    root.frame(Vec::new())?;
+    assert_eq!(
+        root.dispatch.diagnostics.as_slice(),
+        &[
+            DiagnosticsListEvent::DiagnosticSelected {
+                id: DiagnosticId::new(RULE_ID)
+            },
+            DiagnosticsListEvent::NavigateRequested {
+                id: DiagnosticId::new(RULE_ID)
+            },
+        ]
+    );
+    target.assert_jump(SOURCE)
+}
+
+fn enter() -> Event {
+    Event::Key {
+        key: Key::Enter,
+        physical_key: Some(Key::Enter),
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::default(),
+    }
 }
 
 fn accesskit_click(target_node: accesskit::NodeId) -> Event {
