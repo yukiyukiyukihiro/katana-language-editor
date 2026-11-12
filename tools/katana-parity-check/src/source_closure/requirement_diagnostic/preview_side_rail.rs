@@ -4,6 +4,7 @@ use super::checkout::read_and_verify;
 use super::reviewed_source::{RoutePin, SourceEvidence, inspect_sources};
 use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidatesReport;
 
+mod back_to_top;
 mod pins;
 
 const RAIL: &str = "crates/katana-ui/src/views/panels/preview/side_panels.rs";
@@ -20,6 +21,7 @@ pub(super) struct PreviewSideRailRoutes {
     passing_claimed: bool,
     sources: Vec<SourceEvidence>,
     direct_candidates: Vec<DirectCandidate>,
+    back_to_top: back_to_top::BackToTopRoute,
     toc_requirements: [&'static str; 2],
 }
 
@@ -52,6 +54,7 @@ pub(super) fn audit(
         passing_claimed: false,
         sources,
         direct_candidates,
+        back_to_top: back_to_top::audit(root)?,
         toc_requirements: [
             "preview.side-rail.toc-capability",
             "preview.toc.hover-cooldown",
