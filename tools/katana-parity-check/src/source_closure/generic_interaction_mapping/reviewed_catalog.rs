@@ -6,6 +6,7 @@ use super::{
 use crate::source_closure::{
     artifact_model::{ActionOriginsArtifact, BranchCatalogArtifact},
     canonical_leaf_binding::CanonicalLeafBindingEvidence,
+    external_ui_dependency::ClipboardSourceProof,
     requirement_binding::RequirementBinding,
     structured_leaf_candidates::StructuredLeafCandidate,
 };
@@ -27,6 +28,8 @@ pub(in crate::source_closure) struct ReviewedMappingCatalog {
     unreviewed_count: usize,
     source_table: Vec<SourceRow>,
     status_message_source: status_message::StatusMessageSource,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    clipboard_registry_source: Option<ClipboardSourceProof>,
     mapping_fragment: GenericInteractionMapping,
 }
 
@@ -44,18 +47,25 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
     branches: &BranchCatalogArtifact,
     actions: &ActionOriginsArtifact,
     sources: &[(&str, &str, &str)],
+    clipboard_registry_source: Option<ClipboardSourceProof>,
 ) -> Result<ReviewedMappingCatalog, String> {
     let search = inspect_reviewed_search(evidence, branches, actions, sources)?.mapping_fragment;
     let text = inspect_reviewed_text_edit(evidence, branches, actions, sources)?.mapping_fragment;
     let tabs = inspect_reviewed_tab_popup(evidence, branches, sources)?.mapping_fragment;
     let status_message_source = status_message::inspect(&evidence.structured.candidates, sources)?;
-    catalog(evidence, [search, text, tabs], status_message_source)
+    catalog(
+        evidence,
+        [search, text, tabs],
+        status_message_source,
+        clipboard_registry_source,
+    )
 }
 
 fn catalog(
     evidence: &CanonicalLeafBindingEvidence,
     fragments: impl IntoIterator<Item = GenericInteractionMapping>,
     status_message_source: status_message::StatusMessageSource,
+    clipboard_registry_source: Option<ClipboardSourceProof>,
 ) -> Result<ReviewedMappingCatalog, String> {
     let mapping_fragment = merge(fragments)?;
     let (source_table, reviewed_count) = source_rows(evidence, &mapping_fragment)?;
@@ -72,6 +82,7 @@ fn catalog(
         unreviewed_count: source_candidate_count - reviewed_count,
         source_table,
         status_message_source,
+        clipboard_registry_source,
         mapping_fragment,
     })
 }

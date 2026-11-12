@@ -22,9 +22,9 @@ struct Pin {
     excerpt_sha256: &'static str,
 }
 
-pub(in crate::source_closure) const CURSOR_ENTRY_ARCHIVE_SHA256: &str =
+pub(in crate::source_closure) const FIXED_EGUI_ARCHIVE_SHA256: &str =
     "sha256:c977ac91dfaa651633fd9722e4ce9ccb32cda4c748b89a5cb57e504036e37c13";
-pub(in crate::source_closure) const CURSOR_ENTRY_LOCK_SHA256: &str =
+pub(in crate::source_closure) const FIXED_EGUI_LOCK_SHA256: &str =
     "sha256:c3f6117092b3dc9ca19d1d7cab6608357bcab1164c759520803dc15282a5a49b";
 
 const BUILDER: &str = "src/widgets/text_edit/builder.rs";

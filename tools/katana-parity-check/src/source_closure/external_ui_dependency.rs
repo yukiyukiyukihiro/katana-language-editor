@@ -20,11 +20,12 @@ use lock::{LockPackage, parse_lock, resolve_package_archive, resolve_package_roo
 use output::finish;
 use registry_facts::authenticated_package;
 pub(super) use registry_facts::{
-    RegistrySyntaxFact, captured_cursor_entry, captured_definitions,
+    RegistrySyntaxFact, captured_clipboard_entry, captured_cursor_entry, captured_definitions,
     captured_tab_filter_construction,
 };
 pub(super) use source::{
-    CURSOR_ENTRY_ARCHIVE_SHA256, CURSOR_ENTRY_LOCK_SHA256, CursorSourceSpan, reviewed_cursor_source,
+    ClipboardSourceProof, CursorSourceSpan, FIXED_EGUI_ARCHIVE_SHA256, FIXED_EGUI_LOCK_SHA256,
+    reviewed_cursor_source,
 };
 use source::{captured_dependency_sources, dependency_sources};
 

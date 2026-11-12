@@ -1,8 +1,10 @@
 use super::{EvidenceCapture, SourceClosureMaterializer, preparation, semantic};
 use crate::source_closure::{
+    actual_reference::ActualReferenceVerifier,
     artifact_model::{ActionOriginsArtifact, BranchCatalogArtifact},
     branch_catalog::ValidatedScopeSourceBytes,
     canonical_leaf_binding::CanonicalLeafBindingEvidence,
+    external_ui_dependency::captured_clipboard_entry,
     generic_interaction_mapping::{
         self,
         reviewed_catalog::{ReviewedMappingCatalog, inspect_reviewed_catalog},
@@ -36,7 +38,21 @@ impl SourceClosureMaterializer {
         verified: &VerifiedSourceClosureInput,
         katana_root: &Path,
     ) -> Result<ReviewedMappingCatalog, String> {
-        inspect(verified, katana_root, inspect_reviewed_catalog)
+        let clipboard = verified
+            .external_ui_archive
+            .as_deref()
+            .map(|archive| {
+                let reference = ActualReferenceVerifier::bind(verified, katana_root)?;
+                captured_clipboard_entry(&reference.read_external_ui_lock()?, archive)
+            })
+            .transpose()?;
+        inspect(
+            verified,
+            katana_root,
+            |binding, branches, actions, sources| {
+                inspect_reviewed_catalog(binding, branches, actions, sources, clipboard)
+            },
+        )
     }
 
     pub(in crate::source_closure) fn inspect_tab_popup_mapping(

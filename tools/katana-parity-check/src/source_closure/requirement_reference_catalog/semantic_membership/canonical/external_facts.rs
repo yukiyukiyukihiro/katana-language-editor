@@ -5,7 +5,7 @@ use super::{
 };
 use crate::source_closure::{
     external_ui_dependency::{
-        self, CURSOR_ENTRY_ARCHIVE_SHA256, CURSOR_ENTRY_LOCK_SHA256, CursorSourceSpan,
+        self, CursorSourceSpan, FIXED_EGUI_ARCHIVE_SHA256, FIXED_EGUI_LOCK_SHA256,
         RegistrySyntaxFact,
     },
     fingerprint::sha256_hex,
@@ -46,8 +46,8 @@ pub(super) fn validate_cursor_entry(
     external: Option<&ExternalSourceWitness>,
 ) -> Result<(), String> {
     let expected = if external.is_some_and(|source| {
-        sha256_hex(&source.archive) == CURSOR_ENTRY_ARCHIVE_SHA256
-            && sha256_hex(&source.lock) == CURSOR_ENTRY_LOCK_SHA256
+        sha256_hex(&source.archive) == FIXED_EGUI_ARCHIVE_SHA256
+            && sha256_hex(&source.lock) == FIXED_EGUI_LOCK_SHA256
     }) {
         external_ui_dependency::reviewed_cursor_source()
     } else {

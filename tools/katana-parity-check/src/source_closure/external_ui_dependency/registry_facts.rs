@@ -30,12 +30,25 @@ pub(in crate::source_closure) fn captured_cursor_entry(
     lock: &[u8],
     archive: &[u8],
 ) -> Result<Vec<source::CursorSourceSpan>, String> {
-    if sha256_hex(lock) != source::CURSOR_ENTRY_LOCK_SHA256
-        || sha256_hex(archive) != source::CURSOR_ENTRY_ARCHIVE_SHA256
-    {
+    if !is_fixed_egui_witness(lock, archive) {
         return Ok(Vec::new());
     }
     source::capture_cursor_entry(archive, &authenticated_package(lock)?)
+}
+
+pub(in crate::source_closure) fn captured_clipboard_entry(
+    lock: &[u8],
+    archive: &[u8],
+) -> Result<source::ClipboardSourceProof, String> {
+    if !is_fixed_egui_witness(lock, archive) {
+        return Err("clipboard source differs from the fixed egui registry witness".into());
+    }
+    source::capture_clipboard_entry(archive, &authenticated_package(lock)?)
+}
+
+fn is_fixed_egui_witness(lock: &[u8], archive: &[u8]) -> bool {
+    sha256_hex(lock) == source::FIXED_EGUI_LOCK_SHA256
+        && sha256_hex(archive) == source::FIXED_EGUI_ARCHIVE_SHA256
 }
 
 pub(super) fn authenticated_package(lock: &[u8]) -> Result<LockPackage, String> {
