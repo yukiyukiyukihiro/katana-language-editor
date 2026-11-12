@@ -79,7 +79,12 @@ if ! kuc_dependency_output="$(python3 "${SCRIPT_DIR}/kuc_release_set.py" --manif
 ${kuc_dependency_output}"
 fi
 
-if ! kuc_consumer_artifact_output="$(cargo run --locked -p kle-storybook -- --contract-check 2>&1)"; then
+if ! kuc_functional_output="$(cargo run --locked -p kle-storybook -- --contract-preflight 2>&1)"; then
+  add_blocker "kuc-functional-contract" "KUC registry functional scenarios must pass.
+${kuc_functional_output}"
+fi
+
+if ! kuc_consumer_artifact_output="$(cargo run --locked -p katana-parity-check -- --mode kle-release 2>&1)"; then
   add_blocker "kuc-consumer-artifact" "KUC registry consumer artifact must emit pinned, color-glyph Unicode evidence for the complete editor sequence.
 ${kuc_consumer_artifact_output}"
 fi

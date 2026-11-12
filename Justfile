@@ -149,9 +149,9 @@ tab-group-media-evidence:
 storybook-contract-check:
     {{CARGO}} test -p kle-storybook --locked -- --test-threads=1
 
-# Verify KLE consumes generic KUC contracts from the resolved registry crate.
+# 公開KUCを使うローカル機能シナリオをすべて検証する。
 kuc-contract-check:
-    {{CARGO}} run --locked -p kle-storybook -- --contract-check
+    {{CARGO}} run --locked -p kle-storybook -- --contract-preflight
     {{CARGO}} test -p kle-storybook --locked kuc -- --test-threads=1
 
 # Verify actual KUC behavior required for functional editor publication.
@@ -297,7 +297,7 @@ release-blocker-audit:
 
 # Generate a deterministic partial Storybook motion artifact. This is not release evidence.
 storybook-motion-artifact:
-    output_dir="{{STORYBOOK_MOTION_ARTIFACT_OUTPUT}}"; if test -z "$output_dir"; then output_dir="target/acceptance/kle-storybook-motion-artifact-$(date -u +%Y%m%dT%H%M%SZ)-$$"; fi; {{CARGO}} run --locked -p kle-storybook -- --motion-artifact --artifact-output "$output_dir"
+    output_dir="{{STORYBOOK_MOTION_ARTIFACT_OUTPUT}}"; if test -z "$output_dir"; then output_dir="target/acceptance/kle-storybook-motion-artifact-$(date -u +%Y%m%dT%H%M%SZ)-$$"; fi; {{CARGO}} run --locked -p kle-storybook -- --motion-preflight --artifact-output "$output_dir"
 
 # Verify the partial motion artifact generator. Full release evidence remains source-closure gated.
 storybook-motion-artifact-gate:

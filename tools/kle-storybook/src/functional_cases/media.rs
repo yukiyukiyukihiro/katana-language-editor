@@ -53,7 +53,11 @@ impl PreparedMedia {
                 InputFailure::Observation("motion requires explicit --workspace-path").into(),
             );
         }
-        let root = validate_fixture(args.workspace_path())?;
+        Self::prepare_workspace(args, args.workspace_path())
+    }
+
+    pub(crate) fn prepare_workspace(args: &StorybookArgs, workspace: &Path) -> MediaResult<Self> {
+        let root = validate_fixture(workspace)?;
         reject_default_workspace(&root)?;
         if args.resolved_frames() != Self::stage_count() {
             return Err(InputFailure::Observation(

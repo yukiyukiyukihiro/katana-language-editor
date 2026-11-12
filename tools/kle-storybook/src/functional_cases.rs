@@ -66,6 +66,24 @@ pub(crate) const ORIGINAL: &str = "日x本x\n⭐️ / ☆\n";
 pub(crate) const BOLD: &str = "**日x本x\n⭐️ / ☆\n**";
 pub(crate) const SECONDARY: &str = "second document untouched\n";
 
+pub(crate) struct IsolatedWorkspace {
+    directory: tempfile::TempDir,
+}
+
+impl IsolatedWorkspace {
+    pub(crate) fn new(prefix: &str) -> Result<Self, std::io::Error> {
+        let directory = tempfile::Builder::new().prefix(prefix).tempdir()?;
+        let workspace = Self { directory };
+        std::fs::write(workspace.path().join("document.md"), ORIGINAL)?;
+        std::fs::write(workspace.path().join("second.md"), SECONDARY)?;
+        Ok(workspace)
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        self.directory.path()
+    }
+}
+
 impl StorybookHost {
     pub(crate) fn run_functional_case(
         &mut self,

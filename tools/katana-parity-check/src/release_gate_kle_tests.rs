@@ -77,3 +77,23 @@ fn kle_release_gate_rejects_ast_commands_without_locked() -> Result<(), String> 
     }
     Ok(())
 }
+
+#[test]
+fn preflight_rejects_component_diagnostics_as_a_substitute() -> Result<(), String> {
+    for (required, diagnostic) in [
+        ("--contract-preflight", "--component-diagnostic-check"),
+        ("--motion-preflight", "--component-diagnostic-motion"),
+    ] {
+        let fixture = crate::release_gate_sources::JUSTFILE;
+        if !fixture.contains(required) {
+            return Err(format!("preflight mutation anchor missing: {required}"));
+        }
+        let mutated = fixture.replace(required, diagnostic);
+        let lines = mutated.lines().collect::<Vec<_>>();
+        assert_error_contains(
+            ReleaseGateAudit::validate_kle_release_gate_from_lines(&lines),
+            required,
+        )?;
+    }
+    Ok(())
+}

@@ -49,9 +49,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 fn run(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
     match args.mode {
+        StorybookMode::ContractPreflight | StorybookMode::MotionPreflight
+            if args.workspace_is_explicit() =>
+        {
+            Err("preflight uses an isolated workspace and does not accept --workspace-path".into())
+        }
         StorybookMode::Interactive | StorybookMode::Smoke => run_window(args),
-        StorybookMode::InteractionCheck | StorybookMode::ContractCheck => run_check(args),
+        StorybookMode::InteractionCheck | StorybookMode::ContractCheck => run_functional_mode(args),
+        StorybookMode::ContractPreflight => run_contract_preflight(),
         StorybookMode::MotionArtifact => run_motion(args),
+        StorybookMode::MotionPreflight => run_motion_preflight(args),
         StorybookMode::ConsumerArtifactPlan => run_consumer_plan(args),
         StorybookMode::ComponentDiagnosticCheck => run_component_check(),
         StorybookMode::ComponentDiagnosticMotion => run_component_motion(args),
@@ -72,8 +79,10 @@ fn run_window(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn run_check(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
-    run_functional_mode(args)
+fn run_contract_preflight() -> Result<(), Box<dyn std::error::Error>> {
+    StorybookHost::run_contract_preflight()?;
+    eprintln!("KLE ローカルの機能シナリオ検査に合格");
+    Ok(())
 }
 
 fn run_motion(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
@@ -85,6 +94,15 @@ fn run_motion(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
     media.write(&mut host)?;
     /* WHY: 同一rootの媒体成功だけでは、未接続の全caseを受入済みにしない。 */
     Err(functional_run::FunctionalRunError::Incomplete(args.mode).into())
+}
+
+fn run_motion_preflight(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {
+    let workspace = functional_cases::IsolatedWorkspace::new("kle-storybook-motion-preflight-")?;
+    let media = functional_cases::PreparedMedia::prepare_workspace(&args, workspace.path())?;
+    let mut host = StorybookHost::functional_workspace(workspace.path())?;
+    media.write(&mut host)?;
+    eprintln!("KLE ローカルの操作媒体生成に合格");
+    Ok(())
 }
 
 fn run_functional_mode(args: StorybookArgs) -> Result<(), Box<dyn std::error::Error>> {

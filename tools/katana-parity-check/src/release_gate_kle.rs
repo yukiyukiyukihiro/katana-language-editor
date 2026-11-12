@@ -8,6 +8,11 @@ impl ReleaseGateAudit {
     }
 
     pub(crate) fn validate_kle_release_gate_from_lines(lines: &[&str]) -> Result<(), String> {
+        require_recipe_command(
+            &Self::recipe_body_lines(lines, "kuc-contract-check")?,
+            "{{CARGO}} run --locked -p kle-storybook -- --contract-preflight",
+            "kuc-contract-check",
+        )?;
         let motion = Self::recipe_body_lines(lines, "storybook-motion-artifact-gate")?;
         require_recipe_command(
             &motion,
@@ -16,7 +21,7 @@ impl ReleaseGateAudit {
         )?;
         require_recipe_command(
             &Self::recipe_body_lines(lines, "storybook-motion-artifact")?,
-            "output_dir=\"{{STORYBOOK_MOTION_ARTIFACT_OUTPUT}}\"; if test -z \"$output_dir\"; then output_dir=\"target/acceptance/kle-storybook-motion-artifact-$(date -u +%Y%m%dT%H%M%SZ)-$$\"; fi; {{CARGO}} run --locked -p kle-storybook -- --motion-artifact --artifact-output \"$output_dir\"",
+            "output_dir=\"{{STORYBOOK_MOTION_ARTIFACT_OUTPUT}}\"; if test -z \"$output_dir\"; then output_dir=\"target/acceptance/kle-storybook-motion-artifact-$(date -u +%Y%m%dT%H%M%SZ)-$$\"; fi; {{CARGO}} run --locked -p kle-storybook -- --motion-preflight --artifact-output \"$output_dir\"",
             "storybook-motion-artifact",
         )?;
 

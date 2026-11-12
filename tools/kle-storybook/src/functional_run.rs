@@ -171,7 +171,8 @@ impl StorybookHost {
     ) -> Result<(), FunctionalRunError> {
         self.functional_context()?;
         if mode == StorybookMode::ContractCheck {
-            return self.run_contract_check();
+            Self::run_contract_preflight()?;
+            return Err(FunctionalRunError::Incomplete(mode));
         }
         self.probe_functional_frame()?;
         /* WHY: 配線の表示成功を、未実装の実入力・効果・媒体の受入へ昇格しない。 */

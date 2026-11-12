@@ -12,7 +12,9 @@ pub enum StorybookMode {
     Smoke,
     InteractionCheck,
     ContractCheck,
+    ContractPreflight,
     MotionArtifact,
+    MotionPreflight,
     ConsumerArtifactPlan,
     ComponentDiagnosticCheck,
     ComponentDiagnosticMotion,
@@ -67,9 +69,13 @@ impl StorybookArgs {
                 Ok(())
             }
             "--frames" => self.set_frames(next_value(args, "--frames")?),
-            "--artifact-output" => self.set_artifact_output(next_value(args, "--artifact-output")?),
+            "--artifact-output" => {
+                self.artifact_output = PathBuf::from(next_value(args, option)?);
+                Ok(())
+            }
             "--consumer-plan-input" => {
-                self.set_consumer_plan_input(next_value(args, "--consumer-plan-input")?)
+                self.consumer_plan_input = Some(PathBuf::from(next_value(args, option)?));
+                Ok(())
             }
             "--workspace-path" => self.set_workspace_path(next_value(args, "--workspace-path")?),
             value => Err(format!("unknown KLE Storybook argument: {value}")),
@@ -91,23 +97,15 @@ impl StorybookArgs {
         Ok(())
     }
 
-    fn set_artifact_output(&mut self, value: String) -> Result<(), String> {
-        self.artifact_output = PathBuf::from(value);
-        Ok(())
-    }
-
-    fn set_consumer_plan_input(&mut self, value: String) -> Result<(), String> {
-        self.consumer_plan_input = Some(PathBuf::from(value));
-        Ok(())
-    }
-
     fn select_mode(&mut self, argument: &str) -> bool {
         let mode = match argument {
             "--interactive" => StorybookMode::Interactive,
             "--smoke" => StorybookMode::Smoke,
             "--interaction-check" => StorybookMode::InteractionCheck,
             "--contract-check" => StorybookMode::ContractCheck,
+            "--contract-preflight" => StorybookMode::ContractPreflight,
             "--motion-artifact" => StorybookMode::MotionArtifact,
+            "--motion-preflight" => StorybookMode::MotionPreflight,
             "--consumer-artifact-plan" => StorybookMode::ConsumerArtifactPlan,
             "--component-diagnostic-check" => StorybookMode::ComponentDiagnosticCheck,
             "--component-diagnostic-motion" => StorybookMode::ComponentDiagnosticMotion,
@@ -157,7 +155,9 @@ impl StorybookArgs {
             return self.frames;
         }
         match self.mode {
-            StorybookMode::MotionArtifact if self.functional_case.is_none() => {
+            StorybookMode::MotionArtifact | StorybookMode::MotionPreflight
+                if self.functional_case.is_none() =>
+            {
                 crate::functional_cases::PreparedMedia::stage_count()
             }
             StorybookMode::MotionArtifact | StorybookMode::ComponentDiagnosticMotion => {
