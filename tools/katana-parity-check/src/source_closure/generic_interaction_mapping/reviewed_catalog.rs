@@ -20,6 +20,8 @@ mod context_clipboard;
 mod context_format;
 #[path = "reviewed_context_save.rs"]
 mod context_save;
+#[path = "reviewed_diagnostic_panel_toggle.rs"]
+mod diagnostic_panel_toggle;
 #[path = "reviewed_diagnostic_quickfix.rs"]
 mod diagnostic_quickfix;
 #[path = "reviewed_problems_panel.rs"]
@@ -76,6 +78,7 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
         context_clipboard::inspect(evidence, branches, sources)?,
         source_address::inspect(evidence, branches, sources)?,
         diagnostic_quickfix::inspect(evidence, branches, sources)?,
+        diagnostic_panel_toggle::inspect(evidence, branches, sources)?,
     ];
     let status_message_source = status_message::inspect(&evidence.structured.candidates, sources)?;
     let problems_panel_source = problems_panel::inspect(sources)?;

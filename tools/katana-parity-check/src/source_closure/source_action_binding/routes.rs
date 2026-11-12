@@ -2,11 +2,11 @@ use super::super::requirement_binding::RequirementBinding;
 use super::super::requirement_binding::RequirementBindingResult;
 use super::facts::{binding_id, construction_is_within_branch};
 use super::reviewed_diagnostic_bulk_fix;
-use super::reviewed_panel_toggle::accepts_requirement;
+use super::reviewed_panel_toggle;
 use super::span::parse_span;
 use super::types::{
     BRANCH_SPAN_PRECISION, IndexedConstruction, IndexedDefinition, IndexedDispatch,
-    SourceActionRouteCandidate, SourceActionUnresolved,
+    SourceActionFact, SourceActionRouteCandidate, SourceActionUnresolved,
 };
 
 #[derive(Default)]
@@ -23,11 +23,16 @@ pub(super) fn route_construction_is_within_binding(
     Ok(construction.file == binding.source_path
         && construction.start_line >= binding.span_start_line
         && construction.end_line <= binding.span_end_line
-        && reviewed_diagnostic_bulk_fix::accepts_requirement(
+        && accepts_reviewed_requirement(
             &route.action_variant,
             &route.construction,
             &binding.requirement_id,
         ))
+}
+
+fn accepts_reviewed_requirement(action: &str, fact: &SourceActionFact, requirement: &str) -> bool {
+    reviewed_panel_toggle::accepts_requirement(action, fact, requirement)
+        && reviewed_diagnostic_bulk_fix::accepts_requirement(action, fact, requirement)
 }
 
 impl ConstructionRoutes {
@@ -124,8 +129,7 @@ fn append_dispatch_route(
         .filter(|binding| {
             binding.source_path == construction.path
                 && construction_is_within_branch(construction, binding)
-                && accepts_requirement(construction, &binding.requirement_id)
-                && reviewed_diagnostic_bulk_fix::accepts_requirement(
+                && accepts_reviewed_requirement(
                     &construction.variant,
                     &construction.fact,
                     &binding.requirement_id,

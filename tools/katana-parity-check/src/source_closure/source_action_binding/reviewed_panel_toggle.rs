@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::super::scan_state::DispatchArm;
-use super::types::IndexedConstruction;
+use super::types::SourceActionFact;
 
 const DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch_secondary.rs";
 const ACTION: &str = "ToggleProblemsPanel";
@@ -38,16 +38,25 @@ pub(super) fn proves_panel_toggle(arm: &DispatchArm, sources: &BTreeMap<String, 
             .all(|(path, digest)| sources.get(*path).is_some_and(|found| found == digest))
 }
 
-pub(super) fn accepts_requirement(construction: &IndexedConstruction, requirement: &str) -> bool {
-    let reviewed_origin = construction.variant == ACTION
-        && construction.fact.span == ORIGIN
-        && construction.fact.sha256 == STATUS_SHA;
-    !reviewed_origin || requirement == "diagnostic.problems-panel-toggle"
+pub(super) fn accepts_requirement(
+    action: &str,
+    fact: &SourceActionFact,
+    requirement: &str,
+) -> bool {
+    let reviewed_origin = action == ACTION
+        && fact.path == "crates/katana-ui/src/views/top_bar/status_bar.rs"
+        && fact.span == ORIGIN
+        && fact.sha256 == STATUS_SHA;
+    let toggle_requirement = requirement == "diagnostic.problems-panel-toggle";
+    reviewed_origin == toggle_requirement
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ACTION, DISPATCH, SOURCE_PINS, proves_panel_toggle};
+    use super::{
+        ACTION, DISPATCH, ORIGIN, SOURCE_PINS, STATUS_SHA, SourceActionFact, accepts_requirement,
+        proves_panel_toggle,
+    };
     use crate::source_closure::{
         ast_scan::SourceClosureVisitor,
         fingerprint::sha256_hex,
@@ -94,5 +103,26 @@ mod tests {
         assert!(!proves_panel_toggle(&changed, &digests));
         assert!(!proves_panel_toggle(arm, &BTreeMap::new()));
         Ok(())
+    }
+    #[test]
+    fn problem_panel_toggle_needs_its_exact_status_control_origin() {
+        let fact = SourceActionFact {
+            path: "crates/katana-ui/src/views/top_bar/status_bar.rs".into(),
+            sha256: STATUS_SHA.into(),
+            span: ORIGIN.into(),
+        };
+        let toggle = "diagnostic.problems-panel-toggle";
+        assert!(accepts_requirement(ACTION, &fact, toggle));
+        assert!(!accepts_requirement("SelectDocument", &fact, toggle));
+        assert!(!accepts_requirement(
+            ACTION,
+            &fact,
+            "diagnostic.docs-request"
+        ));
+        assert!(accepts_requirement(
+            "SelectDocument",
+            &fact,
+            "document.multi-tab-state"
+        ));
     }
 }

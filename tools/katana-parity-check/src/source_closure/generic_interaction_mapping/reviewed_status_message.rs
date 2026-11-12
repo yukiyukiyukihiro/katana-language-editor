@@ -1,7 +1,9 @@
 use serde::Serialize;
 
 use super::source_range::{SourceRange, ranges};
-use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidate;
+use crate::source_closure::{
+    fingerprint::sha256_hex, structured_leaf_candidates::StructuredLeafCandidate,
+};
 
 const REQUIREMENT: &str = "status.message-severity";
 const STATUS: &str = "crates/katana-ui/src/views/top_bar/status_bar.rs";
@@ -9,12 +11,12 @@ const STATUS_SHA: &str = "sha256:0d6b6328533cd82a41b9370b2b407dd063ad78d3b6a48e8
 const FRAME: &str = "crates/katana-ui/src/views/app_frame/ui.rs";
 const FRAME_SHA: &str = "sha256:1be493e979d2910485bcbd27aedec6949f451500a1be8b81100555adfe9a8be1";
 
-const URL_CANDIDATES: &[&str] = &[
-    "sha256:2705bc77daa3a425190e7f333b580d30448b44a9ca1cff31cc034c8d37bd9a51",
-    "sha256:61695e576c8dc51db638725ced07a5254fb69498aa5577e904950cef2c715922",
-    "sha256:965684b10a2d24358ed51c80d278aa3c33f0db556ff9d265dd7d3ec3c4632eb2",
-    "sha256:acb4805ce3db6d8290a6eef769162949f96231bce2fc661b508d7a960f063972",
-    "sha256:db42843cbe3a8982c614c5a982848b1c49cd88c9a541a42ad1a6afdce98eeef4",
+const URL_SOURCE_ROUTES: &[&str] = &[
+    "sha256:241e23843dfc8c3cc774393c32b09b901ce987db0f6f6b4528e524dba89b8028",
+    "sha256:5d83b03c63d655c9649fe9e9f9f98fa71516b38076ee97769c71b46f457a34c4",
+    "sha256:73c514818e717d02907257d4f92b8574c880340d035b6603ef3be6097038a343",
+    "sha256:97d839be8c65bc22eeded85b3c04ceb9a55cd8ad45370ac8c716f1776ef38ee4",
+    "sha256:b14df863fc0663b40955a7cb67eae31a225443b500634dc432e2f148b87b0f7d",
 ];
 
 const STATUS_BRANCHES: &[(&str, usize, usize)] = &[
@@ -44,27 +46,41 @@ pub(super) fn inspect(
     candidates: &[StructuredLeafCandidate],
     sources: &[(&str, &str, &str)],
 ) -> Result<StatusMessageSource, String> {
-    let mut url_candidates = candidates
-        .iter()
-        .filter(|candidate| candidate.requirement_binding.requirement_id == REQUIREMENT)
-        .map(url_candidate)
-        .collect::<Result<Vec<_>, _>>()?;
-    url_candidates.sort_unstable();
-    if url_candidates != URL_CANDIDATES {
-        return Err("status message URL action candidate population differs".into());
-    }
+    let url_candidates = checked_url_candidates(candidates)?;
     let mut source_ranges = ranges(sources, FRAME, FRAME_SHA, FRAME_BRANCHES)?;
     source_ranges.extend(ranges(sources, STATUS, STATUS_SHA, STATUS_BRANCHES)?);
     Ok(StatusMessageSource {
         requirement_id: REQUIREMENT,
         source_ranges,
-        unrelated_url_action_candidates: url_candidates.into_iter().map(str::to_owned).collect(),
+        unrelated_url_action_candidates: url_candidates,
         runtime_verified: false,
     })
 }
 
+fn checked_url_candidates(candidates: &[StructuredLeafCandidate]) -> Result<Vec<String>, String> {
+    let mut url_sources = candidates
+        .iter()
+        .filter(|candidate| candidate.requirement_binding.requirement_id == REQUIREMENT)
+        .map(url_candidate)
+        .collect::<Result<Vec<_>, _>>()?;
+    url_sources.sort_unstable();
+    if !url_sources
+        .iter()
+        .map(|(pin, _)| pin.as_str())
+        .eq(URL_SOURCE_ROUTES.iter().copied())
+    {
+        return Err("status message URL action candidate population differs".into());
+    }
+    let mut identities = url_sources
+        .into_iter()
+        .map(|(_, identity)| identity.to_owned())
+        .collect::<Vec<_>>();
+    identities.sort_unstable();
+    Ok(identities)
+}
+
 /* WHY: 同じフレーム内の URL 操作を、表示専用ステータスの経路から区別する。 */
-fn url_candidate(candidate: &StructuredLeafCandidate) -> Result<&str, String> {
+fn url_candidate(candidate: &StructuredLeafCandidate) -> Result<(String, &str), String> {
     let binding = &candidate.requirement_binding;
     if binding.source_path != FRAME
         || binding.source_sha256 != FRAME_SHA
@@ -78,7 +94,26 @@ fn url_candidate(candidate: &StructuredLeafCandidate) -> Result<&str, String> {
     {
         return Err("unexpected status message action candidate source".into());
     }
-    Ok(&candidate.identity_fingerprint)
+    Ok((
+        source_route_digest(candidate)?,
+        &candidate.identity_fingerprint,
+    ))
+}
+
+/* WHY: 同じ構文の別要件への結び付けは、このURL経路の固定ソース証拠を変えない。 */
+fn source_route_digest(candidate: &StructuredLeafCandidate) -> Result<String, String> {
+    let route = &candidate.route;
+    let bytes = serde_json::to_vec(&(
+        &candidate.requirement_binding,
+        &route.action_variant,
+        &route.definition,
+        &route.construction,
+        &route.dispatch,
+        &route.dispatch_variant_pattern,
+        &route.branch_span_precision,
+    ))
+    .map_err(|error| error.to_string())?;
+    Ok(sha256_hex(&bytes))
 }
 
 #[cfg(test)]
