@@ -3,6 +3,7 @@ mod facts;
 mod order;
 mod reviewed_inline;
 mod reviewed_layout;
+mod reviewed_panel_toggle;
 mod routes;
 mod span;
 mod types;

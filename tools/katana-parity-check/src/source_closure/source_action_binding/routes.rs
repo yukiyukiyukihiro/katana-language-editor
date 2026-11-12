@@ -1,6 +1,7 @@
 use super::super::requirement_binding::RequirementBinding;
 use super::super::requirement_binding::RequirementBindingResult;
 use super::facts::{binding_id, construction_is_within_branch};
+use super::reviewed_panel_toggle::accepts_requirement;
 use super::span::parse_span;
 use super::types::{
     BRANCH_SPAN_PRECISION, IndexedConstruction, IndexedDefinition, IndexedDispatch,
@@ -117,6 +118,7 @@ fn append_dispatch_route(
         .filter(|binding| {
             binding.source_path == construction.path
                 && construction_is_within_branch(construction, binding)
+                && accepts_requirement(construction, &binding.requirement_id)
         })
         .map(binding_id)
         .collect();
