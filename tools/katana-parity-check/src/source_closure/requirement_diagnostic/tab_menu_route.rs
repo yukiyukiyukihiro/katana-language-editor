@@ -4,6 +4,7 @@ use crate::source_closure::structured_leaf_candidates::{
 };
 
 const REQUIREMENT: &str = "document.tab-operation-family";
+pub(in crate::source_closure) const RESTORE_OFFER_LINES: (usize, usize) = (28, 34);
 mod sources;
 use sources::{MENU, PRIMARY, SECONDARY, SOURCES, TERTIARY};
 pub(in crate::source_closure) use sources::{TRAILING_CLOSE, TRAILING_UNPIN};
@@ -25,6 +26,13 @@ const ROUTES: &[RoutePin] = &[
         dispatch_lines: (33, 33),
     },
     menu("RestoreClosedDocument", (30, 33), 31, SECONDARY, 34),
+    menu(
+        "RestoreClosedDocument",
+        RESTORE_OFFER_LINES,
+        31,
+        SECONDARY,
+        34,
+    ),
     RoutePin {
         requirement: REQUIREMENT,
         action: "RemoveTabFromGroup",

@@ -1,5 +1,7 @@
 use super::{PopupPresentation, SurfaceContract};
-use crate::source_closure::requirement_diagnostic::{TRAILING_CLOSE, TRAILING_UNPIN};
+use crate::source_closure::requirement_diagnostic::{
+    RESTORE_OFFER_LINES, TRAILING_CLOSE, TRAILING_UNPIN,
+};
 
 const TAB: &[&str] = &["Tabs", "Document tab"];
 const MENU: &[&str] = &["Tabs", "Document tab", "Tab menu"];
@@ -8,6 +10,29 @@ pub(super) const SURFACE: SurfaceContract = SurfaceContract {
     component: "EguiTextCommandSurface retained tab strip",
     transit: "The tab-strip lease forwards the opaque proposal to the workspace host; its next update evaluates the operation and persists applicable changes",
 };
+
+const RESTORE_OFFER_SURFACE: SurfaceContract = SurfaceContract {
+    component: "EguiTextCommandSurface retained tab strip",
+    transit: "The workspace projection offers Restore for a non-virtual tab while closed history exists; the retained KUC tab menu presents the offer",
+};
+
+pub(super) fn restore_offer(
+    action: &str,
+    branch_lines: (usize, usize),
+) -> Option<PopupPresentation> {
+    (action == "RestoreClosedDocument" && branch_lines == RESTORE_OFFER_LINES).then_some(
+        PopupPresentation {
+            interaction: "context_menu",
+            path: MENU,
+            surface: &RESTORE_OFFER_SURFACE,
+            label: "Restore Closed Tab",
+            state_preconditions: &[
+                "The workspace has a nonempty closed-document history",
+                "Open the context menu for a non-virtual document tab",
+            ],
+        },
+    )
+}
 
 struct Operation {
     action: &'static str,

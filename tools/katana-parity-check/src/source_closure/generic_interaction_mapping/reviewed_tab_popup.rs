@@ -14,7 +14,7 @@ use crate::source_closure::{
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-const REVIEWED_POPUP_ROUTE_COUNT: usize = 21;
+const REVIEWED_POPUP_ROUTE_COUNT: usize = 22;
 
 #[path = "reviewed_tab_activation_presentation.rs"]
 mod tab_activation;
@@ -136,11 +136,8 @@ fn mapping(
 ) -> Result<GenericInteractionMappingEntry, String> {
     let action = &candidate.route.action_variant;
     let binding = &candidate.requirement_binding;
-    let view = tab_group::presentation(action)
-        .or_else(|| tab_menu::presentation(action, &binding.source_path))
-        .or_else(|| tab_activation::presentation(action, binding))
-        .or_else(|| tab_drag::presentation(action, binding.span_start_line))
-        .ok_or_else(|| format!("unreviewed tab action: {action}"))?;
+    let (view, effect) =
+        presentation(candidate).ok_or_else(|| format!("unreviewed tab action: {action}"))?;
     let entry = GenericInteractionMappingEntry {
         source_candidate_fingerprint: candidate.identity_fingerprint.clone(),
         requirement_origin_span: leaf.requirement_origin.span.clone(),
@@ -154,10 +151,26 @@ fn mapping(
         kle_public_show_signature:
             "EguiTextCommandSurfaceHostRoot::show(&mut self, ui: &mut egui::Ui)".into(),
         kle_opaque_transit: view.surface.transit.into(),
-        declared_effect_kind: DeclaredEffectKind::InProcessHost,
+        declared_effect_kind: effect,
         semantic_evidence: vec![semantic_evidence(binding)],
     };
     validation::validate_identity(leaf, &entry, candidate)?;
     validation::validate_semantics(&entry)?;
     Ok(entry)
+}
+
+fn presentation(
+    candidate: &StructuredLeafCandidate,
+) -> Option<(PopupPresentation, DeclaredEffectKind)> {
+    let action = &candidate.route.action_variant;
+    let binding = &candidate.requirement_binding;
+    let lines = (binding.span_start_line, binding.span_end_line);
+    if let Some(view) = tab_menu::restore_offer(action, lines) {
+        return Some((view, DeclaredEffectKind::KucRetainedUi));
+    }
+    tab_group::presentation(action)
+        .or_else(|| tab_menu::presentation(action, &binding.source_path))
+        .or_else(|| tab_activation::presentation(action, binding))
+        .or_else(|| tab_drag::presentation(action, binding.span_start_line))
+        .map(|view| (view, DeclaredEffectKind::InProcessHost))
 }
