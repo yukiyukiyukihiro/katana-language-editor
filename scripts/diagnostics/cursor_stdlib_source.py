@@ -3,10 +3,11 @@
 from collections import defaultdict
 import hashlib
 import io
+import re
 import tarfile
 from urllib.parse import urlparse
 
-from cursor_call_hierarchy_probe import _contains, _excerpt
+from cursor_call_hierarchy_probe import _bounds, _contains, _excerpt
 from egui_definition_probe import _path_from_uri
 
 VERSION = "1.97.1"
@@ -91,3 +92,85 @@ def _verify_target(path, item, member, data):
     if member == "library/core/src/num/mod.rs" and identifier == excerpt == "uint_impl!":
         return "authenticated_macro_invocation", dict(proof, spelling=identifier)
     raise ValueError(f"standard-library definition identifier differs: {member}")
+
+def authenticate_macro_expansions(boundaries, client):
+    groups = {}
+    for boundary in boundaries:
+        if "authenticated_macro_invocation" not in boundary:
+            continue
+        location = _item_location(boundary["item"])
+        if location in groups:
+            raise ValueError("standard-library macro location has duplicate proofs")
+        groups[location] = [boundary]
+    for boundary in boundaries:
+        if boundary["reason"] == "conflicting_call_hierarchy_item":
+            group = groups.get(_item_location(boundary["item"]))
+            if group is not None:
+                group.append(boundary)
+    opened = {}
+    for group in groups.values():
+        proof = _expand_authenticated_macro(client, group, opened)
+        for boundary in group:
+            boundary["authenticated_macro_expansion"] = proof
+
+
+def _item_location(item):
+    return item["uri"], _bounds(item["selectionRange"], "standard-library macro position")
+
+
+def _expand_authenticated_macro(client, group, opened):
+    primary = group[0]
+    item = primary["item"]
+    source_proof = primary["authenticated_macro_invocation"]
+    uri = item["uri"]
+    if uri not in opened:
+        with _path_from_uri(uri).open("rb") as reader:
+            source = reader.read(MAX_SOURCE_BYTES + 1)
+        source_sha256 = hashlib.sha256(source).hexdigest()
+        if len(source) > MAX_SOURCE_BYTES or source_sha256 != source_proof["source_sha256"]:
+            raise ValueError("standard-library macro source changed before expansion")
+        client.send(dict(method="textDocument/didOpen", params={"textDocument": {
+            "uri": uri, "languageId": "rust", "version": 1, "text": source.decode("utf-8"),
+        }}))
+        opened[uri] = source_sha256
+    if opened[uri] != source_proof["source_sha256"]:
+        raise ValueError("standard-library macro invocations disagree on source identity")
+    result = client.request("rust-analyzer/expandMacro", dict(
+        textDocument={"uri": uri}, position=item["selectionRange"]["start"],
+    ))
+    if (not isinstance(result, dict) or result.get("name") != "uint_impl!"
+            or not isinstance(result.get("expansion"), str)):
+        raise ValueError("standard-library macro expansion is missing or names a different macro")
+    expansion = result["expansion"].encode()
+    if not 0 < len(expansion) <= MAX_SOURCE_BYTES:
+        raise ValueError("standard-library macro expansion exceeds the evidence size limit")
+    declarations = _expanded_declarations(result["expansion"], _expected_macro_names(group, item))
+    return dict(source=source_proof, expansion_sha256=hashlib.sha256(expansion).hexdigest(),
+                expansion_bytes=len(expansion), declarations=declarations)
+
+
+def _expected_macro_names(group, item):
+    expected = set()
+    location = _item_location(item)
+    for boundary in group:
+        for entry in [boundary["item"], *boundary.get("alternatives", [])]:
+            if (_item_location(entry) != location or entry["range"] != item["range"]
+                    or entry.get("kind") != 12):
+                raise ValueError("standard-library macro target is inconsistent")
+            expected.add(entry["name"])
+    return expected
+
+
+def _expanded_declarations(expansion, names):
+    if any(not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in names):
+        raise ValueError("standard-library macro member name is malformed")
+    declarations = []
+    for name in sorted(names):
+        pattern = rf"^[ \t]*pub const fn {re.escape(name)}\s*\([^\n]*"
+        signatures = re.findall(pattern, expansion, flags=re.MULTILINE)
+        if len(signatures) != 1:
+            raise ValueError(f"standard-library macro member is absent or ambiguous: {name}")
+        signature = signatures[0].strip()
+        declarations.append(dict(name=name, signature=signature,
+                                 signature_sha256=hashlib.sha256(signature.encode()).hexdigest()))
+    return declarations

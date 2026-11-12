@@ -6,7 +6,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from cursor_stdlib_source import ARCHIVE_PREFIX, authenticate_stdlib_boundaries
+from cursor_stdlib_source import (
+    ARCHIVE_PREFIX, _expanded_declarations, authenticate_stdlib_boundaries,
+)
 
 MEMBER = "library/core/src/lib.rs"
 SOURCE = b"fn first() {}\n"
@@ -61,3 +63,18 @@ class StdlibSourceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "definition identifier differs"):
                 authenticate_stdlib_boundaries([self.boundary], self.root, self.archive)
         self.assertNotIn("authenticated_definition", self.boundary)
+
+    def test_shared_macro_range_keeps_distinct_declaration_signatures(self):
+        expanded = (
+            "pub const fn rotate_left(self, n: u32) -> Self {\n}\n"
+            "pub const fn swap_bytes(self) -> Self {\n}\n"
+        )
+        declarations = _expanded_declarations(expanded, {"swap_bytes", "rotate_left"})
+        self.assertEqual([value["name"] for value in declarations], ["rotate_left", "swap_bytes"])
+        self.assertEqual(len({value["signature_sha256"] for value in declarations}), 2)
+
+    def test_macro_members_need_exactly_one_declaration(self):
+        expansion = "pub const fn swap_bytes(self) -> Self {\n}\n"
+        for text in ("", expansion + expansion):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "absent or ambiguous"):
+                _expanded_declarations(text, {"swap_bytes"})

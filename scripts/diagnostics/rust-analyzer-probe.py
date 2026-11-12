@@ -15,7 +15,7 @@ from text_buffer_definition_probe import follow_text_buffer
 from cursor_definition_probe import follow_cursor_range
 from cursor_call_hierarchy_probe import follow_cursor_call_hierarchy
 from cursor_transitive_probe import follow_cursor_transitive_hierarchy
-from cursor_stdlib_source import authenticate_stdlib_boundaries
+from cursor_stdlib_source import authenticate_macro_expansions, authenticate_stdlib_boundaries
 
 REVISION = "4f6a6287c650a38633c7baeb544a92e739c68567"
 REPO = Path(__file__).resolve().parents[2]
@@ -193,9 +193,9 @@ def run(root, output, rust_source_archive=None):
                         sysroot = subprocess.run(
                             ["rustc", "--print", "sysroot"], cwd=root, check=True,
                             capture_output=True, text=True).stdout.strip()
-                        authenticate_stdlib_boundaries(
-                            report["cursor_transitive_hierarchy"]["boundaries"],
-                            Path(sysroot), rust_source_archive)
+                        boundaries = report["cursor_transitive_hierarchy"]["boundaries"]
+                        authenticate_stdlib_boundaries(boundaries, Path(sysroot), rust_source_archive)
+                        authenticate_macro_expansions(boundaries, client)
         except (OSError, ValueError, RuntimeError, TimeoutError, EOFError) as error:
             report["errors"].append(str(error))
         finally:
