@@ -47,13 +47,14 @@ pub(super) fn reviewed_cursor_entry(
     }
     Ok(
         source_qualifier::has_reviewed_target(row, reference, contract, is_cursor_invocation)?
-            && (occurrence.raw != "transitive"
+            && (!matches!(occurrence.raw.as_str(), "transitive" | "closure")
                 || CursorSourceSpan::covers_transitive_call(&typed.cursor_entry_source)),
     )
 }
 
 fn cursor_call_qualifier(item: &Occurrence) -> bool {
-    matches!(item.raw.as_str(), "locked" | "transitive") && source_qualifier::bare_unsupported(item)
+    matches!(item.raw.as_str(), "locked" | "transitive" | "closure")
+        && source_qualifier::bare_unsupported(item)
 }
 
 fn is_cursor_definition(target: &Target) -> bool {
