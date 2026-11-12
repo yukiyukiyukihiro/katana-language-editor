@@ -116,7 +116,9 @@ pub(super) fn dispatch_fact(
         span: arm.arm_span.clone(),
         fact,
         variant_pattern,
-        unresolved_reasons: if super::reviewed_inline::proves_ungroup(arm, source_files) {
+        unresolved_reasons: if super::reviewed_inline::proves_ungroup(arm, source_files)
+            || super::reviewed_layout::proves_layout_dispatch(arm, source_files)
+        {
             Vec::new()
         } else {
             arm.unresolved_reasons.clone()
