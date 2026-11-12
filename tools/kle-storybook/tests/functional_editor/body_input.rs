@@ -68,10 +68,12 @@ pub(super) fn assert_unchanged(session: &Session) -> Result<(), String> {
 pub(super) fn assert_committed(
     session: &mut Session,
     events: &[TextSurfaceEvent],
+    expected: &str,
 ) -> Result<(), String> {
-    assert_document(session, INSERTED, (15, 15), 2, (1, 0), true)?;
-    assert_final_mutation(events)?;
-    session.assert_accesskit_text(INSERTED)
+    let offset = expected.len();
+    assert_document(session, expected, (offset, offset), 2, (1, 0), true)?;
+    assert_final_mutation(events, expected)?;
+    session.assert_accesskit_text(expected)
 }
 
 pub(super) fn assert_clipboard_request(
@@ -125,20 +127,6 @@ pub(super) fn assert_cancel(events: &[TextSurfaceEvent]) -> Result<(), String> {
     assert_lifecycle_without_change(events, observed, "CompositionCancelled")
 }
 
-pub(super) fn assert_ime_commit(events: &[TextSurfaceEvent]) -> Result<(), String> {
-    let commit = events.iter().position(|event| {
-        matches!(event,
-        TextSurfaceEvent::TextArea(TextAreaEvent::ImeCommit(value)) if value == INSERTED)
-    });
-    let change = final_change(events).map(|(index, _)| index);
-    if !matches!((commit, change), (Some(commit), Some(change)) if commit < change) {
-        return Err(format!(
-            "IME commit did not precede authoritative Change: {events:?}"
-        ));
-    }
-    Ok(())
-}
-
 fn assert_lifecycle_without_change(
     events: &[TextSurfaceEvent],
     observed: bool,
@@ -152,19 +140,26 @@ fn assert_lifecycle_without_change(
     Ok(())
 }
 
-fn assert_final_mutation(events: &[TextSurfaceEvent]) -> Result<(), String> {
+fn assert_final_mutation(events: &[TextSurfaceEvent], expected: &str) -> Result<(), String> {
+    let offset = expected.len();
+    let change_count = events
+        .iter()
+        .filter(|event| matches!(event, TextSurfaceEvent::TextArea(TextAreaEvent::Change(_))))
+        .count();
     let change = final_change(events);
     let selection = final_selection(events);
-    if !matches!((change, selection), (Some((change, INSERTED)), Some((selection, 15, 15))) if selection > change)
+    if change_count != 1
+        || !matches!((change, selection), (Some((change, value)), Some((selection, start, end)))
+            if value == expected && start == offset && end == offset && selection > change)
     {
         return Err(format!(
-            "body mutation omitted authoritative Change then final byte selection 15..15: {events:?}"
+            "expected one authoritative Change then final byte selection {offset}..{offset}: {events:?}"
         ));
     }
     Ok(())
 }
 
-fn final_change(events: &[TextSurfaceEvent]) -> Option<(usize, &str)> {
+pub(super) fn final_change(events: &[TextSurfaceEvent]) -> Option<(usize, &str)> {
     events
         .iter()
         .enumerate()
