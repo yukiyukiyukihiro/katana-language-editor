@@ -6,7 +6,15 @@ use super::{
 pub(super) const EDITOR_PATH: &str = "crates/katana-ui/src/views/panels/editor/text_edit.rs";
 pub(super) const EDITOR_SHA: &str =
     "sha256:e7de8b50b6026e9bd1b02018c95c7b2d5a42be0319f00c3b5d19b294e0b2bf71";
-const CHANGED_RESPONSE_LINE: usize = 164;
+const EDITOR_INPUT_LINES: &[(usize, &str)] = &[
+    (14, "buffer: &mut String,"),
+    (38, "let editable = !doc.is_reference;"),
+    (51, "let text_edit = egui::TextEdit::multiline(buffer)"),
+    (53, ".interactive(editable)"),
+    (66, "let text_output = text_edit.show(ui);"),
+    (67, "let response = text_output.response;"),
+    (164, "let text_changed = response.changed();"),
+];
 
 struct ActionPin {
     path: &'static str,
@@ -180,10 +188,11 @@ pub(super) fn verify_action_sources(sources: &[(&str, &str, &str)]) -> Result<()
         }
     }
     let editor = fixed_source(sources, EDITOR_PATH, EDITOR_SHA)?;
-    if editor.lines().nth(CHANGED_RESPONSE_LINE - 1).map(str::trim)
-        != Some("let text_changed = response.changed();")
+    if EDITOR_INPUT_LINES
+        .iter()
+        .any(|&(line, expected)| editor.lines().nth(line - 1).map(str::trim) != Some(expected))
     {
-        return Err("reviewed text edit response predicate differs".into());
+        return Err("reviewed text edit buffer or response source differs".into());
     }
     Ok(())
 }

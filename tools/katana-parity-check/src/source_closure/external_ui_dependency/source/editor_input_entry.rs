@@ -9,6 +9,8 @@ const BUILDER: &str = "src/widgets/text_edit/builder.rs";
 const CONTEXT: &str = "src/context.rs";
 const EVENT: &str = "src/data/input/event.rs";
 const IME: &str = "src/data/input/ime_event.rs";
+const TEXT_BUFFER: &str = "src/widgets/text_edit/text_buffer.rs";
+const TEXT_CURSOR_STATE: &str = "src/text_selection/text_cursor_state.rs";
 const BUILDER_RANGES: &[(&str, usize, usize)] = &[
     ("copy_unless_password", 1073, 1077),
     ("copy_selected_text", 1097, 1102),
@@ -17,9 +19,11 @@ const BUILDER_RANGES: &[(&str, usize, usize)] = &[
 ];
 const CONTEXT_RANGES: &[(&str, usize, usize)] = &[("clipboard_output_command", 1683, 1685)];
 const IME_BUILDER_RANGES: &[(&str, usize, usize)] = &[
+    ("multiline_buffer_and_default_limit", 123, 153),
     ("ime_owner_and_focus", 538, 555),
     ("forward_ime_events_to_editor", 565, 586),
     ("publish_changed_response", 810, 812),
+    ("event_handler_buffer_and_options", 1042, 1057),
     ("ime_dispatch_owner_guard", 1221, 1221),
     ("clear_prior_composition", 1247, 1252),
     ("ignore_empty_without_composition", 1270, 1279),
@@ -32,9 +36,26 @@ const IME_BUILDER_RANGES: &[(&str, usize, usize)] = &[
 ];
 const EVENT_RANGES: &[(&str, usize, usize)] = &[("ime_event_payload", 122, 122)];
 const IME_RANGES: &[(&str, usize, usize)] = &[("ime_event_variants", 15, 32)];
+const TEXT_BUFFER_RANGES: &[(&str, usize, usize)] = &[
+    ("text_buffer_insert_with_character_caret", 78, 93),
+    ("text_buffer_delete_selection", 120, 130),
+    ("string_buffer_insertion", 243, 260),
+    ("string_buffer_deletion", 262, 274),
+];
+const TEXT_CURSOR_RANGES: &[(&str, usize, usize)] =
+    &[("character_to_utf8_byte_boundary", 276, 283)];
 
 type Span = (&'static str, usize, usize);
 type SourceSpans = (&'static str, &'static [Span]);
+
+const CLIPBOARD_SOURCES: &[SourceSpans] = &[(BUILDER, BUILDER_RANGES), (CONTEXT, CONTEXT_RANGES)];
+const IME_SOURCES: &[SourceSpans] = &[
+    (BUILDER, IME_BUILDER_RANGES),
+    (EVENT, EVENT_RANGES),
+    (IME, IME_RANGES),
+    (TEXT_BUFFER, TEXT_BUFFER_RANGES),
+    (TEXT_CURSOR_STATE, TEXT_CURSOR_RANGES),
+];
 
 pub(in crate::source_closure) struct EditorInputRegistryProof {
     pub(in crate::source_closure) clipboard: RegistryInputSourceProof,
@@ -65,22 +86,8 @@ pub(in crate::source_closure::external_ui_dependency) fn capture(
     let sources = archive::rust_sources_from_archive(archive_bytes, package)?;
     let archive_sha256 = sha256_hex(archive_bytes);
     Ok(EditorInputRegistryProof {
-        clipboard: source_proof(
-            package,
-            &archive_sha256,
-            &sources,
-            &[(BUILDER, BUILDER_RANGES), (CONTEXT, CONTEXT_RANGES)],
-        )?,
-        ime: source_proof(
-            package,
-            &archive_sha256,
-            &sources,
-            &[
-                (BUILDER, IME_BUILDER_RANGES),
-                (EVENT, EVENT_RANGES),
-                (IME, IME_RANGES),
-            ],
-        )?,
+        clipboard: source_proof(package, &archive_sha256, &sources, CLIPBOARD_SOURCES)?,
+        ime: source_proof(package, &archive_sha256, &sources, IME_SOURCES)?,
     })
 }
 
