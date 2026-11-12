@@ -17,6 +17,7 @@ mod preview_side_rail;
 mod problems_panel;
 mod reviewed_source;
 mod root;
+mod source_address_route;
 mod source_scan;
 mod tab_activation_route;
 pub(super) use tab_activation_route::{
