@@ -16,11 +16,11 @@ use katana_ui_core::{
 use std::convert::Infallible;
 
 #[derive(Default)]
-pub(super) struct DiagnosticDispatch {
-    pub(super) delivered: Vec<DiagnosticsListEvent>,
+pub(super) struct RootDispatch {
+    pub(super) diagnostics: Vec<DiagnosticsListEvent>,
 }
 
-impl KucRootEventBatchForwarder for DiagnosticDispatch {
+impl KucRootEventBatchForwarder for RootDispatch {
     type Error = EguiTextCommandSurfaceRootEventBatchDispatchError<Infallible>;
 
     fn forward_root_event_batch(
@@ -31,14 +31,14 @@ impl KucRootEventBatchForwarder for DiagnosticDispatch {
     }
 }
 
-impl KucRootEventBatchDispatcher for DiagnosticDispatch {
+impl KucRootEventBatchDispatcher for RootDispatch {
     type Error = Infallible;
 
     fn dispatch_diagnostics_list_events(
         &mut self,
         events: Vec<DiagnosticsListEvent>,
     ) -> Result<(), Self::Error> {
-        self.delivered.extend(events);
+        self.diagnostics.extend(events);
         Ok(())
     }
 

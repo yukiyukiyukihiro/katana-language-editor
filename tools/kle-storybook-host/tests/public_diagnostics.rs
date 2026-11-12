@@ -16,9 +16,9 @@ use katana_ui_core::{
 };
 use std::{fs, path::Path};
 
-#[path = "public_diagnostics/transport.rs"]
+#[path = "support/root_transport.rs"]
 mod transport;
-use transport::DiagnosticDispatch;
+use transport::RootDispatch;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -28,7 +28,7 @@ const RULE_ID: &str = "MD047";
 struct RetainedDiagnostics {
     context: Context,
     root: KucRootBinding,
-    dispatch: DiagnosticDispatch,
+    dispatch: RootDispatch,
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn public_root_forwards_accesskit_selection_for_an_actual_markdown_diagnostic() 
     root.frame(vec![accesskit_click(node)])?;
     root.frame(Vec::new())?;
     assert_eq!(
-        root.dispatch.delivered.as_slice(),
+        root.dispatch.diagnostics.as_slice(),
         &[DiagnosticsListEvent::DiagnosticSelected {
             id: DiagnosticId::new(RULE_ID),
         }]
@@ -95,7 +95,7 @@ impl RetainedDiagnostics {
             context,
             root: KucRootBinding::new(lease)
                 .map_err(|error| format!("diagnostics root: {error:?}"))?,
-            dispatch: DiagnosticDispatch::default(),
+            dispatch: RootDispatch::default(),
         })
     }
 
