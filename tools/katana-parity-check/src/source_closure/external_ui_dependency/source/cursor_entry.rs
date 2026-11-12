@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 
 #[path = "cursor_entry/epaint.rs"]
 pub(in crate::source_closure::external_ui_dependency) mod epaint;
+#[path = "cursor_entry/show.rs"]
+mod show;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -31,6 +33,8 @@ pub(in crate::source_closure) const FIXED_EGUI_LOCK_SHA256: &str =
     "sha256:c3f6117092b3dc9ca19d1d7cab6608357bcab1164c759520803dc15282a5a49b";
 
 const BUILDER: &str = "src/widgets/text_edit/builder.rs";
+const BUILDER_SHA256: &str =
+    "sha256:1c2198aa1c397d40e0e384cb6e69252822a6bdf870b8b3d9ddafb2dfd5f98cbd";
 const CURSOR: &str = "src/text_selection/cursor_range.rs";
 const ACCESSKIT_TEXT: &str = "src/text_selection/accesskit_text.rs";
 const CURSOR_SHA256: &str =
@@ -41,7 +45,7 @@ const PINS: &[Pin] = &[
     Pin {
         role: "cursor_receiver_type",
         path: BUILDER,
-        file_sha256: "sha256:1c2198aa1c397d40e0e384cb6e69252822a6bdf870b8b3d9ddafb2dfd5f98cbd",
+        file_sha256: BUILDER_SHA256,
         first_line: 1029,
         last_line: 1038,
         excerpt_sha256: "sha256:ea1eccfe85cc43547e4eedbdd8b167080535afd4b1792ff82a381000c480a89a",
@@ -49,7 +53,7 @@ const PINS: &[Pin] = &[
     Pin {
         role: "cursor_receiver_initialization",
         path: BUILDER,
-        file_sha256: "sha256:1c2198aa1c397d40e0e384cb6e69252822a6bdf870b8b3d9ddafb2dfd5f98cbd",
+        file_sha256: BUILDER_SHA256,
         first_line: 1062,
         last_line: 1064,
         excerpt_sha256: "sha256:b0e2120cec1a39e59d32d1f8a7da50bb7efe2d67e79c0d0366e1409f9106734f",
@@ -57,7 +61,7 @@ const PINS: &[Pin] = &[
     Pin {
         role: "cursor_invocation",
         path: BUILDER,
-        file_sha256: "sha256:1c2198aa1c397d40e0e384cb6e69252822a6bdf870b8b3d9ddafb2dfd5f98cbd",
+        file_sha256: BUILDER_SHA256,
         first_line: 1093,
         last_line: 1096,
         excerpt_sha256: "sha256:4f9487e4c97fc6a3575ff0c1ec186148e0123e3dd6f1a8afdf18bd16f5d4602f",
@@ -130,6 +134,7 @@ const PINS: &[Pin] = &[
 
 pub(in crate::source_closure) fn reviewed_cursor_source() -> Vec<CursorSourceSpan> {
     PINS.iter()
+        .chain(show::PINS)
         .map(|pin| CursorSourceSpan::from_pin(pin, "egui"))
         .collect()
 }
@@ -139,7 +144,7 @@ pub(in crate::source_closure::external_ui_dependency) fn capture(
     package: &LockPackage,
 ) -> Result<Vec<CursorSourceSpan>, String> {
     let sources = archive::rust_sources_from_archive(archive_bytes, package)?;
-    for pin in PINS {
+    for pin in PINS.iter().chain(show::PINS) {
         let bytes = sources
             .get(pin.path)
             .ok_or_else(|| format!("cursor source missing: {}", pin.path))?;
