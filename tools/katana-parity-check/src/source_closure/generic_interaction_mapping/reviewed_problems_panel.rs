@@ -2,6 +2,16 @@ use serde::Serialize;
 
 use super::source_range::{SourceRange, Span, ranges};
 
+#[path = "reviewed_problem_scope_transitions.rs"]
+mod scope_transitions;
+
+const PANEL: &str = "crates/katana-ui/src/views/panels/problems/ui.rs";
+const PANEL_SHA: &str = "sha256:da28c11efb73b980bc6811084cfeef9795e37d1c0e7899d3cb8bc340fdca40c2";
+const SCOPE: &str = "crates/katana-ui/src/views/panels/problems/scope.rs";
+const SCOPE_SHA: &str = "sha256:bc138b52ebc38d50ffd14bc4bb9e390ca110732bdad92862c6fcb5a052428d93";
+const STATE: &str = "crates/katana-ui/src/app_state.rs";
+const STATE_SHA: &str = "sha256:73e4ac553005116cd83b8f68577c8afd285a9cbf62bc3271f38a471826784541";
+
 const REQUIREMENTS: &[&str] = &[
     "diagnostic.problems-panel-toggle",
     "diagnostic.problems-panel-close",
@@ -44,8 +54,8 @@ const SOURCES: &[(&str, &str, &[Span])] = &[
         &[("problem_panel_toggle", 105, 105)],
     ),
     (
-        "crates/katana-ui/src/views/panels/problems/ui.rs",
-        "sha256:da28c11efb73b980bc6811084cfeef9795e37d1c0e7899d3cb8bc340fdca40c2",
+        PANEL,
+        PANEL_SHA,
         &[
             ("open_panel_rendering", 18, 28),
             ("scope_control_rendering", 61, 68),
@@ -53,16 +63,16 @@ const SOURCES: &[(&str, &str, &[Span])] = &[
         ],
     ),
     (
-        "crates/katana-ui/src/views/panels/problems/scope.rs",
-        "sha256:bc138b52ebc38d50ffd14bc4bb9e390ca110732bdad92862c6fcb5a052428d93",
+        SCOPE,
+        SCOPE_SHA,
         &[
             ("scope_control_change", 12, 31),
             ("scope_resolution", 34, 55),
         ],
     ),
     (
-        "crates/katana-ui/src/app_state.rs",
-        "sha256:73e4ac553005116cd83b8f68577c8afd285a9cbf62bc3271f38a471826784541",
+        STATE,
+        STATE_SHA,
         &[("scope_path_membership_and_count", 110, 132)],
     ),
 ];
@@ -71,6 +81,7 @@ const SOURCES: &[(&str, &str, &[Span])] = &[
 pub(super) struct ProblemsPanelSource {
     requirement_ids: &'static [&'static str],
     source_ranges: Vec<SourceRange>,
+    direct_scope_transitions: Vec<scope_transitions::ScopeTransition>,
     runtime_verified: bool,
 }
 
@@ -82,6 +93,7 @@ pub(super) fn inspect(sources: &[(&str, &str, &str)]) -> Result<ProblemsPanelSou
     Ok(ProblemsPanelSource {
         requirement_ids: REQUIREMENTS,
         source_ranges,
+        direct_scope_transitions: scope_transitions::inspect(sources)?,
         runtime_verified: false,
     })
 }
