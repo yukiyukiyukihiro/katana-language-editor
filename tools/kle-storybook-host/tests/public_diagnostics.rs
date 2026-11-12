@@ -20,6 +20,8 @@ use std::{fs, path::Path};
 mod preview;
 #[path = "public_diagnostics/scopes.rs"]
 mod scopes;
+#[path = "public_diagnostics/status_toggle.rs"]
+mod status_toggle;
 #[path = "support/root_transport.rs"]
 mod transport;
 #[path = "public_diagnostics/workspace.rs"]
@@ -139,15 +141,19 @@ impl RetainedDiagnostics {
     }
 
     fn with_list(list: DiagnosticsList) -> TestResult<Self> {
+        Self::with_status_diagnostics(
+            StatusDiagnosticsProjectionLease::new().with_diagnostics_list(list),
+        )
+    }
+
+    fn with_status_diagnostics(projection: StatusDiagnosticsProjectionLease) -> TestResult<Self> {
         let context = Context::default();
         context.enable_accesskit();
         let lease = EguiTextCommandSurfaceHostProjectionLease::new(
             presentation_token()?,
             |_: KucRootEventBatchContext| Ok(None),
         )
-        .with_status_diagnostics(
-            StatusDiagnosticsProjectionLease::new().with_diagnostics_list(list),
-        );
+        .with_status_diagnostics(projection);
         Ok(Self {
             context,
             root: KucRootBinding::new(lease)

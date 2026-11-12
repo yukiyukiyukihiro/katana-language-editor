@@ -5,7 +5,7 @@ use katana_ui_core::{
         KucRootEventBatchForwarder,
     },
     molecule::{
-        DiagnosticsListEvent,
+        DiagnosticsListEvent, StatusBarEvent,
         command_chrome::{
             CommandChromeSearchEvent, CommandChromeToolbarEvent, FloatingCommandToolbarEvent,
         },
@@ -17,6 +17,7 @@ type DiagnosticsHandler = Box<dyn FnMut(&DiagnosticsListEvent) -> Result<(), Str
 
 pub(super) struct RootDispatch {
     pub(super) diagnostics: Vec<DiagnosticsListEvent>,
+    pub(super) status_bar: Vec<StatusBarEvent>,
     handle_diagnostic: DiagnosticsHandler,
 }
 
@@ -32,6 +33,7 @@ impl RootDispatch {
     ) -> Self {
         Self {
             diagnostics: Vec::new(),
+            status_bar: Vec::new(),
             handle_diagnostic: Box::new(handler),
         }
     }
@@ -59,6 +61,14 @@ impl KucRootEventBatchDispatcher for RootDispatch {
             (self.handle_diagnostic)(event)?;
         }
         self.diagnostics.extend(events);
+        Ok(())
+    }
+
+    fn dispatch_status_bar_events(
+        &mut self,
+        events: Vec<StatusBarEvent>,
+    ) -> Result<(), Self::Error> {
+        self.status_bar.extend(events);
         Ok(())
     }
 
