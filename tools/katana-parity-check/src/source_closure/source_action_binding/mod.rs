@@ -5,6 +5,7 @@ mod reviewed_diagnostic_actions;
 mod reviewed_inline;
 mod reviewed_layout;
 mod reviewed_panel_toggle;
+mod reviewed_view_controls;
 mod routes;
 mod span;
 mod types;

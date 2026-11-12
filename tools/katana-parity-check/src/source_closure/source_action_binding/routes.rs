@@ -3,6 +3,7 @@ use super::super::requirement_binding::RequirementBindingResult;
 use super::facts::{binding_id, construction_is_within_branch};
 use super::reviewed_diagnostic_actions;
 use super::reviewed_panel_toggle;
+use super::reviewed_view_controls;
 use super::span::parse_span;
 use super::types::{
     BRANCH_SPAN_PRECISION, IndexedConstruction, IndexedDefinition, IndexedDispatch,
@@ -33,6 +34,7 @@ pub(super) fn route_construction_is_within_binding(
 fn accepts_reviewed_requirement(action: &str, fact: &SourceActionFact, requirement: &str) -> bool {
     reviewed_panel_toggle::accepts_requirement(action, fact, requirement)
         && reviewed_diagnostic_actions::accepts_requirement(action, fact, requirement)
+        && reviewed_view_controls::accepts_requirement(action, fact, requirement)
 }
 
 impl ConstructionRoutes {
