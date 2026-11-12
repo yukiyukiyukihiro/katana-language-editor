@@ -1,4 +1,5 @@
 mod input;
+mod selection_direction;
 
 use egui::Key;
 use katana_ui_core::{atom::TextAreaEvent, text_surface::TextSurfaceEvent};
