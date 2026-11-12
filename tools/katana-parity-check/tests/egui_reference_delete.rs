@@ -3,6 +3,8 @@ use egui::{
     text::{CCursor, CCursorRange},
 };
 
+#[path = "../../katana-authoring-oracle/history-locked/tests/accesskit_selection.rs"]
+mod accesskit_selection_cases;
 #[path = "../../katana-authoring-oracle/history-locked/tests/support/reference_clipboard.rs"]
 mod clipboard_cases;
 #[path = "support/reference_history.rs"]

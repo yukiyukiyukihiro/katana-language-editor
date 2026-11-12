@@ -129,6 +129,16 @@ Alt左右の単語境界と通常左右との差、Alt+Shift固定端、mac_cmd�
 実Contextで確認した。mac_cmdの2ケースはmacOS上の参照だけである。
 Ctrl+B/F/A/E/P/NやUnicode単語境界全体は追加検証していない。
 
+### AccessKitの選択範囲
+
+固定egui 0.36.1とKLEのegui 0.36.2に同じ回帰テストを適用する。
+`accesskit_text.rs:96–146`が生成したTextRunを参照し、日本語、VS16、
+ZWJを含む本文で、255文字の境界と次の行をまたぐ選択を検証する。
+`cursor_range.rs:187–205`と`:227–245`に対応し、別ツリー、別ウィジェット、
+未登録のfocus・anchorへの操作では選択を維持する。全ケースで本文は変化しない。
+これはeguiへのAccessKitイベント入力を検証する。ネイティブOSの入力配送と
+KUC経由の最終選択は別途検証が必要である。
+
 ### 前工程の固定定義参照
 
 2026-09-05の実診断は`target/acceptance/cursor-lsp-20260905-r2/report.json`。
