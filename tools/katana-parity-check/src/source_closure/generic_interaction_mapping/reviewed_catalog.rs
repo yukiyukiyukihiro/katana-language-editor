@@ -14,6 +14,8 @@ use serde::Serialize;
 
 #[path = "reviewed_context_authoring.rs"]
 mod context_authoring;
+#[path = "reviewed_context_format.rs"]
+mod context_format;
 #[path = "reviewed_context_save.rs"]
 mod context_save;
 #[path = "reviewed_problems_panel.rs"]
@@ -63,11 +65,19 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
     let tabs = inspect_reviewed_tab_popup(evidence, branches, sources)?.mapping_fragment;
     let context_save = context_save::inspect(evidence, branches, sources)?;
     let context_authoring = context_authoring::inspect(evidence, branches, sources)?;
+    let context_format = context_format::inspect(evidence, branches, sources)?;
     let status_message_source = status_message::inspect(&evidence.structured.candidates, sources)?;
     let problems_panel_source = problems_panel::inspect(sources)?;
     catalog(
         evidence,
-        [search, text, tabs, context_save, context_authoring],
+        [
+            search,
+            text,
+            tabs,
+            context_save,
+            context_authoring,
+            context_format,
+        ],
         status_message_source,
         problems_panel_source,
         clipboard_registry_source,
