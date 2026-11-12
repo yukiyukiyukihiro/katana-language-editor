@@ -1,5 +1,5 @@
 use super::{PopupPresentation, SurfaceContract};
-use crate::source_closure::requirement_diagnostic::TRAILING_CLOSE;
+use crate::source_closure::requirement_diagnostic::{TRAILING_CLOSE, TRAILING_UNPIN};
 
 const TAB: &[&str] = &["Tabs", "Document tab"];
 const MENU: &[&str] = &["Tabs", "Document tab", "Tab menu"];
@@ -62,6 +62,14 @@ const OPERATIONS: &[Operation] = &[
         ],
     },
     Operation {
+        action: "RemoveTabFromGroup",
+        label: "Remove from Group",
+        state_preconditions: &[
+            "Tab menu is open for an unpinned document that belongs to a group",
+            "Removal keeps the document open and saves the changed group membership",
+        ],
+    },
+    Operation {
         action: "RestoreClosedDocument",
         label: "Restore Closed Tab",
         state_preconditions: &[
@@ -72,17 +80,8 @@ const OPERATIONS: &[Operation] = &[
 ];
 
 pub(super) fn presentation(action: &str, path: &str) -> Option<PopupPresentation> {
-    if action == "CloseDocument" && path == TRAILING_CLOSE {
-        return Some(PopupPresentation {
-            interaction: "toolbar_activation",
-            path: TAB,
-            surface: &SURFACE,
-            label: "Close tab",
-            state_preconditions: &[
-                "An unpinned document tab exposes its trailing close control",
-                "Dirty confirmation is handled separately from the direct close",
-            ],
-        });
+    if let Some(trailing) = trailing_presentation(action, path) {
+        return Some(trailing);
     }
     let operation = OPERATIONS.iter().find(|item| item.action == action)?;
     Some(PopupPresentation {
@@ -93,3 +92,27 @@ pub(super) fn presentation(action: &str, path: &str) -> Option<PopupPresentation
         state_preconditions: operation.state_preconditions,
     })
 }
+
+fn trailing_presentation(action: &str, path: &str) -> Option<PopupPresentation> {
+    let (label, state_preconditions) = match (action, path) {
+        ("CloseDocument", TRAILING_CLOSE) => ("Close tab", CLOSE_PRECONDITIONS),
+        ("TogglePinDocument", TRAILING_UNPIN) => ("Unpin", UNPIN_PRECONDITIONS),
+        _ => return None,
+    };
+    Some(PopupPresentation {
+        interaction: "toolbar_activation",
+        path: TAB,
+        surface: &SURFACE,
+        label,
+        state_preconditions,
+    })
+}
+
+const CLOSE_PRECONDITIONS: &[&str] = &[
+    "An unpinned document tab exposes its trailing close control",
+    "Dirty confirmation is handled separately from the direct close",
+];
+const UNPIN_PRECONDITIONS: &[&str] = &[
+    "A pinned tab exposes its trailing unpin control",
+    "Selecting Unpin clears the pin and preserves the open document",
+];
