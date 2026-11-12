@@ -47,6 +47,19 @@ const GROUP_PRESENTATIONS: &[(&str, PopupPresentation)] = &[
             ],
         },
     ),
+    (
+        "UngroupTabGroup",
+        PopupPresentation {
+            interaction: "context_menu",
+            path: GROUP_MENU,
+            surface: &GROUP_SURFACE,
+            label: "Ungroup",
+            state_preconditions: &[
+                "Open tab-group menu for an existing group",
+                "Remove the group while keeping its documents open and persist the workspace",
+            ],
+        },
+    ),
 ];
 
 pub(super) fn presentation(action: &str) -> Option<PopupPresentation> {

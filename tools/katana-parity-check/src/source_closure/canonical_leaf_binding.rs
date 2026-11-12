@@ -15,7 +15,7 @@ mod support;
 #[path = "canonical_leaf_binding/validation.rs"]
 mod validation;
 
-pub(crate) const SOURCE_ANALYSIS_REVISION: &str = "kle.source-analysis.v5";
+pub(crate) const SOURCE_ANALYSIS_REVISION: &str = "kle.source-analysis.v6";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
