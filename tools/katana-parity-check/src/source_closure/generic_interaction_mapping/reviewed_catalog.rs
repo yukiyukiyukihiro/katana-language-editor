@@ -14,6 +14,8 @@ use serde::Serialize;
 
 #[path = "reviewed_context_authoring.rs"]
 mod context_authoring;
+#[path = "reviewed_context_clipboard.rs"]
+mod context_clipboard;
 #[path = "reviewed_context_format.rs"]
 mod context_format;
 #[path = "reviewed_context_save.rs"]
@@ -60,24 +62,20 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
     sources: &[(&str, &str, &str)],
     clipboard_registry_source: Option<ClipboardSourceProof>,
 ) -> Result<ReviewedMappingCatalog, String> {
-    let search = inspect_reviewed_search(evidence, branches, actions, sources)?.mapping_fragment;
-    let text = inspect_reviewed_text_edit(evidence, branches, actions, sources)?.mapping_fragment;
-    let tabs = inspect_reviewed_tab_popup(evidence, branches, sources)?.mapping_fragment;
-    let context_save = context_save::inspect(evidence, branches, sources)?;
-    let context_authoring = context_authoring::inspect(evidence, branches, sources)?;
-    let context_format = context_format::inspect(evidence, branches, sources)?;
+    let fragments = [
+        inspect_reviewed_search(evidence, branches, actions, sources)?.mapping_fragment,
+        inspect_reviewed_text_edit(evidence, branches, actions, sources)?.mapping_fragment,
+        inspect_reviewed_tab_popup(evidence, branches, sources)?.mapping_fragment,
+        context_save::inspect(evidence, branches, sources)?,
+        context_authoring::inspect(evidence, branches, sources)?,
+        context_format::inspect(evidence, branches, sources)?,
+        context_clipboard::inspect(evidence, branches, sources)?,
+    ];
     let status_message_source = status_message::inspect(&evidence.structured.candidates, sources)?;
     let problems_panel_source = problems_panel::inspect(sources)?;
     catalog(
         evidence,
-        [
-            search,
-            text,
-            tabs,
-            context_save,
-            context_authoring,
-            context_format,
-        ],
+        fragments,
         status_message_source,
         problems_panel_source,
         clipboard_registry_source,
