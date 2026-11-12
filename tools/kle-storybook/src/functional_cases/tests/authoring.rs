@@ -1,6 +1,7 @@
 use super::TestResult;
 
 mod fixture;
+mod inline_disabled;
 
 /* WHY: 実行結果から期待を生成しないため、固定版KatanAの本文と方向付きbyte選択を各controlのIDに固定する。 */
 macro_rules! authoring_cases {
@@ -52,6 +53,10 @@ authoring_cases! { Code;
 }
 
 authoring_cases! { Context;
+    actual_context_bold_history: "bold" => ("**日x本x\n⭐️ / ☆\n**", 2, 24);
+    actual_context_italic_history: "italic" => ("*日x本x\n⭐️ / ☆\n*", 1, 23);
+    actual_context_strikethrough_history: "strikethrough" => ("~~日x本x\n⭐️ / ☆\n~~", 2, 24);
+    actual_context_inline_code_history: "inline_code" => ("`日x本x\n⭐️ / ☆\n`", 1, 23);
     actual_context_horizontal_rule_history: "horizontal_rule" => ("\n---\n日x本x\n⭐️ / ☆\n", 5, 5);
     actual_context_insert_link_history: "insert_link" => ("[日x本x\n⭐️ / ☆\n](url)", 1, 23);
     actual_context_insert_table_history: "insert_table" => (
