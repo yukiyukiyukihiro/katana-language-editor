@@ -24,7 +24,8 @@ awk '$5 == "/workspace" && $6 ~ /(^|,)ro(,|$)/ { found=1 } END { exit !found }' 
 [[ ! -e /var/run/docker.sock && ! -L /var/run/docker.sock \
     && ! -e /run/docker.sock && ! -L /run/docker.sock ]] \
     || fail 'Docker socket must not be available'
-[[ -w /workspace/target && -w /workspace/tmp && -w /cache ]] || fail 'isolated output mounts are not writable'
+[[ -w /workspace/target && -w /workspace/tmp && -w /cache && -w /d2-evidence ]] \
+    || fail 'isolated output mounts are not writable'
 [[ -d /katana && -r /katana/.git ]] \
     || fail 'fixed KatanA reference seed is unavailable'
 awk '$5 == "/katana" && $6 ~ /(^|,)ro(,|$)/ { found=1 } END { exit !found }' /proc/self/mountinfo \
@@ -37,6 +38,7 @@ mkdir -p /tmp/kle-home
 export HOME=/tmp/kle-home
 export CARGO_HOME=/cache
 export CARGO_TARGET_DIR=/workspace/target
+export KLE_D2_LOCAL_EVIDENCE_DIR=/d2-evidence
 export CARGO_BUILD_JOBS=1
 export JOBS=1
 export TMPDIR=/tmp

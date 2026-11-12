@@ -306,7 +306,7 @@ storybook-motion-artifact-gate:
 
 # Run workspace tests
 unit-test: diagnostic-probe-test isolated-runner-test
-    set -euo pipefail; receipt_dir="$(mktemp -d)"; receipt_dir="$(cd "$receipt_dir" && pwd -P)"; python3 scripts/testing/d2_native_acceptance.py base-tests --jobs {{JOBS}} --receipt "$receipt_dir/receipt.json"
+    set -euo pipefail; receipt_dir="$(mktemp -d "${KLE_D2_LOCAL_EVIDENCE_DIR:-${TMPDIR:-/tmp}}/kle-d2.XXXXXXXXXXXX")"; receipt_dir="$(cd "$receipt_dir" && pwd -P)"; python3 scripts/testing/d2_native_acceptance.py base-tests --jobs {{JOBS}} --receipt "$receipt_dir/receipt.json"
 
 # Verify diagnostic protocol and authenticated definition boundaries
 diagnostic-probe-test:
@@ -321,7 +321,7 @@ test: unit-test
 
 # Run coverage as a required full-check gate
 coverage:
-    set -euo pipefail; receipt_dir="$(mktemp -d)"; receipt_dir="$(cd "$receipt_dir" && pwd -P)"; python3 scripts/testing/d2_native_acceptance.py coverage --jobs {{JOBS}} --fail-under-lines {{COVERAGE_MIN_LINES}} --receipt "$receipt_dir/receipt.json"
+    set -euo pipefail; receipt_dir="$(mktemp -d "${KLE_D2_LOCAL_EVIDENCE_DIR:-${TMPDIR:-/tmp}}/kle-d2.XXXXXXXXXXXX")"; receipt_dir="$(cd "$receipt_dir" && pwd -P)"; python3 scripts/testing/d2_native_acceptance.py coverage --jobs {{JOBS}} --fail-under-lines {{COVERAGE_MIN_LINES}} --receipt "$receipt_dir/receipt.json"
 
 # Run the advisory RC-quality precheck during ordinary development. The required
 # public-release gate is `release-check -> kle-release-parity-check`; KatanA #336

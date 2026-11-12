@@ -61,6 +61,7 @@ run_label="io.katana.kle.isolated-run=$run_token"
 image_id_file="$run_dir/image-id"
 docker_repo=$(docker_path "$repo_root")
 docker_target=$(docker_path "$build_target_dir")
+docker_evidence=$(docker_path "$run_dir/d2-evidence")
 docker_cache=$(docker_path "$cache_dir")
 docker_context=$(docker_path "$context_dir")
 docker_reference=$(docker_path "$run_dir/reference")
@@ -74,5 +75,7 @@ image_id=$(<"$image_id_file")
 [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]] || fail 'Docker produced an invalid image ID'
 
 make_output_dir "$build_target_dir"
+make_output_dir "$run_dir/d2-evidence"
+printf 'isolated-linux: D2 evidence directory: %s\n' "$run_dir/d2-evidence"
 run_container prepare bridge
 run_container test none

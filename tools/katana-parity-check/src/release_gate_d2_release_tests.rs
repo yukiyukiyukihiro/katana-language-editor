@@ -175,6 +175,10 @@ fn reject_justfile_gate_invocation_mutations() -> Result<(), String> {
     for (before, after) in [
         ("base-tests --jobs {{JOBS}}", "native --jobs {{JOBS}}"),
         (
+            "${KLE_D2_LOCAL_EVIDENCE_DIR:-${TMPDIR:-/tmp}}",
+            "${TMPDIR:-/tmp}",
+        ),
+        (
             "--fail-under-lines {{COVERAGE_MIN_LINES}}",
             "--fail-under-lines 63",
         ),

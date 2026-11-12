@@ -122,8 +122,8 @@ impl ReleaseGateAudit {
 
     fn validate_d2_canonical_recipes(source: &str) -> Result<(), String> {
         for expected in [
-            "unit-test: diagnostic-probe-test isolated-runner-test\n    set -euo pipefail; receipt_dir=\"$(mktemp -d)\"; receipt_dir=\"$(cd \"$receipt_dir\" && pwd -P)\"; python3 scripts/testing/d2_native_acceptance.py base-tests --jobs {{JOBS}} --receipt \"$receipt_dir/receipt.json\"",
-            "coverage:\n    set -euo pipefail; receipt_dir=\"$(mktemp -d)\"; receipt_dir=\"$(cd \"$receipt_dir\" && pwd -P)\"; python3 scripts/testing/d2_native_acceptance.py coverage --jobs {{JOBS}} --fail-under-lines {{COVERAGE_MIN_LINES}} --receipt \"$receipt_dir/receipt.json\"",
+            "unit-test: diagnostic-probe-test isolated-runner-test\n    set -euo pipefail; receipt_dir=\"$(mktemp -d \"${KLE_D2_LOCAL_EVIDENCE_DIR:-${TMPDIR:-/tmp}}/kle-d2.XXXXXXXXXXXX\")\"; receipt_dir=\"$(cd \"$receipt_dir\" && pwd -P)\"; python3 scripts/testing/d2_native_acceptance.py base-tests --jobs {{JOBS}} --receipt \"$receipt_dir/receipt.json\"",
+            "coverage:\n    set -euo pipefail; receipt_dir=\"$(mktemp -d \"${KLE_D2_LOCAL_EVIDENCE_DIR:-${TMPDIR:-/tmp}}/kle-d2.XXXXXXXXXXXX\")\"; receipt_dir=\"$(cd \"$receipt_dir\" && pwd -P)\"; python3 scripts/testing/d2_native_acceptance.py coverage --jobs {{JOBS}} --fail-under-lines {{COVERAGE_MIN_LINES}} --receipt \"$receipt_dir/receipt.json\"",
             "d2-native-receipt-check:\n    test -n \"{{D2_NATIVE_RECEIPT}}\"\n    python3 scripts/testing/d2_native_acceptance.py verify-receipt --receipt \"{{D2_NATIVE_RECEIPT}}\" --run-id \"${GITHUB_RUN_ID:?current GitHub run required}\" --run-attempt \"${GITHUB_RUN_ATTEMPT:?current GitHub attempt required}\" --expected-sha \"$(git rev-parse HEAD)\"",
         ] {
             let header = expected.lines().next().ok_or("D2 empty recipe contract")?;

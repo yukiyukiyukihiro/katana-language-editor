@@ -15,6 +15,7 @@ initialize_runner_state() {
     image_id=
     docker_repo=
     docker_target=
+    docker_evidence=
     docker_cache=
     docker_reference=
     host_uid=
@@ -104,6 +105,7 @@ run_container() {
         --mount "type=bind,source=$docker_repo,target=/workspace,readonly" \
         --mount "type=bind,source=$docker_reference,target=/katana,readonly" \
         --mount "type=bind,source=$docker_target,target=/workspace/target" \
+        --mount "type=bind,source=$docker_evidence,target=/d2-evidence" \
         --mount "type=bind,source=$docker_cache,target=/cache" \
         --env "CARGO_NET_OFFLINE=$offline" --env KATANA_REPO=/katana \
         "$image_id" "${command_args[@]}"; then result=0; else result=$?; fi

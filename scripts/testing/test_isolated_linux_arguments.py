@@ -42,6 +42,29 @@ def run_runner(arguments, temporary):
 
 
 class IsolatedLinuxArgumentTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "native fd-based build cleanup requires POSIX")
+    def test_d2_raw_log_survives_build_output_cleanup(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            run = Path(temporary).resolve() / "run.d2-proof"
+            target = run / "build-target"
+            target.mkdir(parents=True)
+            (target / "object.o").write_bytes(b"build output")
+            (target / "compile.log").write_bytes(b"compile evidence")
+            raw = run / "d2-evidence" / "kle-d2.012345678901" / "raw" / "all.log"
+            raw.parent.mkdir(parents=True)
+            raw.write_bytes(b"test result: FAILED\n")
+
+            result = subprocess.run(
+                [BASH, "-c", 'set -euo pipefail; source "$1"; run_dir="$2"; '
+                 'build_target_dir="$run_dir/build-target"; cleanup_build_output',
+                 "d2-evidence-unit", RUNNER_SUPPORT.as_posix(), run.as_posix()],
+                cwd=run, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(target.exists())
+            self.assertEqual(raw.read_bytes(), b"test result: FAILED\n")
+            self.assertEqual((run / "build-evidence" / "compile.log").read_bytes(), b"compile evidence")
+
     def test_invalid_arguments_exit_before_side_effects(self):
         self.assertIsNotNone(BASH, "bash must be available to run the real script")
         marker_name = "shell-metacharacters-were-executed"
