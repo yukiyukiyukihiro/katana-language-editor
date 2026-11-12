@@ -22,6 +22,8 @@ mod context_format;
 mod context_save;
 #[path = "reviewed_problems_panel.rs"]
 mod problems_panel;
+#[path = "reviewed_source_address.rs"]
+mod source_address;
 #[path = "reviewed_source_range.rs"]
 mod source_range;
 #[path = "reviewed_status_message.rs"]
@@ -70,6 +72,7 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
         context_authoring::inspect(evidence, branches, sources)?,
         context_format::inspect(evidence, branches, sources)?,
         context_clipboard::inspect(evidence, branches, sources)?,
+        source_address::inspect(evidence, branches, sources)?,
     ];
     let status_message_source = status_message::inspect(&evidence.structured.candidates, sources)?;
     let problems_panel_source = problems_panel::inspect(sources)?;
