@@ -16,6 +16,8 @@ use katana_ui_core::{
 };
 use std::{fs, path::Path};
 
+#[path = "public_diagnostics/preview.rs"]
+mod preview;
 #[path = "public_diagnostics/scopes.rs"]
 mod scopes;
 #[path = "support/root_transport.rs"]
