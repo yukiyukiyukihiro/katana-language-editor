@@ -19,6 +19,7 @@ mod save;
 mod search;
 mod search_errors;
 mod search_input;
+mod search_keyboard;
 mod search_lifecycle;
 mod search_navigation;
 mod selection;
