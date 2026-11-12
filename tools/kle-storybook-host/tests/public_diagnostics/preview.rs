@@ -1,7 +1,8 @@
 use super::{RetainedDiagnostics, TestResult, accesskit_click, lint_document_rule};
 use katana_markdown_linter::{LintOptions, MarkdownLinter};
 use katana_ui_core::molecule::{
-    CodeDiff, CodeDiffLine, CodeDiffLineKind, DiagnosticFixPreview, DiagnosticsListEvent,
+    CodeDiff, CodeDiffLine, CodeDiffLineKind, DiagnosticAction, DiagnosticFixPreview, DiagnosticId,
+    DiagnosticsListEvent,
 };
 use std::fs;
 
@@ -24,6 +25,31 @@ fn diagnostic_disclosure_previews_the_real_fix_without_writing_the_file() -> Tes
     root.frame(vec![accesskit_click(collapse)])?;
     root.target("展開")?;
     assert_preview_events(&root.dispatch.diagnostics);
+    assert_eq!(fs::read_to_string(path)?, SOURCE);
+    Ok(())
+}
+
+#[test]
+fn diagnostic_quickfix_forwards_the_real_diagnostic_id_once_to_the_host() -> TestResult {
+    const LABEL: &str = "末尾の空白を修正";
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("document.md");
+    fs::write(&path, SOURCE)?;
+    let diagnostic = lint_document_rule(&path, RULE)?;
+    let preview = fix_preview(&fs::read_to_string(&path)?, diagnostic.location.line)?;
+    let item = diagnostic
+        .fix_preview(preview)
+        .quickfix(DiagnosticAction::new("apply-trailing-space-fix", LABEL));
+    let mut root = RetainedDiagnostics::new(item)?;
+    let node = root.target(LABEL)?;
+    root.frame(vec![accesskit_click(node)])?;
+    root.frame(Vec::new())?;
+    assert_eq!(
+        root.dispatch.diagnostics.as_slice(),
+        &[DiagnosticsListEvent::DiagnosticFixApplied {
+            id: DiagnosticId::new(RULE),
+        }],
+    );
     assert_eq!(fs::read_to_string(path)?, SOURCE);
     Ok(())
 }
