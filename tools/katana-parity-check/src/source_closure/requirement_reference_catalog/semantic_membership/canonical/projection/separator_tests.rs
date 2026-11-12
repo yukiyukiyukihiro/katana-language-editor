@@ -1,4 +1,7 @@
-use super::{RequirementRow, SelectionOutcome, between_references};
+use super::{
+    Occurrence, RequirementRow, Role, SelectionOutcome, SemanticUnresolved, Target,
+    between_references, open_obligations,
+};
 use crate::source_closure::requirement_reference_catalog::{model::FileIdentity, rows};
 
 fn row(cell: &str) -> Result<RequirementRow, String> {
@@ -48,4 +51,52 @@ fn rejects_prose_untrusted_neighbors_and_code_punctuation() -> Result<(), String
         );
     }
     Ok(())
+}
+
+#[test]
+fn reviewed_file_keeps_the_execution_obligation_without_a_second_source_blocker()
+-> Result<(), String> {
+    let (source, targets) = execution_only_fixture()?;
+    assert_eq!(
+        open_obligations(&source, true, &targets),
+        ["behavior_and_execution_not_proven"]
+    );
+    assert_eq!(source.unresolved, [SemanticUnresolved::ExecutionEffect]);
+    Ok(())
+}
+
+#[test]
+fn unreviewed_or_mixed_reasons_still_block_source_collection() -> Result<(), String> {
+    let (mut source, targets) = execution_only_fixture()?;
+    let legacy = "v1_unresolved_retained";
+    for open in [
+        open_obligations(&source, false, &targets),
+        open_obligations(&source, true, &[]),
+    ] {
+        assert!(open.iter().any(|reason| reason == legacy));
+    }
+    source.unresolved.push(SemanticUnresolved::Dispatch);
+    assert_eq!(
+        open_obligations(&source, true, &targets),
+        ["behavior_and_execution_not_proven", legacy]
+    );
+    Ok(())
+}
+
+fn execution_only_fixture() -> Result<(Occurrence, [Target; 1]), String> {
+    let row = row("`crates/a.rs`")?;
+    let mut source = row
+        .occurrences
+        .into_iter()
+        .next()
+        .ok_or("reference missing")?;
+    let identity = source.file.clone().ok_or("file identity missing")?;
+    source.unresolved = vec![SemanticUnresolved::ExecutionEffect];
+    Ok((
+        source,
+        [Target::File {
+            role: Role::File,
+            identity,
+        }],
+    ))
 }
