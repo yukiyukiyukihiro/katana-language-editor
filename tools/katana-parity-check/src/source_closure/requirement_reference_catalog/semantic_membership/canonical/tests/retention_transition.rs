@@ -30,7 +30,10 @@ fn all_ten_sets_every_ordered_record_and_duplicate_row_memberships_are_retained(
             assert_eq!(entry.record_ordinal, record_ordinal);
             assert_eq!(entry.pointer, record.pointer);
             assert_eq!(entry.record_sha256, record.record_sha256);
-            if entry.mapping_state == MappingState::SourceFilePreserved {
+            if matches!(
+                entry.mapping_state,
+                MappingState::SourceFilePreserved | MappingState::SourceFileEdgesVerified
+            ) {
                 assert_eq!(entry.set_kind, "source_files");
                 assert!(entry.original_reasons.is_empty());
             } else {

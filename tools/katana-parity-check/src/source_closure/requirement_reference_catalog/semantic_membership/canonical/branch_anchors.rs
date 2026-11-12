@@ -3,18 +3,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::identity;
+use super::{file_graph::FileGraph, identity};
 use crate::source_closure::artifact_model::{
     BranchCatalogArtifact, BranchRecord, SourceClosureArtifact,
 };
+use crate::source_closure::edge_model::SourceClosureFile;
 
 pub(super) struct BaselineAnchors {
     pub(super) files: BTreeMap<String, String>,
+    pub(super) file_graphs: BTreeMap<String, FileGraph>,
     pub(super) branches: BTreeMap<String, String>,
 }
 
 pub(super) fn baseline(value: &Value) -> Result<BaselineAnchors, String> {
-    let digests = retained_file_digests(value)?;
+    let (digests, file_graphs) = retained_files(value)?;
     let mut ids = BTreeMap::new();
     let mut anchors = BTreeSet::new();
     for value in retained_array(value, "/branch_catalog/branches")? {
@@ -29,26 +31,25 @@ pub(super) fn baseline(value: &Value) -> Result<BaselineAnchors, String> {
     }
     Ok(BaselineAnchors {
         files: digests,
+        file_graphs,
         branches: ids,
     })
 }
 
-fn retained_file_digests(value: &Value) -> Result<BTreeMap<String, String>, String> {
+type RetainedFiles = (BTreeMap<String, String>, BTreeMap<String, FileGraph>);
+
+fn retained_files(value: &Value) -> Result<RetainedFiles, String> {
     let mut digests = BTreeMap::new();
+    let mut graphs = BTreeMap::new();
     for file in retained_array(value, "/source_closure/files")? {
-        let path = file
-            .get("path")
-            .and_then(Value::as_str)
-            .ok_or("retained source lacks path")?;
-        let digest = file
-            .get("sha256")
-            .and_then(Value::as_str)
-            .ok_or("retained source lacks SHA-256")?;
-        if digests.insert(path.to_owned(), digest.to_owned()).is_some() {
+        let file = SourceClosureFile::deserialize(file).map_err(|error| error.to_string())?;
+        let graph = FileGraph::from_file(&file)?;
+        if digests.insert(file.path.clone(), file.sha256).is_some() {
             return Err("retained source has a duplicate path".into());
         }
+        graphs.insert(file.path, graph);
     }
-    Ok(digests)
+    Ok((digests, graphs))
 }
 
 fn retained_array<'a>(value: &'a Value, pointer: &str) -> Result<&'a [Value], String> {

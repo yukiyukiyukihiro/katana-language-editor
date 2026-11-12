@@ -40,11 +40,15 @@ pub(super) enum MappingState {
     MappedOpen,
     UnmappedOpen,
     SourceFilePreserved,
+    SourceFileEdgesVerified,
 }
 
 impl CarryForwardObligation {
     pub(super) fn is_open(&self) -> bool {
-        self.mapping_state != MappingState::SourceFilePreserved
+        !matches!(
+            self.mapping_state,
+            MappingState::SourceFilePreserved | MappingState::SourceFileEdgesVerified
+        )
     }
 }
 
@@ -162,11 +166,10 @@ fn locate_current(
         return located;
     }
     let anchors = &context.baseline_source_anchors;
+    if kind == "source_files" {
+        return current.locate_changed_file(&record.id, no_historical_reasons, anchors);
+    }
     let locator = match kind {
-        "source_files" => anchors
-            .files
-            .get(&record.id)
-            .and_then(|sha| current.locate_file_anchor(&record.id, sha)),
         "branches" | "unclassified_branch_ids" | "t2_unbound" => anchors
             .branches
             .get(&record.id)

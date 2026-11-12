@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use super::super::{branch_anchors::BaselineAnchors, file_graph::FileGraph};
 use super::{MappingState, identity};
 use crate::source_closure::{
     artifact_model::{BranchCatalogArtifact, SourceClosureArtifact},
@@ -14,6 +15,7 @@ struct SourceRecord<'a> {
     digest: String,
     source_sha256: &'a str,
     has_resolved_incoming_edges: bool,
+    graph: FileGraph,
 }
 
 #[derive(Default)]
@@ -54,6 +56,7 @@ impl<'a> CurrentRecords<'a> {
                 ordinal,
                 digest: identity::digest(RETAINED_RECORD, &value)?,
                 source_sha256: &file.sha256,
+                graph: FileGraph::from_file(file)?,
                 has_resolved_incoming_edges: file.incoming_edges.iter().all(|edge| {
                     edge.to_path.as_deref() == Some(file.path.as_str())
                         && matches!(
@@ -111,6 +114,43 @@ impl<'a> CurrentRecords<'a> {
         };
         (current.source_sha256 == source_sha256)
             .then(|| format!("/source_closure/files/{}", current.ordinal))
+    }
+
+    pub(super) fn locate_changed_file(
+        &self,
+        path: &str,
+        no_historical_reasons: bool,
+        baseline: &BaselineAnchors,
+    ) -> (MappingState, Option<String>) {
+        let Some(locator) = baseline
+            .files
+            .get(path)
+            .and_then(|sha| self.locate_file_anchor(path, sha))
+        else {
+            return (MappingState::UnmappedOpen, None);
+        };
+        let state = if no_historical_reasons && self.preserves_file_graph(path, baseline) {
+            MappingState::SourceFileEdgesVerified
+        } else {
+            MappingState::MappedOpen
+        };
+        (state, Some(locator))
+    }
+
+    fn preserves_file_graph(&self, path: &str, baseline: &BaselineAnchors) -> bool {
+        let Some([record]) = self.files.get(path).map(Vec::as_slice) else {
+            return false;
+        };
+        let Some(previous) = baseline.file_graphs.get(path) else {
+            return false;
+        };
+        record.has_resolved_incoming_edges
+            && record.graph.preserves(previous, |caller| {
+                let Some([current]) = self.files.get(caller).map(Vec::as_slice) else {
+                    return false;
+                };
+                baseline.files.get(caller).map(String::as_str) == Some(current.source_sha256)
+            })
     }
 
     pub(super) fn locate_source_anchor(&self, anchor: &str) -> Option<String> {

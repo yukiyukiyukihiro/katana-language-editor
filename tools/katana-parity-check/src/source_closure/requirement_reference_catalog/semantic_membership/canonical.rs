@@ -8,6 +8,8 @@ mod capture;
 mod carry_forward;
 #[path = "canonical/external_facts.rs"]
 mod external_facts;
+#[path = "canonical/file_graph.rs"]
+mod file_graph;
 #[path = "canonical/identity.rs"]
 mod identity;
 #[path = "canonical/model.rs"]
