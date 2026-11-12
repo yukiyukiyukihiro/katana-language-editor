@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::{
-    DeclaredEffectKind, GenericInteractionMapping, GenericInteractionMappingEntry,
+    DeclaredEffectKind, GenericInteractionMapping, GenericInteractionMappingEntry, fixed_source,
     reviewed_search::semantic_evidence, validation,
 };
 use crate::source_closure::{

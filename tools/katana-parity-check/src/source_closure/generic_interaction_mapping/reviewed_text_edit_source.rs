@@ -1,5 +1,6 @@
 use super::{
-    ActionOriginsArtifact, BranchRecord, SourceActionFact, StructuredLeafCandidate, sha256_hex,
+    ActionOriginsArtifact, BranchRecord, SourceActionFact, StructuredLeafCandidate, fixed_source,
+    sha256_hex,
 };
 
 pub(super) const EDITOR_PATH: &str = "crates/katana-ui/src/views/panels/editor/text_edit.rs";
@@ -177,25 +178,6 @@ pub(super) fn verify_action_sources(sources: &[(&str, &str, &str)]) -> Result<()
         return Err("reviewed text edit response predicate differs".into());
     }
     Ok(())
-}
-
-pub(super) fn fixed_source<'a>(
-    sources: &[(&str, &str, &'a str)],
-    path: &str,
-    sha: &str,
-) -> Result<&'a str, String> {
-    let mut matching = sources
-        .iter()
-        .filter(|(candidate, _, _)| *candidate == path);
-    let (_, digest, source) = matching
-        .next()
-        .ok_or("reviewed text edit source is missing")?;
-    if matching.next().is_some() || *digest != sha || sha256_hex(source.as_bytes()) != sha {
-        return Err(format!(
-            "reviewed text edit source identity differs: {path}"
-        ));
-    }
-    Ok(source)
 }
 
 #[cfg(test)]

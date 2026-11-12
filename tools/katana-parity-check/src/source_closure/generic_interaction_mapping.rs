@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::artifact_model::{BranchCatalogArtifact, LeafStatusRecord};
 use super::canonical_leaf_binding::CanonicalLeafBindingEvidence;
+use super::fingerprint::sha256_hex;
 
 const SHA256_HEX_LENGTH: usize = 64;
 
@@ -79,6 +80,23 @@ pub(crate) struct ConsumerPlanProvenance {
 struct ConsumerArtifactStage {
     leaf_id: String,
     interaction: String,
+}
+
+fn fixed_source<'a>(
+    sources: &[(&str, &str, &'a str)],
+    path: &str,
+    sha: &str,
+) -> Result<&'a str, String> {
+    let mut matching = sources
+        .iter()
+        .filter(|(candidate, _, _)| *candidate == path);
+    let (_, digest, source) = matching
+        .next()
+        .ok_or_else(|| format!("reviewed source is missing: {path}"))?;
+    if matching.next().is_some() || *digest != sha || sha256_hex(source.as_bytes()) != sha {
+        return Err(format!("reviewed source identity differs: {path}"));
+    }
+    Ok(source)
 }
 
 impl GenericInteractionMapping {

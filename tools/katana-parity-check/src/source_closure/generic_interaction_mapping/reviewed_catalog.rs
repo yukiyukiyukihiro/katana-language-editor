@@ -11,6 +11,9 @@ use crate::source_closure::{
 };
 use serde::Serialize;
 
+#[path = "reviewed_status_message.rs"]
+mod status_message;
+
 #[derive(Serialize)]
 pub(in crate::source_closure) struct ReviewedMappingCatalog {
     schema: &'static str,
@@ -23,6 +26,7 @@ pub(in crate::source_closure) struct ReviewedMappingCatalog {
     reviewed_count: usize,
     unreviewed_count: usize,
     source_table: Vec<SourceRow>,
+    status_message_source: status_message::StatusMessageSource,
     mapping_fragment: GenericInteractionMapping,
 }
 
@@ -44,12 +48,14 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
     let search = inspect_reviewed_search(evidence, branches, actions, sources)?.mapping_fragment;
     let text = inspect_reviewed_text_edit(evidence, branches, actions, sources)?.mapping_fragment;
     let tabs = inspect_reviewed_tab_popup(evidence, branches, sources)?.mapping_fragment;
-    catalog(evidence, [search, text, tabs])
+    let status_message_source = status_message::inspect(&evidence.structured.candidates, sources)?;
+    catalog(evidence, [search, text, tabs], status_message_source)
 }
 
 fn catalog(
     evidence: &CanonicalLeafBindingEvidence,
     fragments: impl IntoIterator<Item = GenericInteractionMapping>,
+    status_message_source: status_message::StatusMessageSource,
 ) -> Result<ReviewedMappingCatalog, String> {
     let mapping_fragment = merge(fragments)?;
     let (source_table, reviewed_count) = source_rows(evidence, &mapping_fragment)?;
@@ -65,6 +71,7 @@ fn catalog(
         reviewed_count,
         unreviewed_count: source_candidate_count - reviewed_count,
         source_table,
+        status_message_source,
         mapping_fragment,
     })
 }

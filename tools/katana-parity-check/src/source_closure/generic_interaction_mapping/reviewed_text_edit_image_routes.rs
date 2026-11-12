@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use super::{REQUIREMENT, StructuredLeafCandidate, source};
+use super::{REQUIREMENT, StructuredLeafCandidate, fixed_source, source};
 use crate::source_closure::source_action_binding::SourceActionFact;
 
 const ACTION: &str = "IngestClipboardImage";
@@ -44,8 +44,8 @@ pub(super) fn inspect(
     candidates: &[StructuredLeafCandidate],
     sources: &[(&str, &str, &str)],
 ) -> Result<Vec<ReviewedImageRoute>, String> {
-    let editor = source::fixed_source(sources, source::EDITOR_PATH, source::EDITOR_SHA)?;
-    let dispatch = source::fixed_source(sources, DISPATCH_PATH, DISPATCH_SHA)?;
+    let editor = fixed_source(sources, source::EDITOR_PATH, source::EDITOR_SHA)?;
+    let dispatch = fixed_source(sources, DISPATCH_PATH, DISPATCH_SHA)?;
     verify_dispatch_and_precedence(editor, dispatch)?;
     let routes = candidates
         .iter()
