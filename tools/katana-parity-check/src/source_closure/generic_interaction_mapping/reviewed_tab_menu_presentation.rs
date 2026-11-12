@@ -4,7 +4,7 @@ use crate::source_closure::requirement_diagnostic::TRAILING_CLOSE;
 const TAB: &[&str] = &["Tabs", "Document tab"];
 const MENU: &[&str] = &["Tabs", "Document tab", "Tab menu"];
 
-const SURFACE: SurfaceContract = SurfaceContract {
+pub(super) const SURFACE: SurfaceContract = SurfaceContract {
     component: "EguiTextCommandSurface retained tab strip",
     transit: "The tab-strip lease forwards the opaque proposal to the workspace host; its next update evaluates the operation and persists applicable changes",
 };

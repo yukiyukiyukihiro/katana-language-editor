@@ -14,6 +14,10 @@ mod output;
 mod reviewed_source;
 mod root;
 mod source_scan;
+mod tab_activation_route;
+pub(super) use tab_activation_route::{
+    NAV, NEXT_NAV_START, PREVIOUS_NAV_START, reviewed_tab_activation_candidates,
+};
 mod tab_drag_route;
 mod tab_group_popup_route;
 pub(super) use tab_group_popup_route::reviewed_popup_candidates;

@@ -5,13 +5,20 @@ use super::{
 use crate::source_closure::{
     artifact_model::{BranchCatalogArtifact, LeafStatusRecord},
     canonical_leaf_binding::CanonicalLeafBindingEvidence,
-    requirement_diagnostic::{reviewed_popup_candidates, reviewed_tab_menu_candidates},
+    requirement_diagnostic::{
+        reviewed_popup_candidates, reviewed_tab_activation_candidates, reviewed_tab_menu_candidates,
+    },
     structured_leaf_candidates::StructuredLeafCandidate,
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-const REVIEWED_POPUP_ROUTE_COUNT: usize = 11;
+const REVIEWED_POPUP_ROUTE_COUNT: usize = 15;
+
+#[path = "reviewed_tab_activation_presentation.rs"]
+mod tab_activation;
+#[path = "reviewed_tab_group_presentation.rs"]
+mod tab_group;
 
 #[path = "reviewed_tab_menu_presentation.rs"]
 mod tab_menu;
@@ -34,6 +41,10 @@ pub(in crate::source_closure) fn inspect_reviewed_tab_popup(
 ) -> Result<ReviewedTabPopupMapping, String> {
     let mut candidates = reviewed_popup_candidates(&evidence.structured, sources)?;
     candidates.extend(reviewed_tab_menu_candidates(&evidence.structured, sources)?);
+    candidates.extend(reviewed_tab_activation_candidates(
+        &evidence.structured,
+        sources,
+    )?);
     let leafs = evidence.project_leafs(branches)?;
     let leaf_index = leafs
         .iter()
@@ -90,61 +101,6 @@ struct SurfaceContract {
     transit: &'static str,
 }
 
-const GROUP_SURFACE: SurfaceContract = SurfaceContract {
-    component: "EguiTextCommandSurface tab-strip group menu",
-    transit: "The tab-strip lease forwards an opaque group proposal to the workspace host; its next update applies and saves the group change",
-};
-
-const GROUP_MENU: &[&str] = &["Tabs", "Tab group", "Group menu"];
-
-const GROUP_PRESENTATIONS: &[(&str, PopupPresentation)] = &[
-    (
-        "RenameTabGroup",
-        PopupPresentation {
-            interaction: "text_input",
-            path: GROUP_MENU,
-            surface: &GROUP_SURFACE,
-            label: "Group name",
-            state_preconditions: &[
-                "Open tab-group menu",
-                "Rename is offered and the group name changes",
-            ],
-        },
-    ),
-    (
-        "RecolorTabGroup",
-        PopupPresentation {
-            interaction: "context_menu",
-            path: GROUP_MENU,
-            surface: &GROUP_SURFACE,
-            label: "Color swatch",
-            state_preconditions: &[
-                "Open tab-group menu",
-                "The offered swatch changes the group color",
-            ],
-        },
-    ),
-    (
-        "CloseTabGroup",
-        PopupPresentation {
-            interaction: "context_menu",
-            path: GROUP_MENU,
-            surface: &GROUP_SURFACE,
-            label: "Close Group",
-            state_preconditions: &[
-                "Open tab-group menu with an open group member",
-                "Close removes the group and its open members, and records them for restore",
-            ],
-        },
-    ),
-];
-
-fn group_presentation(action: &str) -> Option<PopupPresentation> {
-    GROUP_PRESENTATIONS
-        .iter()
-        .find_map(|(name, view)| (*name == action).then_some(*view))
-}
-
 impl PopupPresentation {
     fn visible_path(&self) -> Vec<String> {
         self.path
@@ -170,8 +126,9 @@ fn mapping(
 ) -> Result<GenericInteractionMappingEntry, String> {
     let action = &candidate.route.action_variant;
     let binding = &candidate.requirement_binding;
-    let view = group_presentation(action)
+    let view = tab_group::presentation(action)
         .or_else(|| tab_menu::presentation(action, &binding.source_path))
+        .or_else(|| tab_activation::presentation(action, binding))
         .ok_or_else(|| format!("unreviewed tab action: {action}"))?;
     let entry = GenericInteractionMappingEntry {
         source_candidate_fingerprint: candidate.identity_fingerprint.clone(),

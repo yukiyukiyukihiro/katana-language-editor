@@ -45,13 +45,20 @@ pub(super) fn verify_available_sources(
     sources: &[(&str, &str, &str)],
 ) -> Result<(), String> {
     inspect_sources(pins, |path| {
-        sources
-            .iter()
-            .find(|(candidate, _, _)| *candidate == path)
-            .map(|(_, _, text)| text.as_bytes().to_vec())
-            .ok_or_else(|| format!("reviewed source is missing: {path}"))
+        Ok(required_source(sources, path)?.as_bytes().to_vec())
     })?;
     Ok(())
+}
+
+pub(super) fn required_source<'a>(
+    sources: &[(&str, &str, &'a str)],
+    path: &str,
+) -> Result<&'a str, String> {
+    sources
+        .iter()
+        .find(|(candidate, _, _)| *candidate == path)
+        .map(|(_, _, text)| *text)
+        .ok_or_else(|| format!("reviewed source is missing: {path}"))
 }
 
 pub(super) struct RoutePin {
