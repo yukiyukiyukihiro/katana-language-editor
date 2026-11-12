@@ -36,6 +36,7 @@ pub(super) fn audit(
             .collect(),
         anchors,
         scroll_sync: super::scroll_sync::audit(root, candidates)?,
+        view_controls: super::view_controls::audit(root, candidates)?,
     })
 }
 

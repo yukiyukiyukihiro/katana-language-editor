@@ -1,6 +1,7 @@
 use syn::spanned::Spanned;
 
 mod scroll_sync;
+mod view_controls;
 
 const STATE: &str = "crates/katana-ui/src/state/document.rs";
 const MUTATION: &str = "crates/katana-ui/src/state/app_state_impl.rs";
@@ -17,6 +18,7 @@ pub(in crate::source_closure::requirement_diagnostic) struct LayoutRouteDiagnost
     sources: Vec<FixedSource>,
     anchors: Vec<Anchor>,
     scroll_sync: scroll_sync::ScrollSyncRoute,
+    view_controls: view_controls::ViewControlRoutes,
 }
 
 #[derive(serde::Serialize)]
