@@ -18,11 +18,13 @@ fn file_context_enables_save_and_memory_context_rejects_it() -> Result<(), Box<d
     assert_eq!(menu.items[0].id, "save");
     assert!(menu.items[0].enabled);
     assert_eq!(menu.items[1].id, "format");
-    assert!(!menu.items[1].enabled);
+    assert!(menu.items[1].enabled);
 
     let memory_host = PublicHost::with_document("plain", false)?;
     assert!(!memory_host.shared().borrow().storage.can_save());
-    assert!(!ContextProjection::for_state(&memory_host.shared().borrow()).items[0].enabled);
+    let memory_menu = ContextProjection::for_state(&memory_host.shared().borrow());
+    assert!(!memory_menu.items[0].enabled);
+    assert!(memory_menu.items.iter().all(|item| item.id != "format"));
     assert!(matches!(
         apply(&memory_host, vec!["save"]),
         Err(HostError::Storage(StorageError::Unconfigured))

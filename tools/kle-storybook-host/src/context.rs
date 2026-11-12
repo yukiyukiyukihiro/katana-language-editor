@@ -16,7 +16,9 @@ impl ContextProjection {
         let no_selection = state.snapshot.selection().range().is_empty();
         let mut items = vec![Self::save_item(state)];
         if !readonly && state.storage.is_markdown_file() {
-            items.push(unavailable("format", "Format"));
+            let mut format = ContextMenuPresentationItem::action("format", "Format");
+            format.accessibility_label = "Format".into();
+            items.push(format);
         }
         items.push(Self::edit_menu(no_selection));
         items.push(Self::ingest_menu());

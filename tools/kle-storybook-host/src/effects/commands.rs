@@ -5,6 +5,8 @@ use crate::{
     search_events::SearchEventHandler,
 };
 
+mod format;
+
 impl HostEffectApplier {
     pub(super) fn apply_command(state: &mut State, id: &str) -> Result<(), HostError> {
         match id {
@@ -12,6 +14,7 @@ impl HostEffectApplier {
             "redo" => return state.redo(),
             "save" if state.storage.can_save() && !state.is_dirty() => return Ok(()),
             "save" => return state.prepare_save(),
+            "format" => return state.prepare_format(),
             "search" => return SearchEventHandler::open(state),
             "ingest_clipboard" => return state.ingest_clipboard_image(),
             _ => {}

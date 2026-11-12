@@ -4,6 +4,19 @@ use super::{
 };
 
 impl WorkspaceEffectScope {
+    pub(super) fn document_options(
+        owner: &WorkspaceAppOwner,
+        observation: Option<crate::HistoryObservation>,
+    ) -> crate::effects::BatchOptions {
+        let settings = owner.context.documents.settings();
+        let format = crate::FormatSettings::for_workspace(
+            &settings,
+            owner.context.workspace.root.as_deref(),
+            owner.context.store.markdown_config_path(),
+        );
+        crate::effects::BatchOptions::new(Some(settings), observation).with_format_settings(format)
+    }
+
     pub(super) fn with_owner(
         &self,
         apply: impl FnOnce(&mut WorkspaceAppOwner) -> WorkspaceEffectOutcome,

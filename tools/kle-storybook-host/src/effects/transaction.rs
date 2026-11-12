@@ -65,16 +65,8 @@ impl HostEffectApplier {
             .map_err(|_| HostError::StateBorrowConflict)?;
         Self::check_batch_source(&current, expected, expected_projection)?;
         let candidate = session.candidate();
-        PreparedBatch::prepare_observed(
-            &current,
-            batch,
-            binding,
-            options.image_settings,
-            candidate,
-            options.observation,
-            options.global_operation,
-        )
-        .and_then(|prepared| prepared.commit(&mut current, session))
+        PreparedBatch::prepare_observed(&current, batch, binding, candidate, options)
+            .and_then(|prepared| prepared.commit(&mut current, session))
     }
 
     fn check_batch_source(
@@ -116,13 +108,13 @@ impl HostEffectApplier {
             .as_ref()
             .map(|document| document.observe(&batch.text))
             .transpose()?;
-        let requests_save = batch.toolbar.iter().any(|event| matches!(event,
+        let requests_document_write = batch.toolbar.iter().any(|event| matches!(event,
             katana_ui_core::molecule::command_chrome::CommandChromeToolbarEvent::CommandActivated { action_id }
-            if action_id.as_str() == "save"));
+            if matches!(action_id.as_str(), "save" | "format")));
         Self::apply_texts(next, batch.text)?;
         SearchEventHandler::apply_events(next, &batch.search)?;
         Self::apply_toolbar(next, batch.toolbar)?;
-        if requests_save && next.image_ingest.has_pending() {
+        if requests_document_write && next.image_ingest.has_pending() {
             return Err(HostError::MixedExternalWrites);
         }
         next.validate_image_batch(current)?;

@@ -50,6 +50,7 @@ pub(crate) struct State {
     pub(crate) search_navigation: SearchNavigationState,
     pub(crate) latest_projection_revision: u64,
     pub(crate) storage: crate::storage::StorageState,
+    pub(crate) format_settings: Option<crate::FormatSettings>,
     pub(crate) clipboard: crate::clipboard::ClipboardState,
     pub(crate) image_ingest: crate::image_ingest::ImageIngestState,
 }
@@ -127,6 +128,7 @@ impl State {
             search_navigation: SearchNavigationState::default(),
             latest_projection_revision: 0,
             storage,
+            format_settings: None,
             clipboard: crate::clipboard::ClipboardState::disabled(),
             image_ingest: crate::image_ingest::ImageIngestState::default(),
         }

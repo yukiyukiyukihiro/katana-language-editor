@@ -18,10 +18,8 @@ fn prepare(state: &State, path: &Path, batch: EventBatch) -> TestResult<Prepared
         state,
         batch,
         None,
-        None,
         SessionCandidate::Standalone,
-        None,
-        Some(request),
+        crate::effects::BatchOptions::new(None, None).with_global_operation(request),
     )?)
 }
 

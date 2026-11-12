@@ -1,3 +1,4 @@
+use super::BatchOptions;
 use super::{HostEffectApplier, HostError, SessionCandidate, SessionOwner, State};
 use crate::{event_batch::EventBatch, search_navigation::ScrollBinding};
 use std::rc::Rc;
@@ -19,33 +20,29 @@ impl PreparedBatch {
         image_settings: Option<serde_json::Value>,
         session: SessionCandidate,
     ) -> Result<Self, HostError> {
-        Self::prepare_observed(current, batch, binding, image_settings, session, None, None)
+        Self::prepare_observed(
+            current,
+            batch,
+            binding,
+            session,
+            BatchOptions::new(image_settings, None),
+        )
     }
 
     pub(in crate::effects::transaction) fn prepare_observed(
         current: &State,
         batch: EventBatch,
         binding: Option<ScrollBinding>,
-        image_settings: Option<serde_json::Value>,
         session: SessionCandidate,
-        observation: Option<crate::HistoryObservation>,
-        global_operation: Option<crate::global_operation::GlobalOperationRequest>,
+        options: BatchOptions,
     ) -> Result<Self, HostError> {
         Self::validate_observed_input(
             current,
             &batch,
-            observation.as_ref(),
-            global_operation.as_ref(),
+            options.observation.as_ref(),
+            options.global_operation.as_ref(),
         )?;
-        Self::prepare_validated(
-            current,
-            batch,
-            binding,
-            image_settings,
-            session,
-            observation,
-            global_operation,
-        )
+        Self::prepare_validated(current, batch, binding, session, options)
     }
 
     fn validate_observed_input(
@@ -71,19 +68,16 @@ impl PreparedBatch {
         current: &State,
         batch: EventBatch,
         binding: Option<ScrollBinding>,
-        image_settings: Option<serde_json::Value>,
         mut session: SessionCandidate,
-        observation: Option<crate::HistoryObservation>,
-        global_operation: Option<crate::global_operation::GlobalOperationRequest>,
+        options: BatchOptions,
     ) -> Result<Self, HostError> {
         let mut next = current.clone();
         session.install(&mut next);
-        next.image_ingest.workspace_settings = image_settings;
         /* WHY: 外部I/Oに失敗した候補の配送記録を、実状態へ漏らさない。 */
         let journal_fork = next.search_navigation.fork_journal();
         let binding = binding.unwrap_or_else(|| next.search_navigation.current_binding());
         let recovery = next.search_navigation.plan_recovery(binding);
-        Self::apply_document(&mut next, current, batch, observation, global_operation)?;
+        Self::apply_document(&mut next, current, batch, options)?;
         next.check_history_restore()?;
         let prepared_journal = HostEffectApplier::prepare_journal(&mut next, journal_fork)?;
         session.capture(&next);
@@ -99,11 +93,12 @@ impl PreparedBatch {
         next: &mut State,
         current: &State,
         batch: EventBatch,
-        observation: Option<crate::HistoryObservation>,
-        global_operation: Option<crate::global_operation::GlobalOperationRequest>,
+        options: BatchOptions,
     ) -> Result<(), HostError> {
-        observed::apply(next, current, batch, observation)?;
-        if let Some(operation) = global_operation {
+        next.image_ingest.workspace_settings = options.image_settings;
+        next.format_settings = options.format_settings;
+        observed::apply(next, current, batch, options.observation)?;
+        if let Some(operation) = options.global_operation {
             operation.apply(next)?;
         }
         Ok(())
@@ -117,6 +112,7 @@ impl PreparedBatch {
         let session = owner.prepare_commit(self.session)?;
         self.next.flush_external_io()?;
         self.next.image_ingest.workspace_settings = None;
+        self.next.format_settings = None;
         HostEffectApplier::commit_batch(
             current,
             self.next,

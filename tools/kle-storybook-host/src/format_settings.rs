@@ -1,7 +1,7 @@
 use katana_markdown_linter::{Error, LintOptions, MarkdownLintConfig};
 use serde_json::Value;
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const BUNDLED_CONFIG: &str = include_str!("../assets/katana-markdownlint.json");
 
@@ -36,6 +36,34 @@ pub struct RejectedFormatConfig {
 }
 
 impl FormatSettings {
+    pub(crate) fn for_workspace(
+        settings: &Value,
+        root: Option<&Path>,
+        global_config_file: PathBuf,
+    ) -> Self {
+        let linter = &settings["linter"];
+        let ignored_rules = linter["rule_severity"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter(|(_, severity)| severity.as_str() == Some("ignore"))
+            .map(|(rule, _)| rule.clone())
+            .collect();
+        Self {
+            enabled: linter["enabled"].as_bool().unwrap_or(true),
+            workspace_local: linter["use_workspace_local_config"]
+                .as_bool()
+                .unwrap_or(false),
+            workspace_root: root.map(Path::to_path_buf),
+            global_config_file,
+            ignored_rules,
+        }
+    }
+
+    pub(crate) fn bundled() -> Self {
+        Self::for_workspace(&Value::Null, None, PathBuf::new())
+    }
+
     pub fn resolve(&self) -> Result<ResolvedFormatSettings, Error> {
         if !self.enabled {
             return Ok(ResolvedFormatSettings {

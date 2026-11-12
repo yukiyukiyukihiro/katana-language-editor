@@ -135,14 +135,13 @@ impl WorkspaceEffectScope {
             return WorkspaceEffectOutcome::Rejected(WorkspaceRejection::NonText);
         };
         /* WHY: guardと外部IOの間にactive交換を入れないため、apply完了までownerのRefを保持する。 */
-        let settings = owner.context.documents.settings();
+        let options = Self::document_options(owner, observation);
         self.apply_current(
             &host,
             edit_revision,
             batch,
-            settings,
+            options,
             &mut owner.document_search,
-            observation,
         )
     }
 

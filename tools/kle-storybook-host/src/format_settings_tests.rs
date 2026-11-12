@@ -185,3 +185,6 @@ fn unknown_user_rule_does_not_add_validation_or_trigger_fallback()
     assert!(!resolved.options.rules.contains_key("UNRECOGNIZED_RULE"));
     Ok(())
 }
+
+#[path = "format_settings_tests_workspace.rs"]
+mod workspace;

@@ -19,6 +19,8 @@ pub enum HostError {
     #[error(transparent)]
     Storage(#[from] crate::StorageError),
     #[error(transparent)]
+    Format(#[from] crate::FormatPreparationError),
+    #[error(transparent)]
     Clipboard(#[from] crate::ClipboardError),
     #[error(transparent)]
     ImageAsset(#[from] crate::image_asset_io::ImageAssetError),

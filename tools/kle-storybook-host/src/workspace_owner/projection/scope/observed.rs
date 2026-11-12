@@ -99,9 +99,8 @@ impl WorkspaceEffectScope {
         host: &crate::FunctionalEditorHost,
         revision: u64,
         batch: EventBatch,
-        settings: serde_json::Value,
+        options: BatchOptions,
         session: &mut super::super::super::document_search::DocumentSearchSession,
-        observation: Option<HistoryObservation>,
     ) -> WorkspaceEffectOutcome {
         let errors = host.effect_error_slot();
         let mut notice = match errors.try_borrow_mut() {
@@ -111,7 +110,7 @@ impl WorkspaceEffectScope {
         let Some(clear_error) = Self::should_clear_error(host, &batch) else {
             return WorkspaceEffectOutcome::Fault(WorkspaceProjectionError::HostBorrow);
         };
-        let result = self.apply_to_host(host, revision, batch, settings, session, observation);
+        let result = self.apply_to_host(host, revision, batch, options, session);
         let outcome = Self::classify(result);
         Self::record_notice(
             &mut notice,
@@ -126,11 +125,10 @@ impl WorkspaceEffectScope {
         host: &crate::FunctionalEditorHost,
         revision: u64,
         batch: EventBatch,
-        settings: serde_json::Value,
+        options: BatchOptions,
         session: &mut super::super::super::document_search::DocumentSearchSession,
-        observation: Option<HistoryObservation>,
     ) -> Result<(), crate::HostError> {
-        Self::validate_observed_document(host, observation.as_ref())?;
+        Self::validate_observed_document(host, options.observation.as_ref())?;
         let binding = Some(ScrollBinding::Workspace(self.stamp.clone()));
         HostEffectApplier::apply_workspace_batch_with_options(
             &host.shared(),
@@ -139,7 +137,7 @@ impl WorkspaceEffectScope {
             batch,
             binding,
             session,
-            BatchOptions::new(Some(settings), observation),
+            options,
         )
     }
 

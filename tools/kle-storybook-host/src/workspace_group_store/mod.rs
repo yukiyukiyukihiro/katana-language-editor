@@ -82,6 +82,10 @@ impl AppGroupStore {
         Ok(report)
     }
 
+    pub(crate) fn markdown_config_path(&self) -> PathBuf {
+        self.global_path.with_file_name(".markdownlint.json")
+    }
+
     pub fn workspace_state_path(&self, root: &Path) -> std::io::Result<PathBuf> {
         let parent = self.settings_path.parent().ok_or_else(|| {
             std::io::Error::new(std::io::ErrorKind::InvalidInput, "No parent dir")

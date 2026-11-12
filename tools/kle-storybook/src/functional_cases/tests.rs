@@ -6,6 +6,7 @@ mod click_media;
 mod continuations;
 mod failures;
 mod fixture;
+mod format_context;
 mod keyboard_search;
 mod multipass;
 mod save_io;
