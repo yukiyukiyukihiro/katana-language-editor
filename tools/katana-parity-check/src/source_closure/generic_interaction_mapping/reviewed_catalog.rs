@@ -24,6 +24,7 @@ mod diagnostic_panel_toggle;
 mod diagnostic_quickfix;
 #[path = "reviewed_document_search_navigation.rs"]
 mod document_search_navigation;
+mod markdown_jump;
 #[path = "reviewed_problems_panel.rs"]
 mod problems_panel;
 #[path = "reviewed_source_address.rs"]
@@ -98,6 +99,7 @@ fn collect_fragments(
         diagnostic_quickfix::inspect(evidence, branches, sources)?,
         diagnostic_panel_toggle::inspect(evidence, branches, sources)?,
         document_search_navigation::inspect(evidence, branches, sources)?,
+        markdown_jump::inspect(evidence, branches, sources)?,
     ])
 }
 
