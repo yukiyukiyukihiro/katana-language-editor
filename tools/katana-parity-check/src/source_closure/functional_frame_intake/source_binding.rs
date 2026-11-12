@@ -64,6 +64,9 @@ const HEADER_ANCHOR: Anchor = Anchor {
 };
 
 mod active_case;
+mod reorder;
+pub(super) use reorder::build as build_tab_reorder;
+pub(in crate::source_closure) use reorder::matches_tab_reorder_binding;
 mod text_commit;
 pub(in crate::source_closure) use active_case::matches_active_collapse_binding;
 pub(super) use text_commit::build as build_text_commit;

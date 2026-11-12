@@ -74,3 +74,19 @@ impl Intake<'_> {
         Ok(())
     }
 }
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Stamp {
+    pub(super) frame_number: u64,
+    frame_serial: u64,
+}
+
+impl Stamp {
+    pub(super) fn matches(&self, frame: &super::super::model::Forwarding) -> bool {
+        frame
+            .pass_receipts
+            .last()
+            .is_some_and(|receipt| receipt.frame_serial == self.frame_serial)
+    }
+}

@@ -1,14 +1,8 @@
 use super::super::super::model::{Forwarding, Host};
+use super::super::receipt::Stamp;
 use crate::source_closure::consumer_artifact_intake::files::read_json;
 use serde::Deserialize;
 use std::path::Path;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Stamp {
-    frame_number: u64,
-    frame_serial: u64,
-}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,15 +16,6 @@ struct Effect {
     successful_session_writes: u64,
     workspace_before_sha256: String,
     workspace_after_sha256: String,
-}
-
-impl Stamp {
-    fn matches(&self, frame: &Forwarding) -> bool {
-        frame
-            .pass_receipts
-            .last()
-            .is_some_and(|receipt| receipt.frame_serial == self.frame_serial)
-    }
 }
 
 pub(super) fn validate(

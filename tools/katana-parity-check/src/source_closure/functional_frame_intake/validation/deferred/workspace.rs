@@ -1,7 +1,9 @@
 use serde::Deserialize;
 use std::collections::BTreeSet;
 
+mod reorder;
 mod validation;
+pub(in crate::source_closure::functional_frame_intake::validation) use reorder::validate_reorder;
 
 #[derive(Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]

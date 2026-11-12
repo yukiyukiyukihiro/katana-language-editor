@@ -11,6 +11,7 @@ const DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch_secondary.rs";
 const HANDLER: &str = "crates/katana-ui/src/app/action/process_reorder.rs";
 
 pub(in crate::source_closure) const REORDER_START: usize = 61;
+pub(in crate::source_closure) const SAME_SLOT_TRANSFER_START: usize = 80;
 pub(in crate::source_closure) const SAME_SLOT_UNGROUP_START: usize = 95;
 
 const SOURCES: &[SourcePin] = &[
@@ -20,6 +21,10 @@ const SOURCES: &[SourcePin] = &[
         lines: &[
             (60, "if src != to_physical && src + 1 != to_physical {"),
             (61, "return Some(AppAction::ReorderDocument {"),
+            (74, "Some(Some(g_id)) => {"),
+            (80, "if !in_group {"),
+            (81, "Some(AppAction::ReorderDocument {"),
+            (83, "to: src,"),
             (90, "Some(None) => {"),
             (95, "if in_any {"),
             (96, "Some(AppAction::ReorderDocument {"),
@@ -49,6 +54,7 @@ const SOURCES: &[SourcePin] = &[
                 "self.state.document.open_documents.insert(actual_to, doc);",
             ),
             (81, "g.members.retain(|m| m != &doc_str);"),
+            (94, "g.members.push(doc_str);"),
         ],
     },
 ];
@@ -60,6 +66,15 @@ const ROUTES: &[RoutePin] = &[
         binding_path: DECISION,
         branch_lines: (REORDER_START, 65),
         construction_lines: (61, 65),
+        dispatch_path: DISPATCH,
+        dispatch_lines: (35, 39),
+    },
+    RoutePin {
+        requirement: REQUIREMENT,
+        action: "ReorderDocument",
+        binding_path: DECISION,
+        branch_lines: (SAME_SLOT_TRANSFER_START, 86),
+        construction_lines: (81, 85),
         dispatch_path: DISPATCH,
         dispatch_lines: (35, 39),
     },

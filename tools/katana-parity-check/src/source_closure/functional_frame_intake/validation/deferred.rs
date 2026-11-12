@@ -7,7 +7,7 @@ use std::{fs, path::Path};
 
 mod effect;
 mod transitions;
-mod workspace;
+pub(super) mod workspace;
 const DEFERRED_STAGE_COUNT: usize = 3;
 
 #[derive(Deserialize)]

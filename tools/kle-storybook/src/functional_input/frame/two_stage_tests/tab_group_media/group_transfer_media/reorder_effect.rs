@@ -1,5 +1,6 @@
 use super::super::effect::{FrameStamp, reorder_facts, workspace_snapshot_sha256};
-use super::TestResult;
+use super::super::evidence::Output;
+use super::{INPUT, TestResult};
 use crate::host_types::StorybookHost;
 use serde::Serialize;
 use std::{fs::OpenOptions, path::Path};
@@ -20,7 +21,7 @@ struct ReorderEffect {
 
 pub(super) fn write(
     host: &StorybookHost,
-    output: &Path,
+    output: &Output,
     before: usize,
     (queued, applied, settled): (FrameStamp, FrameStamp, FrameStamp),
 ) -> TestResult {
@@ -35,13 +36,31 @@ pub(super) fn write(
         settled,
         binding_epoch,
         successful_session_writes,
-        workspace_before_sha256: workspace_snapshot_sha256(output, "workspace-before.json")?,
-        workspace_after_sha256: workspace_snapshot_sha256(output, "workspace-after.json")?,
+        workspace_before_sha256: workspace_snapshot_sha256(output.path(), "workspace-before.json")?,
+        workspace_after_sha256: workspace_snapshot_sha256(output.path(), "workspace-after.json")?,
     };
-    let file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(output.join("workspace-reorder-effect.json"))?;
-    serde_json::to_writer_pretty(file, &effect)?;
-    Ok(())
+    effect.save(output.path())?;
+    output.write_index(&ReorderIndex {
+        schema: "kle.functional-tab-reorder-index.v1",
+        input_origin: "synthetic_raw_input",
+        dimensions: output.frame_dimensions(INPUT)?,
+    })
+}
+
+#[derive(Serialize)]
+struct ReorderIndex {
+    schema: &'static str,
+    input_origin: &'static str,
+    dimensions: (u32, u32),
+}
+
+impl ReorderEffect {
+    fn save(&self, output: &Path) -> TestResult {
+        let file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(output.join("workspace-reorder-effect.json"))?;
+        serde_json::to_writer_pretty(file, self)?;
+        Ok(())
+    }
 }

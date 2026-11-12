@@ -40,12 +40,7 @@ fn storybook_actual_cross_group_tab_drag_emits_three_stage_media() -> TestResult
     state::assert_persisted_membership(&fixture, &initial, &source, &target)?;
     let after = serde_json::to_value(state::saved_groups(&fixture)?)?;
     write_diagnostic(output.path(), &source, &target, &initial["groups"], &after)?;
-    reorder_effect::write(
-        &fixture.host,
-        output.path(),
-        before,
-        (queued, applied, settled),
-    )
+    reorder_effect::write(&fixture.host, &output, before, (queued, applied, settled))
 }
 
 fn write_diagnostic(

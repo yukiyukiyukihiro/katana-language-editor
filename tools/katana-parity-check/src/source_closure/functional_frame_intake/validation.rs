@@ -2,6 +2,7 @@ mod deferred;
 mod frame;
 mod png;
 mod receipt;
+pub(super) mod reorder;
 mod search;
 mod text_commit;
 pub(super) use text_commit::validate as validate_text_commit;

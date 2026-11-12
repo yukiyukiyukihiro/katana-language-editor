@@ -1,9 +1,9 @@
 use super::super::consumer_artifact_intake::files::{read_json, safe_file, safe_root};
 use super::source_binding::{
     CLEAR_ACTIVE_CASE, COLLAPSE_ACTIVE_CASE, EXPANSION_SKIP_CASE, FunctionalSourceBinding,
-    PRESERVE_OUTSIDE_ACTIVE_CASE, build_text_commit,
+    PRESERVE_OUTSIDE_ACTIVE_CASE, build_tab_reorder, build_text_commit,
 };
-use super::validation::{DeferredIndex, Intake, validate_text_commit};
+use super::validation::{DeferredIndex, Intake, reorder::TabReorderIndex, validate_text_commit};
 use super::{
     CliOptions, IndexHeader, decode,
     model::{self, StageIndex},
@@ -49,30 +49,52 @@ fn checked_binding(root: &Path) -> Result<FunctionalSourceBinding, String> {
     let path = safe_file(root, INDEX, "deferred tab index")?;
     let bytes = fs::read(&path).map_err(|error| error.to_string())?;
     let header: IndexHeader = decode(&bytes)?;
-    if header.schema == model::INDEX {
-        return checked_text_commit(root, &path, &bytes);
+    match header.schema.as_str() {
+        TabReorderIndex::SCHEMA => checked_tab_reorder(root, &path, &bytes),
+        model::INDEX => checked_text_commit(root, &path, &bytes),
+        schema @ (DeferredIndex::SCHEMA_WITH_EFFECT
+        | DeferredIndex::SCHEMA_EXPANSION
+        | DeferredIndex::SCHEMA_CLEAR_ACTIVE
+        | DeferredIndex::SCHEMA_PRESERVE_OUTSIDE_ACTIVE) => {
+            checked_deferred(root, &path, &bytes, schema)
+        }
+        _ => Err("functional source binding requires a supported effect index".into()),
     }
-    if !matches!(
-        header.schema.as_str(),
-        DeferredIndex::SCHEMA_WITH_EFFECT
-            | DeferredIndex::SCHEMA_EXPANSION
-            | DeferredIndex::SCHEMA_CLEAR_ACTIVE
-            | DeferredIndex::SCHEMA_PRESERVE_OUTSIDE_ACTIVE
-    ) {
-        return Err("functional source binding requires a deferred tab effect index".into());
-    }
-    let index: DeferredIndex = decode(&bytes)?;
+}
+
+fn checked_deferred(
+    root: &Path,
+    path: &Path,
+    bytes: &[u8],
+    schema: &str,
+) -> Result<FunctionalSourceBinding, String> {
+    let index: DeferredIndex = decode(bytes)?;
     let intake = Intake::new(root);
     for stage in index.stage_ids() {
         Intake::stage_id(stage)?;
     }
-    let case = deferred_case(&header.schema);
+    let case = deferred_case(schema);
     let binding = FunctionalSourceBinding::build(root, index.stage_ids(), case)?;
     intake.validate_deferred(&index)?;
     if fs::read(path).map_err(|error| error.to_string())? != bytes
         || FunctionalSourceBinding::build(root, index.stage_ids(), case)? != binding
     {
         return Err("functional source binding inputs changed during validation".into());
+    }
+    Ok(binding)
+}
+
+fn checked_tab_reorder(
+    root: &Path,
+    path: &Path,
+    bytes: &[u8],
+) -> Result<FunctionalSourceBinding, String> {
+    let binding = build_tab_reorder(root)?;
+    Intake::new(root).validate_reorder(&decode(bytes)?)?;
+    if fs::read(path).map_err(|error| error.to_string())? != bytes
+        || build_tab_reorder(root)? != binding
+    {
+        return Err("functional tab reorder inputs changed during validation".into());
     }
     Ok(binding)
 }

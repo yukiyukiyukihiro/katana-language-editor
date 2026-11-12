@@ -127,9 +127,6 @@ impl Output {
         (input_stage, applied_stage, settled_stage): (&str, &str, &str),
         schema: &'static str,
     ) -> TestResult {
-        let dimensions: FrameDimensions = serde_json::from_reader(fs::File::open(
-            self.path().join(format!("{input_stage}.manifest.json")),
-        )?)?;
         let index = DeferredIndex {
             schema,
             input_origin: "synthetic_raw_input",
@@ -137,13 +134,24 @@ impl Output {
             input_stage,
             applied_stage,
             settled_stage,
-            dimensions: (dimensions.width, dimensions.height),
+            dimensions: self.frame_dimensions(input_stage)?,
         };
+        self.write_index(&index)
+    }
+
+    pub(super) fn frame_dimensions(&self, input_stage: &str) -> TestResult<(u32, u32)> {
+        let dimensions: FrameDimensions = serde_json::from_reader(fs::File::open(
+            self.path().join(format!("{input_stage}.manifest.json")),
+        )?)?;
+        Ok((dimensions.width, dimensions.height))
+    }
+
+    pub(super) fn write_index(&self, index: &impl Serialize) -> TestResult {
         let file = OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(self.path().join("functional-stage-index.json"))?;
-        serde_json::to_writer_pretty(file, &index)?;
+        serde_json::to_writer_pretty(file, index)?;
         Ok(())
     }
 }

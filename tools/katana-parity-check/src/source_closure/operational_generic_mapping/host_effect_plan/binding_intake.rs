@@ -8,6 +8,9 @@ use super::super::super::{
 };
 use super::{CliOptions, build_plan, compare_plan_bytes, identity_binding, sha256_hex};
 
+#[path = "binding_intake/reorder.rs"]
+mod reorder;
+
 #[derive(PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 struct BindingRecord {
@@ -47,10 +50,10 @@ fn construct_record(
     let [stage] = matches.as_slice() else {
         return Err("host effect binding requires exactly one matching in-process stage".into());
     };
-    if stage.source_action_route.action_variant == "UpdateBuffer" {
-        validate_text_update_route(stage, binding)?;
-    } else {
-        validate_collapse_route(stage, binding)?;
+    match stage.source_action_route.action_variant.as_str() {
+        "UpdateBuffer" => validate_text_update_route(stage, binding)?,
+        "ReorderDocument" => reorder::validate(stage, binding)?,
+        _ => validate_collapse_route(stage, binding)?,
     }
     let record = BindingRecord {
         schema: "kle.host-effect-binding-diagnostic.v1".into(),

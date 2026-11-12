@@ -20,7 +20,7 @@ pub(super) use tab_activation_route::{
 };
 mod tab_drag_route;
 pub(super) use tab_drag_route::{
-    REORDER_START, SAME_SLOT_UNGROUP_START, reviewed_tab_drag_candidates,
+    REORDER_START, SAME_SLOT_TRANSFER_START, SAME_SLOT_UNGROUP_START, reviewed_tab_drag_candidates,
 };
 mod tab_group_popup_route;
 pub(super) use tab_group_popup_route::reviewed_popup_candidates;

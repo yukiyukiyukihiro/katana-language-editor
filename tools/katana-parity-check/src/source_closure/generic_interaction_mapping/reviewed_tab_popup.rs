@@ -14,7 +14,7 @@ use crate::source_closure::{
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-const REVIEWED_POPUP_ROUTE_COUNT: usize = 17;
+const REVIEWED_POPUP_ROUTE_COUNT: usize = 18;
 
 #[path = "reviewed_tab_activation_presentation.rs"]
 mod tab_activation;
