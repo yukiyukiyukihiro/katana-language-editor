@@ -9,6 +9,8 @@ use super::branch::{DispatchArm, DispatchFallthrough};
 use super::edge::ControlFlowKind;
 use super::method::{FreeFunctionDefinition, MethodDefinition};
 
+mod command_edges;
+
 #[derive(Debug)]
 pub struct FileRecord {
     pub sha256: String,

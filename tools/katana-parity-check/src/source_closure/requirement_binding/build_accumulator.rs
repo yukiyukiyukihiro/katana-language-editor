@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use super::super::super::artifact_model::{BranchCatalogArtifact, SourceClosureArtifact};
 use super::super::super::source_requirement_alias_ledger::AliasEntry;
-use super::super::helpers::{binding, unbound_branch};
+use super::super::helpers::{binding, matches_source_branch, unbound_branch};
 use super::super::types::{RequirementBindingResult, RequirementBindingUnresolved};
 
 pub(super) struct BindingAccumulator {
@@ -83,7 +83,7 @@ impl BindingAccumulator {
         let matching = branches
             .branches
             .iter()
-            .filter(|branch| branch.file == entry.source_path)
+            .filter(|branch| matches_source_branch(entry, branch))
             .collect::<Vec<_>>();
         if matching.is_empty() {
             self.unresolved.push(unresolved_entry(

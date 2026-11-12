@@ -10,6 +10,7 @@ mod ast_visit;
 mod branch_catalog;
 mod canonical_leaf_binding;
 mod canonical_leaf_projection;
+mod command_registration;
 mod consumer_artifact_intake;
 mod consumer_join_publication;
 mod consumer_release_evidence;

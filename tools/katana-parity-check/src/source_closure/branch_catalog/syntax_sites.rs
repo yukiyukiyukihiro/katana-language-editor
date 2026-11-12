@@ -106,6 +106,17 @@ impl<'ast> Visit<'ast> for SiteVisitor {
         visit::visit_local(self, node);
     }
 
+    fn visit_expr_struct(&mut self, node: &'ast syn::ExprStruct) {
+        if let Some(command) = super::super::command_registration::layout_command(node) {
+            self.push_label(
+                ControlFlowKind::CommandRegistration,
+                node.span(),
+                Some(command),
+            );
+        }
+        visit::visit_expr_struct(self, node);
+    }
+
     fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
         self.push(ControlFlowKind::If, node.cond.span());
         self.push(ControlFlowKind::IfThen, node.then_branch.span());

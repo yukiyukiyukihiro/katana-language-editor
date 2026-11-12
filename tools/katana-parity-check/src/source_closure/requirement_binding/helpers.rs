@@ -1,6 +1,8 @@
 use super::super::artifact_model::BranchRecord;
+use super::super::command_registration::supports_requirement;
 use super::super::fingerprint::sha256_hex;
 use super::super::root_model::ManifestRoot;
+use super::super::scan_state::ControlFlowKind;
 use super::super::source_requirement_alias_ledger::AliasEntry;
 use super::types::{
     FingerprintInput, RequirementBinding, RequirementBindingResult, UnboundBranch,
@@ -17,6 +19,12 @@ impl RequirementBindingResult {
         };
         serde_json::to_vec(&digest).map(|bytes| sha256_hex(&bytes))
     }
+}
+
+pub(super) fn matches_source_branch(entry: &AliasEntry, branch: &BranchRecord) -> bool {
+    branch.file == entry.source_path
+        && (branch.kind != ControlFlowKind::CommandRegistration.as_str()
+            || supports_requirement(&branch.condition, &entry.requirement_id))
 }
 
 pub(super) fn binding(

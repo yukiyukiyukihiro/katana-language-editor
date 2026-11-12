@@ -21,6 +21,7 @@ pub enum ControlFlowKind {
     Break,
     Continue,
     Try,
+    CommandRegistration,
 }
 
 impl ControlFlowKind {
@@ -48,6 +49,7 @@ impl ControlFlowKind {
             Self::Break,
             Self::Continue,
             Self::Try,
+            Self::CommandRegistration,
         ]
     }
 
@@ -74,6 +76,7 @@ impl ControlFlowKind {
             Self::Break => "break",
             Self::Continue => "continue",
             Self::Try => "try",
+            Self::CommandRegistration => "command_registration",
         }
     }
 
@@ -100,6 +103,7 @@ impl ControlFlowKind {
             "break" => Some(Self::Break),
             "continue" => Some(Self::Continue),
             "try" => Some(Self::Try),
+            "command_registration" => Some(Self::CommandRegistration),
             _ => None,
         }
     }

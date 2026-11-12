@@ -101,6 +101,14 @@ macro_rules! source_closure_visit_items {
 
     fn visit_expr_struct(&mut self, node: &'ast ExprStruct) {
         self.record_app_action_construction(&node.path, node.span(), "struct");
+        if let Some(command) = super::command_registration::layout_command(node) {
+            self.state.record_layout_command(
+                self.current_relative_path,
+                &self.current_symbol(),
+                command,
+                node.span(),
+            );
+        }
         visit::visit_expr_struct(self, node);
     }
 
