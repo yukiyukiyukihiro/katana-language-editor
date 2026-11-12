@@ -18,9 +18,6 @@ fn actual_packed_commit_reads_independently_authored_blob_and_observes_delta() -
     let fixture = PackedFixture::new()?;
     let reader = PinnedGitSourceAuthority::for_test(fixture.root.path(), COMMIT, FIXTURE_LIMIT)?;
     let body = reader.read_path("Cargo.lock")?;
-    assert_eq!(body, EXPECTED_EDITED_BODY.as_bytes());
-    assert_eq!(body.len(), EDITED_SIZE as usize);
-
     let base = reader
         .odb
         .header(object_id(BASE_BLOB)?)
@@ -41,6 +38,11 @@ fn actual_packed_commit_reads_independently_authored_blob_and_observes_delta() -
             .ok_or_else(|| "edited blob was not read from a pack".to_owned())?,
     ];
     assert!(delta_counts.iter().any(|count| *count > 0));
+
+    drop(reader);
+    drop(fixture);
+    assert_eq!(body, EXPECTED_EDITED_BODY.as_bytes());
+    assert_eq!(body.len(), EDITED_SIZE as usize);
     Ok(())
 }
 
