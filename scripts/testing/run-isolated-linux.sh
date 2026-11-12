@@ -44,16 +44,15 @@ run_owned_phase validate python3 -B "$context_dir/reference_seed.py" validate \
     --manifest "$reference_manifest" --source "$reference_source"
 
 output_dir="$repo_root/target/isolated-linux"
-build_target_dir="$output_dir/build-target"
 cache_dir="$output_dir/cargo-home"
 acquire_runner_lock || fail "cannot acquire isolated Linux runner lock: $lock_dir"
 make_output_dir "$repo_root/target"
 make_output_dir "$repo_root/tmp"
 make_output_dir "$output_dir"
-make_output_dir "$build_target_dir"
 make_output_dir "$cache_dir"
 
 run_dir=$(mktemp -d "$output_dir/run.XXXXXXXXXXXX")
+build_target_dir="$run_dir/build-target"
 run_owned_phase materialize python3 -B "$context_dir/reference_seed.py" materialize \
     --manifest "$reference_manifest" --source "$reference_source" \
     --destination "$run_dir/reference" >"$run_dir/reference-source.json"
@@ -74,5 +73,6 @@ run_owned_phase build env MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' \
 image_id=$(<"$image_id_file")
 [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]] || fail 'Docker produced an invalid image ID'
 
+make_output_dir "$build_target_dir"
 run_container prepare bridge
 run_container test none
