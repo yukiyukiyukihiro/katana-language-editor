@@ -1,50 +1,15 @@
-use super::super::requirement_binding::RequirementBinding;
 use super::super::requirement_binding::RequirementBindingResult;
-use super::facts::{binding_id, construction_is_within_branch};
-use super::reviewed_diagnostic_actions;
-use super::reviewed_doc_search_toggle;
-use super::reviewed_editor_input;
-use super::reviewed_frame_navigation;
-use super::reviewed_panel_toggle;
-use super::reviewed_theme_refresh;
-use super::reviewed_view_controls;
-use super::reviewed_workspace_search;
-use super::span::parse_span;
+use super::facts::binding_id;
+use super::requirement_route::matches_indexed;
 use super::types::{
     BRANCH_SPAN_PRECISION, IndexedConstruction, IndexedDefinition, IndexedDispatch,
-    SourceActionFact, SourceActionRouteCandidate, SourceActionUnresolved,
+    SourceActionRouteCandidate, SourceActionUnresolved,
 };
 
 #[derive(Default)]
 pub(super) struct ConstructionRoutes {
     pub(super) candidates: Vec<SourceActionRouteCandidate>,
     pub(super) unresolved: Vec<SourceActionUnresolved>,
-}
-
-pub(super) fn route_construction_is_within_binding(
-    route: &SourceActionRouteCandidate,
-    binding: &RequirementBinding,
-) -> Result<bool, String> {
-    let construction = parse_span(&route.construction.span)?;
-    Ok(construction.file == binding.source_path
-        && construction.start_line >= binding.span_start_line
-        && construction.end_line <= binding.span_end_line
-        && accepts_reviewed_requirement(
-            &route.action_variant,
-            &route.construction,
-            &binding.requirement_id,
-        ))
-}
-
-fn accepts_reviewed_requirement(action: &str, fact: &SourceActionFact, requirement: &str) -> bool {
-    reviewed_panel_toggle::accepts_requirement(action, fact, requirement)
-        && reviewed_diagnostic_actions::accepts_requirement(action, fact, requirement)
-        && reviewed_doc_search_toggle::accepts_requirement(action, fact, requirement)
-        && reviewed_editor_input::accepts_requirement(action, fact, requirement)
-        && reviewed_frame_navigation::accepts_requirement(action, fact, requirement)
-        && reviewed_theme_refresh::accepts_requirement(action, fact, requirement)
-        && reviewed_view_controls::accepts_requirement(action, fact, requirement)
-        && reviewed_workspace_search::accepts_requirement(action, fact, requirement)
 }
 
 impl ConstructionRoutes {
@@ -138,15 +103,7 @@ fn append_dispatch_route(
     let requirement_binding_ids = requirements
         .bindings
         .iter()
-        .filter(|binding| {
-            binding.source_path == construction.path
-                && construction_is_within_branch(construction, binding)
-                && accepts_reviewed_requirement(
-                    &construction.variant,
-                    &construction.fact,
-                    &binding.requirement_id,
-                )
-        })
+        .filter(|binding| matches_indexed(construction, dispatch, binding))
         .map(binding_id)
         .collect();
     result.candidates.push(SourceActionRouteCandidate {

@@ -161,15 +161,6 @@ pub(super) fn validate_fact_span(fact: &SourceActionFact) -> Result<(), String> 
     Ok(())
 }
 
-pub(super) fn construction_is_within_branch(
-    construction: &IndexedConstruction,
-    binding: &RequirementBinding,
-) -> bool {
-    construction.span.file == binding.source_path
-        && construction.span.start_line >= binding.span_start_line
-        && construction.span.end_line <= binding.span_end_line
-}
-
 pub(super) fn binding_id(binding: &RequirementBinding) -> String {
     format!(
         "{}:{}:{}",

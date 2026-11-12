@@ -4,6 +4,7 @@ mod analysis;
 mod breadcrumb_route;
 mod checkout;
 pub(super) mod collapse_relation;
+mod document_update;
 mod envelope;
 mod exact_no_action_branch;
 mod file_command_route;

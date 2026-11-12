@@ -13,6 +13,7 @@ use super::super::{
 };
 use super::breadcrumb_route::{self, BreadcrumbDiagnostic};
 use super::collapse_relation::{self, CollapseRelationDiagnostic};
+use super::document_update::{self, DocumentUpdateDiagnostic};
 use super::file_command_route::{self, FileCommandRouteDiagnostic};
 use super::workspace_search_route::{self, WorkspaceSearchRouteDiagnostic};
 use super::{DIAGNOSTIC_SCHEMA, analysis::DiagnosticCapture};
@@ -98,6 +99,7 @@ struct RouteDiagnostics {
     toggle_collapse_diagnostic: ToggleCollapseDiagnostic,
     collapse_relation_diagnostic: CollapseRelationDiagnostic,
     breadcrumb_route_diagnostic: BreadcrumbDiagnostic,
+    document_update_diagnostic: DocumentUpdateDiagnostic,
     source_address_diagnostic: SourceAddressDiagnostic,
     tab_drag_route_diagnostic: TabDragRouteDiagnostic,
     tab_group_popup_diagnostic: TabGroupPopupDiagnostic,
@@ -133,6 +135,7 @@ impl RouteDiagnostics {
             toggle_collapse_diagnostic,
             collapse_relation_diagnostic,
             breadcrumb_route_diagnostic: breadcrumb_route::audit(katana_root)?,
+            document_update_diagnostic: document_update::audit(katana_root, candidates)?,
             source_address_diagnostic: source_address_route::audit(katana_root, candidates)?,
             tab_drag_route_diagnostic,
             tab_group_popup_diagnostic: tab_group_popup_route::audit(katana_root, candidates)?,

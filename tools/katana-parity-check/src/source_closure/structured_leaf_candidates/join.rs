@@ -49,7 +49,7 @@ impl JoinedCandidates {
             let binding = bindings
                 .get(id)
                 .ok_or_else(|| format!("unknown requirement binding reference: {id}"))?;
-            if !SourceActionBindingReport::route_construction_is_within_binding(route, binding)? {
+            if !SourceActionBindingReport::route_matches_binding(route, binding)? {
                 return Err(format!(
                     "route construction is outside requirement binding branch span: {id}"
                 ));

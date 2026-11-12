@@ -1,8 +1,10 @@
 mod build;
 mod facts;
 mod order;
+mod requirement_route;
 mod reviewed_diagnostic_actions;
 mod reviewed_doc_search_toggle;
+mod reviewed_document_update;
 mod reviewed_editor_input;
 mod reviewed_frame_navigation;
 mod reviewed_inline;
@@ -42,11 +44,11 @@ impl SourceActionBindingReport {
         facts::validate_fact_span(fact)
     }
 
-    pub(crate) fn route_construction_is_within_binding(
+    pub(crate) fn route_matches_binding(
         route: &SourceActionRouteCandidate,
         binding: &super::requirement_binding::RequirementBinding,
     ) -> Result<bool, String> {
-        routes::route_construction_is_within_binding(route, binding)
+        requirement_route::matches_route(route, binding)
     }
 }
 
