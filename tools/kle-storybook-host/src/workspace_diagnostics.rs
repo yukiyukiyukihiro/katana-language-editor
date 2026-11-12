@@ -17,6 +17,13 @@ pub enum WorkspaceReportSeverity {
     Fatal,
 }
 
+#[derive(Debug)]
+pub enum TabReorderReceipt<'a> {
+    Started,
+    Queued,
+    Applied(&'a WorkspaceOperation<Result<crate::DocumentReorderReport, crate::TextReorderError>>),
+}
+
 pub struct WorkspaceReportReceipt {
     severity: WorkspaceReportSeverity,
     outcome: WorkspaceTabOutcome,
@@ -32,6 +39,17 @@ impl WorkspaceReportReceipt {
 
     pub fn severity(&self) -> WorkspaceReportSeverity {
         self.severity
+    }
+
+    pub fn tab_reorder(&self) -> Option<TabReorderReceipt<'_>> {
+        match &self.outcome {
+            WorkspaceTabOutcome::DragStarted => Some(TabReorderReceipt::Started),
+            WorkspaceTabOutcome::ReorderQueued => Some(TabReorderReceipt::Queued),
+            WorkspaceTabOutcome::ReorderReport(operation) => {
+                Some(TabReorderReceipt::Applied(operation))
+            }
+            _ => None,
+        }
     }
 
     pub fn queued_collapse_key(&self) -> Option<&str> {

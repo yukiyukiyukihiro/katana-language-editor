@@ -1,0 +1,47 @@
+use super::super::effect::{FrameStamp, reorder_facts, workspace_snapshot_sha256};
+use super::TestResult;
+use crate::host_types::StorybookHost;
+use serde::Serialize;
+use std::{fs::OpenOptions, path::Path};
+
+#[derive(Serialize)]
+struct ReorderEffect {
+    schema: &'static str,
+    operation: &'static str,
+    started_frame: u64,
+    queued: FrameStamp,
+    applied: FrameStamp,
+    settled: FrameStamp,
+    binding_epoch: u64,
+    successful_session_writes: usize,
+    workspace_before_sha256: String,
+    workspace_after_sha256: String,
+}
+
+pub(super) fn write(
+    host: &StorybookHost,
+    output: &Path,
+    before: usize,
+    (queued, applied, settled): (FrameStamp, FrameStamp, FrameStamp),
+) -> TestResult {
+    let (started_frame, binding_epoch, successful_session_writes) =
+        reorder_facts(host, before, (&queued, &applied, &settled))?;
+    let effect = ReorderEffect {
+        schema: "kle.tab-reorder-effect-diagnostic.v1",
+        operation: "same_position_processed",
+        started_frame,
+        queued,
+        applied,
+        settled,
+        binding_epoch,
+        successful_session_writes,
+        workspace_before_sha256: workspace_snapshot_sha256(output, "workspace-before.json")?,
+        workspace_after_sha256: workspace_snapshot_sha256(output, "workspace-after.json")?,
+    };
+    let file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(output.join("workspace-reorder-effect.json"))?;
+    serde_json::to_writer_pretty(file, &effect)?;
+    Ok(())
+}

@@ -1,3 +1,4 @@
+use super::super::effect::FrameStamp;
 use super::super::{Fixture, TestResult, assert_media, tab_receipts};
 use crate::functional_run::FunctionalRunState;
 use egui::accesskit::{Role, TreeUpdate};
@@ -9,7 +10,11 @@ const RIGHT_LABEL: &str = "third.md";
 const ORIGIN_HEADER: &str = "Drag source";
 const DESTINATION_HEADER: &str = "Drop target";
 
-pub(super) fn capture(fixture: &mut Fixture, output: &Path, before: usize) -> TestResult {
+pub(super) fn capture(
+    fixture: &mut Fixture,
+    output: &Path,
+    before: usize,
+) -> TestResult<FrameStamp> {
     let (source, target) = positions(fixture)?;
     fixture.host.input_frame(pointer_move(source), |_| Ok(()))?;
     fixture
@@ -21,9 +26,11 @@ pub(super) fn capture(fixture: &mut Fixture, output: &Path, before: usize) -> Te
         .input_observed_frame(pointer(target, false), |_| Ok(()))?;
     assert_eq!(tab_receipts(&fixture.host), before + 2);
     assert_transfer_input(&frame)?;
+    let stamp = FrameStamp::capture(&frame)?;
     let receipt = frame.write_artifact(&fixture.host, output, super::INPUT)?;
     assert_eq!(receipt.stage_id(), super::INPUT);
-    assert_media(output, super::INPUT)
+    assert_media(output, super::INPUT)?;
+    Ok(stamp)
 }
 
 fn assert_transfer_input(frame: &crate::functional_input::ObservedFrame<()>) -> TestResult {

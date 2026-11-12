@@ -115,7 +115,7 @@ pub use workspace_content::{
     WorkspaceContentUnreadable,
 };
 pub use workspace_diagnostics::{
-    WorkspaceReportLog, WorkspaceReportReceipt, WorkspaceReportSeverity,
+    TabReorderReceipt, WorkspaceReportLog, WorkspaceReportReceipt, WorkspaceReportSeverity,
 };
 pub use workspace_group_store::{
     AppGroupStore, CallerOwnedDocuments, DocumentAdmissionError, SaveAttempt, SaveFailure,

@@ -4,10 +4,12 @@ use super::super::super::ObservedFrame;
 use super::TestResult;
 use crate::host_types::StorybookHost;
 use crate::host_types_runtime::host_workspace::diagnostics::DiagnosticRecord;
-use kle_storybook_host::{SaveOutcome, SaveStage, WorkspaceReportReceipt};
+use kle_storybook_host::{SaveOutcome, SaveStage, WorkspaceReportReceipt, WorkspaceSaveReport};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{fs::OpenOptions, path::Path};
+
+mod reorder;
 
 #[derive(Serialize)]
 pub(super) struct FrameStamp {
@@ -64,7 +66,7 @@ pub(super) fn write(
     .save(output)
 }
 
-fn workspace_snapshot_sha256(output: &Path, name: &str) -> TestResult<String> {
+pub(super) fn workspace_snapshot_sha256(output: &Path, name: &str) -> TestResult<String> {
     let bytes = std::fs::read(output.join(name))?;
     let digest = Sha256::digest(bytes);
     let hex = digest
@@ -104,6 +106,14 @@ impl Effect<'_> {
     }
 }
 
+pub(super) fn reorder_facts(
+    host: &StorybookHost,
+    before: usize,
+    frames: (&FrameStamp, &FrameStamp, &FrameStamp),
+) -> TestResult<(u64, u64, usize)> {
+    reorder::facts(&tab_reports(host, before), frames)
+}
+
 fn tab_reports(host: &StorybookHost, before: usize) -> Vec<(u64, &WorkspaceReportReceipt)> {
     host.diagnostics
         .delivered()
@@ -128,6 +138,10 @@ fn save_facts(receipt: &WorkspaceReportReceipt) -> TestResult<(u64, usize)> {
         .outcome
         .as_ref()
         .map_err(|error| error.to_string())?;
+    Ok((epoch, successful_session_writes(save)?))
+}
+
+fn successful_session_writes(save: &WorkspaceSaveReport) -> TestResult<usize> {
     assert!(!save.has_failed());
     let writes = save
         .attempts
@@ -137,5 +151,5 @@ fn save_facts(receipt: &WorkspaceReportReceipt) -> TestResult<(u64, usize)> {
     assert!(
         matches!(writes.as_slice(), [attempt] if matches!(attempt.outcome, SaveOutcome::Succeeded))
     );
-    Ok((epoch, writes.len()))
+    Ok(writes.len())
 }

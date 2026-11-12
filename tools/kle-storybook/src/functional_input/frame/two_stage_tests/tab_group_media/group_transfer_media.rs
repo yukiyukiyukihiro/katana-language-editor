@@ -1,13 +1,15 @@
 #![cfg(test)]
 
 use super::{
-    Fixture, TestResult, assert_media, checked_saved_session_bytes, evidence, tab_receipts,
+    Fixture, TestResult, assert_media, checked_saved_session_bytes, effect::FrameStamp, evidence,
+    tab_receipts,
 };
 use crate::functional_run::FunctionalRunState;
 use serde_json::Value;
 use std::path::Path;
 
 mod input;
+mod reorder_effect;
 mod state;
 
 const INPUT: &str = "drag-input";
@@ -23,12 +25,12 @@ fn storybook_actual_cross_group_tab_drag_emits_three_stage_media() -> TestResult
     state::assert_membership(&fixture, &source, &target, false, &initial)?;
 
     let output = evidence::Output::new_with("KLE_TAB_GROUP_TRANSFER_EVIDENCE_DIR")?;
-    input::capture(&mut fixture, output.path(), before)?;
+    let queued = input::capture(&mut fixture, output.path(), before)?;
     state::assert_membership(&fixture, &source, &target, false, &initial)?;
-    write_idle(&mut fixture, output.path(), APPLIED)?;
+    let applied = write_idle(&mut fixture, output.path(), APPLIED)?;
     assert_eq!(tab_receipts(&fixture.host), before + 3);
     state::assert_membership(&fixture, &source, &target, true, &initial)?;
-    write_idle(&mut fixture, output.path(), SETTLED)?;
+    let settled = write_idle(&mut fixture, output.path(), SETTLED)?;
     assert_eq!(tab_receipts(&fixture.host), before + 3);
     state::assert_membership(&fixture, &source, &target, true, &initial)?;
     state::assert_unchanged_documents(&fixture)?;
@@ -37,7 +39,13 @@ fn storybook_actual_cross_group_tab_drag_emits_three_stage_media() -> TestResult
     output.write_snapshots(&initial_bytes, &checked_saved_session_bytes(&fixture)?)?;
     state::assert_persisted_membership(&fixture, &initial, &source, &target)?;
     let after = serde_json::to_value(state::saved_groups(&fixture)?)?;
-    write_diagnostic(output.path(), &source, &target, &initial["groups"], &after)
+    write_diagnostic(output.path(), &source, &target, &initial["groups"], &after)?;
+    reorder_effect::write(
+        &fixture.host,
+        output.path(),
+        before,
+        (queued, applied, settled),
+    )
 }
 
 fn write_diagnostic(
@@ -67,12 +75,14 @@ fn write_diagnostic(
     Ok(())
 }
 
-fn write_idle(fixture: &mut Fixture, output: &Path, stage: &str) -> TestResult {
+fn write_idle(fixture: &mut Fixture, output: &Path, stage: &str) -> TestResult<FrameStamp> {
     let frame = fixture
         .host
         .input_observed_frame(FunctionalRunState::input(), |_| Ok(()))?;
     input::assert_transfer_applied(&frame)?;
+    let stamp = FrameStamp::capture(&frame)?;
     let receipt = frame.write_artifact(&fixture.host, output, stage)?;
     assert_eq!(receipt.stage_id(), stage);
-    assert_media(output, stage)
+    assert_media(output, stage)?;
+    Ok(stamp)
 }
