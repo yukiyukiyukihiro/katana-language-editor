@@ -16,6 +16,8 @@ use katana_ui_core::{
 };
 use std::{fs, path::Path};
 
+#[path = "public_diagnostics/scopes.rs"]
+mod scopes;
 #[path = "support/root_transport.rs"]
 mod transport;
 #[path = "public_diagnostics/workspace.rs"]
@@ -104,17 +106,25 @@ fn accesskit_click(target_node: accesskit::NodeId) -> Event {
 }
 
 fn lint_document(path: &Path) -> TestResult<DiagnosticItem> {
+    lint_document_rule(path, RULE_ID)
+}
+
+fn lint_document_rule(path: &Path, rule: &str) -> TestResult<DiagnosticItem> {
     let diagnostics = MarkdownLinter::lint(&fs::read_to_string(path)?, &LintOptions::default())?;
     let diagnostic = diagnostics
         .iter()
-        .find(|entry| entry.rule_id == RULE_ID)
-        .ok_or("MD047 was not reported")?;
+        .find(|entry| entry.rule_id == rule)
+        .ok_or_else(|| format!("{rule} was not reported"))?;
+    let file_name = path
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .ok_or("diagnostic file name is not UTF-8")?;
     Ok(DiagnosticItem::new(
-        RULE_ID,
+        rule,
         DiagnosticSeverity::Warning,
         &diagnostic.message,
         DiagnosticLocation::new(
-            "document.md",
+            file_name,
             u32::try_from(diagnostic.line)?,
             u32::try_from(diagnostic.column)?,
         ),
@@ -123,6 +133,10 @@ fn lint_document(path: &Path) -> TestResult<DiagnosticItem> {
 
 impl RetainedDiagnostics {
     fn new(item: DiagnosticItem) -> TestResult<Self> {
+        Self::with_list(DiagnosticsList::new("Problems").item(item))
+    }
+
+    fn with_list(list: DiagnosticsList) -> TestResult<Self> {
         let context = Context::default();
         context.enable_accesskit();
         let lease = EguiTextCommandSurfaceHostProjectionLease::new(
@@ -130,8 +144,7 @@ impl RetainedDiagnostics {
             |_: KucRootEventBatchContext| Ok(None),
         )
         .with_status_diagnostics(
-            StatusDiagnosticsProjectionLease::new()
-                .with_diagnostics_list(DiagnosticsList::new("Problems").item(item)),
+            StatusDiagnosticsProjectionLease::new().with_diagnostics_list(list),
         );
         Ok(Self {
             context,
