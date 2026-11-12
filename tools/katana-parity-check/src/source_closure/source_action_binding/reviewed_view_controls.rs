@@ -6,6 +6,12 @@ const CONTROLS_SHA: &str =
 const CODE_PREVIEW: &str = "crates/katana-ui/src/views/panels/preview/tangochou.rs";
 const CODE_PREVIEW_SHA: &str =
     "sha256:52183b7ffdc398fbd5c4c69f6e11ade0c5bea03705a9cb15993f4c07d42b3aba";
+const SIDE_RAIL: &str = "crates/katana-ui/src/views/panels/preview/side_panels.rs";
+const SIDE_RAIL_SHA: &str =
+    "sha256:beb505ee951fc7ec2c28e0a5f66f2390aeec67b3b0e3618313a64c5a424a1e6f";
+const EXPORT_PANEL: &str = "crates/katana-ui/src/views/panels/preview/side_panel_export.rs";
+const EXPORT_PANEL_SHA: &str =
+    "sha256:5eaeedb95aac6f1e4bc06986c2597514975f77f158e8b86da164c83c6d13b8ea";
 
 type Route = (&'static str, &'static str, &'static [&'static str]);
 
@@ -45,6 +51,59 @@ const CODE_PREVIEW_ROUTES: &[Route] = &[(
     &["view.set-mode.code-only", "view.set-mode.preview-only"],
 )];
 
+const SIDE_RAIL_ROUTES: &[Route] = &[
+    (
+        "ToggleToc",
+        "56:54-56:74",
+        &[
+            "preview.side-rail.toc-toggle",
+            "preview.side-rail.toc-capability",
+            "preview.toc.hover-cooldown",
+        ],
+    ),
+    (
+        "RefreshDocument",
+        "73:50-73:96",
+        &["preview.side-rail.refresh-manual"],
+    ),
+    (
+        "ToggleDocSearch",
+        "85:50-85:76",
+        &["preview.side-rail.search-toggle"],
+    ),
+    (
+        "ToggleExportPanel",
+        "97:50-97:78",
+        &["preview.side-rail.export-panel"],
+    ),
+    (
+        "ToggleStoryPanel",
+        "109:50-109:77",
+        &["preview.side-rail.story-panel"],
+    ),
+    (
+        "ToggleToolsPanel",
+        "121:50-121:77",
+        &["preview.side-rail.tools-panel"],
+    ),
+    (
+        "ShowMetaInfo",
+        "135:50-135:91",
+        &["preview.side-rail.meta-info"],
+    ),
+];
+
+const EXPORT_PANEL_ROUTES: &[Route] = &[(
+    "ExportDocument",
+    "149:50-149:80",
+    &[
+        "preview.side-rail.export-html",
+        "preview.side-rail.export-pdf",
+        "preview.side-rail.export-png",
+        "preview.side-rail.export-jpg",
+    ],
+)];
+
 pub(super) fn accepts_requirement(
     action: &str,
     fact: &SourceActionFact,
@@ -53,6 +112,8 @@ pub(super) fn accepts_requirement(
     let routes = match (fact.path.as_str(), fact.sha256.as_str()) {
         (CONTROLS, CONTROLS_SHA) => TOOL_ROUTES,
         (CODE_PREVIEW, CODE_PREVIEW_SHA) => CODE_PREVIEW_ROUTES,
+        (SIDE_RAIL, SIDE_RAIL_SHA) => SIDE_RAIL_ROUTES,
+        (EXPORT_PANEL, EXPORT_PANEL_SHA) => EXPORT_PANEL_ROUTES,
         _ => return true,
     };
     let Some((path, span)) = fact
@@ -112,5 +173,43 @@ mod tests {
         assert!(!accepts_requirement(action, &fact, "view.set-mode.split"));
         fact.sha256.clear();
         assert!(accepts_requirement(action, &fact, "view.set-mode.split"));
+    }
+
+    #[test]
+    fn pinned_side_rail_buttons_preserve_their_independent_requirements() {
+        for &(action, span, own) in SIDE_RAIL_ROUTES {
+            let fact = SourceActionFact {
+                path: SIDE_RAIL.into(),
+                sha256: SIDE_RAIL_SHA.into(),
+                span: format!("katana:{SIDE_RAIL}:{span}"),
+            };
+            for &requirement in SIDE_RAIL_ROUTES
+                .iter()
+                .flat_map(|(_, _, requirements)| *requirements)
+            {
+                assert_eq!(
+                    accepts_requirement(action, &fact, requirement),
+                    own.contains(&requirement),
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pinned_export_item_carries_each_format_but_does_not_open_the_panel() {
+        let (action, span, formats) = EXPORT_PANEL_ROUTES[0];
+        let fact = SourceActionFact {
+            path: EXPORT_PANEL.into(),
+            sha256: EXPORT_PANEL_SHA.into(),
+            span: format!("katana:{EXPORT_PANEL}:{span}"),
+        };
+        for format in formats {
+            assert!(accepts_requirement(action, &fact, format));
+        }
+        assert!(!accepts_requirement(
+            action,
+            &fact,
+            "preview.side-rail.export-panel"
+        ));
     }
 }
