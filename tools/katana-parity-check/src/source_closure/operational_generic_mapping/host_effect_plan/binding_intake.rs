@@ -8,6 +8,8 @@ use super::super::super::{
 };
 use super::{CliOptions, build_plan, compare_plan_bytes, identity_binding, sha256_hex};
 
+#[path = "binding_intake/markdown_jump.rs"]
+mod markdown_jump;
 #[path = "binding_intake/reorder.rs"]
 mod reorder;
 
@@ -53,7 +55,9 @@ fn construct_record(
     match stage.source_action_route.action_variant.as_str() {
         "UpdateBuffer" => validate_text_update_route(stage, binding)?,
         "ReorderDocument" => reorder::validate(stage, binding)?,
-        _ => validate_collapse_route(stage, binding)?,
+        "SelectDocumentAndJump" => markdown_jump::validate(stage, binding)?,
+        "ToggleCollapseTabGroup" => validate_collapse_route(stage, binding)?,
+        action => return Err(format!("unsupported host effect binding action: {action}")),
     }
     let record = BindingRecord {
         schema: "kle.host-effect-binding-diagnostic.v1".into(),

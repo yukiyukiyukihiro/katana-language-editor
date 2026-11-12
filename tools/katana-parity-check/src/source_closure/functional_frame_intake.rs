@@ -7,7 +7,8 @@ use super::operational_cli::CliOptions;
 pub(super) use binding_cli::bind;
 pub(super) use binding_cli::checked_binding_bytes;
 pub(super) use source_binding::{
-    matches_active_collapse_binding, matches_tab_reorder_binding, matches_text_commit_binding,
+    matches_active_collapse_binding, matches_markdown_jump_binding, matches_tab_reorder_binding,
+    matches_text_commit_binding,
 };
 use std::path::Path;
 
@@ -29,6 +30,10 @@ pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
     let intake = validation::Intake::new(&root);
     match header.schema.as_str() {
         model::INDEX => intake.validate(decode(&bytes)?),
+        validation::markdown_jump::MarkdownJumpIndex::SCHEMA => {
+            intake.validate_markdown_jump(&decode(&bytes)?).map(|_| ())
+        }
+
         validation::reorder::TabReorderIndex::SCHEMA => intake.validate_reorder(&decode(&bytes)?),
         validation::DeferredIndex::SCHEMA
         | validation::DeferredIndex::SCHEMA_WITH_EFFECT

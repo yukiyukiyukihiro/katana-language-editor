@@ -1,9 +1,12 @@
 use super::super::consumer_artifact_intake::files::{read_json, safe_file, safe_root};
 use super::source_binding::{
     CLEAR_ACTIVE_CASE, COLLAPSE_ACTIVE_CASE, EXPANSION_SKIP_CASE, FunctionalSourceBinding,
-    PRESERVE_OUTSIDE_ACTIVE_CASE, build_tab_reorder, build_text_commit,
+    PRESERVE_OUTSIDE_ACTIVE_CASE, build_markdown_jump, build_tab_reorder, build_text_commit,
 };
-use super::validation::{DeferredIndex, Intake, reorder::TabReorderIndex, validate_text_commit};
+use super::validation::{
+    DeferredIndex, Intake, markdown_jump::MarkdownJumpIndex, reorder::TabReorderIndex,
+    validate_text_commit,
+};
 use super::{
     CliOptions, IndexHeader, decode,
     model::{self, StageIndex},
@@ -51,6 +54,7 @@ fn checked_binding(root: &Path) -> Result<FunctionalSourceBinding, String> {
     let header: IndexHeader = decode(&bytes)?;
     match header.schema.as_str() {
         TabReorderIndex::SCHEMA => checked_tab_reorder(root, &path, &bytes),
+        MarkdownJumpIndex::SCHEMA => checked_markdown_jump(root, &path, &bytes),
         model::INDEX => checked_text_commit(root, &path, &bytes),
         schema @ (DeferredIndex::SCHEMA_WITH_EFFECT
         | DeferredIndex::SCHEMA_EXPANSION
@@ -95,6 +99,23 @@ fn checked_tab_reorder(
         || build_tab_reorder(root)? != binding
     {
         return Err("functional tab reorder inputs changed during validation".into());
+    }
+    Ok(binding)
+}
+
+fn checked_markdown_jump(
+    root: &Path,
+    path: &Path,
+    bytes: &[u8],
+) -> Result<FunctionalSourceBinding, String> {
+    let index = decode(bytes)?;
+    let case = Intake::new(root).validate_markdown_jump(&index)?;
+    let binding = build_markdown_jump(root, case)?;
+    if fs::read(path).map_err(|error| error.to_string())? != bytes
+        || Intake::new(root).validate_markdown_jump(&index)? != case
+        || build_markdown_jump(root, case)? != binding
+    {
+        return Err("functional Markdown jump inputs changed during validation".into());
     }
     Ok(binding)
 }

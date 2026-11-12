@@ -3,7 +3,7 @@ use serde::Deserialize;
 pub(super) const INDEX: &str = "kle.functional-stage-index.v1";
 pub(super) const FORWARDING: &str = "kle.functional-frame-forwarding.v2";
 
-fn required_option<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+pub(super) fn required_option<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: Deserialize<'de>,

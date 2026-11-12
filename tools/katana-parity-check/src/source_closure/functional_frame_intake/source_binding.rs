@@ -64,6 +64,9 @@ const HEADER_ANCHOR: Anchor = Anchor {
 };
 
 mod active_case;
+mod markdown_jump;
+pub(super) use markdown_jump::build as build_markdown_jump;
+pub(in crate::source_closure) use markdown_jump::matches_markdown_jump_binding;
 mod reorder;
 pub(super) use reorder::build as build_tab_reorder;
 pub(in crate::source_closure) use reorder::matches_tab_reorder_binding;

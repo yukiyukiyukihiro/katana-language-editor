@@ -1,8 +1,14 @@
 use super::{Fixture, StorybookHost, TestResult, input, open};
+use crate::functional_input::ObservedFrame;
 use crate::functional_run::FunctionalRunState;
+use crate::host_types_runtime::host_workspace::diagnostics::DiagnosticRecord;
 use egui::accesskit::{Action, ActionRequest, Role, TreeId, TreeUpdate};
-use kle_storybook_host::{ActiveDocumentView, SelectionIntent, WorkspaceViewMode};
+use kle_storybook_host::{
+    ActiveDocumentView, SelectionIntent, WorkspaceDialogOutcome, WorkspaceViewMode,
+};
 use std::path::{Path, PathBuf};
+
+mod evidence;
 
 const BODY: &str = "first\njump marker\nlast\n";
 
@@ -16,8 +22,30 @@ fn markdown_result_from_real_dialog_only_leaves_preview_mode_when_needed() -> Te
     ] {
         let (_fixture, mut host, path) = setup(initial)?;
         select_markdown_mode(&mut host)?;
-        select_result(&mut host)?;
-        assert_jump(&host, &path, expected)?;
+        prepare_result(&mut host)?;
+        assert_jump_once(&mut host, &path, initial, expected)?;
+    }
+    Ok(())
+}
+
+fn assert_jump_once(
+    host: &mut StorybookHost,
+    path: &Path,
+    initial: WorkspaceViewMode,
+    expected: WorkspaceViewMode,
+) -> TestResult {
+    let mut evidence = evidence::Capture::start(host, initial)?;
+    let before = selected_result_count(host);
+    let input = observe(host, input::key(egui::Key::Enter))?;
+    assert_jump(host, path, expected)?;
+    assert_eq!(selected_result_count(host), before + 1);
+    if let Some(capture) = &mut evidence {
+        capture.record_input(host, input)?;
+    }
+    let settled = observe(host, Vec::new())?;
+    assert_eq!(selected_result_count(host), before + 1);
+    if let Some(capture) = evidence {
+        capture.finish(host, settled)?;
     }
     Ok(())
 }
@@ -77,18 +105,20 @@ fn markdown_mode_click(tree: &TreeUpdate) -> TestResult<egui::Event> {
     }))
 }
 
-fn select_result(host: &mut StorybookHost) -> TestResult {
+fn prepare_result(host: &mut StorybookHost) -> TestResult {
     send(host, vec![egui::Event::Text("jump marker".into())])?;
     send(host, Vec::new())?;
-    send(host, input::key(egui::Key::ArrowDown))?;
-    send(host, input::key(egui::Key::Enter))
+    send(host, input::key(egui::Key::ArrowDown))
 }
 
 fn send(host: &mut StorybookHost, events: Vec<egui::Event>) -> TestResult {
+    observe(host, events).map(|_| ())
+}
+
+fn observe(host: &mut StorybookHost, events: Vec<egui::Event>) -> TestResult<ObservedFrame<()>> {
     let mut raw = FunctionalRunState::input();
     raw.events = events;
-    host.input_observed_frame(raw, |_| Ok(()))?;
-    Ok(())
+    Ok(host.input_observed_frame(raw, |_| Ok(()))?)
 }
 
 fn assert_jump(host: &StorybookHost, path: &Path, mode: WorkspaceViewMode) -> TestResult {
@@ -109,4 +139,20 @@ fn assert_jump(host: &StorybookHost, path: &Path, mode: WorkspaceViewMode) -> Te
     assert_eq!(view.scroll_to_line, Some(1));
     assert_eq!(std::fs::read_to_string(path)?, BODY);
     Ok(())
+}
+
+fn selected_result_count(host: &StorybookHost) -> usize {
+    host.diagnostics
+        .delivered()
+        .into_iter()
+        .filter(|sample| {
+            matches!(
+                &sample.record,
+                DiagnosticRecord::DialogEffect {
+                    outcome: WorkspaceDialogOutcome::Selection(_),
+                    ..
+                }
+            )
+        })
+        .count()
 }
