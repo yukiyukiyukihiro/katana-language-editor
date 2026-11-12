@@ -3,8 +3,11 @@ use crate::host_types::StorybookHost;
 use katana_language_editor_egui::KucRootBindingReceipt;
 use kle_storybook_host::ActiveDocumentView;
 
+mod filename_filters;
+mod history;
 mod input;
 mod markdown_jump;
+mod modal_modes;
 
 #[test]
 fn workspace_dialog_uses_real_tree_and_kuc_text_input_without_editing_the_document() -> TestResult {
