@@ -3,6 +3,7 @@ use super::super::requirement_binding::RequirementBindingResult;
 use super::facts::{binding_id, construction_is_within_branch};
 use super::reviewed_diagnostic_actions;
 use super::reviewed_doc_search_toggle;
+use super::reviewed_editor_input;
 use super::reviewed_panel_toggle;
 use super::reviewed_view_controls;
 use super::span::parse_span;
@@ -36,6 +37,7 @@ fn accepts_reviewed_requirement(action: &str, fact: &SourceActionFact, requireme
     reviewed_panel_toggle::accepts_requirement(action, fact, requirement)
         && reviewed_diagnostic_actions::accepts_requirement(action, fact, requirement)
         && reviewed_doc_search_toggle::accepts_requirement(action, fact, requirement)
+        && reviewed_editor_input::accepts_requirement(action, fact, requirement)
         && reviewed_view_controls::accepts_requirement(action, fact, requirement)
 }
 

@@ -3,6 +3,7 @@ mod facts;
 mod order;
 mod reviewed_diagnostic_actions;
 mod reviewed_doc_search_toggle;
+mod reviewed_editor_input;
 mod reviewed_inline;
 mod reviewed_layout;
 mod reviewed_panel_toggle;

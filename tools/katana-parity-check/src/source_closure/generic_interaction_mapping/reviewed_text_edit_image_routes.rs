@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use super::{REQUIREMENT, StructuredLeafCandidate, fixed_source, source};
+use super::{StructuredLeafCandidate, fixed_source, source};
 use crate::source_closure::source_action_binding::SourceActionFact;
 
 const ACTION: &str = "IngestClipboardImage";
@@ -14,19 +14,47 @@ const FIRST_IMAGE: &str =
 const SECOND_IMAGE: &str =
     "katana:crates/katana-ui/src/views/panels/editor/text_edit.rs:182:26-182:57";
 
-const REVIEWED: &[(&str, &str, &str)] = &[
+/* WHY: 事前検出の画像取得元と、編集後の file URL 判定を固定原本で区別する。 */
+const PAYLOAD_PINS: &[(&str, &str)] = &[
     (
-        "sha256:2f1dc11c7de930aef03e48a7b432951f2529d53dd287dbf4313a113f37bbf55c",
+        "crates/katana-ui/src/app/action/clipboard_image.rs",
+        "sha256:2017aee51e73ea6417de54b44ecdb41f283ae082b65e882dca6231c9f77a9de3",
+    ),
+    (
+        "crates/katana-ui/src/views/panels/editor/logic.rs",
+        "sha256:99c1bf476f8e5cf55ffc4231f1ea6b0a8f42f9d96eba2616fb6b86b94db00f61",
+    ),
+    (
+        "crates/katana-ui/src/views/panels/editor/paste.rs",
+        "sha256:78551824c079441eac8f91a7c122a6e3e5b7bdbff9f0a1d93d8e58dc36ed8944",
+    ),
+];
+
+const RAW: &str = "paste.raw-image-selection-preservation";
+const URL: &str = "paste.file-url-selection-preservation";
+
+const REVIEWED: &[(&str, &str, &str, &str)] = &[
+    (
+        "sha256:19f3665aeae6537179cbe0fdf2df66c1af01bc53a8e74f30b49fd2638243831d",
+        URL,
         SECOND_IMAGE,
         "post_edit_image_request",
     ),
     (
-        "sha256:6ae68ff84e57c0045aa2dbe842a75cf1a817ba0b2b4e4a703b7c12ec9fe6f876",
+        "sha256:3bd7de4d61d2a13fc7edd325d1f4132445cfc6bfde51d5119c6f0ae155b69cb1",
+        URL,
         SECOND_IMAGE,
         "post_edit_image_request",
     ),
     (
-        "sha256:b8d8e3027da9a1bce6637731d5ae8822d0f987b2e1c056567e16ce2d016e7850",
+        "sha256:81884f4950f5bc061c21d918efb6102597eab1cd61f994b67bfb9160ad541888",
+        RAW,
+        FIRST_IMAGE,
+        "intercepted_image_paste",
+    ),
+    (
+        "sha256:af9318ecad1ed8d630b28a1e63f5222f261466eddbf7ff7ebe3e99d400680039",
+        URL,
         FIRST_IMAGE,
         "intercepted_image_paste",
     ),
@@ -35,6 +63,7 @@ const REVIEWED: &[(&str, &str, &str)] = &[
 #[derive(Serialize)]
 pub(super) struct ReviewedImageRoute {
     source_candidate_fingerprint: String,
+    requirement_id: &'static str,
     construction: SourceActionFact,
     dispatch: SourceActionFact,
     image_route: &'static str,
@@ -47,16 +76,20 @@ pub(super) fn inspect(
     let editor = fixed_source(sources, source::EDITOR_PATH, source::EDITOR_SHA)?;
     let dispatch = fixed_source(sources, DISPATCH_PATH, DISPATCH_SHA)?;
     verify_dispatch_and_precedence(editor, dispatch)?;
+    for &(path, digest) in PAYLOAD_PINS {
+        fixed_source(sources, path, digest)?;
+    }
     let routes = candidates
         .iter()
         .filter(|candidate| {
-            candidate.requirement_binding.requirement_id == REQUIREMENT
-                && candidate.route.action_variant == ACTION
+            candidate.route.action_variant == ACTION
+                && candidate.route.construction.path == source::EDITOR_PATH
+                && [RAW, URL].contains(&candidate.requirement_binding.requirement_id.as_str())
         })
         .map(review)
         .collect::<Result<Vec<_>, _>>()?;
     if routes.len() != REVIEWED.len()
-        || REVIEWED.iter().any(|(fingerprint, _, _)| {
+        || REVIEWED.iter().any(|(fingerprint, _, _, _)| {
             routes
                 .iter()
                 .filter(|route| route.source_candidate_fingerprint == *fingerprint)
@@ -70,9 +103,12 @@ pub(super) fn inspect(
 }
 
 fn review(candidate: &StructuredLeafCandidate) -> Result<ReviewedImageRoute, String> {
-    let (_, span, image_route) = REVIEWED
+    let (_, requirement, span, image_route) = REVIEWED
         .iter()
-        .find(|(fingerprint, _, _)| *fingerprint == candidate.identity_fingerprint)
+        .find(|(fingerprint, requirement, _, _)| {
+            *fingerprint == candidate.identity_fingerprint
+                && *requirement == candidate.requirement_binding.requirement_id
+        })
         .ok_or("unreviewed text edit clipboard route")?;
     let route = &candidate.route;
     if !matches_fact(
@@ -90,6 +126,7 @@ fn review(candidate: &StructuredLeafCandidate) -> Result<ReviewedImageRoute, Str
     }
     Ok(ReviewedImageRoute {
         source_candidate_fingerprint: candidate.identity_fingerprint.clone(),
+        requirement_id: requirement,
         construction: route.construction.clone(),
         dispatch: route.dispatch.clone(),
         image_route,

@@ -47,19 +47,19 @@ pub(super) struct BranchPin {
 
 pub(super) const BRANCHES: &[BranchPin] = &[
     BranchPin {
-        fingerprint: "sha256:666fe6456ba7e31245219c1aee6f27effc071b97f44929da4a724fc4d0fcb8f7",
+        fingerprint: "sha256:8286f734649e8f69a0305be9dc01306b173beb6ea5153fc81e66ef89cd152f6e",
         id: "branch:sha256:403284350235ab08c6f07ea0ee9d5aec18549b50f2f2cb512f665a3f431b8b68",
         excerpt: "sha256:1c571cc3a20f090632f023deff6efa5298866b74264b169c77aa03cf88b6194e",
         lines: (183, 185),
     },
     BranchPin {
-        fingerprint: "sha256:6ff2495d39eabf309a5efa4f3dc0ea5ccb09a918916e090592e626d9bd8efe0e",
+        fingerprint: "sha256:64eec3e22154f430ccbec4d788901997b963dc3abf43741235a841a5695412ce",
         id: "branch:sha256:9558fb54d0b90cc22d79d9870c1395ab86d2e85329904f26558a3c510056ce0f",
         excerpt: "sha256:4e9dde8bedcd27d9537a8ffb1ceceb388b3b6ab01a6d84074e14fba59f603f0c",
         lines: (183, 185),
     },
     BranchPin {
-        fingerprint: "sha256:b1b0f760898f53c32c987060a7060984f722d2de2d369a77a3bb0630d938016b",
+        fingerprint: "sha256:d7815cf5cf86d6618d8af89537312397b2c51d35112d0acdbc8b10a54ccfabd0",
         id: "branch:sha256:85ae58bab3934e27114149e6dc1aec65a6fea6b86c6232eb5d711dced4e67d8b",
         excerpt: "sha256:40c8c4126f7d0838c8adb63deceb05d5da02e5fd691263bfaa1e38004a9b0536",
         lines: (178, 185),
