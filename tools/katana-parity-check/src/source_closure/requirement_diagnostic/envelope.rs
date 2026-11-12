@@ -24,6 +24,7 @@ use super::{
     no_branch_reference::{NoBranchReferenceEvidence, build_no_branch_reference_evidence},
     preview_side_rail::{self, PreviewSideRailRoutes},
     problems_panel::{self, ProblemsPanelDiagnostic},
+    scroll_lifecycle::{self, ScrollLifecycleDiagnostic},
     source_address_route::{self, SourceAddressDiagnostic},
     tab_drag_route::{self, TabDragRouteDiagnostic},
     tab_group_popup_route::{self, TabGroupPopupDiagnostic},
@@ -100,6 +101,7 @@ struct RouteDiagnostics {
     collapse_relation_diagnostic: CollapseRelationDiagnostic,
     breadcrumb_route_diagnostic: BreadcrumbDiagnostic,
     document_update_diagnostic: DocumentUpdateDiagnostic,
+    scroll_lifecycle_diagnostic: ScrollLifecycleDiagnostic,
     source_address_diagnostic: SourceAddressDiagnostic,
     tab_drag_route_diagnostic: TabDragRouteDiagnostic,
     tab_group_popup_diagnostic: TabGroupPopupDiagnostic,
@@ -128,7 +130,6 @@ impl RouteDiagnostics {
             collapse_relation::build(candidates, branches, &toggle_collapse_diagnostic)?;
         let tab_drag_route_diagnostic = tab_drag_route::audit(katana_root)?;
         let layout_route_diagnostic = layout_route::audit(katana_root, candidates)?;
-        let file_command_route_diagnostic = file_command_route::audit(katana_root)?;
         Ok(Self {
             no_branch_reference_evidence,
             exact_no_action_branch,
@@ -136,12 +137,13 @@ impl RouteDiagnostics {
             collapse_relation_diagnostic,
             breadcrumb_route_diagnostic: breadcrumb_route::audit(katana_root)?,
             document_update_diagnostic: document_update::audit(katana_root, candidates)?,
+            scroll_lifecycle_diagnostic: scroll_lifecycle::audit(katana_root, branches)?,
             source_address_diagnostic: source_address_route::audit(katana_root, candidates)?,
             tab_drag_route_diagnostic,
             tab_group_popup_diagnostic: tab_group_popup_route::audit(katana_root, candidates)?,
             task_toggle_route_diagnostic: task_toggle_route::audit(katana_root)?,
             layout_route_diagnostic,
-            file_command_route_diagnostic,
+            file_command_route_diagnostic: file_command_route::audit(katana_root)?,
             image_ingest_route_diagnostic: image_ingest_route::audit(katana_root)?,
             preview_side_rail_diagnostic: preview_side_rail::audit(katana_root, candidates)?,
             theme_refresh_diagnostic: theme_refresh::audit(katana_root, candidates)?,
