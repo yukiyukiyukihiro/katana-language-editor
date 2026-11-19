@@ -1227,15 +1227,15 @@ D2 synthetic parser/validator units。CI/native OS成功を証明しない。各
 
 ### scripts/testing/test_d2_native_vtwo_schema.py::ReceiptSchemaTests
 
-| method (cases) | class | required OS |
+| test method (line) | class | required OS |
 | --- | --- | --- |
-| test_source_and_receipt_unknown_keys_rejected (1) | P | LMW |
-| test_process_record_unknown_fields_and_bool_exit (1) | P | LMW |
-| test_compile_and_doc_boolean_integer_distinction (1) | P | LMW |
-| test_in_job_provenance_without_remote_log (1) | P | LMW |
-| test_source_file_and_function_limits (1) | P | LMW |
-| test_candidate_policy_and_unit_domains (1) | P | LMW |
-| test_projection_child_updates_current_closure (1) | P | LMW |
+| test_source_and_receipt_unknown_keys_rejected (19) | P | LMW |
+| test_process_record_unknown_fields_and_bool_exit (28) | P | LMW |
+| test_compile_and_doc_boolean_integer_distinction (59) | P | LMW |
+| test_in_job_provenance_without_remote_log (68) | P | LMW |
+| test_source_file_and_function_limits (78) | P | LMW |
+| test_candidate_policy_and_unit_domains (92) | P | LMW |
+| test_projection_child_updates_current_closure (106) | P | LMW |
 
 ## D2 B v3 availability correction
 

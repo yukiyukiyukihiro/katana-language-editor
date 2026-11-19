@@ -31,14 +31,14 @@ def execution(scope, jobs, *, native=False):
         return args + [APP_ID if scope == "app" else NATIVE, "--", "--exact", "--test-threads=1", "--format", "pretty",
                        "--color", "never"]
     filters = [] if scope == "doc" else ["--skip", NATIVE, "--skip", APP_ID]
-    return args + ["--", *filters, "--format", "pretty", "--color", "never"]
+    return args + ["--", *filters, f"--test-threads={jobs}", "--format", "pretty", "--color", "never"]
 
 
 def coverage(jobs, threshold):
     require(type(threshold) is int and 64 <= threshold <= 100, "coverage must retain >=64")
     return ["cargo", "llvm-cov", "--workspace", "--all-features", "--locked", "--summary-only",
             "--fail-under-lines", str(threshold), "--jobs", str(jobs), "--", "--skip", NATIVE, "--skip", APP_ID,
-            "--format", "pretty", "--color", "never"]
+            f"--test-threads={jobs}", "--format", "pretty", "--color", "never"]
 
 
 def plan(mode, jobs, threshold=64):

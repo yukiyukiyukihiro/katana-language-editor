@@ -7,7 +7,7 @@ import unittest
 
 from d2_native.compile_context import validate as validate_compile
 from d2_native.contract import JOB, STEPS, strict_json
-from d2_native.process import execution
+from d2_native.process import execution, plan
 from d2_native.receipt import native_policy
 from d2_native.receipt_shapes import FIELDS, SCHEMA, current_source, docs_result, record
 from d2_native.source import PREFIXES, digest, packed, snapshot
@@ -32,6 +32,29 @@ class ReceiptSchemaTests(unittest.TestCase):
         for change in ({"exit_code": True}, {"extra": 1}, {"argv": ["arbitrary"]}):
             with self.assertRaises(ValueError):
                 record(dict(value, **change), "root", args)
+        for mode, jobs, scope in (("base-tests", 1, "all"), ("base-tests", 3, "all"),
+                ("base-tests", 1, "doc"), ("base-tests", 3, "doc"), ("native", 1, "host"), ("native", 3, "host"),
+                ("native", 1, "root"), ("native", 3, "root"), ("native", 1, "app"), ("native", 3, "app"),
+                ("coverage", 1, "coverage"), ("coverage", 3, "coverage")):
+            commands = dict(plan(mode, jobs))
+            with self.subTest(mode=mode, jobs=jobs, scope=scope):
+                argv = commands[scope]
+                separator, threads = argv.index("--"), f"--test-threads={jobs}"
+                self.assertEqual(argv[separator - 2:separator], ["--jobs", str(jobs)])
+                self.assertEqual([arg for arg in argv if arg.startswith("--test-threads")], [threads])
+                self.assertIn(threads, argv[separator + 1:])
+                listing = commands[f"{scope}-list"]
+                self.assertEqual(listing[listing.index("--") + 1:], ["--list", "--format", "pretty", "--color", "never"])
+                for native_scope in ("root", "app"):
+                    self.assertEqual([arg for arg in execution(native_scope, jobs, native=True)
+                                      if arg.startswith("--test-threads")], ["--test-threads=1"])
+                entry = dict(value, label=scope, raw_path=f"raw/{scope}.log", argv=argv)
+                record(entry, scope, argv)
+                for substitute in ([], [f"--test-threads={jobs + 1}"]):
+                    index = argv.index(threads)
+                    wrong = argv[:index] + substitute + argv[index + 1:]
+                    with self.assertRaisesRegex(ValueError, "noncanonical command"):
+                        record(dict(entry, argv=wrong), scope, argv)
 
     def test_compile_and_doc_boolean_integer_distinction(self):
         context = dict(host_os="Linux", all_features=True, cross_target=False)
