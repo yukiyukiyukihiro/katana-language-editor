@@ -1,4 +1,6 @@
+mod captured;
 mod cfg_scope;
+pub(super) use captured::materialize_captured_branch_catalog;
 mod scope_evidence;
 pub(crate) use scope_evidence::{BranchScopeEvidence, ValidatedScopeSourceBytes};
 #[path = "branch_catalog/record.rs"]
@@ -18,6 +20,7 @@ pub(super) fn is_branch_kind(kind: &str) -> bool {
     ControlFlowKind::parse(kind).is_some()
 }
 
+#[cfg(test)]
 pub(super) fn materialize_branch_catalog(
     root: ManifestRoot,
     state: &ScanState,

@@ -9,12 +9,12 @@ use crate::source_closure::{
         reviewed_popup_candidates, reviewed_tab_activation_candidates,
         reviewed_tab_drag_candidates, reviewed_tab_menu_candidates,
     },
-    structured_leaf_candidates::StructuredLeafCandidate,
+    structured_leaf_candidates::{StructuredLeafCandidate, StructuredLeafCandidatesReport},
 };
 use serde::Serialize;
 use std::collections::BTreeMap;
 
-const REVIEWED_POPUP_ROUTE_COUNT: usize = 22;
+pub(super) const REVIEWED_POPUP_ROUTE_COUNT: usize = 22;
 
 #[path = "reviewed_tab_activation_presentation.rs"]
 mod tab_activation;
@@ -42,7 +42,7 @@ pub(in crate::source_closure) fn inspect_reviewed_tab_popup(
     branches: &BranchCatalogArtifact,
     sources: &[(&str, &str, &str)],
 ) -> Result<ReviewedTabPopupMapping, String> {
-    let candidates = reviewed_candidates(evidence, sources)?;
+    let candidates = reviewed_candidates(&evidence.structured, sources)?;
     let leafs = evidence.project_leafs(branches)?;
     let leaf_index = leafs
         .iter()
@@ -60,11 +60,10 @@ pub(in crate::source_closure) fn inspect_reviewed_tab_popup(
     report(mappings, leafs.len())
 }
 
-fn reviewed_candidates<'a>(
-    evidence: &'a CanonicalLeafBindingEvidence,
+pub(super) fn reviewed_candidates<'a>(
+    report: &'a StructuredLeafCandidatesReport,
     sources: &[(&str, &str, &str)],
 ) -> Result<Vec<&'a StructuredLeafCandidate>, String> {
-    let report = &evidence.structured;
     let mut candidates = reviewed_popup_candidates(report, sources)?;
     candidates.extend(reviewed_tab_menu_candidates(report, sources)?);
     candidates.extend(reviewed_tab_activation_candidates(report, sources)?);

@@ -32,6 +32,7 @@ mod source_address;
 #[path = "reviewed_source_range.rs"]
 mod source_range;
 mod source_row;
+pub(in crate::source_closure) mod source_selection;
 #[path = "reviewed_status_message.rs"]
 mod status_message;
 

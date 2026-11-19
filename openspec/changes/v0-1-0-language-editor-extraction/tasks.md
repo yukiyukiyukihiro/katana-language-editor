@@ -1,5 +1,21 @@
 # Tasks: katana-language-editor v0.1.0
 
+## 2026-11-20再開バッチ
+
+- [/] ユーザー指定の移譲先を実装GPT-6.2 Sol、レビュー・複雑設計GPT-6.2 Astraへ変更した。
+- [x] 検証ランナーの期限・子プロセス回収・前profileへの通知と終了結果の報告を修正した。
+  `a984e20`、`normal-unit-frozen-attempt-1.log` 実0、主1532件/0失敗/0skip。
+- [x] 固定原本の候補選択を正式selectorと診断で共用化した。通常Rustテストで全182候補と
+  tab22候補の集合保存・照合、改変拒否を検証した。Rust65件とAST8件成功。
+- [x] 新しい型表記とテスト専用reader修正後の厳格Clippy・AST・原本監査を通した。
+  `source-selection-and-preflight-after-clippy.log`、parity全1119件と参照入力46件成功。
+- [ ] 正式公開前検査を通す。同じ実行はStorybook416成功・9失敗で実1。
+  検索2・履歴4・discard2・同範囲再選択1を修復し、未実行の編集host・後続gateも回収する。
+- [ ] 要件8参照・12根拠辺を役割付きで正式入力へ保持し、固定原本から再検証する。
+  補助根拠と実行経路を混同せず、未解決参照や未評価候補を消して成功にしない。
+- [ ] 全件mapping、canonical plan由来のhost-effect期待identity、三OSの正規入力・効果・
+  媒体証跡を同一runで生成・結合し、正式ゲート・レビュー・公開・整理を完了する。
+
 ## 現行の判定基準
 
 最新の検査結果と公開状態は [公開準備状況](../../../docs/v0-1-0-release-readiness.md) を参照する。

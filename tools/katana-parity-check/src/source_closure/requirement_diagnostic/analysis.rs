@@ -6,6 +6,7 @@ use super::inputs::DiagnosticInputs;
 use super::root::diagnostic_root;
 use super::source_scan::scan_source;
 use crate::source_closure::{
+    branch_catalog::ValidatedScopeSourceBytes,
     external_ui_dependency::audit_locked_sources,
     fingerprint::sha256_hex,
     model::{ExternalUiDependency, ManifestRoot, SourceClosureArtifact, SourceClosureFile},
@@ -17,6 +18,7 @@ pub(super) struct DiagnosticCapture {
     pub(super) state: ScanState,
     pub(super) source: SourceClosureArtifact,
     pub(super) requirements: Vec<u8>,
+    invocation_sources: InvocationSources,
     lock_bytes: Vec<u8>,
 }
 
@@ -38,6 +40,7 @@ pub(super) fn capture_source(
         state,
         source,
         requirements: checked.requirements,
+        invocation_sources,
         lock_bytes,
     })
 }
@@ -99,6 +102,22 @@ fn make_source(
 }
 
 impl DiagnosticCapture {
+    pub(super) fn authenticated_sources(
+        &self,
+    ) -> Result<Vec<ValidatedScopeSourceBytes<'_>>, String> {
+        self.invocation_sources
+            .iter()
+            .map(|(path, text)| {
+                let file = self
+                    .state
+                    .files
+                    .get(path)
+                    .ok_or_else(|| format!("captured source is missing from scan: {path}"))?;
+                Ok((path.as_str(), file.sha256.as_str(), text.as_str()))
+            })
+            .collect()
+    }
+
     pub(super) fn verify_unchanged(&self, katana_root: &Path) -> Result<(), String> {
         for (path, file) in &self.state.files {
             verify_fixed_blob(katana_root, path, Some(&file.sha256))?;

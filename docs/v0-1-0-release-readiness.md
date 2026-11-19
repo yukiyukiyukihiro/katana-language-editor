@@ -1,5 +1,28 @@
 # KLE v0.1.0 Release Readiness
 
+## 2026-11-20の再開検証
+
+**未公開。部分検査の成功を全機能・三OS受入の成功に置き換えない。**
+実装は GPT-6.2 Sol、レビュー・複雑設計は GPT-6.2 Astra へ移譲する。
+
+| 対象 | 今回の実測結果 | 残る作業 |
+| --- | --- | --- |
+| 通常Python | `normal-unit-frozen-attempt-1.log` は実0。主スイート1532件、失敗・エラー・skip各0。cleanup9、builder17、独立resolver4段も成功。修正は `a984e20`。 | 後続変更を含む正式公開前検査で再検証する。過去の失敗ログは保持する。 |
+| 固定原本の候補選択 | `source-selection-and-preflight.log` でRust65件・AST8件成功。通常テストで182候補の集合保存と既存tab selector22件の一致を確認。 | 診断であり正式mappingではない。未評価160件と全件mapping、実入力・効果・媒体の結合を完成させる。 |
+| Rust全体 | 初回は厳格Clippy2件で実101。修正後の `source-selection-and-preflight-after-clippy.log` はClippy・AST8件・parity全1119件・参照入力46件成功。原本監査も完了した。 | 同じ正式preflightはStorybook416成功・9失敗・0ignoreで実1。編集hostと後続gateは未実行。全体成功として扱わない。 |
+| 要件の8参照 | 固定原本のSHA/span付き12辺へ対応付けた。支援6・経路候補2・共通transport4辺を区別する。 | 正式T2への埋込と原本からの再検証を実装中。共通transportを置換UIの実行証拠へ昇格させない。 |
+| 公開依存 | regex1.13.2、uuid1.29.3、KAL0.5.5、rfd0.18.0、Floem1351ffbを候補採用しlock解決済み。KUC公開0.6.1との型整合のためegui/eframe0.36.2を維持。 | 全検査後に採用確定する。Floemのblock0.1.6警告は残り、抑制や品質基準の変更はしていない。 |
+| KUC契約とKLE独立工程 | 2026-11-19T18:18Zの読取確認ではKUC #132・#138はOPEN。KUCを直接編集していない。 | KUC公開契約待ちとは別に、KLEの全件mapping・host-effect生成・同一run結合を進める。KatanA #336は公開後。 |
+
+上記ログと固定原本の読取用seedは `tmp/acceptance/resume-20261120/` に保持する。
+Rust出力は親workspaceの `just rust-verify` で実行終了時に回収し、検査ログとD2証跡は
+その一時targetの外に保持する。KRRのプロセス・キャッシュ・作業条件は変更しない。
+正式preflightの保持済みrawは `kle-d2.0WUki7SlJxyJ/raw/all.log`。検索2件、
+履歴4件、discard2件、同一範囲の再選択1件が失敗した。末尾UndoとdiscardはKLE側の
+修正設計を進め、Undo後に入力が続く場合のKUC契約不足とは分ける。
+役割付き参照の準備版は、既知経路欠落・テスト迂回・回帰削除・長さ違反のP1で統合を
+保留し、修正と再レビュー中。参照の出典確認と挙動の完全性を別に証明する。
+
 ## 2026-11-11の検証状況
 
 KLE v0.1.0 の GitHub Release と公開版の動作確認は未完了。PR #16 は Draft で、現行のローカル履歴をまだ反映していない。
