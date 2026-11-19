@@ -31,7 +31,8 @@ awk '$5 == "/workspace" && $6 ~ /(^|,)ro(,|$)/ { found=1 } END { exit !found }' 
 [[ ! -e /var/run/docker.sock && ! -L /var/run/docker.sock \
 && ! -e /run/docker.sock && ! -L /run/docker.sock ]] \
 || fail 'Docker socket must not be available'
-[[ -w /workspace/target && -w /workspace/tmp && -w /cache ]] || fail 'isolated output mounts are not writable'
+[[ -w /workspace/target && -w /workspace/tmp && -w /cache && -w /d2-evidence ]] \
+|| fail 'isolated output mounts are not writable'
 [[ -d /katana && -r /katana/.git ]] \
 || fail 'fixed KatanA reference seed is unavailable'
 awk '$5 == "/katana" && $6 ~ /(^|,)ro(,|$)/ { found=1 } END { exit !found }' /proc/self/mountinfo \
@@ -43,6 +44,7 @@ mkdir -p /tmp/kle-home
 export HOME=/tmp/kle-home
 export CARGO_HOME=/cache
 export CARGO_TARGET_DIR=/workspace/target
+export KLE_D2_LOCAL_EVIDENCE_DIR=/d2-evidence
 export CARGO_BUILD_JOBS=1
 export JOBS=1
 export TMPDIR=/tmp
@@ -58,6 +60,7 @@ const PREPARE_BLOCK: &[&str] = &[
     "exit 0",
     "fi",
 ];
+const ACCEPTANCE_MKDIR: &str = "mkdir -p /workspace/tmp/acceptance";
 const OFFLINE_EXPORT: &str = "export CARGO_NET_OFFLINE=true";
 const FINAL_EXEC: &str = "exec xvfb-run --auto-servernum --server-args='-screen 0 1280x1024x24 -nolisten tcp' just JOBS=1 \"$task\"";
 pub(super) struct LockedHistoryGate;
@@ -126,6 +129,12 @@ fn validate_recipe_command(lines: &[&str]) -> Result<(), String> {
 }
 
 fn validate_fetch(entrypoint: &str) -> Result<(), String> {
+    if entrypoint.split('\n').next() != Some("#!/usr/bin/env bash") {
+        return Err(
+            "isolated Linux entrypoint must start with the exact bash shebang on its physical first line"
+                .into(),
+        );
+    }
     let lines = entrypoint
         .lines()
         .map(str::trim)
@@ -142,8 +151,8 @@ fn validate_fetch(entrypoint: &str) -> Result<(), String> {
     let block_start = find_prepare_block(&lines)?;
     let block_end = block_start + PREPARE_BLOCK.len();
     validate_prepare_prefix(&lines, block_start)?;
-    if lines[block_end..] != [OFFLINE_EXPORT, FINAL_EXEC] {
-        return Err("isolated Linux fetch block must be followed only by offline mode and the final xvfb-run exec".into());
+    if lines[block_end..] != [ACCEPTANCE_MKDIR, OFFLINE_EXPORT, FINAL_EXEC] {
+        return Err("isolated Linux fetch block must be followed only by acceptance directory creation, offline mode, and the final xvfb-run exec".into());
     }
     Ok(())
 }

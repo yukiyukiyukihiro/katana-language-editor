@@ -9,6 +9,7 @@ from pathlib import Path
 RUNNER = Path(__file__).with_name("run-isolated-linux.sh").resolve()
 RUNNER_SUPPORT = Path(__file__).parent / "isolated-linux/runner-support.sh"
 RUNNER_SUPPORT = RUNNER_SUPPORT.resolve()
+ENTRYPOINT = RUNNER_SUPPORT.with_name("entrypoint.sh")
 BASH = shutil.which("bash")
 
 
@@ -42,6 +43,17 @@ def run_runner(arguments, temporary):
 
 
 class IsolatedLinuxArgumentTests(unittest.TestCase):
+    def test_entrypoint_creates_acceptance_directory_before_running_just(self):
+        lines = ENTRYPOINT.read_text(encoding="utf-8").splitlines()
+        initialize = "mkdir -p /workspace/tmp/acceptance"
+        self.assertIn(initialize, lines)
+        prepare = lines.index('if [[ "$stage" == prepare ]]; then')
+        prepare_exit = lines.index("    exit 0", prepare)
+        prepare_end = lines.index("fi", prepare_exit)
+        launch = next(index for index, line in enumerate(lines) if line.startswith("exec xvfb-run "))
+        self.assertGreater(lines.index(initialize), prepare_end)
+        self.assertLess(lines.index(initialize), launch)
+
     @unittest.skipUnless(os.name == "posix", "native fd-based build cleanup requires POSIX")
     def test_d2_raw_log_survives_build_output_cleanup(self):
         with tempfile.TemporaryDirectory() as temporary:

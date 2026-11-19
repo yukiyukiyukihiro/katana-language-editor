@@ -1,25 +1,26 @@
-"""Static test IDs for host_effect_join: HEJ-001 archive shape, HEJ-002 CLI, HEJ-003 rejection."""
+"""Focused archive shape and fixed Rust command tests for host_effect_join."""
 
+import json
+import subprocess
 import unittest
+from unittest.mock import patch
 
 import host_effect_join as join
+
+RUN_ID, ATTEMPT, SHA = 42, 1, "a" * 40
+SOURCE_ARGS = ("--input", "input.json", "--source-closure", "closure.json",
+               "--branches", "branches.json", "--mapping", "mapping.json")
+JUMP_FINGERPRINT = "sha256:" + "a" * 64
+COLLAPSE_FINGERPRINT = "sha256:" + "b" * 64
+EXPECTED = {
+    "expected_leaf_id": "source-candidate:" + JUMP_FINGERPRINT,
+    "expected_source_candidate_fingerprint": JUMP_FINGERPRINT,
+}
 
 
 class HostEffectJoinTests(unittest.TestCase):
     def test_HEJ_001_accepts_exact_collapse_archive_and_rejects_unknown_member(self):
-        index = b'{"schema":"kle.functional-deferred-tab-index.v1","input_origin":"synthetic_raw_input","input_stage":"input","applied_stage":"applied","settled_stage":"settled"}'
-        files = {
-            "host-effect-plan.json": b"{}", "host-effect.json": b"{}",
-            "evidence/functional-stage-index.json": index,
-            "evidence/functional-source-binding.json": b"{}",
-            "evidence/workspace-before.json": b"{}",
-            "evidence/workspace-after.json": b"{}",
-            "evidence/workspace-effect.json": b"{}",
-        }
-        for stage in ("input", "applied", "settled"):
-            files[f"evidence/{stage}.png"] = b"png"
-            files[f"evidence/{stage}.forwarding.json"] = b"{}"
-            files[f"evidence/{stage}.manifest.json"] = b"{}"
+        files = _collapse_archive()
         join.validate_archive_shape(files)
         files["evidence/extra.json"] = b"{}"
         with self.assertRaises(ValueError):
@@ -36,6 +37,191 @@ class HostEffectJoinTests(unittest.TestCase):
     def test_HEJ_003_rejects_malformed_source_args(self):
         with self.assertRaises(ValueError):
             join._command("42", "macos-latest", ["--input", "x"])
+
+    def test_HEJ_004_accepts_exact_markdown_jump_archive(self):
+        join.validate_archive_shape(_jump_archive())
+
+    def test_HEJ_005_rejects_missing_or_extra_markdown_jump_members(self):
+        for name in _jump_archive():
+            files = _jump_archive()
+            del files[name]
+            with self.assertRaises(ValueError, msg=name):
+                join.validate_archive_shape(files)
+        for name in ("evidence/workspace-before.json", "evidence/workspace-effect.json",
+                     "evidence/result-applied.png", "evidence/preview-only/result-input.png",
+                     "evidence/../result-input.png", "evidence/Result-input.png"):
+            files = {**_jump_archive(), name: b"extra"}
+            with self.assertRaises(ValueError, msg=name):
+                join.validate_archive_shape(files)
+
+    def test_HEJ_006_rejects_invalid_markdown_jump_index(self):
+        path = "evidence/functional-stage-index.json"
+        files = _jump_archive()
+        index = json.loads(files[path])
+        for change in ({"input_origin": "native"}, {"input_stage": "result-input"},
+                       {"input_dimensions": [True, 1]}, {"input_dimensions": [1, 0]},
+                       {"settled_dimensions": [1, 2**32]}, {"settled_dimensions": [1.0, 1]},
+                       {"settled_dimensions": [1]}, {"settled_dimensions": None},
+                       {"schema": "kle.functional-workspace-markdown-jump-index.v2"},
+                       {"schema": "kle.functional-deferred-tab-index.v5"}):
+            files[path] = json.dumps({**index, **change}).encode()
+            with self.assertRaises(ValueError, msg=str(change)):
+                join.validate_archive_shape(files)
+        del index["settled_dimensions"]
+        files[path] = json.dumps(index).encode()
+        with self.assertRaises(ValueError):
+            join.validate_archive_shape(files)
+        files[path] = _jump_archive()[path].replace(b"{", b'{"input_dimensions":[1,1],', 1)
+        with self.assertRaises(ValueError):
+            join.validate_archive_shape(files)
+
+
+    def test_HEJ_007_rejects_duplicate_schema_in_both_orders(self):
+        for case, files, earlier_schema in (
+                ("jump-before-collapse", _collapse_archive(), join.JUMP_SCHEMA),
+                ("collapse-before-jump", _jump_archive(), "kle.functional-deferred-tab-index.v1")):
+            files[join.INDEX_PATH] = (b'{"schema":' + json.dumps(earlier_schema).encode() +
+                                      b"," + files[join.INDEX_PATH][1:])
+            with self.subTest(case=case), self.assertRaisesRegex(
+                    ValueError, "duplicate functional stage index field"):
+                join.validate_archive_shape(files)
+
+    def test_HEJ_008_rejects_nested_duplicates_and_non_utf8(self):
+        files = _collapse_archive()
+        index = files[join.INDEX_PATH]
+        for case, invalid in (
+                ("nested-duplicate", index[:-1] + b',"extras":[{"key":1,"key":2}]}'),
+                ("utf16", index.decode().encode("utf-16")),
+                ("invalid-utf8", index[:-1] + b',"extras":"\xff"}')):
+            files[join.INDEX_PATH] = invalid
+            with self.subTest(case=case), self.assertRaisesRegex(
+                    ValueError, "functional stage index"):
+                join.validate_archive_shape(files)
+
+    def test_HEJ_009_rejects_mixed_and_unanimous_wrong_leaves_before_cargo(self):
+        for case, jumps in (("mixed-leaves", ("linux",)), ("all-wrong-leaf", ())):
+            with self.subTest(case=case):
+                self._reject_before_cargo(_profiles(jumps), "leaf or candidate fingerprint mismatch")
+
+    def test_HEJ_010_rejects_candidate_and_input_digest_mismatches_before_cargo(self):
+        for field, value, message in (
+                ("source_candidate_fingerprint", COLLAPSE_FINGERPRINT, "candidate fingerprint"),
+                ("source_closure_sha256", "sha256:" + "e" * 64, "source closure or mapping digest mismatch"),
+                ("mapping_sha256", "sha256:" + "e" * 64, "source closure or mapping digest mismatch")):
+            profiles = _profiles()
+            files = profiles["linux"]["files"]
+            binding = json.loads(files["host-effect.json"])
+            files["host-effect.json"] = json.dumps({**binding, field: value}).encode()
+            with self.subTest(field=field):
+                self._reject_before_cargo(profiles, message)
+
+    def test_HEJ_011_rejects_duplicate_binding_identity_before_cargo(self):
+        profiles = _profiles()
+        files = profiles["linux"]["files"]
+        files["host-effect.json"] = b'{"leaf_id":"wrong",' + files["host-effect.json"][1:]
+        self._reject_before_cargo(profiles, "duplicate host-effect binding record field")
+
+    def test_HEJ_012_requires_exact_keyword_only_expected_identity(self):
+        args = (RUN_ID, ATTEMPT, SHA, SOURCE_ARGS)
+        with patch.object(join.host_effect_github, "verify_all") as authenticate:
+            with self.assertRaises(TypeError):
+                join.verify_all(*args)
+            with self.assertRaises(TypeError):
+                join.verify_all(*args, *EXPECTED.values())
+            for case, key, invalid in (
+                    ("empty-leaf", "expected_leaf_id", ""),
+                    ("padded-leaf", "expected_leaf_id", EXPECTED["expected_leaf_id"] + " "),
+                    ("short-fingerprint", "expected_source_candidate_fingerprint", JUMP_FINGERPRINT[:-1]),
+                    ("nonhex-fingerprint", "expected_source_candidate_fingerprint", "sha256:" + "g" * 64)):
+                with self.subTest(case=case), self.assertRaisesRegex(ValueError, key):
+                    join.verify_all(*args, **{**EXPECTED, key: invalid})
+            authenticate.assert_not_called()
+
+    def test_HEJ_013_returns_all_exact_matches_and_propagates_cargo_failure(self):
+        with (patch.object(join.host_effect_github, "verify_all", return_value=_profiles()) as auth,
+              patch.object(join.subprocess, "run") as cargo):
+            result = join.verify_all(RUN_ID, ATTEMPT, SHA, SOURCE_ARGS, **EXPECTED)
+            auth.assert_called_once_with(RUN_ID, ATTEMPT, SHA)
+            self.assertEqual(result, {
+                key: {"profile_id": profile_id, "diagnostic": "passed",
+                      "provenance": "authenticated-github-archive"}
+                for key, profile_id in join.PROFILES.items()
+            })
+            self.assertEqual([call.args[0][-1] for call in cargo.call_args_list],
+                             list(join.PROFILES.values()))
+            cargo.side_effect = [None, None, subprocess.CalledProcessError(1, "cargo")]
+            with self.assertRaises(subprocess.CalledProcessError):
+                join.verify_all(RUN_ID, ATTEMPT, SHA, SOURCE_ARGS, **EXPECTED)
+
+    def test_HEJ_014_rejects_unanimous_malformed_input_digests_before_cargo(self):
+        for field in ("source_closure_sha256", "mapping_sha256"):
+            for invalid in (None, 64, "", "c" * 64, "sha256:" + "c" * 63,
+                            "sha256:" + "g" * 64, "sha256:" + "C" * 64,
+                            "sha256:" + "c" * 64 + "\n"):
+                profiles = _profiles()
+                for record in profiles.values():
+                    files = record["files"]
+                    binding = json.loads(files["host-effect.json"])
+                    files["host-effect.json"] = json.dumps({**binding, field: invalid}).encode()
+                with self.subTest(field=field, invalid=invalid):
+                    self._reject_before_cargo(profiles, "input digests must be sha256:")
+
+    def _reject_before_cargo(self, profiles, message):
+        with (patch.object(join.host_effect_github, "verify_all", return_value=profiles),
+              patch.object(join.subprocess, "run") as cargo):
+            with self.assertRaisesRegex(ValueError, message):
+                join.verify_all(RUN_ID, ATTEMPT, SHA, SOURCE_ARGS, **EXPECTED)
+            cargo.assert_not_called()
+
+
+def _collapse_archive():
+    files = dict.fromkeys(join.COLLAPSE_FIXED, b"{}")
+    files[join.INDEX_PATH] = json.dumps({
+        "schema": "kle.functional-deferred-tab-index.v1", "input_origin": "synthetic_raw_input",
+        "input_stage": "input", "applied_stage": "applied", "settled_stage": "settled",
+    }).encode()
+    for stage in ("input", "applied", "settled"):
+        files[f"evidence/{stage}.png"] = b"png"
+        files[f"evidence/{stage}.forwarding.json"] = b"{}"
+        files[f"evidence/{stage}.manifest.json"] = b"{}"
+    return files
+
+
+def _profiles(jumps=("macos", "windows", "linux")):
+    profiles = {}
+    for key in ("macos", "windows", "linux"):
+        files = _jump_archive() if key in jumps else _collapse_archive()
+        fingerprint = JUMP_FINGERPRINT if key in jumps else COLLAPSE_FINGERPRINT
+        files["host-effect.json"] = json.dumps({
+            "leaf_id": "source-candidate:" + fingerprint,
+            "source_candidate_fingerprint": fingerprint,
+            "source_closure_sha256": "sha256:" + "c" * 64,
+            "mapping_sha256": "sha256:" + "d" * 64,
+        }).encode()
+        profiles[key] = dict(run_id=RUN_ID, run_attempt=ATTEMPT, candidate_sha=SHA,
+                             runner_profile=key, files=files)
+    return profiles
+
+
+def _jump_archive():
+    index = {
+        "schema": "kle.functional-workspace-markdown-jump-index.v1",
+        "input_origin": "synthetic_raw_input",
+        "input_dimensions": [1200, 800],
+        "settled_dimensions": [1000, 800],
+    }
+    return {
+        "host-effect-plan.json": b"{}", "host-effect.json": b"{}",
+        "evidence/functional-stage-index.json": json.dumps(index).encode(),
+        "evidence/functional-source-binding.json": b"{}",
+        "evidence/workspace-markdown-jump-effect.json": b"{}",
+        "evidence/result-input.png": b"png",
+        "evidence/result-input.forwarding.json": b"{}",
+        "evidence/result-input.manifest.json": b"{}",
+        "evidence/result-settled.png": b"png",
+        "evidence/result-settled.forwarding.json": b"{}",
+        "evidence/result-settled.manifest.json": b"{}",
+    }
 
 
 if __name__ == "__main__":

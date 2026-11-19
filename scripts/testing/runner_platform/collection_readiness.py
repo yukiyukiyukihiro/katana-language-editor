@@ -16,8 +16,8 @@ class CollectionReadiness:
         self.sockets = [self.listener]
         self.error, self.close_errors = None, []
         self.attempted, self.valid, self.reads = False, False, 0
-        self.started = self.limit = self.ready_at = self.finished = None
-        self.deadline = self.pid = None
+        self.started = self.frame_at = self.ready_at = self.finished = None
+        self.deadline = self.pid = self.failed_at = None
         try:
             self.listener.bind(("127.0.0.1", 0))
             self.listener.listen(1)
@@ -46,10 +46,10 @@ class CollectionReadiness:
                 " else: channel.sendall(frame)\n"
                 "threading.Event().wait()\n")
 
-    def remaining(self):
-        remaining = self.limit - time.monotonic()
+    def remaining(self, now=None):
+        remaining = self.deadline - (time.monotonic() if now is None else now)
         if remaining <= 0:
-            raise TimeoutError("readiness total budget expired")
+            raise TimeoutError("readiness launch deadline expired")
         return remaining
 
     def receive(self, connection):
@@ -59,28 +59,33 @@ class CollectionReadiness:
                 raise ValueError("readiness frame limit exceeded")
             connection.settimeout(self.remaining())
             chunk = connection.recv(min(16, FRAME_LIMIT - len(frame)))
+            received_at = time.monotonic()
             self.reads += 1
+            self.remaining(received_at)
             if not chunk:
                 raise EOFError("readiness EOF before complete frame")
             frame.extend(chunk)
+        self.frame_at = received_at
         expected = (self.nonce + ":" + str(self.pid) + "\n").encode()
         if frame != expected:
             raise ValueError("readiness nonce/PID/frame mismatch")
+        return self.frame_at
 
     def wait(self, process, deadline):
         self.attempted = True
         self.started = time.monotonic()
-        self.limit = self.started + CHILD_SECONDS
         self.deadline, self.pid = deadline, process.pid
         try:
             self.listener.settimeout(self.remaining())
             connection, _ = self.listener.accept()
             self.sockets.append(connection)
             self.receive(connection)
-            self.remaining()
-            self.ready_at, self.valid = time.monotonic(), True
+            ready_at = time.monotonic()
+            self.remaining(ready_at)
+            self.ready_at, self.valid = ready_at, True
         except BaseException as error:
             self.error = error
+            self.failed_at = time.monotonic()
         finally:
             self.close()
             self.finished = time.monotonic()
@@ -95,8 +100,8 @@ class CollectionReadiness:
     def record(self):
         return dict(attempted=self.attempted, valid=self.valid, nonce=self.nonce,
                     pid=self.pid, deadline=self.deadline, started=self.started,
-                    limit=self.limit, ready_at=self.ready_at, finished=self.finished,
-                    budget_seconds=CHILD_SECONDS, reads=self.reads,
+                    limit=self.deadline, frame_at=self.frame_at, ready_at=self.ready_at,
+                    failed_at=self.failed_at, finished=self.finished, reads=self.reads,
                     error=None if self.error is None else repr(self.error),
                     close_errors=[repr(error) for error in self.close_errors],
                     sockets_closed=[channel.fileno() == -1 for channel in self.sockets])

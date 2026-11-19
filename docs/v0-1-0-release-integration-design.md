@@ -68,6 +68,13 @@ same run and attempt before checking the per-profile plan and effect binding.
 An incomplete matrix returns no joined result. This binding check does not
 certify native input or replace the complete release evidence inventory.
 
+The caller must derive the expected leaf ID and source candidate fingerprint
+from the canonical reviewed plan, independently of uploaded host-effect
+records. Both are mandatory inputs to the join. Every profile must match them
+and use identical source-closure and mapping digests before any Rust diagnostic
+is launched. Three valid records for a different leaf are not a successful
+join for the intended operation.
+
 ## Non-Negotiable Release Gates
 
 - `⭐️` is verified as the exact VS16 input and distinct from `☆`; code-point

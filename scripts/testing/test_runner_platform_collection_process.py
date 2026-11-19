@@ -8,11 +8,12 @@ import threading
 import unittest
 
 from workspace_content_oracle_process import LeafProcessError
-from runner_platform.collection_test_support import CollectionFixture, SAMPLE
+from runner_platform.collection_contract import exclusive_json
+from runner_platform.collection_test_support import DeadlineCollectionFixture, SAMPLE
 from runner_platform.collection_readiness import CollectionReadiness
 
 
-class CollectionProcessTests(CollectionFixture, unittest.TestCase):
+class CollectionProcessTests(DeadlineCollectionFixture, unittest.TestCase):
     def deadline_context(self, faults=False):
         ready = CollectionReadiness()
         self.addCleanup(ready.close)
@@ -24,10 +25,16 @@ class CollectionProcessTests(CollectionFixture, unittest.TestCase):
         path, _ = self.context(inventory)
         return path, ready
 
+    def assert_ready_before_deadline(self, ready):
+        self.assertEqual(ready.deadline, self.last_launch["deadline"])
+        self.assertEqual(ready.deadline - self.last_launch["started"], 0.5)
+        self.assertLess(ready.ready_at, ready.deadline)
+
     def test_real_import_deadline_reaps_actual_child_and_closes_all_pipes(self):
         path, ready = self.deadline_context()
         prepared = self.prepare_launch(path)
         process = self.observed_process(lambda: self.launch_prepared(prepared, seconds=0.5), TimeoutError, ready)
+        self.assert_ready_before_deadline(ready)
         self.assertTrue((self.root / "tmp/acceptance/import-entered").is_file())
         if os.name == "posix":
             with self.assertRaises(ChildProcessError):
@@ -63,6 +70,62 @@ class CollectionProcessTests(CollectionFixture, unittest.TestCase):
         self.assertEqual([t.name for t in threading.enumerate() if t.name.startswith("oracle-leaf-")], [])
         self.assertFalse((self.root / "body-marker").exists())
 
+    def test_previous_profile_receives_all_events_during_real_timeout(self):
+        path, ready = self.deadline_context()
+        prepared = self.prepare_launch(path)
+        previous, events = sys.getprofile(), {}
+        active = False
+
+        def observe_previous(frame, event, value):
+            if active:
+                events[event] = events.get(event, 0) + 1
+            if previous is not None:
+                previous(frame, event, value)
+
+        def launch():
+            nonlocal active
+            active = True
+            try:
+                return self.launch_prepared(prepared, seconds=0.5)
+            finally:
+                active = False
+
+        sys.setprofile(observe_previous)
+        try:
+            self.observed_process(launch, TimeoutError, ready)
+            self.assertIs(sys.getprofile(), observe_previous)
+        finally:
+            sys.setprofile(previous)
+        exclusive_json(path.parent / "previous-profile.json", dict(events=events, restored=True))
+        self.assertTrue(all(events.get(event, 0) > 0 for event in ("call", "return", "c_call", "c_return")))
+        self.assert_ready_before_deadline(ready)
+
+    def test_previous_profile_cancellation_preserves_constructor_return_ownership(self):
+        inventory, _ = self.reviewed()
+        path, _ = self.context(inventory)
+        previous, processes = sys.getprofile(), []
+        original = signal.signal(signal.SIGINT, signal.default_int_handler)
+
+        def cancel_previous(frame, event, value):
+            if event == "return" and frame.f_code is subprocess.Popen.__init__.__code__:
+                processes.append(frame.f_locals["self"])
+                signal.raise_signal(signal.SIGINT)
+            if previous is not None:
+                previous(frame, event, value)
+
+        sys.setprofile(cancel_previous)
+        try:
+            process = self.observed_process(lambda: self.launch(path), KeyboardInterrupt)
+            self.assertIs(sys.getprofile(), cancel_previous)
+        finally:
+            sys.setprofile(previous)
+            signal.signal(signal.SIGINT, original)
+        self.assertEqual(processes, [process])
+        self.assertEqual(self.last_observation.errors, [])
+        if os.name == "posix":
+            with self.assertRaises(ChildProcessError):
+                os.waitpid(process.pid, os.WNOHANG)
+
     def test_real_stream_overflow_reaps_child_without_execution_receipt(self):
         self.write("test_sample.py", SAMPLE + "\nimport os, threading\nos.write(2, b'x' * 70000)\nthreading.Event().wait()\n")
         inventory, _ = self.reviewed()
@@ -89,6 +152,7 @@ class CollectionProcessTests(CollectionFixture, unittest.TestCase):
             process = self.observed_process(invoke, TimeoutError, ready)
         finally:
             (self.testing / "late-source-link").unlink(missing_ok=True)
+        self.assert_ready_before_deadline(ready)
         self.assertTrue((self.root / "tmp/acceptance/import-entered").is_file())
         self.assertEqual(len(caught), 1)
         self.assertIs(type(caught[0]), TimeoutError)

@@ -1,13 +1,13 @@
 """Join authenticated hosted host-effect evidence to immutable KLE inputs.
 
-Runtime API: verify_all(run_id, attempt, candidate_sha, source_args) returns the
-three Rust diagnostic results. source_args is a sequence of --input,
+verify_all returns the three Rust diagnostic results. source_args is a sequence of --input,
 --source-closure, --branches and --mapping option/value pairs. The fixed,
 locked Cargo CLI is never injectable. Success validates provenance plus a
 diagnostic binding; it does not attest native input or release readiness.
 """
 
 import json
+import re
 import subprocess
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -17,14 +17,19 @@ import host_effect_github
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILES = {"macos": "macos-latest", "windows": "windows-latest", "linux": "ubuntu-latest"}
-FIXED = {"host-effect-plan.json", "host-effect.json", "evidence/functional-stage-index.json",
-         "evidence/functional-source-binding.json", "evidence/workspace-before.json",
-         "evidence/workspace-after.json", "evidence/workspace-effect.json"}
+INDEX_PATH = "evidence/functional-stage-index.json"
+COMMON = {"host-effect-plan.json", "host-effect.json", INDEX_PATH,
+          "evidence/functional-source-binding.json"}
+COLLAPSE_FIXED = COMMON | {"evidence/workspace-before.json", "evidence/workspace-after.json",
+                           "evidence/workspace-effect.json"}
+JUMP_FIXED = COMMON | {"evidence/workspace-markdown-jump-effect.json"}
+JUMP_SCHEMA = "kle.functional-workspace-markdown-jump-index.v1"
 SOURCE_OPTIONS = ("--input", "--source-closure", "--branches", "--mapping")
+FINGERPRINT_PATTERN = r"sha256:[0-9a-f]{64}"
 
 
 def validate_archive_shape(files):
-    """Validate exact archive paths and the supported deferred-collapse index."""
+    """Validate archive layout, not media, source binding or run provenance."""
     if type(files) is not dict or any(type(k) is not str or type(v) is not bytes or not v
                                       for k, v in files.items()):
         raise ValueError("authenticated archive files must map paths to nonempty bytes")
@@ -32,30 +37,73 @@ def validate_archive_shape(files):
         path = PurePosixPath(name)
         if path.is_absolute() or ".." in path.parts or "\\" in name or path.as_posix() != name:
             raise ValueError("unsafe host-effect archive path")
-        if name not in FIXED and not (name.startswith("evidence/") and
+        if name not in COMMON and not (name.startswith("evidence/") and
                                       name.split("/", 1)[1].endswith((".png", ".json")) and
                                       len(path.parts) == 2):
             raise ValueError(f"unexpected host-effect archive member: {name}")
-    if not FIXED.issubset(files):
+    if not COMMON.issubset(files):
         raise ValueError("host-effect archive is missing required evidence")
-    try:
-        index = json.loads(files["evidence/functional-stage-index.json"])
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError("invalid functional stage index") from exc
-    if (type(index) is not dict or index.get("schema") not in {
+    index = _read_json_object(files[INDEX_PATH], "functional stage index")
+    if index.get("schema") == JUMP_SCHEMA:
+        _validate_jump_index(index)
+        _validate_member_set(files, JUMP_FIXED, ("result-input", "result-settled"))
+        return
+    _validate_collapse_shape(files, index)
+
+
+def _validate_collapse_shape(files, index):
+    if not COLLAPSE_FIXED.issubset(files):
+        raise ValueError("host-effect archive is missing required evidence")
+    if (index.get("schema") not in (
             "kle.functional-deferred-tab-index.v1", "kle.functional-deferred-tab-index.v2",
             "kle.functional-deferred-tab-index.v3", "kle.functional-deferred-tab-index.v4",
-            "kle.functional-deferred-tab-index.v5"} or
+            "kle.functional-deferred-tab-index.v5") or
             index.get("input_origin") != "synthetic_raw_input"):
         raise ValueError("functional evidence is not a supported deferred-stage input")
     stage_ids = [index.get(key) for key in ("input_stage", "applied_stage", "settled_stage")]
     if any(type(value) is not str or not value or "/" in value or "\\" in value for value in stage_ids) or len(set(stage_ids)) != 3:
         raise ValueError("functional stage index has invalid stage IDs")
+    _validate_member_set(files, COLLAPSE_FIXED, stage_ids)
+
+
+def _read_json_object(raw, label):
+    def unique_object(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError(f"duplicate {label} field")
+        return obj
+
+    def reject_constant(_value):
+        raise ValueError(f"invalid {label} JSON constant")
+
+    try:
+        obj = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
+                         parse_constant=reject_constant)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"invalid {label}") from exc
+    if type(obj) is not dict:
+        raise ValueError(f"{label} must be a JSON object")
+    return obj
+
+
+def _validate_jump_index(index):
+    dimensions = ("input_dimensions", "settled_dimensions")
+    if (set(index) != {"schema", "input_origin", *dimensions} or
+            index["input_origin"] != "synthetic_raw_input"):
+        raise ValueError("invalid Markdown jump stage index fields or input origin")
+    for key in dimensions:
+        pair = index[key]
+        if (type(pair) is not list or len(pair) != 2 or
+                any(type(value) is not int or not 0 < value < 2**32 for value in pair)):
+            raise ValueError("invalid Markdown jump stage dimensions")
+
+
+def _validate_member_set(files, fixed, stage_ids):
     required = {f"evidence/{stage}.{suffix}" for stage in stage_ids
                 for suffix in ("png", "forwarding.json", "manifest.json")}
-    if not required.issubset(files):
+    if not (fixed | required).issubset(files):
         raise ValueError("functional archive lacks indexed stage artifacts")
-    if set(files) != FIXED | required:
+    if set(files) != fixed | required:
         raise ValueError("host-effect archive member set is not exact")
 
 
@@ -73,13 +121,37 @@ def _command(run_id, profile_id, source_args):
             "--run-id", str(run_id), "--profile-id", profile_id]
 
 
-def verify_all(run_id, attempt, candidate_sha, source_args):
-    """Authenticate GitHub artifacts and run the fixed Rust binding diagnostic."""
-    authenticated = host_effect_github.verify_all(run_id, attempt, candidate_sha)
-    if type(authenticated) is not dict or set(authenticated) != {"linux", "macos", "windows"}:
-        raise ValueError("authenticated host-effect profile set mismatch")
+def verify_all(run_id, attempt, candidate_sha, source_args, *,
+               expected_leaf_id, expected_source_candidate_fingerprint):
+    """Verify one reviewed leaf across all hosted profiles, or raise.
+
+    The caller must derive both expected identities from the canonical reviewed
+    plan, never from an uploaded record or plan.
+    """
+    if (type(expected_leaf_id) is not str or
+            re.fullmatch("source-candidate:" + FINGERPRINT_PATTERN, expected_leaf_id) is None):
+        raise ValueError("expected_leaf_id must be an exact canonical source candidate leaf ID")
+    if (type(expected_source_candidate_fingerprint) is not str or
+            re.fullmatch(FINGERPRINT_PATTERN, expected_source_candidate_fingerprint) is None):
+        raise ValueError("expected_source_candidate_fingerprint must be sha256:<64 lowercase hex digits>")
+
+    archives = _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id,
+                                 expected_source_candidate_fingerprint)
     results = {}
     for key, profile_id in PROFILES.items():
+        _run_diagnostic(_command(run_id, profile_id, source_args), archives[key])
+        results[key] = {"profile_id": profile_id, "diagnostic": "passed",
+                        "provenance": "authenticated-github-archive"}
+    return results
+
+
+def _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id, expected_fingerprint):
+    authenticated = host_effect_github.verify_all(run_id, attempt, candidate_sha)
+    if type(authenticated) is not dict or set(authenticated) != set(PROFILES):
+        raise ValueError("authenticated host-effect profile set mismatch")
+    archives = {}
+    input_digests = None
+    for key in PROFILES:
         record = authenticated[key]
         if (type(record) is not dict or record.get("run_id") != run_id or
                 record.get("run_attempt") != attempt or record.get("candidate_sha") != candidate_sha or
@@ -87,18 +159,30 @@ def verify_all(run_id, attempt, candidate_sha, source_args):
             raise ValueError("authenticated host-effect identity mismatch")
         files = record.get("files")
         validate_archive_shape(files)
-        command = _command(run_id, profile_id, source_args)
-        with tempfile.TemporaryDirectory(prefix="kle-host-effect-join-") as temp:
-            root = Path(temp)
-            for relative, content in files.items():
-                destination = root / relative
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                destination.write_bytes(content)
-            actual = [str(root / "evidence") if value == "{artifact_dir}"
-                      else str(root / "host-effect-plan.json") if value == "{plan}"
-                      else str(root / "host-effect.json") if value == "{record}"
-                      else value for value in command]
-            subprocess.run(actual, cwd=ROOT, check=True)
-        results[key] = {"profile_id": profile_id, "diagnostic": "passed",
-                        "provenance": "authenticated-github-archive"}
-    return results
+        binding = _read_json_object(files["host-effect.json"], "host-effect binding record")
+        if (binding.get("leaf_id") != expected_leaf_id or
+                binding.get("source_candidate_fingerprint") != expected_fingerprint):
+            raise ValueError(f"{key}: host-effect leaf or candidate fingerprint mismatch")
+        digests = (binding.get("source_closure_sha256"), binding.get("mapping_sha256"))
+        if any(type(value) is not str or re.fullmatch(FINGERPRINT_PATTERN, value) is None
+               for value in digests):
+            raise ValueError(f"{key}: host-effect input digests must be sha256:<64 lowercase hex digits>")
+        if input_digests is not None and digests != input_digests:
+            raise ValueError(f"{key}: host-effect source closure or mapping digest mismatch")
+        input_digests = digests
+        archives[key] = files
+    return archives
+
+
+def _run_diagnostic(command, files):
+    with tempfile.TemporaryDirectory(prefix="kle-host-effect-join-") as temp:
+        root = Path(temp)
+        for relative, content in files.items():
+            destination = root / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(content)
+        actual = [str(root / "evidence") if value == "{artifact_dir}"
+                  else str(root / "host-effect-plan.json") if value == "{plan}"
+                  else str(root / "host-effect.json") if value == "{record}"
+                  else value for value in command]
+        subprocess.run(actual, cwd=ROOT, check=True)

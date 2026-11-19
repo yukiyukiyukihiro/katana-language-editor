@@ -68,6 +68,67 @@ fn locked_history_rejects_noncanonical_prepare_fetch_blocks() -> Result<(), Stri
 }
 
 #[test]
+fn locked_history_rejects_missing_changed_or_displaced_shebang() -> Result<(), String> {
+    for replacement in [
+        "",
+        "#!/bin/sh\n",
+        "\n#!/usr/bin/env bash\n",
+        "# comment\n#!/usr/bin/env bash\n",
+    ] {
+        let entrypoint = mutate(
+            ISOLATED_LINUX_ENTRYPOINT,
+            "#!/usr/bin/env bash\n",
+            replacement,
+        );
+        assert_error_contains(
+            validate(JUSTFILE, LOCKED_HISTORY_MANIFEST, &entrypoint),
+            "physical first line",
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn locked_history_rejects_missing_evidence_mount_write_check() -> Result<(), String> {
+    let entrypoint = mutate(ISOLATED_LINUX_ENTRYPOINT, " && -w /d2-evidence", "");
+    assert!(entrypoint.contains("export KLE_D2_LOCAL_EVIDENCE_DIR=/d2-evidence"));
+    assert_error_contains(
+        validate(JUSTFILE, LOCKED_HISTORY_MANIFEST, &entrypoint),
+        "canonical preparation prefix",
+    )
+}
+
+#[test]
+fn locked_history_rejects_missing_or_moved_evidence_export() -> Result<(), String> {
+    let evidence = "export KLE_D2_LOCAL_EVIDENCE_DIR=/d2-evidence";
+    let jobs = "export CARGO_BUILD_JOBS=1";
+    let anchor = format!("{evidence}\n{jobs}");
+    for replacement in [jobs.to_owned(), format!("{jobs}\n{evidence}")] {
+        let entrypoint = mutate(ISOLATED_LINUX_ENTRYPOINT, &anchor, &replacement);
+        assert_error_contains(
+            validate(JUSTFILE, LOCKED_HISTORY_MANIFEST, &entrypoint),
+            "canonical preparation prefix",
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn locked_history_rejects_missing_or_moved_acceptance_mkdir() -> Result<(), String> {
+    let mkdir = "mkdir -p /workspace/tmp/acceptance";
+    let offline = "export CARGO_NET_OFFLINE=true";
+    let anchor = format!("{mkdir}\n{offline}");
+    for replacement in [offline.to_owned(), format!("{offline}\n{mkdir}")] {
+        let entrypoint = mutate(ISOLATED_LINUX_ENTRYPOINT, &anchor, &replacement);
+        assert_error_contains(
+            validate(JUSTFILE, LOCKED_HISTORY_MANIFEST, &entrypoint),
+            "followed only by",
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
 fn locked_history_rejects_duplicate_fetch_and_bad_execution_order() -> Result<(), String> {
     assert_duplicate_fetch_is_rejected()?;
     assert_fetch_outside_block_is_rejected()?;
@@ -130,9 +191,10 @@ fn assert_reordered_execution_is_rejected() -> Result<(), String> {
 fn locked_history_rejects_valid_false_wrapper_and_duplicate_block() -> Result<(), String> {
     let wrapped = mutate(
         ISOLATED_LINUX_ENTRYPOINT,
-        ISOLATED_LINUX_ENTRYPOINT,
-        &format!("if false; then\n{ISOLATED_LINUX_ENTRYPOINT}\nfi"),
+        "set -euo pipefail",
+        "if false; then\nset -euo pipefail",
     );
+    let wrapped = format!("{wrapped}\nfi");
     assert_error_contains(
         validate(JUSTFILE, LOCKED_HISTORY_MANIFEST, &wrapped),
         "canonical preparation prefix",
@@ -158,6 +220,11 @@ fn locked_history_rejects_valid_false_wrapper_and_duplicate_block() -> Result<()
 #[test]
 fn locked_history_accepts_entrypoint_comments_and_blanks() -> Result<(), String> {
     let mut entrypoint = ISOLATED_LINUX_ENTRYPOINT.to_owned();
+    entrypoint = mutate(
+        &entrypoint,
+        "#!/usr/bin/env bash\n",
+        "#!/usr/bin/env bash\n\n# comment after shebang\n",
+    );
     for anchor in [
         "set -euo pipefail",
         sources::FETCH_COMMAND,

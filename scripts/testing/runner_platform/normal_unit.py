@@ -320,6 +320,13 @@ def launch_bounded(root, directory, system, module, flag, result_name):
     return record
 
 
+def old_suite_summary(result: unittest.TestResult):
+    return dict(kind='normal-unit-old-suite-result', tests_run=result.testsRun,
+                failures=len(result.failures), errors=len(result.errors), skips=len(result.skipped),
+                expected_failures=len(result.expectedFailures),
+                unexpected_successes=len(result.unexpectedSuccesses), success=result.wasSuccessful())
+
+
 def main():
     root = Path(__file__).resolve().parents[3]
     system = host_os()
@@ -352,6 +359,7 @@ def main():
     plan = dispatch(remaining_inventory, remaining_policy, remainder, root, system)
     # 旧テストにpolicy filterを掛けない。旧main-only/native入口にも触れない。
     result = unittest.TextTestRunner(verbosity=2).run(plan['old_suite'])
+    print(packed(old_suite_summary(result)).decode(), flush=True)
     directory = Path(tempfile.mkdtemp(prefix='resolver-normal-ci-', dir=root / 'tmp/acceptance'))
     cleanup.run_domain(cleanup_plan, directory / 'storybook-cleanup-result.json', system)
     run_selected(builder_plan, builder_plan['new_suite'], directory / 'builder-result.json',

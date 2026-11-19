@@ -490,11 +490,16 @@ b1d2bc826a23db0e13b979879057eeb1761538d681778e2acf64cc021468da05。
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_invalid_arguments_exit_before_side_effects (45) | P | L,M,W |
-| test_valid_modes_require_docker_without_side_effects (72) | P | L,M,W |
-| test_collect_client_reaps_exiting_child_without_finalization (86) | P | L,M,W |
-| test_finish_client_preserves_uncertain_child_until_cleanup (109) | P | L,M,W |
-| test_finish_client_clears_child_for_complete_cid (165) | P | L,M,W |
+| test_entrypoint_creates_acceptance_directory_before_running_just (46) | P | L,M,W |
+| test_d2_raw_log_survives_build_output_cleanup (58) | X | L,M |
+| test_invalid_arguments_exit_before_side_effects (80) | P | L,M,W |
+| test_valid_modes_require_docker_without_side_effects (107) | P | L,M,W |
+| test_collect_client_reaps_exiting_child_without_finalization (121) | P | L,M,W |
+| test_finish_client_preserves_uncertain_child_until_cleanup (144) | P | L,M,W |
+| test_finish_client_clears_child_for_complete_cid (200) | P | L,M,W |
+
+終了後のログ保持検査はPOSIXのファイル記述子に基づく掃除を実行する。
+Windowsのskipを成功証跡には数えない。
 
 ### scripts/testing/test_isolated_reference_seed.py::IsolatedReferenceSeedTests
 
@@ -568,9 +573,20 @@ GitHub の応答を入力にした移植可能な単体検査。実際の hosted
 
 | test method (line) | class | required OS |
 |---|---|---|
-| test_HEJ_001_accepts_exact_collapse_archive_and_rejects_unknown_member (9) | P | LMW |
-| test_HEJ_002_builds_fixed_locked_rust_command (28) | P | LMW |
-| test_HEJ_003_rejects_malformed_source_args (36) | P | LMW |
+| test_HEJ_001_accepts_exact_collapse_archive_and_rejects_unknown_member (22) | P | LMW |
+| test_HEJ_002_builds_fixed_locked_rust_command (29) | P | LMW |
+| test_HEJ_003_rejects_malformed_source_args (37) | P | LMW |
+| test_HEJ_004_accepts_exact_markdown_jump_archive (41) | P | LMW |
+| test_HEJ_005_rejects_missing_or_extra_markdown_jump_members (44) | P | LMW |
+| test_HEJ_006_rejects_invalid_markdown_jump_index (57) | P | LMW |
+| test_HEJ_007_rejects_duplicate_schema_in_both_orders (79) | P | LMW |
+| test_HEJ_008_rejects_nested_duplicates_and_non_utf8 (89) | P | LMW |
+| test_HEJ_009_rejects_mixed_and_unanimous_wrong_leaves_before_cargo (101) | P | LMW |
+| test_HEJ_010_rejects_candidate_and_input_digest_mismatches_before_cargo (106) | P | LMW |
+| test_HEJ_011_rejects_duplicate_binding_identity_before_cargo (118) | P | LMW |
+| test_HEJ_012_requires_exact_keyword_only_expected_identity (124) | P | LMW |
+| test_HEJ_013_returns_all_exact_matches_and_propagates_cargo_failure (140) | P | LMW |
+| test_HEJ_014_rejects_unanimous_malformed_input_digests_before_cargo (156) | P | LMW |
 
 ### scripts/testing/test_just_entrypoints.py::JustEntrypointTests
 
@@ -856,16 +872,38 @@ GitHub の応答を入力にした移植可能な単体検査。実際の hosted
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_fragmented_frame_reassembles_with_original_deadline (53) | P | L,M,W |
-| test_eof_without_frame_is_failure_after_real_reap (62) | P | L,M,W |
-| test_partial_frame_eof_is_failure_after_real_reap (65) | P | L,M,W |
-| test_wrong_nonce_is_failure_after_real_reap (68) | P | L,M,W |
-| test_wrong_pid_is_failure_after_real_reap (71) | P | L,M,W |
-| test_oversize_frame_is_failure_after_real_reap (74) | P | L,M,W |
-| test_silent_peer_exhausts_single_total_readiness_budget (77) | P | L,M,W |
-| test_expected_exception_mismatch_still_records_all_owned_resources (81) | P | L,M,W |
-| test_callback_socket_error_preserves_unexpected_primary (89) | P | L,M,W |
-| test_readiness_failure_keeps_exact_primary_evidence_notes (99) | P | L,M,W |
+| test_fragmented_frame_reassembles_with_original_deadline (93) | P | L,M,W |
+| test_eof_without_frame_is_failure_after_real_reap (104) | P | L,M,W |
+| test_partial_frame_eof_is_failure_after_real_reap (107) | P | L,M,W |
+| test_wrong_nonce_is_failure_after_real_reap (110) | P | L,M,W |
+| test_wrong_pid_is_failure_after_real_reap (113) | P | L,M,W |
+| test_oversize_frame_is_failure_after_real_reap (116) | P | L,M,W |
+| test_silent_peer_exhausts_single_total_readiness_budget (119) | P | L,M,W |
+| test_valid_frame_is_rejected_when_acceptance_crosses_deadline (125) | P | L,M,W |
+| test_stalled_sender_timeout_kills_and_reaps_actual_child (165) | P | L,M,W |
+| test_expected_exception_mismatch_still_records_all_owned_resources (180) | P | L,M,W |
+| test_callback_socket_error_preserves_unexpected_primary (189) | P | L,M,W |
+| test_readiness_failure_keeps_exact_primary_evidence_notes (199) | P | L,M,W |
+
+実プロセスの deadline、キャンセル、stream overflow、例外 notes と
+profiler 転送・割込み時の所有権の6検査は
+`test_runner_platform_collection_process.py` にある。既存の自己検査用
+`own_modules` 契約に従い、文書表へ重複登録せず、policy の全件 P 分類を
+inventory 検査で直接照合する。
+
+### scripts/testing/test_runner_platform_normal_summary.py::OldSuiteSummaryTests
+
+| 実method（定義行） | 分類 | 必須OS |
+| --- | --- | --- |
+| test_same_high_run_count_does_not_hide_failures (9) | P | L,M,W |
+| test_error_is_unsuccessful (31) | P | L,M,W |
+| test_unexpected_success_is_unsuccessful (40) | P | L,M,W |
+| test_empty_and_non_failing_outcomes_are_successful (49) | P | L,M,W |
+
+normal unit は旧スイートの直後に `normal-unit-old-suite-result` を出す。
+`tests_run` は実行件数であり、成功の根拠ではない。`success` は当該
+unittest result の判定を使う。全体の成功にはコマンドの正常終了も必要で、
+後続の別スイートの `OK` で失敗を上書きしない。
 
 ### scripts/testing/test_runner_platform_collection_ownership.py::CollectionOwnershipHelperTests
 

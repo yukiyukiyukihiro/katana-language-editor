@@ -42,6 +42,10 @@ if __name__ == '__main__':
 
 
 class CollectionFixture:
+    def fixture_files(self, source):
+        return (path for path in source.iterdir()
+                if path.suffix in {".py", ".json"} and path.name != "collection-admission.json")
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="kle-collection-")
         self.retained_error = None
@@ -51,9 +55,8 @@ class CollectionFixture:
         source = Path(__file__).parent
         target = self.testing / "runner_platform"
         target.mkdir()
-        for path in source.iterdir():
-            if path.suffix in {".py", ".json"} and path.name != "collection-admission.json":
-                shutil.copyfile(path, target / path.name)
+        for path in self.fixture_files(source):
+            shutil.copyfile(path, target / path.name)
         (self.root / ".gitignore").write_text("tmp\n", encoding="utf-8")
         self.write("test_sample.py", SAMPLE)
         self.addCleanup(self.cleanup_workspace)
@@ -151,3 +154,15 @@ class CollectionFixture:
             kind="dedicated_unit_wait_observation", pid=process.pid,
             returncode=process.returncode, repeated_wait=process.wait(timeout=0),
             pipes_closed={name: getattr(process, name).closed for name in ("stdin", "stdout", "stderr")}))
+
+
+class DeadlineCollectionFixture(CollectionFixture):
+    def fixture_files(self, source):
+        # 実 bootstrap/child の import 閉包だけをコピーし、テスト支援コードは持ち込まない。
+        return (source / name for name in (
+            "__init__.py", "ast_inventory.py", "collection_admission.py",
+            "collection_bootstrap.py", "collection_child.py", "collection_contract.py",
+            "collection_safety.py", "collection_schema.json", "collection_validation.py",
+            "common.py", "import_resolution.py", "inventory.py", "main_entry.py",
+            "reporter.py", "schema.json", "schema.py", "sources.py", "subtests.py",
+        ))

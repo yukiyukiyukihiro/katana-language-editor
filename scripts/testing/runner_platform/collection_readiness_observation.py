@@ -34,12 +34,24 @@ class ProcessObservation:
         self.processes, self.threads, self.errors, self.records = [], {}, [], []
         self.primary = self.exception_at = self.recovered_at = self.deadline = None
         self.checkpoint_seen = False
+        self.previous_profile = None
+        self.popen_entered_at = self.popen_returned_at = None
 
     def profile(self, frame, event, value):
         try:
+            if event not in ("call", "return"):
+                return
+            caller = frame.f_back
+            if caller is None or caller.f_code is not run_leaf.__code__:
+                return
+            if event == "return" and frame.f_code is not subprocess.Popen.__init__.__code__:
+                return
             self.observe(frame, event)
         except BaseException as error:
             self.errors.append(error)
+        finally:
+            if self.previous_profile is not None:
+                self.previous_profile(frame, event, value)
 
     def observe(self, frame, event):
         caller = frame.f_back
@@ -47,9 +59,12 @@ class ProcessObservation:
             return
         if event == "return" and frame.f_code is subprocess.Popen.__init__.__code__:
             self.processes.append(frame.f_locals["self"])
+            self.popen_returned_at = time.monotonic()
             return
         if event != "call":
             return
+        if frame.f_code is subprocess.Popen.__init__.__code__:
+            self.popen_entered_at = time.monotonic()
         self.threads.update(caller.f_locals.get("threads", {}))
         checkpoint = caller.f_locals.get("checkpoint")
         if frame.f_code is getattr(checkpoint, "__code__", None):
@@ -69,6 +84,7 @@ class ProcessObservation:
 
     def execute(self, action):
         previous = sys.getprofile()
+        self.previous_profile = previous
         sys.setprofile(self.profile)
         try:
             self.fixture.protect_workspace(action)
@@ -85,6 +101,7 @@ class ProcessObservation:
         directory = self.fixture.root / "tmp/acceptance"
         directory.mkdir(parents=True, exist_ok=True)
         document = dict(processes=self.records, checkpoint_seen=self.checkpoint_seen,
+                        popen_entered_at=self.popen_entered_at, popen_returned_at=self.popen_returned_at,
                         deadline=self.deadline, exception_at=self.exception_at,
                         ownership_observed_at=self.recovered_at,
                         launch=getattr(self.fixture, "last_launch", None),
