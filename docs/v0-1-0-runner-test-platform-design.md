@@ -912,6 +912,14 @@ unittest result の判定を使う。全体の成功にはコマンドの正常�
 | test_shared_collect_guard_keeps_workspace_after_explicit_cleanups_helper_unit (35) | P | L,M,W |
 | test_observed_guard_keeps_incomplete_error_and_workspace_helper_unit (46) | P | L,M,W |
 | test_complete_typed_failure_does_not_retain_workspace_helper_unit (58) | P | L,M,W |
+| test_parent_record_preserves_direct_import_and_runtime_annotations_helper_unit (20) | P | L,M,W |
+| test_profile_arm_acquisition_cancellation_reclaims_only_owned_id_helper_unit (40) | P | L,M,W |
+| test_restore_entry_callback_failure_preserves_primary_and_closes_listener_helper_unit (81) | P | L,M,W |
+
+この3件の追加は純粋なhelper unit（P/LMW）のsource-byte review登録だけであり、実プロセスの
+collection/runtime成功、native実行、または公開合格を意味しない。限定real collectionは24件中1件が
+失敗し、正式full normalの1532件中8件の失敗は未解決である。source-byte registrationとruntime
+acceptanceは別のAND条件であり、期限、分母、skip、required OS、既存subtest義務は変更しない。
 
 
 #### 2026-10-22 event / resolver 追加登録
@@ -3511,3 +3519,159 @@ mock、再試行、skip、古いprepared値による認証省略は許可しな�
 | --- | --- | --- |
 | test_guard_rejects_tampered_fixed_lock (29) | P | L,M,W |
 | test_guard_uses_pinned_lock_not_current_checkout (17) | P | L,M,W |
+
+## 2026-11-20 既存1937割当の欠落doc補完
+
+既存分類・必須OS・finite subTestを変更せず、現sourceの不足65 IDだけを追記する。
+Pは通常L/M/W必須。以下のsealed Windows NTFS exact1だけは、既存SOURCE_ID/ASSIGNMENTの
+P/W契約を示す。unit/静的登録であり、三OS実行やnative/IME/公開成功の主張ではない。
+
+### scripts/testing/d2_native/test_github_io_bounded.py::BoundedApiProcessTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_exception_path_reaps_real_child_and_closes_pipes (104) | P | L,M,W |
+| test_large_stdout_terminates_child_without_pipe_deadlock (81) | P | L,M,W |
+| test_normal_child_is_waited_and_pipes_are_closed (94) | P | L,M,W |
+| test_windows_owned_handle_signaled_exit_query_pure_unit (45) | P | L,M,W |
+| test_windows_owned_handle_timeout_unknown_and_error_fail_closed_pure_unit (60) | P | L,M,W |
+
+### scripts/testing/d2_native/test_github_metadata_references.py::ReusableWorkflowReferenceTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_current_three_shape_requires_candidate_pin_on_every_reference (69) | P | L,M,W |
+| test_legacy_release_shapes_keep_distinct_source_pins (56) | P | L,M,W |
+| test_native_only_retains_independent_reusable_workflow_pin (34) | P | L,M,W |
+| test_release_accepts_old_two_and_current_explicit_three_shape (45) | P | L,M,W |
+| test_release_rejects_extra_duplicate_foreign_ref_and_candidate_mismatch (79) | P | L,M,W |
+
+### scripts/testing/test_kle_host_workflow.py::CanonicalInputTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_mapping_hash_uses_exact_checked_in_bytes (39) | P | L,M,W |
+| test_only_the_four_inputs_reach_rust (30) | P | L,M,W |
+| test_selector_rejects_noncanonical_and_unrelated_identity_fields (51) | P | L,M,W |
+
+### scripts/testing/test_kle_host_workflow.py::ProducerCommandTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_exact_collapse_listing_only (62) | P | L,M,W |
+
+### scripts/testing/test_kle_host_workflow.py::ReviewedReceiptTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_postrun_download_uses_the_shared_bounded_transfer_budget (99) | P | L,M,W |
+| test_steps_must_be_successful_unique_and_ordered (87) | P | L,M,W |
+| test_upload_is_attributed_to_exact_attempt_job_and_step (71) | P | L,M,W |
+
+### scripts/testing/test_kle_host_workflow_fs.py::WorkspaceFilesystemTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_existing_output_is_rejected_before_capture (22) | P | L,M,W |
+| test_linked_member_is_rejected_before_read (43) | P | L,M,W |
+| test_regular_workspace_roots_and_files (13) | P | L,M,W |
+| test_source_basename_cannot_redirect_creation (54) | P | L,M,W |
+| test_symlinked_ancestor_is_rejected_without_writes (31) | P | L,M,W |
+| test_windows_junction_ancestor_is_rejected_without_writes (62) | P | W |
+
+### scripts/testing/test_kle_host_workflow_logs.py::RealGhFormatTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_both_consumers_accept_step_bom_and_ignore_ordinary_continuation (47) | P | L,M,W |
+| test_both_consumers_reject_ambiguous_proofs (57) | P | L,M,W |
+| test_retained_real_step_bom_and_continuations (35) | P | L,M,W |
+| test_source_receipt_attribution_and_order (63) | P | L,M,W |
+
+### scripts/testing/test_kle_host_workflow_source.py::ProducerOrderingTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_selector_failure_never_creates_host_output_or_captures (104) | P | L,M,W |
+| test_source_failure_never_creates_host_output_or_captures (94) | P | L,M,W |
+| test_verify_reselect_failure_never_reads_host_bytes (115) | P | L,M,W |
+
+### scripts/testing/test_kle_host_workflow_source.py::SourceZipBoundaryTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_directory_traversal_duplicate_and_extra_zip_members_reject (37) | P | L,M,W |
+| test_expanded_limit_rejects_zip_bomb_before_member_is_returned (62) | P | L,M,W |
+| test_metadata_substitutions_reject (48) | P | L,M,W |
+| test_raw_digest_and_exact_members_precede_canonical_consumption (28) | P | L,M,W |
+| test_source_output_identity_failure_never_fetches_zip (72) | P | L,M,W |
+| test_transfer_and_expanded_limits_are_distinct (57) | P | L,M,W |
+
+### scripts/testing/test_kle_host_workflow_structure.py::SourceWorkflowStructureTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_both_callers_use_same_commit_source_only_generation (23) | P | L,M,W |
+| test_consumer_only_publication_still_rejects_mixed_effects (60) | P | L,M,W |
+| test_mixed_effect_source_can_reach_host_without_consumer_gate (50) | P | L,M,W |
+| test_source_failure_stops_both_callers_and_preserves_postpub_layout (78) | P | L,M,W |
+| test_source_input_guard_and_helper_share_the_same_fixed_contract (96) | P | L,M,W |
+| test_source_outputs_bind_upload_id_raw_digest_and_attempt (110) | P | L,M,W |
+| test_total_enrich_is_actual_and_retained_count_independent (36) | P | L,M,W |
+
+### scripts/testing/test_windows_ntfs_domain.py::WindowsNtfsDomainTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_actual_nonwindows_child_and_standalone_refuse_before_admission (234) | P | L,M,W |
+| test_child_admission_before_after_contract_pure_unit (309) | P | L,M,W |
+| test_child_output_reuse_fails_closed_and_preserves_evidence_pure_unit (156) | P | L,M,W |
+| test_child_output_separation_preserves_following_resolver_pure_unit (124) | P | L,M,W |
+| test_duplicate_source_rejected (83) | P | L,M,W |
+| test_exact1_extracts_only_new_source_and_preserves_remainder_identity_order (60) | P | L,M,W |
+| test_macos_records_explicit_not_required_zero (109) | P | L,M,W |
+| test_missing_source_rejected (88) | P | L,M,W |
+| test_normal_main_splits_then_runs_the_windows_domain_before_dispatch (319) | P | L,M,W |
+| test_real_discovery_split_preserves_ast_objects_and_order_without_running_bodies (246) | P | L,M,W |
+| test_real_macos_child_refuses_before_source_discovery (118) | P | L,M,W |
+| test_record_bool_float_and_wrong_counters_rejected (201) | P | L,M,W |
+| test_record_incomplete_duplicate_foreign_completed_pairs_rejected (228) | P | L,M,W |
+| test_record_native_or_e2e_promotion_rejected (225) | P | L,M,W |
+| test_record_started_missing_duplicate_foreign_rejected (209) | P | L,M,W |
+| test_record_subtests_dynamic_and_pending_rejected (219) | P | L,M,W |
+| test_record_success_with_failures_or_errors_rejected (205) | P | L,M,W |
+| test_skip_declaration_rejected (104) | P | L,M,W |
+| test_source_hash_drift_rejected (99) | P | L,M,W |
+| test_standalone_admission_before_after_contract_pure_unit (314) | P | L,M,W |
+| test_wrong_id_rejected (73) | P | L,M,W |
+| test_wrong_policy_rejected (94) | P | L,M,W |
+
+
+## 2026-11-20 文書照合の回帰検査
+
+一般Pの三OS義務と、既存sealed Windows NTFS一件の必須OS照合を検査する。
+以下は単体検査の必須実行先であり、実Windowsやnative入力の成功を示すものではない。
+
+### scripts/testing/test_runner_documentation_contract.py::DocumentationContractTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_portable_three_os_and_exact_sealed_ntfs_windows_are_accepted (35) | P | L,M,W |
+| test_narrowed_portable_and_missing_or_extended_ntfs_are_rejected (42) | P | L,M,W |
+
+### scripts/testing/test_runner_platform_path_syntax_memo.py::PathSyntaxMemoTests
+
+| Method (line) | Class | OS |
+| --- | --- | --- |
+| test_fixed_path_corpus_matches_original_body_cold_warm_and_clear (58) | P | L,M,W |
+| test_nonexact_string_types_preserve_return_or_exception_without_cache (69) | P | L,M,W |
+| test_bool_only_entry_bound_and_eviction_preserve_results (78) | P | L,M,W |
+| test_length_boundary_limits_retention_not_path_acceptance (92) | P | L,M,W |
+| test_long_valid_invalid_and_unicode_strings_bypass_cache_without_length_limit (104) | P | L,M,W |
+| test_unknown_strings_and_distinct_unicode_content_use_distinct_keys (117) | P | L,M,W |
+| test_new_isolated_process_starts_with_empty_private_cache (137) | P | L,M,W |
+| test_warmed_syntax_keeps_changed_added_removed_files_fresh (153) | P | L,M,W |
+| test_warmed_file_directory_excluded_and_broken_symlinks_still_reject (186) | P | L,M,W |
+| test_warmed_intermediate_directory_symlink_still_rejects (200) | P | L,M,W |
+| test_warmed_named_input_nonfile_still_rejects (215) | P | L,M,W |
+| test_warmed_invalid_escape_paths_never_become_accepted (225) | P | L,M,W |

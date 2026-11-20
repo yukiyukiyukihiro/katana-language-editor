@@ -2,6 +2,24 @@
 
 ## Status
 
+### File Command Source Contract (2026-11-20)
+
+FileCommandsは分岐を持たない登録であり、既存structured branchへの偽装では解決しない。
+固定原本の全6登録・各7field・個別可用性からdispatch/fallback、guard付きhandlerと
+遅延継続へ結ぶsource-only証跡を凝集したprivate collectorへ実装する。
+既存33入力に補助10入力を加える場合も同じ固定revision/提供SDKの43fileを認証し、
+親の実bytes・型・owner・span・hash・順序を照合する。Save単独を6件の証明へ流用しない。
+
+既存の47登録、raw4/8、182/22/160、unbound7659と全identity/理由/順序は保持する。
+登録・可用性・dispatch・terminalを分割実装するが、部分的なA+Bをsource-closedや
+production認証として扱わない。未実装を成功stub/AlwaysReject/未知形fallbackで隠さない。
+上位接続ではsource schemaを明示更新し、提供SDKからの再導出とfinal bytes tokenを維持する。
+旧公開HostEffect v1/NoHostの正例は別契約として保持し、旧source payloadを新認証へ昇格させない。
+
+実装順と正負検査は同changeの `file-command-family-source.md` に固定する。
+source解決とKLE動作・実行/media/nativeは別義務であり、後者をこのcollectorで代替しない。
+UI/IME/focus/選択の修復はKUCの所有境界を維持し、KLEでopaque観測を偽装しない。
+
 ### Current Ownership Contract (2026-10-20, Clarified 2026-10-24)
 
 The user's explicit answers authorize reusable Markdown editing, search/replace,
@@ -53,6 +71,28 @@ ownership contract. The neutral core may own reusable editing semantics;
 the adapter may not. The non-published host owns document state and external
 effects, not a second editing engine. KUC owns generic UI and rendering.
 No completed source review or focused test establishes full editor parity.
+
+### 受入前提の固定（2026-11-20）
+
+既定の要件・責務境界・検証条件を、検査失敗の解消手段として変更しない。
+同一のcold起動から読み込み・応答判定まで0.5秒以内という結合条件を維持する。
+期限延長、予熱、対象削減、別試験への分離、監視通知の間引き、成功するまでの
+再試行で元の検査を置き換えない。別途の原因調査は元条件の合格証拠ではない。
+
+高速化は元の認証・入力・監視通知・完全回収を保つ実装変更として設計し、
+同じ条件で正負の回帰と正式検査を実行する。前提変更の推奨を修復案としない。
+例として、異なる時点のファイル差し替え検知を失う検査削減は採用せず、
+元の通知先への全イベント配送を維持できる中継処理の負荷削減を検証する。
+
+### Exact Branch Relations (2026-11-21)
+
+参照8件のsource閉包と、未結合7659分岐・実行/media/nativeの充足は別集合とする。
+既存collapse結合を変更せず、FileCurrentのtyped programと実branch/siteを限定接続する。
+KUCが汎用UIを、KLEが中立な編集ロジックを所有する境界は変更しない。
+同operationのsealed scope viewとchecked CDだけを使い、未知はOpen、実行未確認は
+ExecutionRequired、test補助は要件リンク不足をOpenとして保持する。
+全raw・旧wire・旧拒否条件を維持する具体設計、順序、正負検査は
+`branch-execution-support.md` に固定する。source資格を実行済みへ昇格しない。
 
 ## Historical Migration Record (Non-Normative)
 

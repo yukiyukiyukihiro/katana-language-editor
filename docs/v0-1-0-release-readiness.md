@@ -3,11 +3,182 @@
 ## 2026-11-20の再開検証
 
 **未公開。部分検査の成功を全機能・三OS受入の成功に置き換えない。**
-実装は GPT-6.2 Sol、レビュー・複雑設計は GPT-6.2 Astra へ移譲する。
+最新ユーザーAGENTSの許可モデルへ移譲する。Sparkが起動不可のため実装はLuna、
+複雑設計・レビューはTerraを使用する。
+
+### 2026-11-21 中断時点
+
+再開手順とログの位置は [v0.1.0 再開メモ](v0-1-0-resume.md) に記載する。
+
+- `branch-cut1-static-6`: 厳格lint・正式AST・linterに合格。旧1308件を全保持し、
+  新規21件を加えた1329件をコンパイラ出力で照合した。検査前後の2964入力は一致。
+- `branch-cut1-execution-1`: 固定SDK/embedded正例で実行必須6箇所とテスト補助1箇所を
+  区別した。16件中15件・sealed view対照1件が成功。検索経路の入力不足1件と、同文の
+  returnを区別できなかった直接対照4件の失敗ログは保持する。
+- `branch-cut1-fixture-replay-1`: 同じ失敗5 IDを修正後に再実行し全て成功した。
+  検査前後の2964入力は一致。検索補助の母集合22/160と固定hash、真正6siteの条件を維持。
+  全1329件の実行は未完了であり、三OS実入力・媒体結合の成功には数えない。
+- 元の同一cold起動からimport・応答判定まで0.5秒以内の結合条件は維持する。
+  v0.1.0は未公開。Storybookの残る通常テスト失敗、将来互換性警告、全PC、三OSの
+  正規証跡と公開前検査は未完了。KatanA #336は公開後の別件。
+
+### 最新の回収結果
+
+- `file-family-static-4`: FileCommands全6件のAB/CD/EFをactiveへ統合し、workspace厳格lint・
+  linter298単体/2結合・正式ASTが実0。全2929入力の前後SHAも一致した。
+  compiler列挙は旧1262件を全保持し、新46件を加えた1308件に完全一致した。
+  新規64/既存25以外のPC変更・削除はなく、既存診断helper・固定pin・合格済みfixtureを保持。
+  統合後の可視性/Syn API/共通プロセス起動/定数名/型変換/let-chain修正は別cutで再検証した。
+  この段階では新46件の動作や全PC・三OS・公開前検査の成功を主張しない。
+- `app-after-dependency-1`: 更新後の通常446件は432成功/14失敗、1043.41秒、ignore0。
+  native1件は既存の別必須工程で未合格。1680入力の前後SHA一致は実0。
+  `failure-domain-audit.json`で前回と失敗14 IDが完全一致し、追加失敗/回復各0を確認した。
+  正式通常入口を変更せず回収した結果であり、App全体やnativeの合格ではない。
+- `boundary-policy-2`: workspace厳格lint、linter298単体/2結合、正式ASTが実0。
+  全2865入力の検査前後SHA一致も実0。許可は正規KUC観測DTOと既知phaseに限定し、
+  raw/closed/sealedの描画・偽alias・foreign・未知member・escape拒否を保持した。
+  `boundary-repair-1`のHostは1454成功/9失敗、全1463件、205.31秒、ignore/filter各0。
+  結合47/doc8件は全成功。直前cutから失敗9 IDの増減はなく、旧IMEの同root Undoは回復済み。
+  新sealed IME/AX Undoの失敗は残る。正式全体・三OS・公開の成功ではない。
+- `source-repairs-and-idle-1`: 元PC6失敗の同ID再実行が全成功し、解析21unit・旧typed2件・
+  診断3件・profile6件・真正embedded/提供SDK正例後の全14改変拒否も成功した。
+  compiler listingは1262件で、元1236件を全保持して追加26・欠落/重複0。
+  上位検査2185.31秒は以前の2180.72秒に対する高速化を示していない。
+  batch自体のlinter/AST/Host失敗は保存し、限定成功を全PC成功へ置換しない。
+  FileCommands全6件の統合と、失敗時打切りなしの全PC再検証は未完了。
+- `parity-full-source-1`: PC本体1190件中1184成功/6失敗、ignore/filter各0、11983.75秒。
+  coreは単体165・結合9・doc43の217件が成功。2845入力の前後一致も実0。
+  Cargoの失敗時打切りで未実行だった参照入力46件は、同一2845入力のまま別工程で全件成功。
+  旧1122+46件の全IDを保持し、現在1190+46件への追加68・欠落/重複0を確認した。
+  6失敗はNotCaptured親fixture、異なるprofile入力の比較、役割参照母集合の差、
+  元の欠落anchor/scope/未結合理由の診断欠落3件。期待値を緩めず修復・再検証する。
+  全PC成功、三OS、公開前検査の合格ではない。
+- `normal-unit-path-syntax-1`: 正式main1613件成功、failure/error/skip各0、317.884秒。
+  元の同一起動/import/readiness 0.5秒を維持し、後続cleanup9/builder17/resolver/
+  relevant-git/tracked-link/sdk-aliasと626入力の前後一致も実0。旧1939割当を全保持して
+  新12件のみ追加した。独立レビュー済みの純粋な文字列形式判定だけを有界再利用し、
+  ファイル実体・hash・profile通知・回収は省略していない。
+  直前の`normal-unit-formal-repairs-2`（1601件中2失敗）は過去の失敗として保持する。
+- `host-full-after-notification-1`: 元のHost全件入口で1453成功・9失敗、全1462件、
+  ignore/filter各0、215.24秒、1658入力の前後一致実0。
+  `app-full-after-notification-1` は通常446件中432成功・14失敗、1131.65秒、ignore0、
+  別義務native1件がfiltered。1658入力の前後一致実0。前回17失敗のうち媒体writer失敗後Undo・
+  元I/O保全・pass間stale拒否の3件が成功し、新規失敗IDは0。nativeの未合格も保持する。
+- 行番号二重通知2件とsubmenu AX欠落3件は公開KUC 0.6.1のソースと
+  既存Open Issue #128/#129の内容へ対応した。別のpopup3件・IME後Undo1件も含め、
+  全9件を単一の上流原因へ読み替えない。IME診断の実エラーはMissingObservation。
+- 通知の限定23件、HostEffect検査167件、固定inventory wire関連41独立件、
+  元の固定SDK保存診断4件、kle-linter単体272/結合2件はそれぞれ成功を回収済み。
+  これらは別cutであり、現在の全workspace・正規三OS・公開前検査の合格ではない。
+- 28直接依存の読み取り調査を回収。registry27件中25件に最新stableと一致するlock版があり、
+  egui/eframe最新0.37は公開KUC 0.6.1の0.36系UI型と単独では接続できない。
+  固定gitのFloemは現在のupstream HEADと一致。推移依存の全調査と移行後検証は別途必要。
+- 公開済みの推移依存29件を既存update-safeで更新。727 packages中29 version変更・
+  参照のみ3件・未レビュー変更/追加/削除各0、registry checksum一致、Cargo.toml不変を確認。
+  更新後PC Clippyは成功したが、全workspace/Host/App/native検査の合格ではない。
+- `source-reference-integration-4`: 厳格PC Clippyと真正embedded/SDK正例先行の上位検査1件
+  （2180.72秒）、source由来profile正負2件が成功。元byte改変・空理由・12辺欠落・
+  foreign/duplicate拒否を保持。populationは2成功/1失敗で、前後1418入力は一致。
+  新testがfamily全50件と既存selectorの22件を混同したため、既存22/160とidentity集合SHAを
+  変えずにpredicateを修正した。cut5でpopulation3・source profile2・固定dispatch pin1と
+  PC Clippyが成功し、1418入力の前後一致も実0。全canonical/nativeは未合格。
+- `sealed-ime-integration-3`: 287単体/2結合・正式AST・workspace厳格Clippyは実0。
+  UFCS/alias/関数参照の拒否を追加し、旧idle全文を保持して新IME/AX検査を別IDで追加した。
+  Host root15件は13成功/2失敗、2826入力の前後一致実0。元MissingObservationは未修復。
+  新caseは日本語確定後の本文・選択・履歴1件・disk不変の検査後、Undoで失敗する。
+  実観測は開始FocusedEditable/Someから失敗後の現在root Unfocused/Noneへ変化している。
+  現在rootのBeforeInput viewをAfterInput証拠へ転用しない。KUC #160は読み取り再確認でOpen。
+- workspace Clippyの成功はCargoの将来互換警告ゼロを意味しない。Floem経由の
+  wgpu27/metal/block0.1.6にuninhabited staticの警告があり、既存公開前ゲートは未合格。
+  公開済み修正を調査中で、警告抑制・対象除外・report削除では回避しない。
+
+### 以前の追加回収
+
+- `notification-host-source-cut-6`: check実0、通知19件・selection分類1件・idle2件・
+  元のstale/media/io/Bold各1件成功。Host/app/core/Cargo全1654fileの検査前後一致も実0。
+  元のincomplete検査はContractCheckのSaveHistory InvalidObservationで実101のまま。
+  workspace lintはPC generation helperの寿命指定、ASTは責務規模と新規テストの描画重複で失敗。
+  これらを修復中であり、全件合格・公開可能とはしない。
+- Activeのworkflow限定検査は固定Python3.14.3で実261件成功・failure/error/skip各0。
+  失敗したstructure検査を除外せず、不足していたRust helperを実装して同じ集合を再実行した。
+  旧201件と新規portable60件を維持し、Windows実junctionは専用OS義務のまま保持する。
+  正式cold全件・Windows実行・三OS証跡・collection admission更新は未完了。
+- `workflow-active-rust-verify-1/2` はいずれもsource前後一致実0だが、コンパイル実101。
+  寿命指定と型接続を修復して再検証する。まだRust全件成功やworkflow正式採用ではない。
+
+以下は過去のcutの記録であり、その中の「最新」「実装中」は当該cut時点を指す。
+現在の成否は上記の回収結果と後続の検証ログで判定する。
+
+- `active-file-save-source-cut-4`: 統合後の通常11件・元SDK診断4件・多重度2件が成功し、
+  厳格PC Clippy前後とRust/Cargo source2794fileの前後一致も実0。
+  内部参照範囲の取り込み不足で失敗したcut1-3は保持した。全PC・保存実行・nativeの合格ではない。
+- 通知だけの観測をlive stateへ先行確定する案は、設計レビューのP0指摘により採用しない。
+  同一候補状態で通知と観測を一緒に準備・確定するprivate経路を実装中。
+  元の本文編集・Undo/Redoの完全ペア、receipt、source、rollback条件は維持する。
+- ランナー準備版の旧検証基盤3fileはactiveの修復済みbytesへ同期した。
+  `host-workflow-complete-python-6` は元14module/201件を保持し、実261件成功・0失敗/error/skip。
+  Mainも1933登録・旧1872割当完全保持・新規explicit6箇所の有限入力を再照合した。
+  admissionやworkflowをまだactive採用しておらず、三OS実行証跡ではない。
+- 保存処理SourceDraft `file-save-complete-verify-16` は厳格Clippy前後実0、
+  通常11件・元の実SDK診断4件・親記録の多重度2件の17件が成功した。
+  KAL component2のテストhelper347行指摘は責務分離で修復中。
+  コピー元の旧baselineに別2指摘もあり、fixture全AST合格やactive統合とはしない。
+- 最新限定cut `history-idle-verify-2` はcheck、idle新規2件、元の古い投影拒否、
+  実Boldが成功した。媒体writer失敗後Undoと初期focus後のundo0は失敗が残る。
+  厳格lintはoptional観測pairの型複雑度で失敗し、ASTも未合格。
+  helperの成功を元の実経路の成功へ読み替えない。incomplete検査はContractCheckの
+  SaveHistoryがInvalidObservationとなる実失敗を保持した。
+- `terminal-rootguard-verify-11` はHost1441成功/8失敗、Storybook通常429成功/17失敗。
+  Storybookの通常446件とは別にnative1件が必須分離されており、447件全成功ではない。
+  このcutの厳格lint/ASTは成功したが、後続修正cutの合格へ流用しない。
+- `host-workflow-complete-python-5/result.json` は261件成功、失敗・error・skip各0。
+  旧14module/201件と準備版全Pythonの検査前後source不変を確認した。
+  inventory1933行/620sourceは解析可能だが、active登録・Windows実行・三OS証跡は未完了。
+- `terminal-rootguard-verify-10`: 厳格型検査実0、元の実Bold/Undo/Redoは1件成功。
+  元の書式整形/UndoテストはInvalidObservationで失敗した。後続全件は未実行。
+  入力列・期待値を変えないLLDB診断3では、復元要求のframe16が入力前
+  FocusedEditable、入力後Unfocusedでsnapshot無しと観測された。
+  phaseとframe番号は一致している。診断コマンド実0はテストの実101を覆さない。
+  フォーカスやsnapshotの真正性をKLEで偽装せず、責務境界に沿って修復する。
+- ファイル保存SourceDraft `file-save-complete-verify-8` は厳格Clippy実0・通常9件成功、
+  診断4件は1成功/3失敗。SDK正例の親記録重複拒否を修正し、重複を削除しない
+  多重度込みの完全比較と追加・欠落拒否を再検証中。activeには未統合。
+- 統合済み文書更新処理の `active-source-verification-1` は厳格PC Clippy実0。
+  文書更新10件・宣言6件・Direct-originガード7件・正式ASTは実行中。
+  過去の1122件成功を、この統合後sourceの全件成功へ読み替えない。
+- 最新の通常Python正式検査 `normal-unit-source-registered-attempt-1.log` は実0。
+  主1535件は失敗・error・skip各0。cleanup/builder/resolver/relevant-Git/
+  tracked-link/SDK-aliasの後続工程とsource admission再照合も完了した。
+  同じcold起動・import・応答の0.5秒条件を維持した結果であり、過去の失敗ログは残す。
+  これだけで過去の不安定要因を特定・解消したと主張しない。
+- 最新rootguard `verify-7` はcheck/lint/ASTと限定15件が実0だったが、
+  全Host1435成功/10失敗、全Storybook401成功/45失敗で実1。
+  Direct Hostの既存2件は `direct-host-scope-verify-2` で修復を確認した。
+  追加のUI拒否2件・origin2件も成功したが、productionの未使用helper警告が残り、
+  全件と厳格gateの再合格は未完了である。
+- prepared workflowのMain再検査 `host-workflow-complete-python-3/result.json` は
+  241件成功、失敗・error・skip各0。旧14module/201件のsource不変を確認した。
+  239件に追加した新testは2件であり、workerの244件という報告は採用しない。
+  activeへの統合、Windows NTFS、三OS実行、公開証跡はまだ未完了。
+- `pc-full-after-host-plan.log`: 親実0。PC全1122件と固定原本の参照入力46件が
+  成功、0失敗・0ignore。後続のUI/native/公開条件の合格ではない。
+- `terminal-rootguard-verify-2/exits.tsv`: 元の末尾Undo exact 2件は成功したが、
+  workspace/standaloneの実入力テストでstack overflow、厳格lint/ASTで失敗した。
+  `verify-3` は分割helperの寿命指定不足で型検査に失敗し、後続gateへ未到達。
+  実rootのテスト保持・private Hostのdev専用counter fixture・寿命指定を修正し、
+  `verify-4` で再検証中。stack上限・入力・期待結果は変更していない。
+- `cold-start-performance-prepared/main-type-split-1/result.json`: 24件中23成功・
+  1失敗、実1。8sourceの検査前後SHA一致。コードレビューP0/P1なしでも、
+  同じcold起動から0.5秒以内の応答条件は未達である。
+- 前提緩和の推奨を撤回した。cold起動・import・応答判定を別試験へ分けること、
+  期限延長・warm child・skip・成功までの再試行では、この失敗を通さない。
 
 | 対象 | 今回の実測結果 | 残る作業 |
 | --- | --- | --- |
-| 通常Python | `normal-unit-frozen-attempt-1.log` は実0。主スイート1532件、失敗・エラー・skip各0。cleanup9、builder17、独立resolver4段も成功。修正は `a984e20`。 | 後続変更を含む正式公開前検査で再検証する。過去の失敗ログは保持する。 |
+| 通常Python | `normal-unit-frozen-attempt-1.log` は実0、主1532件成功。その後の `normal-unit-after-thread-budget.log` は主1532件中8失敗、エラー・skip各0、全体実1。 | cold起動・import・応答判定を同じ0.5秒内で行う条件は、ユーザー回答により維持する。期限延長・試験の置換・再試行では通さず、処理負荷を修正する。 |
+| host-effect plan | AST指摘の修正後、`host-effect-plan-after-ast-fix.log` は対象13件成功・0失敗・0ignore、厳格PC Clippy実0、親wrapper実0。検査前後の対象source SHAは一致。 | 限定component検査であり、真正4入力のCLI正常系・hosted実行・三OS受入ではない。 |
+| 同frameの末尾Undo | `terminal-undo-p1-check-2.log` は型検査・既存exact 2件・親wrapperが実0。 | `terminal-undo-review-2.md` のP1は3件未解決。任意callbackの偽成功・別root投影・test-only経路をproductionの同一root guardで修正して再検証する。元の実経路の修復完了とはしない。 |
+| 現行AST | `terminal-undo-format-ast.log` は整形実0、AST unit5件成功、integration2件失敗、親wrapper実1。rawは `terminal-undo-ast-full.log`。 | PC側3指摘は修正し上記Rustで検証したが、workspace ASTの再合格は未確認。Host/UIの境界・規模・定数の指摘も残る。 |
 | 固定原本の候補選択 | `source-selection-and-preflight.log` でRust65件・AST8件成功。通常テストで182候補の集合保存と既存tab selector22件の一致を確認。 | 診断であり正式mappingではない。未評価160件と全件mapping、実入力・効果・媒体の結合を完成させる。 |
 | Rust全体 | 初回は厳格Clippy2件で実101。修正後の `source-selection-and-preflight-after-clippy.log` はClippy・AST8件・parity全1119件・参照入力46件成功。原本監査も完了した。 | 同じ正式preflightはStorybook416成功・9失敗・0ignoreで実1。編集hostと後続gateは未実行。全体成功として扱わない。 |
 | 要件の8参照 | 固定原本のSHA/span付き12辺へ対応付けた。支援6・経路候補2・共通transport4辺を区別する。 | 正式T2への埋込と原本からの再検証を実装中。共通transportを置換UIの実行証拠へ昇格させない。 |
@@ -18,10 +189,13 @@
 Rust出力は親workspaceの `just rust-verify` で実行終了時に回収し、検査ログとD2証跡は
 その一時targetの外に保持する。KRRのプロセス・キャッシュ・作業条件は変更しない。
 正式preflightの保持済みrawは `kle-d2.0WUki7SlJxyJ/raw/all.log`。検索2件、
-履歴4件、discard2件、同一範囲の再選択1件が失敗した。末尾UndoとdiscardはKLE側の
-修正設計を進め、Undo後に入力が続く場合のKUC契約不足とは分ける。
-役割付き参照の準備版は、既知経路欠落・テスト迂回・回帰削除・長さ違反のP1で統合を
-保留し、修正と再レビュー中。参照の出典確認と挙動の完全性を別に証明する。
+履歴4件、discard2件、同一範囲の再選択1件が失敗した。末尾UndoはKLE側で修正する。
+discardの旧通知は最終receiptだけでは認証できないため、KUC #137の公開契約待ちであり、
+KLEで古い通知を再認証する案は撤回した。Undo後に入力が続く場合はKUC #132と分ける。
+役割付き参照84出力パスの準備版は、出典の解決と実行証跡の照合を分離したが、
+後者の認証・case結合・未展開scopeにP1が3件あり未統合。固定原本のsource証拠は残す。
+hosted workflowの準備版も未統合。consumer-only joinの成功後にhost producerを置く
+条件矛盾を解き、同一attemptの認証済みsourceから分岐する。既存公開gateは免除しない。
 
 ## 2026-11-11の検証状況
 
