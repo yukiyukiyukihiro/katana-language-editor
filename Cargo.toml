@@ -29,27 +29,27 @@ serde_json = "1"
 thiserror = "2"
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["registry", "std"] }
-regex = "1.13.1"
+regex = "1.13.2"
 pulldown-cmark = "0.13.6"
 katana-markdown-linter = { version = "0.20.3", default-features = false }
 tempfile = "3.27.0"
 arboard = { version = "3.7.0", default-features = false }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "tiff"] }
-uuid = { version = "1.29.2", features = ["v4"] }
+uuid = { version = "1.29.3", features = ["v4"] }
 percent-encoding = "2.3.2"
-rfd = "0.17.2"
+rfd = "0.18.0"
 same-file = "1.0.6"
 objc2 = { version = "0.6.5", default-features = false, features = ["std"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData", "NSString"] }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSPasteboard", "NSImage"] }
 egui = "0.36.2"
 eframe = "0.36.2"
-floem = { git = "https://github.com/lapce/floem", rev = "778bb5f2aa08429e579ee2e6ac97e84fbf18b618" }
+floem = { git = "https://github.com/lapce/floem", rev = "1351ffb162faeb8be983f1301d718a0d5fb59c27" }
 ignore = "0.4"
 proc-macro2 = { version = "1", features = ["span-locations"] }
 syn = { version = "3", features = ["full", "visit"] }
 toml = "1.2.1"
-katana-ast-lint = "=0.5.4"
+katana-ast-lint = "=0.5.5"
 katana-ui-core = { version = "=0.6.1", features = ["egui", "text-raster"] }
 
 [profile.dev.package.color_quant]
