@@ -1,6 +1,79 @@
 use super::scan_host_source;
 use std::io;
 
+const CANONICAL_TYPED_OS_INPUT: &str = r#"
+#![cfg(test)]
+fn drive() {
+    let _ = egui::Key::ArrowLeft;
+    let _ = egui::Event::Ime(egui::ImeEvent::Preedit {
+        text: "かな".into(),
+        active_range_chars: None,
+    });
+}
+"#;
+
+const PRESERVED_TEXT_AND_KEYBOARD_INPUTS: &str = r#"
+#![cfg(test)]
+fn drive() {
+    let _ = egui::Key::A;
+    let _ = egui::Key::Backspace;
+    let _ = egui::Key::Escape;
+    let _ = egui::Event::Text("name".into());
+}
+"#;
+
+const TYPED_OS_INPUT_NEGATIVES: &[&str] = &[
+    "fn production() { let _ = egui::Key::ArrowLeft; }",
+    "fn production() { let _ = egui::Event::Ime(egui::ImeEvent::Preedit { text: \"かな\".into(), active_range_chars: None }); }",
+    "#![cfg(test)]\nfn drive() { let _ = egui::Key::Enter; }",
+    "#![cfg(test)]\nfn drive() { let _ = egui::Key::ArrowRight; }",
+    "#![cfg(test)]\nfn drive() { let _ = egui::Event::Copy; }",
+    "#![cfg(test)]\nfn drive() { let _ = egui::ImeEvent::UnknownCompletion; }",
+    "#![cfg(test)]\nfn drive() { let _ = egui::ImeEvent::DeleteSurrounding { before_chars: 1, after_chars: 0 }; }",
+    "#![cfg(test)]\nfn drive() { let _ = egui::ImeEvent::Enabled; }",
+    "#![cfg(test)]\nfn drive() { let _ = egui::ImeEvent::Disabled; }",
+    "#![cfg(test)]\nfn drive() { let _ = egui::ImeEvent::Unknown; }",
+];
+
+#[test]
+fn strict_driver_accepts_canonical_typed_os_input() -> io::Result<()> {
+    let (_, violations) = scan_host_source(CANONICAL_TYPED_OS_INPUT)?;
+    assert!(
+        violations.is_empty(),
+        "canonical typed OS input rejected: {violations:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn strict_driver_keeps_existing_text_and_keyboard_input_surface() -> io::Result<()> {
+    let (_, violations) = scan_host_source(PRESERVED_TEXT_AND_KEYBOARD_INPUTS)?;
+    assert!(
+        violations.is_empty(),
+        "existing text and keyboard input rejected: {violations:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn strict_driver_rejects_noncanonical_typed_os_input() -> io::Result<()> {
+    let (_, baseline) = scan_host_source(CANONICAL_TYPED_OS_INPUT)?;
+    assert!(
+        baseline.is_empty(),
+        "invalid positive baseline: {baseline:?}"
+    );
+    for source in TYPED_OS_INPUT_NEGATIVES {
+        let (_, violations) = scan_host_source(source)?;
+        assert!(
+            violations
+                .iter()
+                .any(|finding| finding.rule == "storybook-host-ui-duplication"),
+            "noncanonical typed OS input accepted: {source}"
+        );
+    }
+    Ok(())
+}
+
 #[test]
 fn strict_driver_accepts_canonical_tree_observed_accesskit_click() -> io::Result<()> {
     let source = r#"
@@ -123,3 +196,5 @@ fn strict_driver_rejects_unknown_or_other_module_render_helpers() -> io::Result<
     }
     Ok(())
 }
+#[path = "storybook_host_guard_test_policy_selection_tests.rs"]
+mod selection_tests;

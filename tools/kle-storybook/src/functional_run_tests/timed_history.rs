@@ -126,7 +126,37 @@ fn same_frame(trailing: bool, expected: &str) -> TestResult {
 
 #[test]
 fn same_frame_text_then_undo_restores_seed() -> TestResult {
-    same_frame(false, SEED)
+    let mut scenario = setup()?;
+    terminal_undo(&mut scenario, NEXT_TIME, SEED, 0..SEED.len())?;
+    scenario.frame(
+        UNDO_TIME,
+        FunctionalRunState::key(
+            egui::Key::Z,
+            egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+        ),
+    )?;
+    scenario.check("ab", 2..2)
+}
+
+#[test]
+fn focused_idle_then_terminal_undo_restores_a() -> TestResult {
+    let mut scenario = setup()?;
+    scenario.frame(IDLE_TIME, Vec::new())?;
+    scenario.check("a", 1..1)?;
+    terminal_undo(&mut scenario, STABLE_TEXT_TIME, "a", 1..1)
+}
+
+fn terminal_undo(
+    scenario: &mut Scenario,
+    time: f64,
+    expected: &str,
+    selection: std::ops::Range<usize>,
+) -> TestResult {
+    let mut events = vec![egui::Event::Text("b".into())];
+    events.extend(undo());
+    scenario.frame(time, events)?;
+    scenario.check_input_text("ab");
+    scenario.check(expected, selection)
 }
 
 #[test]

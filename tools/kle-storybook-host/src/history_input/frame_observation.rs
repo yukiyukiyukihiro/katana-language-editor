@@ -3,6 +3,11 @@ use katana_ui_core::egui::text_command_surface::{
     KucUiSelectionObservation, KucUiSelectionPhase, KucUiSelectionSnapshot,
 };
 
+type IdleSnapshots = (
+    Option<KucUiSelectionSnapshot>,
+    Option<KucUiSelectionSnapshot>,
+);
+
 #[derive(Debug)]
 pub(crate) struct HistoryObservation {
     pub(crate) time: f64,
@@ -44,5 +49,23 @@ impl HistoryObservation {
             .snapshot()
             .ok_or(HostError::InvalidHistoryObservation)?;
         Ok((before.clone(), after.clone()))
+    }
+
+    pub(crate) fn idle_snapshots(&self) -> Result<IdleSnapshots, HostError> {
+        if self.before.phase() != KucUiSelectionPhase::BeforeInput
+            || self.after.phase() != KucUiSelectionPhase::AfterInput
+            || self.before.frame_number() != self.after.frame_number()
+        {
+            return Err(HostError::InvalidHistoryObservation);
+        }
+        Ok((
+            self.before.snapshot().cloned(),
+            self.after.snapshot().cloned(),
+        ))
+    }
+
+    pub(crate) fn has_idle_snapshot(&self) -> bool {
+        self.idle_snapshots()
+            .is_ok_and(|(before, after)| before.is_some() || after.is_some())
     }
 }

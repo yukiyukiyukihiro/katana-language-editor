@@ -9,6 +9,8 @@ use katana_ui_core::egui::text_command_surface::KucRootEventBatchForwarder;
 
 #[path = "root_editor/before_input.rs"]
 mod before_input;
+#[path = "input_stage.rs"]
+pub(crate) mod input_stage;
 #[path = "root_editor/prepared_frame.rs"]
 mod prepared_frame;
 #[path = "root_editor/selection_dialog.rs"]

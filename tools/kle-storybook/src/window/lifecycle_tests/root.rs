@@ -53,12 +53,10 @@ fn render_root(
     fixture: &mut Fixture,
     context: &egui::Context,
 ) -> TestResult<KucRootBindingReceipt> {
-    let mut result = None;
-    let output = context.run_ui(input(), |ui| {
-        egui::CentralPanel::default().show(ui, |ui| {
-            result = Some(fixture.app.host.show_interactive(ui))
-        });
-    });
-    output.drop_without_applying_deltas();
-    Ok(result.ok_or("KUC root not shown")??)
+    Ok(fixture
+        .app
+        .host
+        .run_captured(context, input(), true, None)?
+        .0
+        .receipt)
 }

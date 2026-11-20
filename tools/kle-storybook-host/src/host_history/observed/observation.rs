@@ -105,7 +105,7 @@ impl ObservedDocumentHistory {
         } else if let Some(current) = self
             .current
             .as_ref()
-            .filter(|current| matches!(current.proof, Proof::Direct) && current.body == point.body)
+            .filter(|current| current.body.has_same_text(&point.body))
         {
             point.identity = current.identity;
             point.arrival_before = current.arrival_before.clone();

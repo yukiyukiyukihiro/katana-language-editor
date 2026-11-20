@@ -103,12 +103,7 @@ fn artifact_frame(
     blocked: &std::path::Path,
 ) -> TestResult<crate::root_runtime::StorybookRootError> {
     let context = egui::Context::default();
-    let mut result = None;
-    let output = context.run_ui(input(), |ui| {
-        result = Some(host.show(ui, blocked, "refused", &mut |_| {}));
-    });
-    output.drop_without_applying_deltas();
-    match result.ok_or("artifact show")? {
+    match host.run_captured(&context, input(), false, Some((blocked, "refused"))) {
         Err(error) => Ok(error),
         Ok(_) => Err("artifact file unexpectedly accepted".into()),
     }

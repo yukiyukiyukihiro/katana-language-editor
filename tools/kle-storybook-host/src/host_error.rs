@@ -6,6 +6,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum HostError {
+    #[error("stage key belongs to a different provider")]
+    WrongProvider,
     #[error(transparent)]
     Editing(#[from] EditingError),
     #[error("history transition failed: {0}")]
@@ -30,6 +32,8 @@ pub enum HostError {
     MixedExternalWrites,
     #[error("document edits and history operations cannot share an observed batch")]
     MixedEditAndHistory,
+    #[error("terminal undo cannot take ownership of unobserved direct history")]
+    UnobservedTerminalHistory,
     #[error("projection preparation failed: {0}")]
     Projection(String),
     #[error("KUC binding setup failed: {0}")]
@@ -70,6 +74,19 @@ pub enum HostError {
     HistoryBodyChanged,
 }
 
+impl HostError {
+    pub(crate) fn is_handled_rejection(&self) -> bool {
+        matches!(
+            self,
+            Self::Storage(_)
+                | Self::Clipboard(_)
+                | Self::ImageAsset(_)
+                | Self::MixedExternalWrites
+                | Self::MixedEditAndHistory
+        )
+    }
+}
+
 #[derive(Debug, Error)]
 pub enum HistoryRestoreExecutionError {
     #[error(transparent)]
@@ -104,5 +121,17 @@ impl From<EguiTextCommandSurfaceRootFactoryError> for HistoryRestoreExecutionErr
 impl From<KucUiSelectionRestoreError> for HistoryRestoreExecutionError {
     fn from(error: KucUiSelectionRestoreError) -> Self {
         Self::Restore(error)
+    }
+}
+
+impl From<katana_language_editor_egui::StageRestoreError> for HistoryRestoreExecutionError {
+    fn from(error: katana_language_editor_egui::StageRestoreError) -> Self {
+        use katana_language_editor_egui::StageRestoreError;
+        match error {
+            StageRestoreError::Synchronize(error) => Self::Factory(error),
+            StageRestoreError::Restore(error) => Self::Restore(error),
+            StageRestoreError::MissingBefore => Self::Host(HostError::InvalidHistoryObservation),
+            StageRestoreError::ReceiptMismatch => Self::ReceiptMismatch,
+        }
     }
 }

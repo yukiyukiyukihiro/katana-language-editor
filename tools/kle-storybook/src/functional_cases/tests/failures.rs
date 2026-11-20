@@ -51,14 +51,8 @@ fn real_component_receipt_without_fs_owner_effect_cannot_satisfy_bold() -> TestR
     let fixture = CaseFixture::new()?;
     let mut component = StorybookHost::new()?;
     let context = egui::Context::default();
-    let mut receipt = None;
-    let output = context.run_ui(FunctionalRunState::input(), |ui| {
-        egui::CentralPanel::default().show(ui, |ui| {
-            receipt = Some(component.show_interactive(ui));
-        });
-    });
-    output.drop_without_applying_deltas();
-    assert!(receipt.ok_or("component frame missing")??.consumed_once());
+    let (root, _) = component.run_captured(&context, FunctionalRunState::input(), true, None)?;
+    assert!(root.receipt.consumed_once());
     let effect = fixture.host.expect_document(
         "receipt is not an edit",
         &fixture.root,

@@ -1,39 +1,41 @@
 use super::super::staging::ObservedDocumentEffectError;
 use super::{WorkspaceEffectOutcome, WorkspaceEffectScope, WorkspaceProjectionError};
 use crate::{
-    HistoryObservation, event_batch::EventBatch, search_navigation::delivery::DeliveryAttempt,
+    HistoryBinding, HistoryObservation, effects::ObservationMode, event_batch::EventBatch,
+    history_input::HistoryRestoreInput, search_navigation::delivery::DeliveryAttempt,
 };
 use crate::{
     effects::{BatchOptions, HostEffectApplier},
     search_navigation::ScrollBinding,
 };
-use katana_ui_core::text_surface::TextSurfaceHistoryOperation;
 
+#[path = "observed_delivery.rs"]
+mod observed_delivery;
 #[path = "observed_revision.rs"]
 mod observed_revision;
 use observed_revision::validate_edit_revision;
 
 impl WorkspaceEffectScope {
-    pub(in crate::workspace_owner::projection) fn restore_isolated_history(
+    pub(in crate::workspace_owner::projection) fn restore_history(
         &self,
         revision: u64,
-        observation: HistoryObservation,
-        operation: katana_ui_core::text_surface::TextSurfaceHistoryOperation,
+        binding: HistoryBinding,
+        input: HistoryRestoreInput,
         editor: &mut katana_language_editor_egui::EguiTextCommandSurfaceEditor<
             super::super::WorkspaceLeaseProvider,
         >,
     ) -> WorkspaceEffectOutcome {
         self.with_owner(|owner| {
-            self.restore_isolated_history_for_owner(owner, revision, observation, operation, editor)
+            self.restore_history_for_owner(owner, revision, binding, input, editor)
         })
     }
 
-    fn restore_isolated_history_for_owner(
+    fn restore_history_for_owner(
         &self,
         owner: &mut super::WorkspaceAppOwner,
         revision: u64,
-        observation: HistoryObservation,
-        operation: katana_ui_core::text_surface::TextSurfaceHistoryOperation,
+        binding: HistoryBinding,
+        input: HistoryRestoreInput,
         editor: &mut katana_language_editor_egui::EguiTextCommandSurfaceEditor<
             super::super::WorkspaceLeaseProvider,
         >,
@@ -48,10 +50,10 @@ impl WorkspaceEffectScope {
             return outcome;
         }
         let provider = editor.projection_provider().clone();
-        if observation.binding != provider.binding_for_owner(owner, &host) {
+        if binding != provider.binding_for_owner(owner, &host) {
             return WorkspaceEffectOutcome::Rejected(crate::WorkspaceRejection::BindingChanged);
         }
-        self.restore_validated_history(owner, host, provider, observation, operation, editor)
+        self.restore_validated_history(owner, host, provider, binding, input, editor)
     }
 
     fn restore_validated_history(
@@ -59,8 +61,8 @@ impl WorkspaceEffectScope {
         owner: &mut super::WorkspaceAppOwner,
         host: crate::FunctionalEditorHost,
         provider: super::super::WorkspaceLeaseProvider,
-        observation: HistoryObservation,
-        operation: katana_ui_core::text_surface::TextSurfaceHistoryOperation,
+        binding: HistoryBinding,
+        input: HistoryRestoreInput,
         editor: &mut katana_language_editor_egui::EguiTextCommandSurfaceEditor<
             super::super::WorkspaceLeaseProvider,
         >,
@@ -69,15 +71,13 @@ impl WorkspaceEffectScope {
         if errors.try_borrow_mut().is_err() {
             return WorkspaceEffectOutcome::Fault(WorkspaceProjectionError::HostBorrow);
         }
-        let redo = operation == TextSurfaceHistoryOperation::Redo;
         match crate::WorkspaceLeaseProvider::restore_history_for_owner(
-            &provider,
-            owner,
-            redo,
-            observation.binding,
-            editor,
+            &provider, owner, input, binding, editor,
         ) {
             Ok(()) => self.finish_history_notice(&host),
+            Err(crate::HistoryRestoreExecutionError::Host(
+                error @ crate::HostError::UnobservedTerminalHistory,
+            )) => WorkspaceEffectOutcome::OperationRejected(error),
             Err(error) => WorkspaceEffectOutcome::Fault(WorkspaceProjectionError::HistoryRestore(
                 error.to_string(),
             )),
@@ -128,7 +128,7 @@ impl WorkspaceEffectScope {
         options: BatchOptions,
         session: &mut super::super::super::document_search::DocumentSearchSession,
     ) -> Result<(), crate::HostError> {
-        Self::validate_observed_document(host, options.observation.as_ref())?;
+        Self::validate_observed_document(host, options.observation.observation())?;
         let binding = Some(ScrollBinding::Workspace(self.stamp.clone()));
         HostEffectApplier::apply_workspace_batch_with_options(
             &host.shared(),
@@ -162,32 +162,26 @@ impl WorkspaceEffectScope {
         delivery: Option<DeliveryAttempt>,
         observation: HistoryObservation,
     ) -> Result<(), ObservedDocumentEffectError> {
-        let outcome = self.apply_with_observation(revision, batch, Some(observation));
-        let result = Self::observed_result(&outcome);
-        if result.is_err()
-            && let Some(delivery) = delivery
-        {
-            delivery.reject();
-        }
-        self.result.record(outcome);
-        result
+        let outcome = self.apply_with_observation(
+            revision,
+            batch,
+            ObservationMode::complete_pair(observation),
+        );
+        self.finish_observed_delivery(outcome, delivery)
     }
 
-    fn observed_result(
-        outcome: &WorkspaceEffectOutcome,
+    pub(in crate::workspace_owner::projection) fn consume_notification_idle(
+        &self,
+        revision: u64,
+        batch: EventBatch,
+        delivery: Option<DeliveryAttempt>,
+        observation: HistoryObservation,
     ) -> Result<(), ObservedDocumentEffectError> {
-        match outcome {
-            WorkspaceEffectOutcome::Applied => Ok(()),
-            WorkspaceEffectOutcome::Rejected(reason) => {
-                Err(ObservedDocumentEffectError::Rejected(*reason))
-            }
-            WorkspaceEffectOutcome::OperationRejected(_) => {
-                Err(ObservedDocumentEffectError::OperationRejected)
-            }
-            WorkspaceEffectOutcome::Fault(WorkspaceProjectionError::Host(
-                crate::HostError::InvalidHistoryObservation,
-            )) => Err(ObservedDocumentEffectError::InvalidObservation),
-            WorkspaceEffectOutcome::Fault(_) => Err(ObservedDocumentEffectError::Fault),
-        }
+        let outcome = self.apply_with_observation(
+            revision,
+            batch,
+            ObservationMode::notification_idle(observation),
+        );
+        self.finish_observed_delivery(outcome, delivery)
     }
 }

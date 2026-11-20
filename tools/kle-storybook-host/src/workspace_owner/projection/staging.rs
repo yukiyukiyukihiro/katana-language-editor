@@ -11,10 +11,12 @@ mod cancellation;
 mod observed;
 mod observed_show;
 mod registration;
+mod sealed;
 use cancellation::Cancellation;
 pub use observed::ObservedDocumentEffectError;
 pub use observed_show::StagedForwardError;
 pub(super) use registration::Registration;
+pub use sealed::{BoundObservedRuntime, WorkspaceInputScope};
 
 enum PendingInput {
     Document(EventBatch),
@@ -34,21 +36,32 @@ pub(super) struct Queue {
     captured: Cell<bool>,
     pending: Cell<Vec<PendingDocumentEffect>>,
     cancellations: Cell<Vec<Weak<Cancellation>>>,
+    sealed: Option<Cell<SealedPhase>>,
 }
 
-impl Default for Queue {
-    fn default() -> Self {
-        Self {
-            open: Cell::new(true),
-            taken: Cell::new(false),
-            captured: Cell::new(false),
-            pending: Cell::new(Vec::new()),
-            cancellations: Cell::new(Vec::new()),
-        }
-    }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SealedPhase {
+    Open,
+    Armed,
+    DeliveredIdle,
+    DeliveredEffect,
+    Poisoned,
 }
 
 impl Queue {
+    pub(super) fn acknowledge_idle(&self) -> Result<(), KucOpaqueHostEffectError> {
+        self.acknowledge(SealedPhase::DeliveredIdle)
+    }
+
+    fn acknowledge(&self, disposition: SealedPhase) -> Result<(), KucOpaqueHostEffectError> {
+        let phase = self.sealed.as_ref().ok_or(KucOpaqueHostEffectError)?;
+        if !self.open.get() || phase.replace(SealedPhase::Poisoned) != SealedPhase::Armed {
+            return Err(KucOpaqueHostEffectError);
+        }
+        phase.set(disposition);
+        Ok(())
+    }
+
     pub(super) fn enqueue(
         self: &Rc<Self>,
         scope: WorkspaceEffectScope,
@@ -82,11 +95,31 @@ impl Queue {
         input: PendingInput,
         delivery: Option<DeliveryAttempt>,
     ) -> Result<(), KucOpaqueHostEffectError> {
+        if self.sealed.is_some() && self.acknowledge(SealedPhase::DeliveredEffect).is_err() {
+            if let Some(delivery) = delivery {
+                delivery.reject();
+            }
+            return Err(KucOpaqueHostEffectError);
+        }
         if !self.open.get() || self.taken.get() {
             scope.reject_closed(delivery);
             return Ok(());
         }
-        let cancellation = Rc::new(Cancellation::new(scope.with_staging(None), delivery));
+        self.append_pending(scope, revision, input, delivery);
+        Ok(())
+    }
+
+    fn append_pending(
+        &self,
+        scope: WorkspaceEffectScope,
+        revision: u64,
+        input: PendingInput,
+        delivery: Option<DeliveryAttempt>,
+    ) {
+        let cancellation = Rc::new(Cancellation::new(
+            scope.with_staging(None).with_sealed_staging(None),
+            delivery,
+        ));
         let mut cancellations = self.cancellations.take();
         cancellations.push(Rc::downgrade(&cancellation));
         self.cancellations.set(cancellations);
@@ -97,7 +130,6 @@ impl Queue {
             input: Some(input),
         });
         self.pending.set(pending);
-        Ok(())
     }
 }
 

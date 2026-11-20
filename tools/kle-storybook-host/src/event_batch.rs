@@ -9,6 +9,7 @@ use katana_ui_core::{
 };
 
 mod notice;
+mod terminal;
 
 pub(crate) struct EventBatch {
     pub(crate) text: Vec<TextSurfaceEvent>,

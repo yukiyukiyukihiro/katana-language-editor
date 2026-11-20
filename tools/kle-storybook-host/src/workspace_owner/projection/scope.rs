@@ -2,6 +2,7 @@ use super::{WorkspaceAppOwner, WorkspaceBindingStamp, WorkspaceDialogPort};
 use super::{
     WorkspaceEffectLog, WorkspaceEffectOutcome, WorkspaceProjectionError, WorkspaceRejection,
 };
+use crate::effects::ObservationMode;
 use crate::event_batch::EventBatch;
 use crate::search_navigation::delivery::DeliveryAttempt;
 use katana_ui_core::egui::text_command_surface::{
@@ -20,6 +21,7 @@ pub(crate) struct WorkspaceEffectScope {
     result: WorkspaceEffectLog,
     dialog: Option<WorkspaceDialogPort>,
     pub(super) staging: Option<Rc<super::staging::Queue>>,
+    sealed_staging: Option<Weak<super::staging::Queue>>,
     pub(super) activity: Option<Rc<Cell<bool>>>,
     notice_protection: Option<Rc<Cell<Option<u64>>>>,
 }
@@ -32,6 +34,7 @@ mod notice;
 mod observed;
 mod owner;
 mod recovery;
+mod sealed_staging;
 
 #[cfg(test)]
 #[path = "scope_tests.rs"]
@@ -51,6 +54,7 @@ impl WorkspaceEffectScope {
             result,
             dialog: None,
             staging: None,
+            sealed_staging: None,
             activity: None,
             notice_protection: None,
         }
@@ -68,6 +72,13 @@ impl WorkspaceEffectScope {
         batch: EventBatch,
         delivery: Option<DeliveryAttempt>,
     ) -> Result<(), KucOpaqueHostEffectError> {
+        if let Some(queue) = &self.sealed_staging {
+            if let Some(queue) = queue.upgrade() {
+                return queue.enqueue(self.clone(), edit_revision, batch, delivery);
+            }
+            self.reject_closed(delivery);
+            return Err(KucOpaqueHostEffectError);
+        }
         if let Some(queue) = &self.staging {
             return queue.enqueue(self.clone(), edit_revision, batch, delivery);
         }
@@ -109,14 +120,14 @@ impl WorkspaceEffectScope {
     }
 
     fn apply(&self, edit_revision: u64, batch: EventBatch) -> WorkspaceEffectOutcome {
-        self.apply_with_observation(edit_revision, batch, None)
+        self.apply_with_observation(edit_revision, batch, ObservationMode::NoObservation)
     }
 
     fn apply_with_observation(
         &self,
         edit_revision: u64,
         batch: EventBatch,
-        observation: Option<crate::HistoryObservation>,
+        observation: ObservationMode,
     ) -> WorkspaceEffectOutcome {
         self.with_owner(|owner| self.apply_to_owner(owner, edit_revision, batch, observation))
     }
@@ -126,7 +137,7 @@ impl WorkspaceEffectScope {
         owner: &mut WorkspaceAppOwner,
         edit_revision: u64,
         batch: EventBatch,
-        observation: Option<crate::HistoryObservation>,
+        observation: ObservationMode,
     ) -> WorkspaceEffectOutcome {
         if let Some(outcome) = self.guard(owner) {
             return outcome;

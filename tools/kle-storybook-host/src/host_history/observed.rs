@@ -64,6 +64,10 @@ impl Body {
     fn matches(&self, value: &DocumentSnapshot) -> bool {
         self.text() == value.text() && self.selection() == value.selection()
     }
+
+    fn has_same_text(&self, other: &Self) -> bool {
+        self.text() == other.text()
+    }
 }
 
 impl PartialEq for Body {

@@ -15,6 +15,11 @@ pub use before_input::{
 pub mod host_projection_provider;
 pub mod kuc_root_binding;
 pub mod root_editor;
+pub use root_editor::input_stage::{
+    BoundInputSession, BoundStageInput, ForwardedInput, InputStageKey, InputStageProvider,
+    RestoredInputBefore, StageAttachments, StageAuthority, StageError, StageForwardError,
+    StageProjection, StageRestoreError, StageUnforwardedInput,
+};
 
 #[cfg(feature = "storybook-artifacts")]
 pub use host_projection_provider::HostProjectionArtifactResult;

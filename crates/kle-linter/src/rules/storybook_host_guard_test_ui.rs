@@ -59,7 +59,7 @@ impl TestDriverVisitor {
         self.panel_body(&closure.body, &inner, frame)
     }
 
-    fn is_panel_default(&self, expr: &syn::Expr) -> bool {
+    pub(super) fn is_panel_default(&self, expr: &syn::Expr) -> bool {
         let syn::Expr::Call(call) = expr else {
             return false;
         };
@@ -111,7 +111,7 @@ impl TestDriverVisitor {
     }
 }
 
-fn closure_parameter(closure: &syn::ExprClosure) -> Option<String> {
+pub(super) fn closure_parameter(closure: &syn::ExprClosure) -> Option<String> {
     if closure.inputs.len() != 1
         || closure.asyncness.is_some()
         || closure.capture.is_some()
@@ -127,7 +127,7 @@ fn closure_parameter(closure: &syn::ExprClosure) -> Option<String> {
         .then(|| binding.ident.unraw().to_string())
 }
 
-fn single_expression(expr: &syn::Expr) -> Option<&syn::Expr> {
+pub(super) fn single_expression(expr: &syn::Expr) -> Option<&syn::Expr> {
     match expr {
         syn::Expr::Block(block) if block.attrs.is_empty() && block.block.stmts.len() == 1 => {
             match block.block.stmts.first()? {

@@ -27,16 +27,13 @@ impl<T, E> FailureResultExt<T, E> for Result<T, E> {
 }
 
 fn successful_frame(host: &mut StorybookHost, context: &egui::Context) -> TestResult {
-    let mut results = Vec::new();
-    let output = context.run_ui(input(), |ui| {
-        results.push(
-            host.begin_workspace_update(ui.ctx())
-                .and_then(|()| host.show_interactive(ui)),
-        );
-    });
-    let completed = output.platform_output.num_completed_passes;
-    output.drop_without_applying_deltas();
-    assert!(crate::test_support_frame_results::finish(results, completed)?.consumed_once());
+    host.begin_workspace_update(context)?;
+    assert!(
+        host.run_captured(context, input(), false, None)?
+            .0
+            .receipt
+            .consumed_once()
+    );
     Ok(())
 }
 
@@ -95,16 +92,12 @@ fn assert_terminal_shows(
     first: &crate::root_runtime::StorybookRootError,
     path: &std::path::Path,
 ) -> TestResult {
-    let mut errors = Vec::new();
-    let output = context.run_ui(input(), |ui| {
-        errors.push(
-            host.show_interactive(ui)
-                .require_failure("latched interactive"),
-        );
-        let result = host.show(ui, path, "terminal", &mut |_| {});
-        errors.push(result.require_failure("latched artifact"));
-    });
-    output.drop_without_applying_deltas();
+    let errors = [
+        host.run_captured(context, input(), false, None)
+            .require_failure("latched interactive"),
+        host.run_captured(context, input(), false, Some((path, "terminal")))
+            .require_failure("latched artifact"),
+    ];
     for error in errors {
         assert!(Arc::ptr_eq(&first.0, &error?.0));
     }

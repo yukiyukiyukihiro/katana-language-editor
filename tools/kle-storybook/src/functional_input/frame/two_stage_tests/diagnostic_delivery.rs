@@ -70,22 +70,19 @@ fn draw_compound_failure(
     host: &mut crate::host_types::StorybookHost,
     context: &egui::Context,
     target: egui::Pos2,
-) -> (super::super::FrameCapture, egui::FullOutput) {
-    let mut capture = super::super::FrameCapture {
-        results: Vec::new(),
-        pass: (0, 0, 0),
-    };
+) -> (super::super::CapturedPasses, egui::FullOutput) {
+    let mut capture = super::super::CapturedPasses::default();
     let mut input = FunctionalRunState::input();
     input.events = primary_click(target);
     let output = context.run_ui(input, |ui| {
         if ui.ctx().current_pass_index() == 0 {
-            capture.run(host, ui);
+            capture.run(host, ui, true);
             ui.ctx()
                 .request_discard("exercise render failure after real callback");
         } else {
             let empty = egui::Rect::from_min_size(ui.min_rect().min, egui::Vec2::ZERO);
             ui.scope_builder(egui::UiBuilder::new().max_rect(empty), |ui| {
-                capture.run(host, ui);
+                capture.run(host, ui, true);
             });
         }
     });

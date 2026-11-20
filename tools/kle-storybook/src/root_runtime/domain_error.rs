@@ -1,8 +1,11 @@
 use super::AdapterFailure;
 use super::root_dispatch_evidence::StorybookDispatchEvidenceError;
+use super::{RawDebugError, StorybookForwardError};
 use crate::host_types_runtime::{WorkspaceStartupError, WorkspaceUpdateError};
+use katana_language_editor_egui::StageError;
 use katana_ui_core::egui::text_command_surface::FullTextCommandSurfaceScenarioError;
 use kle_storybook_host::{HostError, WorkspaceProjectionError};
+use kle_storybook_host::{StandaloneForwardError, StandaloneHistoryError};
 use std::{error::Error, fmt};
 
 #[derive(Debug)]
@@ -17,9 +20,26 @@ pub(crate) enum AppDomainError {
     WorkspaceUpdate(WorkspaceUpdateError),
     WorkspaceProjection(WorkspaceProjectionError),
     WorkspaceHistory(Box<dyn Error + Send + Sync>),
-    MissingWorkspaceFrameTime,
+    WrongStage,
+    Stage(RawDebugError<StageError>),
+    StandaloneForward(RawDebugError<StandaloneForwardError<StorybookForwardError>>),
+    StandaloneHistory(StandaloneHistoryError),
     SelectionDialog(katana_ui_core::egui::text_command_surface::SelectionDialogProjectionError),
     Evidence(StorybookEvidenceError),
+}
+
+impl AppDomainError {
+    pub(super) fn stage<P: super::IntoAppAdapterFailure>(error: StageError) -> Self {
+        match error {
+            StageError::Dialog(error) => Self::SelectionDialog(error),
+            StageError::Root(error) => P::retain_error(
+                katana_language_editor_egui::EguiTextCommandSurfaceEditorError::Binding(
+                    katana_language_editor_egui::HostProjectionBindingError::Frame(error),
+                ),
+            ),
+            error => Self::Stage(RawDebugError::new(error)),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -67,7 +87,10 @@ impl fmt::Display for AppDomainError {
             Self::WorkspaceUpdate(error) => fmt::Display::fmt(error, f),
             Self::WorkspaceProjection(error) => fmt::Display::fmt(error, f),
             Self::WorkspaceHistory(error) => fmt::Display::fmt(error, f),
-            Self::MissingWorkspaceFrameTime => f.write_str("workspace frame is missing input time"),
+            Self::WrongStage => f.write_str("root pass belongs to a different input stage"),
+            Self::Stage(error) => fmt::Display::fmt(error, f),
+            Self::StandaloneForward(error) => fmt::Display::fmt(error, f),
+            Self::StandaloneHistory(error) => fmt::Display::fmt(error, f),
             Self::SelectionDialog(error) => fmt::Display::fmt(error, f),
             Self::Evidence(error) => fmt::Display::fmt(error, f),
         }
@@ -87,7 +110,10 @@ impl Error for AppDomainError {
             Self::WorkspaceUpdate(error) => error,
             Self::WorkspaceProjection(error) => error,
             Self::WorkspaceHistory(error) => error.as_ref(),
-            Self::MissingWorkspaceFrameTime => return None,
+            Self::WrongStage => return None,
+            Self::Stage(error) => error,
+            Self::StandaloneForward(error) => error,
+            Self::StandaloneHistory(error) => error,
             Self::SelectionDialog(error) => error,
             Self::Evidence(error) => error,
         })

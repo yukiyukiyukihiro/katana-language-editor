@@ -1,20 +1,45 @@
 use super::{EventBatch, LeaseFactory};
+use crate::history_input::standalone::Queue;
 use crate::search_navigation::delivery::ProjectionDelivery;
 use crate::{
-    host::{HostError, State},
+    host::{FunctionalEditorHost, HostError, State},
     workspace_owner::projection::WorkspaceEffectScope,
 };
 use katana_ui_core::egui::text_command_surface::{
     KucOpaqueHostEffectBatch, KucOpaqueHostEffectError, KucRootEventBatchContext,
 };
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::RefCell,
+    rc::{Rc, Weak},
+};
+
+pub(super) enum Route {
+    Direct,
+    StandaloneStage(Weak<Queue>),
+    Workspace(WorkspaceEffectScope),
+}
+
+impl From<Option<WorkspaceEffectScope>> for Route {
+    fn from(scope: Option<WorkspaceEffectScope>) -> Self {
+        scope.map_or(Self::Direct, Self::Workspace)
+    }
+}
+
+impl Route {
+    pub(super) fn workspace(&self) -> Option<&WorkspaceEffectScope> {
+        match self {
+            Self::Workspace(scope) => Some(scope),
+            _ => None,
+        }
+    }
+}
 
 struct LeaseRouter {
     state: Rc<RefCell<State>>,
     error_slot: Rc<RefCell<Option<String>>>,
     expected: u64,
     projection: u64,
-    scope: Option<WorkspaceEffectScope>,
+    route: Route,
     delivery: ProjectionDelivery,
 }
 
@@ -23,13 +48,13 @@ impl LeaseRouter {
         &self,
         context: KucRootEventBatchContext,
     ) -> Result<Option<KucOpaqueHostEffectBatch>, KucOpaqueHostEffectError> {
-        if let Some(scope) = &self.scope {
+        if let Some(scope) = self.route.workspace() {
             scope.observe_transport(&context);
         }
         let events = context.selection_dialog_events().to_vec();
         let batch = EventBatch::from_context(context);
         if !events.is_empty() {
-            let scope = self.scope.as_ref().ok_or(KucOpaqueHostEffectError)?;
+            let scope = self.route.workspace().ok_or(KucOpaqueHostEffectError)?;
             return Ok(Some(scope.effect_with_dialog(
                 self.expected,
                 batch,
@@ -38,15 +63,24 @@ impl LeaseRouter {
             )));
         }
         if batch.is_empty() {
-            return Ok(None);
+            return Ok(match &self.route {
+                Route::Direct => None,
+                Route::StandaloneStage(_) => Some(self.batch_effect(batch)),
+                Route::Workspace(scope) => scope.idle_effect(),
+            });
         }
         Ok(Some(self.batch_effect(batch)))
     }
 
     fn batch_effect(&self, batch: EventBatch) -> KucOpaqueHostEffectBatch {
-        match &self.scope {
-            Some(scope) => scope.effect_with_delivery(self.expected, batch, &self.delivery),
-            None => LeaseFactory::batch_effect_with_delivery(
+        match &self.route {
+            Route::Workspace(scope) => {
+                scope.effect_with_delivery(self.expected, batch, &self.delivery)
+            }
+            Route::StandaloneStage(queue) => {
+                Queue::effect(queue.clone(), batch, self.delivery.clone())
+            }
+            Route::Direct => LeaseFactory::batch_effect_with_delivery(
                 Rc::clone(&self.state),
                 Rc::clone(&self.error_slot),
                 self.expected,
@@ -60,22 +94,21 @@ impl LeaseRouter {
 
 impl LeaseFactory<'_> {
     pub(super) fn router(
-        state: Rc<RefCell<State>>,
-        error_slot: Rc<RefCell<Option<String>>>,
+        host: &FunctionalEditorHost,
         expected: u64,
         projection: u64,
-        scope: Option<WorkspaceEffectScope>,
+        route: Route,
         delivery: ProjectionDelivery,
     ) -> impl FnMut(
         KucRootEventBatchContext,
     ) -> Result<Option<KucOpaqueHostEffectBatch>, KucOpaqueHostEffectError>
     + use<> {
         let router = LeaseRouter {
-            state,
-            error_slot,
+            state: host.shared(),
+            error_slot: host.effect_error_slot(),
             expected,
             projection,
-            scope,
+            route,
             delivery,
         };
         move |context| router.dispatch(context)
@@ -130,8 +163,9 @@ impl LeaseFactory<'_> {
         delivery: ProjectionDelivery,
     ) -> Result<(), HostError> {
         let attempt = delivery.capture(&batch.text);
-        let result =
-            crate::effects::HostEffectApplier::apply_batch(state, revision, projection, batch);
+        let result = crate::effects::HostEffectApplier::apply_ui_root_batch(
+            state, revision, projection, batch,
+        );
         if result.is_err() {
             attempt.reject();
         }

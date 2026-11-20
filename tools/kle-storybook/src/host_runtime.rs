@@ -9,16 +9,17 @@ impl StorybookHost {
         output_dir: &Path,
         stage_id: &str,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        let mut frame_error = None;
         let context = egui::Context::default();
-        let mut output = context.run_ui(live_raw_input(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                frame_error = render_frame_error(self, ui, output_dir, stage_id);
-            });
-        });
-        /* WHY: Headless evidence is emitted by the KUC root; no egui texture backend exists here. */
-        output.textures_delta.clear();
-        frame_error.map_or(Ok(()), |error| Err(error.into()))
+        let (root, artifact) = self.run_captured(
+            &context,
+            live_raw_input(),
+            true,
+            Some((output_dir, stage_id)),
+        )?;
+        let artifact = artifact.ok_or(crate::root_runtime::AppDomainError::WrongStage)?;
+        root.with_artifact(artifact)
+            .validate_live_evidence()
+            .map_err(Into::into)
     }
 
     pub(crate) fn run_live_check(
@@ -59,19 +60,5 @@ fn live_raw_input() -> egui::RawInput {
             ),
         )),
         ..egui::RawInput::default()
-    }
-}
-
-fn render_frame_error(
-    host: &mut StorybookHost,
-    ui: &mut egui::Ui,
-    output_dir: &Path,
-    stage_id: &str,
-) -> Option<String> {
-    let mut no_op =
-        |_locator: &katana_ui_core::egui::text_command_surface::KucInteractionLocator| {};
-    match host.show(ui, output_dir, stage_id, &mut no_op) {
-        Ok(frame) => frame.validate_live_evidence().err(),
-        Err(error) => Some(error.to_string()),
     }
 }

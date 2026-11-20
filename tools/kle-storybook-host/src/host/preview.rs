@@ -19,6 +19,7 @@ impl FunctionalEditorHost {
             document_identity: self.document_identity,
             state: Rc::new(RefCell::new(state)),
             effect_error: Rc::new(RefCell::new(notice)),
+            standalone_history: crate::history_input::standalone::Registration::default(),
         })
     }
 }

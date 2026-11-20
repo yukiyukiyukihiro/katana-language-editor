@@ -61,8 +61,11 @@ impl WorkspaceEffectScope {
         revision: u64,
         request: GlobalOperationRequest,
     ) -> Result<(), crate::HostError> {
-        let options = BatchOptions::new(Some(owner.context.documents.settings()), None)
-            .with_global_operation(request);
+        let options = BatchOptions::for_ui_root(
+            Some(owner.context.documents.settings()),
+            crate::effects::ObservationMode::NoObservation,
+        )
+        .with_global_operation(request);
         HostEffectApplier::apply_workspace_batch_with_options(
             &host.shared(),
             revision,

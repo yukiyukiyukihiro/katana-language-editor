@@ -70,26 +70,10 @@ fn component_root_rejects(
 ) -> Result<bool, Box<dyn std::error::Error>> {
     let mut component = StorybookHost::new()?;
     let mut step = Some(step);
-    let mut result = None;
-    let mut failure = None;
     let context = egui::Context::default();
-    let output = context.run_ui(FunctionalRunState::input(), |ui| {
-        egui::CentralPanel::default().show(ui, |ui| {
-            let mut callback =
-                |locator: &katana_ui_core::egui::text_command_surface::KucInteractionLocator| {
-                    result = Some(advance_other_root(&mut step, locator));
-                };
-            if let Err(error) = component.show_interactive_with_locator(ui, Some(&mut callback)) {
-                failure.get_or_insert(error);
-            }
-        });
-    });
-    output.drop_without_applying_deltas();
-    if let Some(error) = failure {
-        return Err(error.into());
-    }
+    let (root, _) = component.run_captured(&context, FunctionalRunState::input(), true, None)?;
     Ok(matches!(
-        result.ok_or("root callback missing")?,
+        advance_other_root(&mut step, root.closed.interaction_locator()),
         Err(InputFailure::TextFocus(
             KucTextSelectionContinuationError::RootMismatch
         ))

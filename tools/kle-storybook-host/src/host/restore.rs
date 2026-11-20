@@ -1,7 +1,10 @@
 use super::{FunctionalEditorHost, HistoryRestoreExecutionError, HostError, State};
 use crate::{
-    LeaseProvider, history_input::PreparedHistoryCandidate, host_history::HistoryBinding,
-    projection::LeaseFactory, workspace_owner::projection::WorkspaceEffectScope,
+    LeaseProvider,
+    history_input::{HistoryRestoreInput, PreparedHistoryCandidate},
+    host_history::HistoryBinding,
+    projection::LeaseFactory,
+    workspace_owner::projection::WorkspaceEffectScope,
 };
 use katana_language_editor::HostProjectionProvider;
 use katana_language_editor_egui::EguiTextCommandSurfaceEditor;
@@ -11,7 +14,7 @@ use katana_ui_core::egui::text_command_surface::{
 use std::rc::Rc;
 
 mod preconditions;
-use preconditions::{genuine_before, next_projection_revision, validate_restore_source};
+use preconditions::{genuine_before, next_projection_revision, validate_input};
 
 impl FunctionalEditorHost {
     /// 観測済み単一履歴を確定する。Workspaceのowner/scope認可は呼出し側で保持する。
@@ -22,19 +25,24 @@ impl FunctionalEditorHost {
         binding: HistoryBinding,
         editor: &mut EguiTextCommandSurfaceEditor<LeaseProvider>,
     ) -> Result<(), HistoryRestoreExecutionError> {
-        self.restore_history_with_composition(redo, binding, editor, |state, revision| {
-            self.restore_lease(state, revision, None)
-                .map_err(Into::into)
-        })
+        self.restore_history_with_composition(
+            HistoryRestoreInput::Isolated { redo },
+            binding,
+            editor,
+            |state, revision| {
+                self.restore_lease(state, revision, None)
+                    .map_err(Into::into)
+            },
+        )
     }
 
     /// Workspaceは所有中のchild leaseを合成する。任意callbackを公開APIにしない。
     pub(crate) fn restore_history_with_composition<Provider, Composer>(
         &self,
-        redo: bool,
+        input: HistoryRestoreInput,
         binding: HistoryBinding,
         editor: &mut EguiTextCommandSurfaceEditor<Provider>,
-        mut compose: Composer,
+        compose: Composer,
     ) -> Result<(), HistoryRestoreExecutionError>
     where
         Provider: HostProjectionProvider<Lease = ProjectionLease>,
@@ -44,15 +52,34 @@ impl FunctionalEditorHost {
             .state
             .try_borrow_mut()
             .map_err(|_| HostError::StateBorrowConflict)?;
-        validate_restore_source(self.document_identity, &state, binding)?;
-        let before = genuine_before(editor)?;
-        let prepared = PreparedHistoryCandidate::prepare(state.clone(), redo)?;
-        let revision = next_projection_revision(&state)?;
+        validate_input(self.document_identity, &state, binding, &input)?;
+        let before = match &input {
+            HistoryRestoreInput::Isolated { .. } => genuine_before(editor)?,
+            HistoryRestoreInput::BoundIsolated { observation, .. } => observation.snapshots()?.0,
+            HistoryRestoreInput::TerminalUndo { observation, .. } => observation.snapshots()?.0,
+        };
+        let prepared = PreparedHistoryCandidate::prepare_restore(&state, input)?;
+        self.execute_prepared(&mut state, editor, prepared, before, compose)
+    }
+
+    fn execute_prepared<Provider, Composer>(
+        &self,
+        state: &mut State,
+        editor: &mut EguiTextCommandSurfaceEditor<Provider>,
+        prepared: PreparedHistoryCandidate,
+        before: KucUiSelectionSnapshot,
+        mut compose: Composer,
+    ) -> Result<(), HistoryRestoreExecutionError>
+    where
+        Provider: HostProjectionProvider<Lease = ProjectionLease>,
+        Composer: FnMut(&State, u64) -> Result<ProjectionLease, HistoryRestoreExecutionError>,
+    {
+        let revision = next_projection_revision(state)?;
         let lease = compose(prepared.candidate(), revision)?;
         state.latest_projection_revision = revision;
-        match Self::restore_candidate(&mut state, editor, prepared, lease, revision) {
+        match Self::restore_candidate(state, editor, prepared, lease, revision) {
             Ok(()) => Ok(()),
-            Err(source) => self.rollback_or_report(&mut state, editor, before, source, compose),
+            Err(source) => self.rollback_or_report(state, editor, before, source, compose),
         }
     }
 

@@ -55,6 +55,18 @@ pub struct ForwardedObservedKucFrame {
 }
 
 impl ForwardedObservedKucFrame {
+    pub(crate) fn before(&self) -> &KucUiSelectionObservation {
+        &self.retained.before_input
+    }
+
+    pub(crate) fn after(&self) -> &KucUiSelectionObservation {
+        self.retained.frame.ui_selection_after_input()
+    }
+
+    pub(crate) fn receipt(&self) -> &super::KucRootBindingReceipt {
+        &self.receipt
+    }
+
     pub fn into_parts(
         self,
     ) -> (
@@ -71,9 +83,29 @@ impl ForwardedObservedKucFrame {
 }
 
 impl UnforwardedKucFrame {
+    #[cfg(feature = "storybook-artifacts")]
+    pub fn write_artifact(
+        &self,
+        dir: &std::path::Path,
+        stage: &str,
+    ) -> Result<
+        katana_ui_core::egui::OpaqueRootArtifactReceipt,
+        katana_ui_core::egui::OpaqueRootArtifactReceiptError,
+    > {
+        katana_ui_core::egui::OpaqueRootArtifactReceiptWriter::new().write(
+            &self.retained.frame,
+            dir,
+            stage,
+        )
+    }
+
     /// KUCが入力処理前に取得したopaque観測です。解釈や加工は行いません。
     pub fn before_input_observation(&self) -> &KucUiSelectionObservation {
         &self.retained.before_input
+    }
+
+    pub fn after_input_observation(&self) -> &KucUiSelectionObservation {
+        self.retained.frame.ui_selection_after_input()
     }
 }
 

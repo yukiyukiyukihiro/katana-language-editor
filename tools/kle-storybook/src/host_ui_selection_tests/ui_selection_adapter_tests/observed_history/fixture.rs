@@ -12,9 +12,7 @@ pub(super) struct Fixture {
 
 impl Fixture {
     pub(super) fn new() -> TestResult<Self> {
-        let (host, editor, context) = capture::fixture()?;
-        /* WHY: 大きいrootをfixture間で値渡しせず、通常のtest stack枠で検証する。 */
-        let mut editor = Box::new(editor);
+        let (host, mut editor, context) = capture::fixture()?;
         let (initial, initial_ui) = initial_observation(&host, &mut editor, &context)?;
         let binding = binding()?;
         let mut history = ObservedDocumentHistory::from_direct(

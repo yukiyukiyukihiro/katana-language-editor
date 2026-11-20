@@ -4,6 +4,8 @@ use katana_ui_core::molecule::command_chrome::{
 };
 #[path = "context_tests.rs"]
 mod context_tests;
+#[path = "notification_tests.rs"]
+mod notification_tests;
 use katana_ui_core::{
     atom::TextAreaEvent,
     text_surface::{TextSurfaceEvent, TextSurfaceHistoryOperation},
@@ -180,4 +182,9 @@ fn only_document_or_command_actions_clear_error_notices() -> Result<(), crate::H
         });
     assert!(batch.clears_error(&state));
     Ok(())
+}
+
+#[test]
+fn notification_only_history_observation_is_exact_and_nonempty() {
+    notification_tests::assert_exact_and_nonempty();
 }

@@ -168,3 +168,12 @@ mod origin_tests;
 mod real_driver_tests;
 #[path = "storybook_host_guard_test_driver_tests.rs"]
 mod test_driver_tests;
+
+#[path = "storybook_host_guard_sealed_tests.rs"]
+mod sealed_tests;
+
+#[path = "storybook_host_guard_ime_completion_tests.rs"]
+mod ime_completion;
+
+#[path = "storybook_host_guard_closed_editor_tests.rs"]
+mod closed_editor_tests;

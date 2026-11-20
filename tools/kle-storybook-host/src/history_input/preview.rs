@@ -2,13 +2,14 @@ use crate::{
     host::{FunctionalEditorHost, HostError, State},
     host_history::{HistoryBinding, HistoryTransitionError},
     projection::LeaseFactory,
-    search_navigation::delivery::PreparedJournalCommit,
 };
 use katana_language_editor::editing::DocumentSnapshot;
 use katana_ui_core::egui::text_command_surface::{
     EguiTextCommandSurfaceHostProjectionLease, KucUiSelectionSnapshot,
 };
 use uuid::Uuid;
+mod candidate;
+pub(crate) use candidate::{HistoryRestoreInput, PreparedHistoryCandidate};
 
 /// UI復元同期専用の候補。文書確定や外部I/Oの権限を持たない。
 pub struct PreparedHistoryPreview {
@@ -17,12 +18,6 @@ pub struct PreparedHistoryPreview {
     reserved_projection: u64,
     candidate: State,
     target: KucUiSelectionSnapshot,
-}
-
-pub(crate) struct PreparedHistoryCandidate {
-    candidate: State,
-    target: KucUiSelectionSnapshot,
-    journal_commit: PreparedJournalCommit,
 }
 
 impl FunctionalEditorHost {
@@ -88,64 +83,6 @@ impl PreparedHistoryPreview {
             .try_borrow()
             .map_err(|_| HostError::StateBorrowConflict)?;
         Self::validate_snapshot(&self.original, state.snapshot())
-    }
-}
-
-impl PreparedHistoryCandidate {
-    pub(crate) fn prepare(mut candidate: State, redo: bool) -> Result<Self, HostError> {
-        /* WHY: 候補の検索更新で配送記録を実sourceと共有しない。 */
-        let journal = candidate.search_navigation.fork_journal();
-        let target = Self::candidate_target(&mut candidate, redo)?;
-        candidate.refresh_search()?;
-        let journal_commit = candidate
-            .search_navigation
-            .prepare_journal_commit(journal)
-            .map_err(|_| HostError::NavigationJournalMismatch)?;
-        Ok(Self {
-            candidate,
-            target,
-            journal_commit,
-        })
-    }
-
-    pub(crate) fn target_snapshot(&self) -> &KucUiSelectionSnapshot {
-        &self.target
-    }
-
-    pub(crate) fn candidate(&self) -> &State {
-        &self.candidate
-    }
-
-    pub(crate) fn complete_ui_restore(&mut self) {
-        self.candidate.pending_history_restore = None;
-    }
-
-    pub(crate) fn into_parts(self) -> (State, KucUiSelectionSnapshot, PreparedJournalCommit) {
-        (self.candidate, self.target, self.journal_commit)
-    }
-
-    fn candidate_target(
-        candidate: &mut State,
-        redo: bool,
-    ) -> Result<KucUiSelectionSnapshot, HostError> {
-        let result = if redo {
-            candidate.redo()
-        } else {
-            candidate.undo()
-        };
-        match result {
-            Err(HostError::PendingHistoryRestore) => candidate
-                .pending_history_restore
-                .as_ref()
-                .cloned()
-                .ok_or(HostError::History(
-                    HistoryTransitionError::MissingObservation,
-                )),
-            Ok(()) => Err(HostError::History(
-                HistoryTransitionError::MissingObservation,
-            )),
-            Err(error) => Err(error),
-        }
     }
 }
 

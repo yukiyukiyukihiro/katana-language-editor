@@ -1,11 +1,8 @@
 use super::TestResult;
-use crate::host_types::{StorybookHost, StorybookRootFrame};
-use crate::root_runtime::{AppDomainError, StorybookProjection};
-use katana_language_editor_egui::{KucRootBindingReceipt, UnforwardedKucFrame};
-use katana_ui_core::egui::text_command_surface::{
-    EguiTextCommandSurfaceHostRootFrame, KucInteractionLocator,
-};
-use std::{cell::RefCell, path::Path, rc::Rc};
+use crate::host_types::StorybookHost;
+use crate::root_runtime::{AppDomainError, FinishedRoot, RootPass, StorybookProjection};
+use katana_language_editor_egui::KucRootBindingReceipt;
+use std::{cell::RefCell, rc::Rc};
 
 #[derive(Clone, Default)]
 pub(super) struct Observations(Rc<RefCell<Vec<KucRootBindingReceipt>>>);
@@ -40,61 +37,18 @@ impl StorybookProjection for ObservedProjection {
         self.inner.prepare_unforwarded()
     }
 
-    fn show_current_unforwarded(
-        &mut self,
-        ui: &mut egui::Ui,
-    ) -> Result<UnforwardedKucFrame, AppDomainError> {
+    fn show_current_unforwarded(&mut self, ui: &mut egui::Ui) -> Result<RootPass, AppDomainError> {
         self.inner.show_current_unforwarded(ui)
     }
 
-    fn forward_unforwarded(
-        &mut self,
-        frame: UnforwardedKucFrame,
-    ) -> Result<(EguiTextCommandSurfaceHostRootFrame, KucRootBindingReceipt), AppDomainError> {
-        let (closed, receipt) = self.inner.forward_unforwarded(frame)?;
-        self.receipts.0.borrow_mut().push(receipt.clone());
-        Ok((closed, receipt))
-    }
-    fn show_interactive_with_closed_frame(
-        &mut self,
-        ui: &mut egui::Ui,
-        callback: &mut dyn FnMut(EguiTextCommandSurfaceHostRootFrame),
-    ) -> Result<KucRootBindingReceipt, AppDomainError> {
-        let receipt = self
-            .inner
-            .show_interactive_with_closed_frame(ui, callback)?;
-        self.receipts.0.borrow_mut().push(receipt.clone());
-        Ok(receipt)
+    fn forward_unforwarded(&mut self, frame: RootPass) -> Result<FinishedRoot, AppDomainError> {
+        let finished = self.inner.forward_unforwarded(frame)?;
+        self.receipts.0.borrow_mut().push(finished.receipt.clone());
+        Ok(finished)
     }
 
-    fn show_interactive_with_locator(
-        &mut self,
-        ui: &mut egui::Ui,
-        callback: &mut dyn FnMut(&KucInteractionLocator),
-    ) -> Result<KucRootBindingReceipt, AppDomainError> {
-        let receipt = self.inner.show_interactive_with_locator(ui, callback)?;
-        self.receipts.0.borrow_mut().push(receipt.clone());
-        Ok(receipt)
-    }
-
-    fn show_interactive(
-        &mut self,
-        ui: &mut egui::Ui,
-    ) -> Result<KucRootBindingReceipt, AppDomainError> {
-        let receipt = self.inner.show_interactive(ui)?;
-        self.receipts.0.borrow_mut().push(receipt.clone());
-        Ok(receipt)
-    }
-
-    fn show_write_artifact_and_forward_once(
-        &mut self,
-        ui: &mut egui::Ui,
-        output_dir: &Path,
-        stage_id: &str,
-        callback: &mut dyn FnMut(&KucInteractionLocator),
-    ) -> Result<StorybookRootFrame, AppDomainError> {
-        self.inner
-            .show_write_artifact_and_forward_once(ui, output_dir, stage_id, callback)
+    fn cancel_unforwarded(&mut self) {
+        self.inner.cancel_unforwarded();
     }
 }
 
@@ -105,15 +59,14 @@ fn owned_frame_observer_preserves_native_receipt_observation_once() -> TestResul
     )?;
     let (mut host, observations) = Observations::install(host);
     let context = egui::Context::default();
-    let mut identities = Vec::new();
-    let mut result = None;
-    let output = context.run_ui(crate::functional_run::FunctionalRunState::input(), |ui| {
-        result = Some(host.show_interactive_with_closed_frame(ui, &mut |frame| {
-            identities.push(frame.record().identity().to_owned());
-        }));
-    });
-    output.drop_without_applying_deltas();
-    let receipt = result.ok_or("native observation did not render")??;
+    let (root, _) = host.run_captured(
+        &context,
+        crate::functional_run::FunctionalRunState::input(),
+        false,
+        None,
+    )?;
+    let identities = vec![root.closed.record().identity().to_owned()];
+    let receipt = root.receipt;
     let observed = observations.take()?;
     assert_eq!(identities, vec![receipt.root_identity().to_owned()]);
     assert_eq!(observed.len(), 1);

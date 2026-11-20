@@ -81,9 +81,11 @@ impl eframe::App for StorybookWindowApp {
 
     fn on_exit(&mut self) {
         if has_failure(&self.lifecycle_error) {
+            self.host.projection.cancel_unforwarded();
             return;
         }
         if let Err(error) = self.coordinator.flush_on_exit(&mut self.host) {
+            self.host.projection.cancel_unforwarded();
             record_first(&self.lifecycle_error, error);
         }
     }
@@ -116,7 +118,8 @@ impl StorybookWindowApp {
         Ok(())
     }
 
-    fn fail_lifecycle(&self, context: &egui::Context, error: WindowLifecycleFailure) {
+    fn fail_lifecycle(&mut self, context: &egui::Context, error: WindowLifecycleFailure) {
+        self.host.projection.cancel_unforwarded();
         record_first(&self.lifecycle_error, error);
         context.send_viewport_cmd(egui::ViewportCommand::Close);
     }

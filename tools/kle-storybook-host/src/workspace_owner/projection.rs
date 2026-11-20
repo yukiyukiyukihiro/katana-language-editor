@@ -22,7 +22,8 @@ pub use dialog::WorkspaceDialogLog;
 pub(crate) use dialog::WorkspaceDialogPort;
 pub(crate) use scope::WorkspaceEffectScope;
 pub use staging::{
-    ObservedDocumentEffectError, PendingDocumentEffect, StagedDocumentFrame, StagedForwardError,
+    BoundObservedRuntime, ObservedDocumentEffectError, PendingDocumentEffect, StagedDocumentFrame,
+    StagedForwardError, WorkspaceInputScope,
 };
 pub use tabs::{WorkspaceTabLog, WorkspaceTabOutcome, WorkspaceTabRejection};
 pub use types::{

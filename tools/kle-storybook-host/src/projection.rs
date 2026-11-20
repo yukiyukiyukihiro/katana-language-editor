@@ -26,6 +26,7 @@ mod lease;
 mod preview;
 mod recovery;
 mod route;
+use route::Route;
 
 use crate::event_batch::EventBatch;
 
@@ -58,7 +59,23 @@ impl<'a> LeaseFactory<'a> {
         revision: u64,
         scope: Option<WorkspaceEffectScope>,
     ) -> Result<EguiTextCommandSurfaceHostProjectionLease, HostError> {
-        if scope.is_none() {
+        self.issue_route(revision, Route::from(scope))
+    }
+
+    pub(crate) fn issue_standalone_stage(
+        &self,
+        revision: u64,
+        queue: std::rc::Weak<crate::history_input::standalone::Queue>,
+    ) -> Result<EguiTextCommandSurfaceHostProjectionLease, HostError> {
+        self.issue_route(revision, Route::StandaloneStage(queue))
+    }
+
+    fn issue_route(
+        &self,
+        revision: u64,
+        route: Route,
+    ) -> Result<EguiTextCommandSurfaceHostProjectionLease, HostError> {
+        if route.workspace().is_none() {
             self.prepare_standalone(revision)?;
         }
         let state = self.host.shared();
@@ -76,7 +93,7 @@ impl<'a> LeaseFactory<'a> {
             token,
             snapshot.revision(),
             revision,
-            scope,
+            route,
         )
     }
 

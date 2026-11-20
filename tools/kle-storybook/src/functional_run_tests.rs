@@ -81,8 +81,10 @@ fn incomplete_functional_checks_never_publish_component_motion_completion() -> T
         StorybookMode::ContractCheck,
         StorybookMode::MotionArtifact,
     ] {
+        let result = host.run_functional_check(mode);
         assert!(
-            matches!(host.run_functional_check(mode), Err(FunctionalRunError::Incomplete(actual)) if actual == mode)
+            matches!(&result, Err(FunctionalRunError::Incomplete(actual)) if *actual == mode),
+            "mode={mode:?}, actual result={result:?}"
         );
         assert!(std::rc::Rc::ptr_eq(
             &owner,

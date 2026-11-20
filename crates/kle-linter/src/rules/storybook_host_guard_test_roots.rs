@@ -65,6 +65,10 @@ impl Origins {
             || self.shadows.contains("std")
     }
 
+    pub(super) fn defines_name(&self, name: &str) -> bool {
+        self.imports.contains_key(name) || self.shadows.contains(name)
+    }
+
     fn record(&mut self, prefix: &[String], source: String, local: String) {
         let mut path = prefix.to_vec();
         path.push(source);

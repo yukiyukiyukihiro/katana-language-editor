@@ -9,6 +9,9 @@ const KUC_TYPES: &[&str] = &[
     "KucOpaqueHostEffectError",
     "KucRootEventBatchDispatcher",
     "KucRootEventBatchForwarder",
+    "KucUiSelectionObservation",
+    "KucUiSelectionSnapshot",
+    "KucUiSelectionPhase",
     "TabStripGroupTarget",
 ];
 
@@ -16,12 +19,7 @@ pub(super) fn allowed_api(parts: &[String]) -> bool {
     let names = parts.iter().map(String::as_str).collect::<Vec<_>>();
     match names.as_slice() {
         ["katana_ui_core", "egui", "text_command_surface", ty] => KUC_TYPES.contains(ty),
-        ["katana_ui_core", "egui", "text_command_surface", "TabStripGroupTarget", "from_opaque_bytes"] => {
-            true
-        }
-        ["katana_ui_core", "egui", "text_command_surface", "EguiTextCommandSurfaceRootFactory", "new"] => {
-            true
-        }
+        ["katana_ui_core", "egui", "text_command_surface", ty, member] => kuc_member(ty, member),
         ["egui", ty] => EGUI_TYPES.contains(ty),
         ["egui", "accesskit", ty] if AX_TYPES.contains(ty) => true,
         ["egui", "accesskit", "ActionRequest" | "Action" | "TreeId"] => true,
@@ -32,6 +30,16 @@ pub(super) fn allowed_api(parts: &[String]) -> bool {
         ["egui", ty, member] => egui_member(ty, member),
         _ => false,
     }
+}
+
+fn kuc_member(ty: &str, member: &str) -> bool {
+    /* WHY: 観測型の許可を任意の生成・描画APIや未知phaseへ広げない。 */
+    matches!(
+        (ty, member),
+        ("TabStripGroupTarget", "from_opaque_bytes")
+            | ("EguiTextCommandSurfaceRootFactory", "new")
+            | ("KucUiSelectionPhase", "BeforeInput" | "AfterInput")
+    )
 }
 
 fn ax_role(role: &str) -> bool {
@@ -106,6 +114,7 @@ const EGUI_TYPES: &[&str] = &[
     "Context",
     "Event",
     "FullOutput",
+    "ImeEvent",
     "Key",
     "Modifiers",
     "Pos2",
@@ -123,12 +132,13 @@ fn egui_member(ty: &str, member: &str) -> bool {
         "Pos2" | "Vec2" => matches!(member, "new" | "ZERO"),
         "Rect" => matches!(member, "from_min_max" | "from_min_size" | "default"),
         "PointerButton" => matches!(member, "Primary" | "Secondary"),
-        "Key" => matches!(member, "A" | "Backspace" | "Escape"),
+        "Key" => matches!(member, "A" | "ArrowLeft" | "Backspace" | "Escape"),
         "Modifiers" => member == "NONE",
         "Event" => matches!(
             member,
-            "PointerMoved" | "PointerButton" | "Key" | "Text" | "AccessKitActionRequest"
+            "PointerMoved" | "PointerButton" | "Key" | "Text" | "Ime" | "AccessKitActionRequest"
         ),
+        "ImeEvent" => matches!(member, "Preedit" | "Commit"),
         _ => false,
     }
 }

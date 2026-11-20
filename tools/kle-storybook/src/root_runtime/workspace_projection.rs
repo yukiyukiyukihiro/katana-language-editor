@@ -1,20 +1,18 @@
 use super::{
-    AppDomainError, InjectedProjection, StorybookGenericRootForwarder, StorybookProjection,
-    StorybookRootFrame, validate_interactive_evidence,
+    AppDomainError, FinishedRoot, IntoAppAdapterFailure, RawDebugError, RootPass,
+    StorybookGenericRootForwarder, StorybookProjection, dispatch_evidence,
+    validate_interactive_evidence,
 };
-use katana_language_editor_egui::{KucRootBindingReceipt, UnforwardedKucFrame};
-use katana_ui_core::egui::text_command_surface::{
-    EguiTextCommandSurfaceHostRootFrame, KucInteractionLocator,
+use katana_language_editor_egui::{BoundInputSession, EguiTextCommandSurfaceEditor};
+use kle_storybook_host::{
+    WorkspaceDialogLabels, WorkspaceInputScope, WorkspaceLeaseProvider, WorkspaceProjectionError,
 };
-use kle_storybook_host::{StagedDocumentFrame, WorkspaceDialogLabels, WorkspaceLeaseProvider};
-use std::path::Path;
 
 pub(crate) struct WorkspaceProjection {
-    inner: InjectedProjection<WorkspaceLeaseProvider>,
+    session: BoundInputSession<WorkspaceLeaseProvider>,
     provider: WorkspaceLeaseProvider,
     labels: WorkspaceDialogLabels,
-    staged: Option<StagedDocumentFrame>,
-    input_time: Option<f64>,
+    scope: Option<WorkspaceInputScope>,
 }
 
 impl WorkspaceProjection {
@@ -22,52 +20,33 @@ impl WorkspaceProjection {
         provider: WorkspaceLeaseProvider,
         labels: WorkspaceDialogLabels,
     ) -> Result<Self, AppDomainError> {
-        let inner = InjectedProjection::new(provider.clone())?;
+        let editor = EguiTextCommandSurfaceEditor::new(provider.clone())
+            .map_err(WorkspaceProjectionError::retain_error)?;
         Ok(Self {
-            inner,
+            session: BoundInputSession::retained(editor),
             provider,
             labels,
-            staged: None,
-            input_time: None,
+            scope: None,
         })
-    }
-
-    fn synchronize_dialog(&mut self) -> Result<(), AppDomainError> {
-        let lease = self
-            .provider
-            .project_search_dialog(&self.labels)
-            .map_err(AppDomainError::WorkspaceProjection)?;
-        if let Some(lease) = lease {
-            self.inner
-                .editor
-                .synchronize_selection_dialog(lease)
-                .map_err(AppDomainError::SelectionDialog)?;
-        }
-        Ok(())
     }
 }
 
 impl StorybookProjection for WorkspaceProjection {
     fn prepare_unforwarded(&mut self) -> Result<(), AppDomainError> {
-        self.staged = None;
-        self.input_time = None;
+        self.cancel_unforwarded();
         self.provider.reset_prepared_activity();
-        self.synchronize_dialog()?;
-        let editor_provider = self.inner.editor.projection_provider();
-        let staged = editor_provider
-            .begin_staged_document_frame()
+        let key = self
+            .session
+            .begin_session()
+            .map_err(AppDomainError::stage::<WorkspaceProjectionError>)?;
+        let (scope, projection) = self
+            .provider
+            .begin_workspace_input(key, &self.labels)
             .map_err(AppDomainError::WorkspaceProjection)?;
-        self.inner.prepare_unforwarded()?;
-        if self
-            .inner
-            .editor
-            .projection_provider()
-            .active_history_binding()
-            .map_err(AppDomainError::WorkspaceProjection)?
-            .is_some()
-        {
-            self.staged = Some(staged);
-        }
+        self.session
+            .synchronize_stage(projection)
+            .map_err(AppDomainError::stage::<WorkspaceProjectionError>)?;
+        self.scope = Some(scope);
         Ok(())
     }
 
@@ -75,52 +54,43 @@ impl StorybookProjection for WorkspaceProjection {
         self.provider.prepared_activity()
     }
 
-    fn show_current_unforwarded(
-        &mut self,
-        ui: &mut egui::Ui,
-    ) -> Result<UnforwardedKucFrame, AppDomainError> {
-        self.input_time = Some(ui.input(|input| input.time));
-        self.inner.show_current_unforwarded(ui)
+    fn show_current_unforwarded(&mut self, ui: &mut egui::Ui) -> Result<RootPass, AppDomainError> {
+        self.session
+            .show_current_unforwarded(ui)
+            .map(RootPass::Workspace)
+            .map_err(AppDomainError::stage::<WorkspaceProjectionError>)
     }
 
-    fn forward_unforwarded(
-        &mut self,
-        frame: UnforwardedKucFrame,
-    ) -> Result<(EguiTextCommandSurfaceHostRootFrame, KucRootBindingReceipt), AppDomainError> {
-        let time = self.input_time.take();
-        let Some(staged) = self.staged.take() else {
-            return self.inner.forward_unforwarded(frame);
+    fn forward_unforwarded(&mut self, frame: RootPass) -> Result<FinishedRoot, AppDomainError> {
+        let RootPass::Workspace(frame) = frame else {
+            return Err(AppDomainError::WrongStage);
         };
-        let time = time.ok_or(AppDomainError::MissingWorkspaceFrameTime)?;
+        let scope = self.scope.take().ok_or(AppDomainError::WrongStage)?;
         let mut forwarder = StorybookGenericRootForwarder::default();
-        let observed = staged
-            .forward_observed(&mut self.inner.editor, frame, &mut forwarder, time)
-            .map_err(|error| {
-                AppDomainError::WorkspaceHistory(Box::new(super::RawDebugError::new(error)))
-            })?;
-        validate_interactive_evidence(observed.receipt(), forwarder)?;
-        observed
-            .complete_runtime(&mut self.inner.editor)
-            .map_err(|error| AppDomainError::WorkspaceHistory(Box::new(error)))
-    }
-    fn show_interactive_with_closed_frame(
-        &mut self,
-        ui: &mut egui::Ui,
-        callback: &mut dyn FnMut(EguiTextCommandSurfaceHostRootFrame),
-    ) -> Result<KucRootBindingReceipt, AppDomainError> {
-        self.synchronize_dialog()?;
-        self.inner.show_interactive_with_closed_frame(ui, callback)
+        let pending = self
+            .session
+            .bind(frame, &mut forwarder)
+            .map_err(AppDomainError::stage::<WorkspaceProjectionError>)?;
+        let bound = scope.forward(pending).map_err(|error| {
+            AppDomainError::WorkspaceHistory(Box::new(RawDebugError::new(error)))
+        })?;
+        let dispatch = dispatch_evidence(forwarder)?;
+        validate_interactive_evidence(bound.receipt(), &dispatch)?;
+        let (before, closed, receipt) = bound
+            .complete()
+            .map_err(|error| AppDomainError::WorkspaceHistory(Box::new(error)))?
+            .into_parts();
+        Ok(FinishedRoot {
+            before,
+            closed,
+            receipt,
+            dispatch,
+            input: None,
+        })
     }
 
-    fn show_write_artifact_and_forward_once(
-        &mut self,
-        ui: &mut egui::Ui,
-        output_dir: &Path,
-        stage_id: &str,
-        callback: &mut dyn FnMut(&KucInteractionLocator),
-    ) -> Result<StorybookRootFrame, AppDomainError> {
-        self.synchronize_dialog()?;
-        self.inner
-            .show_write_artifact_and_forward_once(ui, output_dir, stage_id, callback)
+    fn cancel_unforwarded(&mut self) {
+        self.scope = None;
+        self.session.cancel();
     }
 }

@@ -4,8 +4,17 @@ use crate::span::SpanOps;
 #[path = "storybook_host_guard_test_pass_lifecycle.rs"]
 mod lifecycle;
 
+#[path = "storybook_host_guard_test_sealed.rs"]
+mod sealed;
+
+#[path = "storybook_host_guard_test_closed_editor.rs"]
+mod closed_editor;
+
 impl TestDriverVisitor {
     pub(super) fn canonical_run(&self, block: &syn::Block) -> Option<(usize, usize)> {
+        if let Some(location) = self.adapter_run_location(block) {
+            return Some(location);
+        }
         let [
             syn::Stmt::Local(frame),
             syn::Stmt::Local(output),
@@ -24,6 +33,10 @@ impl TestDriverVisitor {
             return None;
         }
         self.run_location(output, &frame_name)
+    }
+
+    fn adapter_run_location(&self, block: &syn::Block) -> Option<(usize, usize)> {
+        closed_editor::run_location(self, block).or_else(|| sealed::run_location(self, block))
     }
 
     fn driver_binding_names(

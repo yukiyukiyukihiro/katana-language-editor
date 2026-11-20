@@ -16,6 +16,10 @@ where
         &self.provider
     }
 
+    pub(crate) fn retained_root(&mut self) -> &mut crate::KucRootBinding {
+        &mut self.binding
+    }
+
     pub fn synchronize_projection(
         &mut self,
     ) -> Result<bool, HostProjectionBindingError<Provider::Error, Infallible>> {

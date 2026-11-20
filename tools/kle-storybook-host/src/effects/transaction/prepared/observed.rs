@@ -1,15 +1,32 @@
 use super::{EventBatch, HostEffectApplier, HostError, State};
-use crate::{HistoryInputDocument, HistoryObservation, history_input::HistoryObservationFeeder};
+use crate::{
+    HistoryInputDocument, HistoryObservation, effects::ObservationMode,
+    history_input::HistoryObservationFeeder,
+};
 
-pub(super) fn apply(
+pub(in crate::effects::transaction) fn apply(
     next: &mut State,
     current: &State,
     batch: EventBatch,
-    observation: Option<HistoryObservation>,
+    observation: ObservationMode,
 ) -> Result<(), HostError> {
-    let Some(observation) = observation else {
-        return HostEffectApplier::apply_events(next, current, batch);
-    };
+    match observation {
+        ObservationMode::NoObservation => HostEffectApplier::apply_events(next, current, batch),
+        ObservationMode::CompletePair(observation) => {
+            complete_pair(next, current, batch, observation)
+        }
+        ObservationMode::NotificationIdle(observation, _) => {
+            notification_idle(next, current, batch, observation)
+        }
+    }
+}
+
+fn complete_pair(
+    next: &mut State,
+    current: &State,
+    batch: EventBatch,
+    observation: HistoryObservation,
+) -> Result<(), HostError> {
     let (before, after) = observation.snapshots()?;
     if next.history_input_document.is_some() {
         return Err(HostError::PendingHistoryInput);
@@ -29,4 +46,17 @@ pub(super) fn apply(
         after,
         Some(&raw),
     )
+}
+
+fn notification_idle(
+    next: &mut State,
+    current: &State,
+    batch: EventBatch,
+    observation: HistoryObservation,
+) -> Result<(), HostError> {
+    let (before, after) = observation.idle_snapshots()?;
+    if !next.snapshot.is_read_only() && (before.is_some() || after.is_some()) {
+        HistoryObservationFeeder::idle(next, observation)?;
+    }
+    HostEffectApplier::apply_events(next, current, batch)
 }

@@ -1,6 +1,7 @@
 use super::{InputFailure, KucInteractionLocator};
 use crate::host_types::StorybookHost;
-use katana_language_editor_egui::{KucRootBindingReceipt, UnforwardedKucFrame};
+use crate::host_types_runtime::CapturedPasses;
+use katana_language_editor_egui::KucRootBindingReceipt;
 use katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostRootFrame;
 use katana_ui_core::egui::{OpaqueRootArtifactReceipt, OpaqueRootArtifactReceiptWriter};
 use kle_storybook_host::WorkspaceAppOwner;
@@ -96,11 +97,8 @@ impl StorybookHost {
         let before = host_state::capture(&owner)?;
         self.prepare_input_frame(&context)
             .map_err(InputFailure::Run)?;
-        let mut capture = FrameCapture {
-            results: Vec::new(),
-            pass: (0, 0, 0),
-        };
-        let output = context.run_ui(input, |ui| capture.run(self, ui));
+        let mut capture = CapturedPasses::default();
+        let output = context.run_ui(input, |ui| capture.run(self, ui, true));
         finish_frame(self, capture, output, context, owner, before, inspect)
     }
 
@@ -111,26 +109,6 @@ impl StorybookHost {
     ) -> Result<T, InputFailure> {
         self.input_observed_frame(input, inspect)
             .map(|frame| frame.value)
-    }
-}
-
-struct FrameCapture {
-    results: Vec<Result<UnforwardedKucFrame, crate::root_runtime::AppDomainError>>,
-    pass: (u64, usize, u64),
-}
-
-impl FrameCapture {
-    fn run(&mut self, host: &mut StorybookHost, ui: &mut egui::Ui) {
-        self.pass = (
-            ui.ctx().cumulative_frame_nr(),
-            ui.ctx().current_pass_index(),
-            ui.ctx().cumulative_pass_nr(),
-        );
-        eprintln!("functional input root pass={:?}", self.pass);
-        let result = egui::CentralPanel::default()
-            .show(ui, |ui| host.projection.show_current_unforwarded(ui))
-            .inner;
-        self.results.push(result);
     }
 }
 

@@ -1,7 +1,10 @@
 use super::{WorkspaceAppOwner, WorkspaceLeaseProvider, WorkspaceProjectionError, chrome};
+use crate::history_input::HistoryRestoreInput;
 use crate::{FunctionalEditorHost, HistoryBinding, HistoryRestoreExecutionError};
 use katana_language_editor::HostProjectionProvider;
 use katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostProjectionLease;
+#[path = "history_restore/bound.rs"]
+mod bound;
 
 struct HistoryComposition {
     stamp: super::WorkspaceBindingStamp,
@@ -87,13 +90,19 @@ impl WorkspaceLeaseProvider {
             .owner
             .try_borrow_mut()
             .map_err(|_| WorkspaceProjectionError::OwnerBorrow)?;
-        Self::restore_history_with_owner(self, &mut owner, redo, binding, editor)
+        Self::restore_history_for_owner(
+            self,
+            &mut owner,
+            HistoryRestoreInput::Isolated { redo },
+            binding,
+            editor,
+        )
     }
 
-    fn restore_history_with_owner<Provider>(
+    pub(super) fn restore_history_for_owner<Provider>(
         provider: &Self,
         owner: &mut WorkspaceAppOwner,
-        redo: bool,
+        input: HistoryRestoreInput,
         binding: HistoryBinding,
         editor: &mut katana_language_editor_egui::EguiTextCommandSurfaceEditor<Provider>,
     ) -> Result<(), HistoryRestoreExecutionError>
@@ -103,27 +112,14 @@ impl WorkspaceLeaseProvider {
         let host = Self::active_history_host(owner)?;
         Self::validate_history_projection(owner, &host)?;
         let composition = Self::history_chrome_plans(owner)?;
-        provider.execute_history_restore(owner, host, redo, binding, editor, composition)
-    }
-
-    pub(super) fn restore_history_for_owner<Provider>(
-        provider: &Self,
-        owner: &mut WorkspaceAppOwner,
-        redo: bool,
-        binding: HistoryBinding,
-        editor: &mut katana_language_editor_egui::EguiTextCommandSurfaceEditor<Provider>,
-    ) -> Result<(), HistoryRestoreExecutionError>
-    where
-        Provider: HostProjectionProvider<Lease = EguiTextCommandSurfaceHostProjectionLease>,
-    {
-        Self::restore_history_with_owner(provider, owner, redo, binding, editor)
+        provider.execute_history_restore(owner, host, input, binding, editor, composition)
     }
 
     fn execute_history_restore<Provider>(
         &self,
         owner: &mut WorkspaceAppOwner,
         host: FunctionalEditorHost,
-        redo: bool,
+        input: HistoryRestoreInput,
         binding: HistoryBinding,
         editor: &mut katana_language_editor_egui::EguiTextCommandSurfaceEditor<Provider>,
         composition: HistoryComposition,
@@ -132,7 +128,7 @@ impl WorkspaceLeaseProvider {
         Provider: HostProjectionProvider<Lease = EguiTextCommandSurfaceHostProjectionLease>,
     {
         let mut composition = composition;
-        host.restore_history_with_composition(redo, binding, editor, |state, revision| {
+        host.restore_history_with_composition(input, binding, editor, |state, revision| {
             composition.compose(self, owner, &host, state, revision)
         })
     }

@@ -41,31 +41,17 @@ impl IoCase {
     }
 
     pub(super) fn fail_selection(&mut self) -> TestResult<(StorybookRootError, u64)> {
-        let context = self.case.context.clone();
-        let mut result = None;
-        let output = context.run_ui(select_all_input(), |ui| {
-            if result.is_none() {
-                result = Some(self.poll_swap_and_show(ui));
-            }
-        });
-        let _evidence = FrameEvidence::take(output)?;
-        result.ok_or("readonly selection show not reached")?
-    }
-
-    fn poll_swap_and_show(&mut self, ui: &mut egui::Ui) -> TestResult<(StorybookRootError, u64)> {
+        let frame = self.case.context.cumulative_frame_nr();
         let claimed = self.workspace()?.reports.claimed_count;
-        self.case.host.begin_workspace_update(ui.ctx())?;
+        self.case.host.begin_workspace_update(&self.case.context)?;
         assert_eq!(self.workspace()?.reports.claimed_count, claimed + 1);
         assert!(self.workspace()?.effects.drain().is_empty());
         let readonly = File::open(self.case.sink())?;
         self.case.sink_probe = readonly.try_clone()?;
         *self.file.try_borrow_mut()? = readonly;
-        let frame = ui.ctx().cumulative_frame_nr();
-        let error = self
-            .case
-            .host
-            .show_interactive(ui)
-            .require_failure("real readonly diagnostic write must fail")?;
+        let (result, output) = self.case.capture(select_all_input(), None)?;
+        let _evidence = FrameEvidence::take(output)?;
+        let error = result.require_failure("real readonly diagnostic write must fail")?;
         Ok((error, frame))
     }
 

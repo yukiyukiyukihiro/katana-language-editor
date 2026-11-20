@@ -62,17 +62,11 @@ pub(super) fn prepare(case: &mut AppCase) -> TestResult {
 }
 
 fn observed_frame(case: &mut AppCase, raw: egui::RawInput) -> TestResult<Observation> {
-    let mut result = None;
-    let output = case.context.run_ui(raw, |ui| {
-        result = Some(
-            case.host
-                .begin_workspace_update(ui.ctx())
-                .and_then(|()| case.host.show_interactive(ui)),
-        );
-    });
+    case.host.begin_workspace_update(&case.context)?;
+    let (result, output) = case.capture(raw, None)?;
     let observation = Observation::from_output(&output);
     let _evidence = FrameEvidence::take(output)?;
-    let receipt = result.ok_or("focus observation did not show real root")??;
+    let receipt = result?.0.receipt;
     assert!(receipt.consumed_once());
     assert_eq!(receipt.root_identity(), case.expected_root_identity());
     Ok(observation)

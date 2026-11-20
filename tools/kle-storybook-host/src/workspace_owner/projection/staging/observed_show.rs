@@ -12,6 +12,8 @@ type ForwardError<E> = EguiTextCommandSurfaceEditorError<super::super::Workspace
 
 #[derive(Debug, thiserror::Error)]
 pub enum StagedForwardError<ForwarderError> {
+    #[error("sealed stage forwarding failed: {0:?}")]
+    Stage(katana_language_editor_egui::StageForwardError<ForwarderError>),
     #[error("staged frame does not belong to the editor provider")]
     WrongProvider,
     #[error("no active history binding is available")]
@@ -20,6 +22,8 @@ pub enum StagedForwardError<ForwarderError> {
     Projection(#[from] super::super::WorkspaceProjectionError),
     #[error(transparent)]
     Forward(#[from] ForwardError<ForwarderError>),
+    #[error(transparent)]
+    Complete(#[from] crate::CompleteRuntimeError),
 }
 
 type ShowError<E> =

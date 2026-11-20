@@ -11,6 +11,18 @@ pub(super) fn validate_restore_source(
     state: &State,
     binding: HistoryBinding,
 ) -> Result<(), HostError> {
+    validate_source(document, state, binding)?;
+    state
+        .history
+        .next_stable_observation_time(&state.snapshot, binding)?;
+    Ok(())
+}
+
+pub(super) fn validate_source(
+    document: uuid::Uuid,
+    state: &State,
+    binding: HistoryBinding,
+) -> Result<(), HostError> {
     if binding.document != document {
         return Err(HostError::History(HistoryTransitionError::BindingMismatch));
     }
@@ -18,10 +30,35 @@ pub(super) fn validate_restore_source(
     if state.history_input_document.is_some() {
         return Err(HostError::PendingHistoryInput);
     }
-    state
-        .history
-        .next_stable_observation_time(&state.snapshot, binding)?;
     Ok(())
+}
+
+pub(super) fn validate_input(
+    document: uuid::Uuid,
+    state: &State,
+    binding: HistoryBinding,
+    input: &crate::history_input::HistoryRestoreInput,
+) -> Result<(), HostError> {
+    match input {
+        crate::history_input::HistoryRestoreInput::Isolated { .. } => {
+            validate_restore_source(document, state, binding)
+        }
+        crate::history_input::HistoryRestoreInput::BoundIsolated { observation, .. } => {
+            validate_source(document, state, binding)?;
+            if observation.binding != binding {
+                return Err(HostError::History(HistoryTransitionError::BindingMismatch));
+            }
+            observation.snapshots()?;
+            Ok(())
+        }
+        crate::history_input::HistoryRestoreInput::TerminalUndo { .. } => {
+            validate_source(document, state, binding)?;
+            if matches!(state.history, crate::host_history::HistoryOwner::Direct(_)) {
+                return Err(HostError::UnobservedTerminalHistory);
+            }
+            Ok(())
+        }
+    }
 }
 
 pub(super) fn genuine_before<Provider>(

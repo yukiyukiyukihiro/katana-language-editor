@@ -13,9 +13,7 @@ impl StorybookHost {
         self.begin_workspace_update(context)
             .map_err(FunctionalRunError::Host)?;
         self.advance_workspace_ui_pass(context)?;
-        let result = self.projection.prepare_unforwarded();
-        self.diagnostics
-            .complete(Vec::new(), result)
+        self.prepare_capture(context.cumulative_frame_nr())
             .map_err(FunctionalRunError::Host)
     }
 

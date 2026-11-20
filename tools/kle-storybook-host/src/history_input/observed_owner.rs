@@ -65,6 +65,29 @@ impl FunctionalEditorHost {
 pub(crate) struct HistoryObservationFeeder;
 
 impl HistoryObservationFeeder {
+    pub(crate) fn idle(
+        state: &mut State,
+        observation: super::HistoryObservation,
+    ) -> Result<(), HostError> {
+        let (before, after) = observation.idle_snapshots()?;
+        state.check_history_restore()?;
+        if state.history_input_document.is_some() {
+            return Err(HostError::PendingHistoryInput);
+        }
+        if before.is_none() && after.is_none() {
+            return Ok(());
+        }
+        let mut next = state.clone();
+        let raw = HistoryInputDocument::presented(next.snapshot.clone());
+        for (ui, raw) in [(before, None), (after, Some(&raw))] {
+            if let Some(ui) = ui {
+                Self::feed(&mut next, observation.time, observation.binding, ui, raw)?;
+            }
+        }
+        *state = next;
+        Ok(())
+    }
+
     pub(crate) fn feed(
         candidate: &mut State,
         time: f64,

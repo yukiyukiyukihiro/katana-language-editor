@@ -141,8 +141,10 @@ impl<'ast> Visit<'ast> for TestDriverVisitor {
         let ax_label = method == "label"
             && call.args.is_empty()
             && self.scope.is_node(&call.receiver, &self.origins);
-        if matches!(method.as_str(), "show" | "run_ui")
-            || (policy::widget_method(&method) && !ax_label)
+        if matches!(
+            method.as_str(),
+            "show" | "run_ui" | "show_current_unforwarded" | "show_with_closed_frame"
+        ) || (policy::widget_method(&method) && !ax_label)
             || patterns::is_renderer_definition(&method)
         {
             self.reject(&call.method, "widget or unknown UI path is forbidden");

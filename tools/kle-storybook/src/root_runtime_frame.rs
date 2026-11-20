@@ -1,44 +1,74 @@
-use super::root_dispatch_evidence::StorybookGenericRootForwarder;
-use super::{AppDomainError, StorybookEvidenceError, StorybookRootFrame};
-use katana_language_editor_egui::{
-    EguiTextCommandSurfaceEditor, EguiTextCommandSurfaceEditorArtifactResult,
-    HostProjectionProvider, KucRootBindingReceipt,
+use super::{
+    AppDomainError, IntoAppAdapterFailure, root_dispatch_evidence::StorybookDispatchEvidence,
 };
-use katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostProjectionLease;
-use katana_ui_core::egui::text_command_surface::KucRootEventBatchForwarder;
+use crate::host_types::StorybookRootFrame;
+use katana_language_editor_egui::{
+    EguiTextCommandSurfaceEditorError, HostProjectionBindingError, KucRootBindingError,
+    KucRootBindingReceipt, StageUnforwardedInput, UnforwardedKucFrame,
+};
+use katana_ui_core::egui::text_command_surface::{
+    EguiTextCommandSurfaceHostRootFrame, FullTextCommandSurfaceScenarioError,
+    KucUiSelectionObservation,
+};
+use katana_ui_core::egui::{OpaqueRootArtifactReceipt, OpaqueRootArtifactReceiptError};
+use kle_storybook_host::{
+    HistoryInputDocument, HostError, LeaseProvider, WorkspaceLeaseProvider,
+    WorkspaceProjectionError,
+};
+use std::path::Path;
 
-type ArtifactFrameResult<Provider, Forwarder> = EguiTextCommandSurfaceEditorArtifactResult<
-    <Provider as HostProjectionProvider>::Error,
-    <Forwarder as KucRootEventBatchForwarder>::Error,
->;
-
-pub(super) fn show_editor_frame<Provider, Forwarder>(
-    editor: &mut EguiTextCommandSurfaceEditor<Provider>,
-    ui: &mut egui::Ui,
-    output_dir: &std::path::Path,
-    stage_id: &str,
-    forwarder: &mut Forwarder,
-    callback: &mut dyn FnMut(&katana_ui_core::egui::text_command_surface::KucInteractionLocator),
-) -> ArtifactFrameResult<Provider, Forwarder>
-where
-    Provider: HostProjectionProvider<Lease = EguiTextCommandSurfaceHostProjectionLease>,
-    Forwarder: KucRootEventBatchForwarder,
-{
-    editor.show_write_artifact_with_opaque_frame(ui, output_dir, stage_id, forwarder, callback)
+pub(crate) enum RootPass {
+    Standalone(StageUnforwardedInput<LeaseProvider>),
+    Workspace(StageUnforwardedInput<WorkspaceLeaseProvider>),
+    Scenario(UnforwardedKucFrame),
 }
 
-pub(super) fn build_root_frame(
-    artifact_receipt: katana_ui_core::egui::OpaqueRootArtifactReceipt,
-    receipt: KucRootBindingReceipt,
-    forwarder: StorybookGenericRootForwarder,
-) -> Result<StorybookRootFrame, AppDomainError> {
-    let evidence = forwarder
-        .into_evidence()
-        .map_err(|error| AppDomainError::Evidence(StorybookEvidenceError::Dispatch(error)))?;
-    Ok(StorybookRootFrame {
-        artifact_receipt,
-        receipt,
-        dispatch_receipt: *evidence.dispatch_receipt(),
-        class_dispatch_records: evidence.class_dispatch_records().to_vec(),
-    })
+pub(crate) struct FinishedRoot {
+    pub(crate) before: KucUiSelectionObservation,
+    pub(crate) closed: EguiTextCommandSurfaceHostRootFrame,
+    pub(crate) receipt: KucRootBindingReceipt,
+    pub(crate) dispatch: StorybookDispatchEvidence,
+    pub(crate) input: Option<HistoryInputDocument>,
+}
+
+impl RootPass {
+    pub(crate) fn write_artifact(
+        &self,
+        path: &Path,
+        stage: &str,
+    ) -> Result<OpaqueRootArtifactReceipt, AppDomainError> {
+        match self {
+            Self::Standalone(pass) => pass
+                .write_artifact(path, stage)
+                .map_err(artifact_error::<HostError>),
+            Self::Workspace(pass) => pass
+                .write_artifact(path, stage)
+                .map_err(artifact_error::<WorkspaceProjectionError>),
+            Self::Scenario(pass) => pass
+                .write_artifact(path, stage)
+                .map_err(artifact_error::<FullTextCommandSurfaceScenarioError>),
+        }
+    }
+}
+
+impl FinishedRoot {
+    pub(crate) fn with_artifact(
+        self,
+        artifact_receipt: OpaqueRootArtifactReceipt,
+    ) -> StorybookRootFrame {
+        StorybookRootFrame {
+            artifact_receipt,
+            receipt: self.receipt,
+            dispatch_receipt: *self.dispatch.dispatch_receipt(),
+            class_dispatch_records: self.dispatch.class_dispatch_records().to_vec(),
+        }
+    }
+}
+
+fn artifact_error<P: IntoAppAdapterFailure>(
+    error: OpaqueRootArtifactReceiptError,
+) -> AppDomainError {
+    P::frame_error(EguiTextCommandSurfaceEditorError::Binding(
+        HostProjectionBindingError::Frame(KucRootBindingError::Artifact(error)),
+    ))
 }

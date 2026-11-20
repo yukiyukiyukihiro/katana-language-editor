@@ -5,6 +5,10 @@ use katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostRootFr
 
 #[derive(Debug, thiserror::Error)]
 pub enum CompleteRuntimeError {
+    #[error(transparent)]
+    Projection(crate::WorkspaceProjectionError),
+    #[error(transparent)]
+    BoundRestore(crate::HistoryRestoreExecutionError),
     #[error("history frame observation is invalid or unavailable")]
     InvalidObservation,
     #[error("staged frame is closed")]
@@ -46,27 +50,40 @@ impl ObservedStagedDocumentFrame {
         observation: HistoryObservation,
         editor: &mut EguiTextCommandSurfaceEditor<WorkspaceLeaseProvider>,
     ) -> Result<(), CompleteRuntimeError> {
-        if effects.len() == 1
-            && let Some(operation) = effects[0].isolated_history_operation()
+        if effects.len() != 1 {
+            return Self::consume_fallback(std::mem::take(effects));
+        }
+        if effects[0].is_terminal_undo() {
+            Self::validate_observation(receipt, &observation)?;
+            return effects
+                .remove(0)
+                .reject_unbound_terminal()
+                .map_err(Into::into);
+        }
+        Self::consume_single(effects.remove(0), receipt, observation, editor)
+    }
+
+    fn consume_single(
+        effect: crate::PendingDocumentEffect,
+        receipt: &KucRootBindingReceipt,
+        observation: HistoryObservation,
+        editor: &mut EguiTextCommandSurfaceEditor<WorkspaceLeaseProvider>,
+    ) -> Result<(), CompleteRuntimeError> {
+        if let Some(operation) = effect.isolated_history_operation()
             && editor
                 .projection_provider()
                 .has_observed_history()
                 .map_err(|_| CompleteRuntimeError::Effect)?
         {
             Self::validate_observation(receipt, &observation)?;
-            let effect = effects.remove(0);
-            Self::restore_isolated_effect(observation, effect, operation, editor)?;
-        } else if effects.len() == 1
-            && effects[0].is_single_document_text_edit()
-            && observation.snapshots().is_ok()
-        {
+            effect.restore_isolated_history(observation, operation, editor)?;
+        } else if effect.is_single_document_text_edit() && observation.snapshots().is_ok() {
             Self::validate_observation(receipt, &observation)?;
-            effects
-                .remove(0)
+            effect
                 .consume_observed(observation)
                 .map_err(|_| CompleteRuntimeError::Effect)?;
         } else {
-            Self::consume_fallback(std::mem::take(effects))?;
+            effect.consume().map_err(|_| CompleteRuntimeError::Effect)?;
         }
         Ok(())
     }
@@ -92,14 +109,5 @@ impl ObservedStagedDocumentFrame {
             return Err(CompleteRuntimeError::InvalidObservation);
         }
         Ok(())
-    }
-
-    fn restore_isolated_effect(
-        observation: HistoryObservation,
-        effect: crate::PendingDocumentEffect,
-        operation: katana_ui_core::text_surface::TextSurfaceHistoryOperation,
-        editor: &mut EguiTextCommandSurfaceEditor<WorkspaceLeaseProvider>,
-    ) -> Result<(), ObservedIsolatedHistoryError> {
-        effect.restore_isolated_history(observation, operation, editor)
     }
 }

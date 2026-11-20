@@ -10,6 +10,10 @@ use std::{error::Error, fs, path::PathBuf};
 
 #[path = "prepared_tests/global.rs"]
 mod global;
+#[path = "prepared_tests/notification_idle.rs"]
+mod notification_idle;
+#[path = "prepared_tests/origin.rs"]
+mod origin;
 #[path = "prepared_tests/session_mismatch.rs"]
 mod session_mismatch;
 #[path = "prepared_tests/workspace.rs"]

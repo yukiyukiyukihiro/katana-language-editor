@@ -4,7 +4,6 @@ use crate::{
     workspace_owner::projection::WorkspaceEffectScope,
 };
 use katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceHostProjectionLease;
-use std::rc::Rc;
 
 impl LeaseFactory<'_> {
     pub(crate) fn issue_history_restore(
@@ -23,11 +22,10 @@ impl LeaseFactory<'_> {
         let resolver =
             Self::context_menu_enabled_resolver(&source, scope.as_ref(), expected, revision);
         let router = Self::router(
-            Rc::clone(&source),
-            self.host.effect_error_slot(),
+            self.host,
             expected,
             revision,
-            scope,
+            super::Route::from(scope),
             candidate.search_navigation.delivery_view(),
         );
         Ok(

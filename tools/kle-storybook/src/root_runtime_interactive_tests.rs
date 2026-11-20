@@ -73,12 +73,10 @@ fn render_interactive_frame(
     context: &egui::Context,
     host: &mut StorybookHost,
 ) -> Result<KucRootBindingReceipt, Box<dyn std::error::Error>> {
-    let mut result = None;
-    let mut output = context.run_ui(interactive_input(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| result = Some(host.show_interactive(ui)));
-    });
-    output.textures_delta.clear();
-    Ok(result.ok_or("interactive root did not render")??)
+    Ok(host
+        .run_captured(context, interactive_input(), true, None)?
+        .0
+        .receipt)
 }
 
 fn render_scenario_interactive_frame(
@@ -88,13 +86,19 @@ fn render_scenario_interactive_frame(
 ) -> Result<KucRootBindingReceipt, Box<dyn std::error::Error>> {
     let mut input = interactive_input();
     stage.apply_to(&mut input);
-    let mut result = None;
-    let mut output = context.run_ui(input, |ctx| {
-        egui::CentralPanel::default()
-            .show(ctx, |ui| result = Some(projection.show_interactive(ui)));
+    projection.prepare_unforwarded()?;
+    let mut passes = Vec::new();
+    let output = context.run_ui(input, |ui| {
+        passes.push(
+            egui::CentralPanel::default()
+                .show(ui, |ui| projection.show_current_unforwarded(ui))
+                .inner,
+        );
     });
-    output.textures_delta.clear();
-    Ok(result.ok_or("interactive scenario root did not render")??)
+    let completed = output.platform_output.num_completed_passes;
+    output.drop_without_applying_deltas();
+    let pending = crate::test_support_frame_results::finish(passes, completed)?;
+    Ok(projection.forward_unforwarded(pending)?.receipt)
 }
 
 fn interactive_input() -> egui::RawInput {

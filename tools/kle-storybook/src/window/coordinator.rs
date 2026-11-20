@@ -1,13 +1,12 @@
 use super::WindowLifecycleFailure;
 use crate::host_types::StorybookHost;
-use crate::root_runtime::AppDomainError;
-use crate::test_support_frame_results::finish;
-use katana_language_editor_egui::UnforwardedKucFrame;
+use crate::host_types_runtime::CapturedPasses;
+use crate::root_runtime::{AppDomainError, RootPass};
 mod error;
 pub(crate) use error::NativeFrameError;
 use error::RejectedPasses;
 
-type Passes = Vec<Result<UnforwardedKucFrame, AppDomainError>>;
+type Passes = Vec<Result<RootPass, AppDomainError>>;
 
 #[derive(Default)]
 pub(super) struct NativeCoordinator {
@@ -141,12 +140,11 @@ impl NativeCoordinator {
             self.pending = Some(pending);
             return Err(self.reject("pass counter regression"));
         };
-        let result = finish(pending.results, completed)
-            .map_err(|error| AppDomainError::RootPasses(Box::new(error)))
-            .and_then(|frame| host.projection.forward_unforwarded(frame));
-        let records = host.effect_records(pending.frame);
-        host.diagnostics
-            .complete(records, result)
+        let capture = CapturedPasses {
+            results: pending.results,
+            pass: (pending.frame, 0, pending.start_pass),
+        };
+        host.finish_captured(capture, completed, None)
             .map_err(WindowLifecycleFailure::Host)?;
         Ok(())
     }

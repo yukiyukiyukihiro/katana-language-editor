@@ -1,3 +1,4 @@
+use super::staging::Queue;
 use super::{
     EguiTextCommandSurfaceHostProjectionLease, WorkspaceAppOwner, WorkspaceEffectScope,
     WorkspaceLeaseProvider, WorkspaceProjectionError, empty, tabs,
@@ -9,7 +10,14 @@ impl WorkspaceLeaseProvider {
     pub(super) fn issue(
         &self,
     ) -> Result<EguiTextCommandSurfaceHostProjectionLease, WorkspaceProjectionError> {
-        let staging = self.staging.capture()?;
+        self.issue_with_queue(self.staging.capture()?, None)
+    }
+
+    pub(super) fn issue_with_queue(
+        &self,
+        staging: Option<Rc<Queue>>,
+        sealed: Option<std::rc::Weak<Queue>>,
+    ) -> Result<EguiTextCommandSurfaceHostProjectionLease, WorkspaceProjectionError> {
         let mut owner = self
             .owner
             .try_borrow_mut()
@@ -18,7 +26,8 @@ impl WorkspaceLeaseProvider {
         let (stamp, revision) = Self::prepare_document_projection(&mut owner)?;
         let scope = self
             .effect_scope(&owner, &stamp, revision)
-            .with_staging(staging);
+            .with_staging(staging)
+            .with_sealed_staging(sealed);
         let lease = Self::document_lease(&owner, revision, scope)?;
         let tabs = tabs::RetainedTabSession::prepare(
             &self.owner,

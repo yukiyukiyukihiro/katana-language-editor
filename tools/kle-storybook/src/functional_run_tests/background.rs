@@ -26,8 +26,9 @@ pub(super) fn render_discarded_shared_frame(host: &mut StorybookHost) -> TestRes
     let context = host.functional_context()?;
     let mut requested = false;
     let mut error = None;
+    let mut capture = crate::host_types_runtime::CapturedPasses::default();
     let output = context.run_ui(crate::functional_run::FunctionalRunState::input(), |ui| {
-        if let Err(failure) = host.show_functional_pass(ui) {
+        if let Err(failure) = host.capture_functional_pass(ui, &mut capture) {
             error = Some(failure);
         }
         if !requested {
@@ -36,9 +37,12 @@ pub(super) fn render_discarded_shared_frame(host: &mut StorybookHost) -> TestRes
                 .request_discard("verify shared pending-document ownership");
         }
     });
+    let completed = output.platform_output.num_completed_passes;
     output.drop_without_applying_deltas();
     if let Some(error) = error {
+        host.projection.cancel_unforwarded();
         return Err(error.into());
     }
+    host.finish_captured(capture, completed, None)?;
     Ok(())
 }

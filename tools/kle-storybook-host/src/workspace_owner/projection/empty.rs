@@ -53,7 +53,11 @@ pub(super) fn issue(
             if !events.is_empty() {
                 return Ok(Some(scope.effect_with_dialog(0, batch, events, None)));
             }
-            Ok((!batch.is_empty()).then(|| scope.effect(0, batch)))
+            Ok(if batch.is_empty() {
+                scope.idle_effect()
+            } else {
+                Some(scope.effect(0, batch))
+            })
         },
     ))
 }

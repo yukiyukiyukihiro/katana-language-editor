@@ -10,11 +10,66 @@ use std::{cell::RefCell, rc::Rc};
 pub(crate) mod options;
 mod prepared;
 mod workspace;
-use options::BatchOptions;
+use options::{BatchOptions, ObservationMode};
 use prepared::PreparedBatch;
 use workspace::{SessionCandidate, SessionOwner};
 
 impl HostEffectApplier {
+    pub(crate) fn apply_observed_standalone_batch(
+        state: &Rc<RefCell<State>>,
+        expected: u64,
+        projection: u64,
+        batch: EventBatch,
+        observation: crate::HistoryObservation,
+    ) -> Result<(), HostError> {
+        Self::apply_common_batch(
+            state,
+            expected,
+            projection,
+            batch,
+            None,
+            BatchOptions::for_ui_root(None, ObservationMode::complete_pair(observation)),
+            SessionOwner::Standalone,
+        )
+    }
+
+    pub(crate) fn apply_ui_root_batch(
+        state: &Rc<RefCell<State>>,
+        expected: u64,
+        projection: u64,
+        batch: EventBatch,
+    ) -> Result<(), HostError> {
+        Self::apply_common_batch(
+            state,
+            expected,
+            projection,
+            batch,
+            None,
+            BatchOptions::for_ui_root(None, ObservationMode::NoObservation),
+            SessionOwner::Standalone,
+        )
+    }
+
+    pub(crate) fn apply_history_edit(
+        candidate: &mut State,
+        live: &State,
+        mut batch: EventBatch,
+        observation: crate::HistoryObservation,
+    ) -> Result<(), HostError> {
+        let index = batch
+            .terminal_undo_index()
+            .ok_or(HostError::MixedEditAndHistory)?;
+        batch.text.remove(index);
+        /* WHY: KUC の確定 after は、保留された Undo の直前に表示された本文に対応する。 */
+        prepared::observed::apply(
+            candidate,
+            live,
+            batch,
+            ObservationMode::complete_pair(observation),
+        )
+    }
+
+    #[cfg(test)]
     pub(crate) fn apply_bound_batch(
         state: &Rc<RefCell<State>>,
         expected: u64,
@@ -32,6 +87,7 @@ impl HostEffectApplier {
         )
     }
 
+    #[cfg(test)]
     pub(crate) fn apply_bound_batch_with_image_settings(
         state: &Rc<RefCell<State>>,
         expected: u64,

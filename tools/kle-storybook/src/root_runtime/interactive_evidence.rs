@@ -2,14 +2,19 @@ use super::root_dispatch_evidence::StorybookDispatchEvidence;
 use super::{AppDomainError, StorybookEvidenceError, StorybookGenericRootForwarder};
 use katana_language_editor_egui::KucRootBindingReceipt;
 
+pub(super) fn dispatch_evidence(
+    forwarder: StorybookGenericRootForwarder,
+) -> Result<StorybookDispatchEvidence, AppDomainError> {
+    forwarder
+        .into_evidence()
+        .map_err(|error| AppDomainError::Evidence(StorybookEvidenceError::Dispatch(error)))
+}
+
 pub(super) fn validate_interactive_evidence(
     receipt: &KucRootBindingReceipt,
-    forwarder: StorybookGenericRootForwarder,
+    evidence: &StorybookDispatchEvidence,
 ) -> Result<(), AppDomainError> {
-    let evidence = forwarder
-        .into_evidence()
-        .map_err(|error| AppDomainError::Evidence(StorybookEvidenceError::Dispatch(error)))?;
-    validate_interactive_dispatch(receipt, &evidence)?;
+    validate_interactive_dispatch(receipt, evidence)?;
     if !receipt.consumed_once() {
         return Err(AppDomainError::Evidence(
             StorybookEvidenceError::NotConsumed,

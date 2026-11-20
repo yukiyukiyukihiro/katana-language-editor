@@ -51,6 +51,14 @@ impl Scope {
         }
     }
 
+    pub(super) fn type_for(&self, expr: &syn::Expr) -> Option<&syn::Type> {
+        let name = expression_name(expr)?;
+        if !self.unique(&name) {
+            return None;
+        }
+        self.types.get(&name)
+    }
+
     pub(super) fn binds(&self, name: &str) -> bool {
         self.counts.contains_key(name)
     }

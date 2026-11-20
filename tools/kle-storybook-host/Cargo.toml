@@ -8,6 +8,10 @@ rust-version.workspace = true
 authors.workspace = true
 publish = false
 
+[features]
+default = []
+internal-test-fixtures = []
+
 [dependencies]
 chrono.workspace = true
 katana-language-editor = { path = "../../crates/katana-language-editor" }

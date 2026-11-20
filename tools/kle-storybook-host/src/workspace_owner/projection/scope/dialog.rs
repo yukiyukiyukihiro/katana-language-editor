@@ -45,6 +45,13 @@ impl WorkspaceEffectScope {
         events: Vec<SelectionDialogEvent>,
         attempt: Option<DeliveryAttempt>,
     ) -> Result<(), KucOpaqueHostEffectError> {
+        if let Some(queue) = &self.sealed_staging {
+            if let Some(queue) = queue.upgrade() {
+                return queue.enqueue_combined(self.clone(), edit_revision, batch, events, attempt);
+            }
+            self.reject_closed(attempt);
+            return Err(KucOpaqueHostEffectError);
+        }
         if let Some(queue) = &self.staging {
             return queue.enqueue_combined(self.clone(), edit_revision, batch, events, attempt);
         }

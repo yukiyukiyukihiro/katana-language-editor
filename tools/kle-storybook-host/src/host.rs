@@ -33,6 +33,7 @@ pub struct FunctionalEditorHost {
     pub(crate) document_identity: Uuid,
     state: Rc<RefCell<State>>,
     effect_error: Rc<RefCell<Option<String>>>,
+    pub(crate) standalone_history: crate::history_input::standalone::Registration,
 }
 
 #[derive(Clone)]
@@ -73,6 +74,7 @@ impl FunctionalEditorHost {
             document_identity: Uuid::new_v4(),
             state: Rc::new(RefCell::new(state)),
             effect_error: Rc::new(RefCell::new(None)),
+            standalone_history: crate::history_input::standalone::Registration::default(),
         })
     }
 
@@ -102,7 +104,10 @@ impl FunctionalEditorHost {
     }
 
     pub(crate) fn allocate_projection_revision(&self) -> Result<u64, HostError> {
-        let mut state = self.state.borrow_mut();
+        let mut state = self
+            .state
+            .try_borrow_mut()
+            .map_err(|_| HostError::StateBorrowConflict)?;
         state.latest_projection_revision = state
             .latest_projection_revision
             .checked_add(1)

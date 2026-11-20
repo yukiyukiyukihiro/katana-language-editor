@@ -5,6 +5,7 @@ use syn::ext::IdentExt;
 use syn::visit::Visit;
 
 use super::patterns;
+use crate::rules::host_origin_resolution as roots;
 #[path = "storybook_host_guard_test_derives.rs"]
 mod derives;
 #[path = "storybook_host_guard_test_macros.rs"]
@@ -17,8 +18,6 @@ mod pass_shape;
 mod policy;
 #[path = "storybook_host_guard_test_render_shape.rs"]
 mod render_shape;
-#[path = "storybook_host_guard_test_roots.rs"]
-mod roots;
 #[path = "storybook_host_guard_test_scope.rs"]
 mod scope;
 #[path = "storybook_host_guard_test_ui.rs"]
@@ -89,11 +88,23 @@ impl TestDriverVisitor {
         };
         let canonical = self.origins.resolve(path);
         let parts = canonical.as_deref().unwrap_or(&names);
+        self.check_adapter_render_reference(parts, &first.ident);
         if let Some(message) = policy::path_error(parts) {
             self.reject(&first.ident, message);
         }
         if canonical.is_none() && names.iter().any(|name| name == "egui") {
             self.reject(&first.ident, "shadowed UI origin");
+        }
+    }
+
+    fn check_adapter_render_reference(&mut self, parts: &[String], ident: &syn::Ident) {
+        if parts.last().is_some_and(|part| {
+            matches!(
+                part.as_str(),
+                "show_current_unforwarded" | "show_with_closed_frame"
+            )
+        }) {
+            self.reject(ident, "unscoped adapter rendering reference");
         }
     }
 

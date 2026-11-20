@@ -49,8 +49,12 @@ mod workspace_navigation_coordinator;
 mod workspace_owner;
 mod workspace_search;
 
+#[cfg(any(test, feature = "internal-test-fixtures"))]
+pub mod test_support;
+
 pub use workspace_owner::projection::{
-    ObservedDocumentEffectError, PendingDocumentEffect, StagedDocumentFrame, StagedForwardError,
+    BoundObservedRuntime, ObservedDocumentEffectError, PendingDocumentEffect, StagedDocumentFrame,
+    StagedForwardError, WorkspaceInputScope,
 };
 
 pub use workspace_owner::WorkspaceScanSetupError;
@@ -82,6 +86,9 @@ pub use format_settings::{
     FormatConfigOrigin, FormatSettings, RejectedFormatConfig, ResolvedFormatSettings,
 };
 pub(crate) use history_input::HistoryObservation;
+pub use history_input::standalone::{
+    ForwardedStandaloneInput, StandaloneForwardError, StandaloneHistoryError, StandaloneInputScope,
+};
 pub use history_input::{HistoryInputDocument, PreparedHistoryPreview};
 #[path = "workspace_owner/projection/staging/observed_frame.rs"]
 mod observed_frame;

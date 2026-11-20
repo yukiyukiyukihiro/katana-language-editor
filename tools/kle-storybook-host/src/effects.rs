@@ -1,5 +1,6 @@
+#[cfg(test)]
+use crate::event_batch::EventBatch;
 use crate::{
-    event_batch::EventBatch,
     host::{HostError, State},
     search_events::SearchEventHandler,
 };
@@ -12,12 +13,13 @@ use katana_ui_core::{
     molecule::toolbar::KeyCombo,
     text_surface::{TextSurfaceEvent, TextSurfaceHistoryOperation},
 };
+#[cfg(test)]
 use std::{cell::RefCell, rc::Rc};
 
 mod commands;
 mod navigation;
 mod transaction;
-pub(crate) use transaction::options::BatchOptions;
+pub(crate) use transaction::options::{BatchOptions, ObservationMode};
 
 #[cfg(test)]
 mod gutter_tests;
@@ -25,6 +27,7 @@ mod gutter_tests;
 pub(crate) struct HostEffectApplier;
 
 impl HostEffectApplier {
+    #[cfg(test)]
     pub(crate) fn apply_batch(
         state: &Rc<RefCell<State>>,
         expected: u64,

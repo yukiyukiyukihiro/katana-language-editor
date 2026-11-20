@@ -1,5 +1,6 @@
 use super::{FrameEvidence, INITIAL, KucInteractionLocator, KucRootBindingReceipt};
 use super::{StorybookHost, StorybookRootError, TestResult, WorkspaceLifecycle};
+use crate::host_types_runtime::{CaptureResult, CapturedPasses};
 use std::{fs::File, io::Write, path::PathBuf};
 
 pub(super) struct AppCase {
@@ -58,17 +59,10 @@ impl AppCase {
         Result<KucRootBindingReceipt, StorybookRootError>,
         FrameEvidence,
     )> {
-        let mut result = None;
-        let mut output = self.context.run_ui(raw, |ui| {
-            result = Some(
-                self.host
-                    .begin_workspace_update(ui.ctx())
-                    .and_then(|()| self.host.show_interactive(ui)),
-            );
-        });
-        output.textures_delta.clear();
+        self.host.begin_workspace_update(&self.context)?;
+        let (result, output) = self.capture(raw, None)?;
         Ok((
-            result.ok_or("interactive root not shown")?,
+            result.map(|(root, _)| root.receipt),
             FrameEvidence::take(output)?,
         ))
     }
@@ -85,19 +79,31 @@ impl AppCase {
         callback: &mut dyn FnMut(&KucInteractionLocator) -> TestResult,
     ) -> TestResult<FrameEvidence> {
         let path = self.directory.path().join("artifacts");
-        let mut result = None;
-        let mut callback_result = None;
-        let mut collect = |locator: &KucInteractionLocator| {
-            callback_result = Some(callback(locator));
-        };
-        let output = self.context.run_ui(raw, |ui| {
-            result = Some(self.host.show(ui, &path, "app-boundary", &mut collect));
-        });
+        let (result, output) = self.capture(raw, Some((&path, "app-boundary")))?;
         let evidence = FrameEvidence::take(output)?;
-        let frame = result.ok_or("artifact root not shown")??;
+        let (root, artifact) = result?;
+        callback(root.closed.interaction_locator())?;
+        let frame = root.with_artifact(artifact.ok_or("missing artifact")?);
         assert_receipt(&frame.receipt, &self.root_identity);
-        callback_result.ok_or("locator callback not reached")??;
         Ok(evidence)
+    }
+    pub(super) fn capture(
+        &mut self,
+        raw: egui::RawInput,
+        artifact: Option<(&std::path::Path, &str)>,
+    ) -> TestResult<(Result<CaptureResult, StorybookRootError>, egui::FullOutput)> {
+        self.host
+            .prepare_capture(self.context.cumulative_frame_nr())?;
+        let mut capture = CapturedPasses::default();
+        let output = self
+            .context
+            .run_ui(raw, |ui| capture.run(&mut self.host, ui, false));
+        let result = self.host.finish_captured(
+            capture,
+            output.platform_output.num_completed_passes,
+            artifact,
+        );
+        Ok((result, output))
     }
 }
 

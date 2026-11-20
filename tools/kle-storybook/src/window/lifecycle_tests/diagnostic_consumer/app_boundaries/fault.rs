@@ -38,40 +38,30 @@ fn assert_workspace_unchanged(case: &AppCase, claimed: usize) -> TestResult {
 
 fn assert_terminal_show_entries(case: &mut AppCase, first: &StorybookRootError) -> TestResult {
     let blocked = case.directory.path().join("terminal-artifact");
-    let mut callbacks = 0;
-    let mut result = None;
-    let output = case.context.run_ui(input(), |ui| {
-        result = Some(assert_show_errors(
-            &mut case.host,
-            ui,
-            &blocked,
-            first,
-            &mut callbacks,
-        ));
-    });
-    output.drop_without_applying_deltas();
-    result.ok_or("terminal show entries not called")??;
-    assert_eq!(callbacks, 0);
+    assert_show_errors(&mut case.host, &case.context, &blocked, first)?;
     assert!(!blocked.exists());
     Ok(())
 }
 
 fn assert_show_errors(
     host: &mut super::StorybookHost,
-    ui: &mut egui::Ui,
+    context: &egui::Context,
     path: &std::path::Path,
     first: &StorybookRootError,
-    callbacks: &mut usize,
 ) -> TestResult {
     let interactive = host
-        .show_interactive(ui)
+        .run_captured(context, input(), false, None)
         .require_failure("terminal interactive")?;
     assert!(Arc::ptr_eq(&first.0, &interactive.0));
+    let mut callbacks = 0;
     let artifact = host
-        .show(ui, path, "no-write", &mut |_| {
-            *callbacks += 1;
+        .run_captured(context, input(), false, Some((path, "no-write")))
+        .map(|(root, _)| {
+            callbacks += 1;
+            let _ = root.closed.interaction_locator();
         })
         .require_failure("terminal artifact")?;
     assert!(Arc::ptr_eq(&first.0, &artifact.0));
+    assert_eq!(callbacks, 0);
     Ok(())
 }

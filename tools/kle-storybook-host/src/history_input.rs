@@ -8,6 +8,7 @@ mod host;
 mod observed_owner;
 mod preview;
 mod scheduling;
+pub(crate) mod standalone;
 
 #[derive(Debug, Clone)]
 enum InputBody {
@@ -101,5 +102,5 @@ mod tests;
 
 pub(crate) use frame_observation::HistoryObservation;
 pub(crate) use observed_owner::HistoryObservationFeeder;
-pub(crate) use preview::PreparedHistoryCandidate;
 pub use preview::PreparedHistoryPreview;
+pub(crate) use preview::{HistoryRestoreInput, PreparedHistoryCandidate};

@@ -106,13 +106,11 @@ impl SearchMotionSequence {
             &katana_ui_core::egui::text_command_surface::KucInteractionLocator,
         ),
     ) -> Result<MotionArtifactFrame, Box<dyn std::error::Error>> {
-        let mut result = None;
-        let mut output = context.run_ui(input, |ui| {
-            result = Some(host.show(ui, output_dir, stage_id, callback));
-        });
-        /* WHY: Motion artifacts use KUC receipts instead of an egui texture backend. */
-        output.textures_delta.clear();
-        let root = result.ok_or_else(|| "motion artifact root did not render".to_string())??;
+        let (finished, artifact) =
+            host.run_captured(context, input, false, Some((output_dir, stage_id)))?;
+        callback(finished.closed.interaction_locator());
+        let root = finished
+            .with_artifact(artifact.ok_or(crate::root_runtime::AppDomainError::WrongStage)?);
         root.validate_live_evidence()
             .map_err(std::io::Error::other)?;
         MotionArtifactFrame::from_root(root, stage_id, scenario_stage)

@@ -27,7 +27,8 @@ fn render(
     });
     let update = output.platform_output.accesskit_update.take();
     output.drop_without_applying_deltas();
-    let (frame, receipt) = projection.forward_unforwarded(pending.ok_or("missing frame")??)?;
+    let finished = projection.forward_unforwarded(pending.ok_or("missing frame")??)?;
+    let (frame, receipt) = (finished.closed, finished.receipt);
     assert!(receipt.consumed_once());
     Ok((frame, receipt, update.ok_or("missing AccessKit update")?))
 }

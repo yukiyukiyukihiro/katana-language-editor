@@ -8,7 +8,7 @@ pub(super) struct Cancellation {
 }
 
 impl Cancellation {
-    pub(super) fn claim_isolated_history(&self) -> Result<Option<DeliveryAttempt>, ()> {
+    pub(super) fn claim_history(&self) -> Result<Option<DeliveryAttempt>, ()> {
         if !self.active.replace(false) {
             return Err(());
         }
@@ -29,6 +29,28 @@ impl Cancellation {
             PendingInput::Document(batch) => {
                 self.scope
                     .consume_observed(revision, batch, delivery, observation)
+            }
+            PendingInput::Combined(_, _) => {
+                self.scope.reject_closed(delivery);
+                Err(super::ObservedDocumentEffectError::CombinedEffect)
+            }
+        }
+    }
+
+    pub(super) fn consume_notification_idle(
+        &self,
+        revision: u64,
+        input: PendingInput,
+        observation: crate::HistoryObservation,
+    ) -> Result<(), super::ObservedDocumentEffectError> {
+        if !self.active.replace(false) {
+            return Err(super::ObservedDocumentEffectError::Closed);
+        }
+        let delivery = self.delivery.take();
+        match input {
+            PendingInput::Document(batch) => {
+                self.scope
+                    .consume_notification_idle(revision, batch, delivery, observation)
             }
             PendingInput::Combined(_, _) => {
                 self.scope.reject_closed(delivery);

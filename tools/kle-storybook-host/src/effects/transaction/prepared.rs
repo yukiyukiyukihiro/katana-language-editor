@@ -1,8 +1,8 @@
-use super::BatchOptions;
+use super::{BatchOptions, options::ObservationMode};
 use super::{HostEffectApplier, HostError, SessionCandidate, SessionOwner, State};
 use crate::{event_batch::EventBatch, search_navigation::ScrollBinding};
 use std::rc::Rc;
-mod observed;
+pub(super) mod observed;
 
 pub(in crate::effects::transaction) struct PreparedBatch {
     next: State,
@@ -36,32 +36,55 @@ impl PreparedBatch {
         session: SessionCandidate,
         options: BatchOptions,
     ) -> Result<Self, HostError> {
-        Self::validate_observed_input(
-            current,
-            &batch,
-            options.observation.as_ref(),
-            options.global_operation.as_ref(),
-        )?;
+        Self::validate_observed_input(current, &batch, &options)?;
         Self::prepare_validated(current, batch, binding, session, options)
     }
 
     fn validate_observed_input(
         current: &State,
         batch: &EventBatch,
-        observation: Option<&crate::HistoryObservation>,
-        global_operation: Option<&crate::global_operation::GlobalOperationRequest>,
+        options: &BatchOptions,
     ) -> Result<(), HostError> {
-        if global_operation.is_some() && (!batch.is_empty() || observation.is_some()) {
-            return Err(HostError::UnsupportedEvent);
+        Self::validate_observation_mode(batch, options)?;
+        if options.is_ui_root()
+            && batch.terminal_undo_index().is_some()
+            && matches!(
+                &current.history,
+                crate::host_history::HistoryOwner::Direct(_)
+            )
+        {
+            return Err(HostError::UnobservedTerminalHistory);
         }
-        if matches!(
+        let observed = matches!(
             &current.history,
             crate::host_history::HistoryOwner::Observed(_)
-        ) && batch.has_edit_and_history()
-        {
+        );
+        if (options.is_ui_root() || observed) && batch.has_edit_and_history() {
             return Err(HostError::MixedEditAndHistory);
         }
         Ok(())
+    }
+
+    fn validate_observation_mode(
+        batch: &EventBatch,
+        options: &BatchOptions,
+    ) -> Result<(), HostError> {
+        if options.global_operation.is_some()
+            && (!batch.is_empty() || options.observation.observation().is_some())
+        {
+            return Err(HostError::UnsupportedEvent);
+        }
+        if matches!(&options.observation, ObservationMode::NotificationIdle(..)) {
+            Self::validate_notification_idle_batch(batch)?;
+        }
+        Ok(())
+    }
+
+    fn validate_notification_idle_batch(batch: &EventBatch) -> Result<(), HostError> {
+        batch
+            .is_notification_only_history_observation()
+            .then_some(())
+            .ok_or(HostError::UnsupportedEvent)
     }
 
     fn prepare_validated(

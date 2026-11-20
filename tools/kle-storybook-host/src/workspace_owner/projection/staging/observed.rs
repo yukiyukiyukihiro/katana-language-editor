@@ -1,4 +1,8 @@
-use super::{Cancellation, PendingDocumentEffect, PendingInput};
+use super::{PendingDocumentEffect, PendingInput};
+use crate::{HistoryObservation, history_input::HistoryRestoreInput};
+use katana_ui_core::text_surface::TextSurfaceHistoryOperation;
+
+mod classification;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ObservedDocumentEffectError {
@@ -39,6 +43,17 @@ impl PendingDocumentEffect {
         changed && selected
     }
 
+    pub(crate) fn is_selection_only_document_effect(&self) -> bool {
+        let Some(PendingInput::Document(batch)) = self.input.as_ref() else {
+            return false;
+        };
+        classification::is_selection_only_batch(batch)
+    }
+
+    pub(crate) fn is_notification_only_document_effect(&self) -> bool {
+        classification::is_notification_only_input(self.input.as_ref())
+    }
+
     pub(crate) fn isolated_history_operation(
         &self,
     ) -> Option<katana_ui_core::text_surface::TextSurfaceHistoryOperation> {
@@ -48,33 +63,77 @@ impl PendingDocumentEffect {
         }
     }
 
+    pub(crate) fn is_terminal_undo(&self) -> bool {
+        matches!(&self.input, Some(PendingInput::Document(batch)) if batch.terminal_undo_index().is_some())
+    }
+
     pub(crate) fn reject_staged(self) {
         self.cancellation.reject();
     }
 
     pub(crate) fn restore_isolated_history(
-        mut self,
-        observation: crate::HistoryObservation,
-        operation: katana_ui_core::text_surface::TextSurfaceHistoryOperation,
+        self,
+        observation: HistoryObservation,
+        operation: TextSurfaceHistoryOperation,
         editor: &mut katana_language_editor_egui::EguiTextCommandSurfaceEditor<
             super::super::WorkspaceLeaseProvider,
         >,
+    ) -> Result<(), crate::ObservedIsolatedHistoryError> {
+        self.restore_history(observation, editor, |batch, observation| {
+            (batch.isolated_history_operation() == Some(operation))
+                .then_some(HistoryRestoreInput::bound_isolated(operation, observation))
+        })
+    }
+
+    pub(crate) fn reject_unbound_terminal(self) -> Result<(), crate::ObservedIsolatedHistoryError> {
+        let reason = crate::WorkspaceRejection::UnboundHistoryRoot;
+        self.reject_history(crate::WorkspaceEffectOutcome::Rejected(reason))?;
+        Err(crate::ObservedIsolatedHistoryError::Rejected(reason))
+    }
+
+    fn restore_history(
+        mut self,
+        observation: HistoryObservation,
+        editor: &mut katana_language_editor_egui::EguiTextCommandSurfaceEditor<
+            super::super::WorkspaceLeaseProvider,
+        >,
+        prepare: impl FnOnce(
+            crate::event_batch::EventBatch,
+            HistoryObservation,
+        ) -> Option<HistoryRestoreInput>,
     ) -> Result<(), crate::ObservedIsolatedHistoryError> {
         let input = self
             .input
             .take()
             .ok_or(crate::ObservedIsolatedHistoryError::Closed)?;
-        Self::validate_isolated_input(input, operation, &self.cancellation)?;
+        let PendingInput::Document(batch) = input else {
+            self.cancellation.reject();
+            return Err(crate::ObservedIsolatedHistoryError::MixedEffect);
+        };
+        let binding = observation.binding;
+        let Some(input) = prepare(batch, observation) else {
+            self.cancellation.reject();
+            return Err(crate::ObservedIsolatedHistoryError::NotIsolatedHistory);
+        };
+        self.execute_history_restore(binding, input, editor)
+    }
+
+    fn execute_history_restore(
+        &self,
+        binding: crate::HistoryBinding,
+        input: HistoryRestoreInput,
+        editor: &mut katana_language_editor_egui::EguiTextCommandSurfaceEditor<
+            super::super::WorkspaceLeaseProvider,
+        >,
+    ) -> Result<(), crate::ObservedIsolatedHistoryError> {
         let delivery = self
             .cancellation
-            .claim_isolated_history()
+            .claim_history()
             .map_err(|_| crate::ObservedIsolatedHistoryError::Closed)?;
-        let outcome = self.cancellation.scope.restore_isolated_history(
-            self.revision,
-            observation,
-            operation,
-            editor,
-        );
+        let outcome =
+            self.cancellation
+                .scope
+                .restore_history(self.revision, binding, input, editor);
         let result = Self::history_restore_result(&outcome);
         if let Some(delivery) = delivery.filter(|_| result.is_err()) {
             delivery.reject();
@@ -83,19 +142,18 @@ impl PendingDocumentEffect {
         result
     }
 
-    fn validate_isolated_input(
-        input: PendingInput,
-        operation: katana_ui_core::text_surface::TextSurfaceHistoryOperation,
-        cancellation: &Cancellation,
+    fn reject_history(
+        &self,
+        outcome: crate::WorkspaceEffectOutcome,
     ) -> Result<(), crate::ObservedIsolatedHistoryError> {
-        let PendingInput::Document(batch) = input else {
-            cancellation.reject();
-            return Err(crate::ObservedIsolatedHistoryError::MixedEffect);
-        };
-        if batch.isolated_history_operation() != Some(operation) {
-            cancellation.reject();
-            return Err(crate::ObservedIsolatedHistoryError::NotIsolatedHistory);
+        if let Some(delivery) = self
+            .cancellation
+            .claim_history()
+            .map_err(|_| crate::ObservedIsolatedHistoryError::Closed)?
+        {
+            delivery.reject();
         }
+        self.cancellation.scope.record_outcome(outcome);
         Ok(())
     }
 
@@ -126,5 +184,17 @@ impl PendingDocumentEffect {
             .ok_or(ObservedDocumentEffectError::Closed)?;
         self.cancellation
             .consume_observed(self.revision, input, observation)
+    }
+
+    pub(crate) fn consume_notification_idle(
+        mut self,
+        observation: crate::HistoryObservation,
+    ) -> Result<(), ObservedDocumentEffectError> {
+        let input = self
+            .input
+            .take()
+            .ok_or(ObservedDocumentEffectError::Closed)?;
+        self.cancellation
+            .consume_notification_idle(self.revision, input, observation)
     }
 }

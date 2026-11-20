@@ -1,8 +1,8 @@
 use super::{StorybookHost, WorkspaceDiagnosticConsumer, WorkspaceLifecycle};
 use crate::host_types::StorybookProjectionProvider;
 use crate::root_runtime::{
-    AppDomainError, InjectedProjection, StorybookProjection, StorybookRootError,
-    WorkspaceProjection,
+    AppDomainError, InjectedProjection, StandaloneProjection, StorybookProjection,
+    StorybookRootError, WorkspaceProjection,
 };
 use katana_ui_core::egui::text_command_surface::FullTextCommandSurfaceScenarioId;
 #[cfg(test)]
@@ -10,12 +10,25 @@ use std::io::Write;
 use std::path::Path;
 
 impl StorybookHost {
+    #[cfg(test)]
+    pub(crate) fn standalone_from_retained(
+        host: kle_storybook_host::FunctionalEditorHost,
+        editor: katana_language_editor_egui::EguiTextCommandSurfaceEditor<
+            kle_storybook_host::LeaseProvider,
+        >,
+    ) -> Self {
+        Self::assembled(
+            Box::new(StandaloneProjection::from_retained(host, editor)),
+            None,
+            WorkspaceDiagnosticConsumer::new(Box::new(std::io::sink())),
+        )
+    }
     pub(crate) fn functional() -> Result<Self, StorybookRootError> {
         let mut diagnostics = WorkspaceDiagnosticConsumer::new(Box::new(std::io::stderr()));
         let projection = diagnostics.boundary(Vec::new(), || {
             let host = kle_storybook_host::FunctionalEditorHost::new()
                 .map_err(AppDomainError::FunctionalStartup)?;
-            InjectedProjection::new(kle_storybook_host::LeaseProvider::new(host))
+            StandaloneProjection::new(host)
         })?;
         Ok(Self::assembled(Box::new(projection), None, diagnostics))
     }

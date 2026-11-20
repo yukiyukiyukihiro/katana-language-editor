@@ -55,7 +55,7 @@ impl Fixture {
     }
 }
 
-fn create_host() -> TestResult<(TempDir, PathBuf, FunctionalEditorHost)> {
+pub(super) fn create_host() -> TestResult<(TempDir, PathBuf, FunctionalEditorHost)> {
     let directory = tempfile::tempdir()?;
     let path = directory.path().join("history-owner.md");
     fs::write(&path, "seed body")?;

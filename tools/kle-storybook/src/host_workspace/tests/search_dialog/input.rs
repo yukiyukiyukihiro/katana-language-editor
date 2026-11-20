@@ -13,12 +13,7 @@ pub(super) fn render(
         )),
         ..egui::RawInput::default()
     };
-    let mut result = None;
-    let mut output = context.run_ui(input, |context| {
-        egui::CentralPanel::default().show(context, |ui| result = Some(host.show_interactive(ui)));
-    });
-    output.textures_delta.clear();
-    Ok(result.ok_or("root frame")??)
+    Ok(host.run_captured(context, input, true, None)?.0.receipt)
 }
 
 pub(super) fn key(key: egui::Key) -> Vec<egui::Event> {

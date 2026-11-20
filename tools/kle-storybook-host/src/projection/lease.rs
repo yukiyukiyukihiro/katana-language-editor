@@ -1,9 +1,8 @@
 /* WHY: 表示tokenの構築と、配送lease・standalone拒否結果の所有を分離する。 */
-use super::LeaseFactory;
+use super::{LeaseFactory, Route};
 use crate::{
     host::{HostError, State},
     status::StatusProjection,
-    workspace_owner::projection::WorkspaceEffectScope,
 };
 use katana_ui_core::egui::text_command_surface::{
     EguiTextCommandSurfaceHostProjectionLease, EguiTextCommandSurfacePresentationToken,
@@ -21,21 +20,20 @@ impl<'a> LeaseFactory<'a> {
         token: EguiTextCommandSurfacePresentationToken,
         expected_revision: u64,
         expected_projection_revision: u64,
-        scope: Option<WorkspaceEffectScope>,
+        route: Route,
     ) -> Result<EguiTextCommandSurfaceHostProjectionLease, HostError> {
         let delivery = Self::projection_delivery(&state)?;
         let context_resolver = Self::context_menu_enabled_resolver(
             &state,
-            scope.as_ref(),
+            route.workspace(),
             expected_revision,
             expected_projection_revision,
         );
         let router = Self::router(
-            Rc::clone(&state),
-            self.host.effect_error_slot(),
+            self.host,
             expected_revision,
             expected_projection_revision,
-            scope,
+            route,
             delivery,
         );
         let lease = EguiTextCommandSurfaceHostProjectionLease::new(token, router);
@@ -64,14 +62,7 @@ impl<'a> LeaseFactory<'a> {
                 Ok(())
             }
             Err(error) => {
-                let handled_rejection = matches!(
-                    &error,
-                    HostError::Storage(_)
-                        | HostError::Clipboard(_)
-                        | HostError::ImageAsset(_)
-                        | HostError::MixedExternalWrites
-                        | HostError::MixedEditAndHistory
-                );
+                let handled_rejection = error.is_handled_rejection();
                 *error_slot.borrow_mut() = Some(error.to_string());
                 if handled_rejection {
                     Ok(())

@@ -47,6 +47,8 @@ impl WorkspaceEffectLog {
 
 #[derive(Debug, thiserror::Error)]
 pub enum WorkspaceProjectionError {
+    #[error("stage key belongs to a different workspace provider")]
+    WrongProvider,
     #[error("staged document frame is already open")]
     StagedFrameAlreadyOpen,
     #[error("staged document frame registration is borrowed")]
@@ -97,6 +99,7 @@ pub enum WorkspaceProjectionError {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkspaceRejection {
+    UnboundHistoryRoot,
     StagedFrameClosed,
     OwnerDropped,
     BindingChanged,
