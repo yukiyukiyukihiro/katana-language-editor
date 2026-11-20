@@ -11,6 +11,7 @@ use super::source_validation;
 
 use self::storybook_media::validate_storybook_media;
 
+mod readiness;
 mod sdk_authority;
 #[path = "artifact_validator/storybook_media.rs"]
 mod storybook_media;
@@ -74,18 +75,7 @@ fn validate_execution_artifacts(
         errors,
     );
     validate_storybook_media(&artifacts.storybook_artifacts, &loaded.storybook, errors);
-    if mode == ArtifactValidationMode::KleRelease {
-        let execution = kle_release_gate::validate(artifacts, loaded, context, errors);
-        /* WHY: 再構築と照合を終えた実行証跡だけが収集時の未実行状態を補える。 */
-        if execution.is_none() {
-            errors.extend(
-                loaded
-                    .leaf_manifest
-                    .canonical_binding
-                    .release_completeness_errors(),
-            );
-        }
-    }
+    validate_release(artifacts, loaded, mode, context, errors);
 }
 
 fn validate_root_and_source(loaded: &LoadedArtifacts, errors: &mut Vec<String>) {
@@ -120,27 +110,7 @@ fn validate_canonical_binding(
     context: &semantic::ValidationContext,
     errors: &mut Vec<String>,
 ) {
-    if let Err(error) = sdk_authority::validate(loaded, mode, context) {
-        errors.push(format!("leaf-manifest SDK authority: {error}"));
-    }
-    if let Err(error) = sdk_authority::validate_canonical_binding(loaded, context) {
-        errors.push(format!("leaf-manifest canonical binding: {error}"));
-    }
-    if let Err(error) = loaded
-        .leaf_manifest
-        .canonical_binding
-        .validate_projection(&loaded.branch_catalog, &loaded.leaf_manifest.leafs)
-    {
-        errors.push(format!("leaf-manifest projection: {error}"));
-    }
-    if mode == ArtifactValidationMode::Full {
-        errors.extend(
-            loaded
-                .leaf_manifest
-                .canonical_binding
-                .release_completeness_errors(),
-        );
-    }
+    readiness::validate(loaded, mode, context, errors);
 }
 
 fn validate_context_menu_manifest(loaded: &LoadedArtifacts, errors: &mut Vec<String>) {
@@ -163,5 +133,23 @@ fn validate_context_menu_manifest(loaded: &LoadedArtifacts, errors: &mut Vec<Str
             context_menu_manifest::validate_manifest_contract(manifest, &loaded.source_closure.root)
     {
         errors.push(format!("context-menu-target-manifest: {error}"));
+    }
+}
+
+fn validate_release(
+    artifacts: &ArtifactPaths,
+    loaded: &LoadedArtifacts,
+    mode: ArtifactValidationMode,
+    context: &semantic::ValidationContext,
+    errors: &mut Vec<String>,
+) {
+    if mode == ArtifactValidationMode::KleRelease {
+        let execution = kle_release_gate::validate(artifacts, loaded, context, errors);
+        /* WHY: 再構築と照合を終えた実行証跡だけが収集時の未実行状態を補える。 */
+        if execution.is_none() {
+            errors.extend(semantic::completeness_errors(
+                &loaded.leaf_manifest.canonical_binding.semantic_memberships,
+            ));
+        }
     }
 }

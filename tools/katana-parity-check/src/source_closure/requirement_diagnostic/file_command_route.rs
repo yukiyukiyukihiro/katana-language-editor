@@ -4,7 +4,7 @@ use crate::source_closure::fingerprint::sha256_hex;
 #[path = "file_command_route/anchor.rs"]
 mod anchor;
 #[path = "file_command_route/command_dispatch.rs"]
-mod command_dispatch;
+pub(in crate::source_closure) mod command_dispatch;
 #[path = "file_command_route/dispatch_source.rs"]
 mod dispatch_source;
 pub(in crate::source_closure) use dispatch_source::{
@@ -13,18 +13,21 @@ pub(in crate::source_closure) use dispatch_source::{
 #[path = "file_command_route/document_search.rs"]
 mod document_search;
 #[path = "file_command_route/inventory.rs"]
-mod inventory;
+pub(in crate::source_closure) mod inventory;
 #[path = "file_command_route/markdown_authoring.rs"]
 mod markdown_authoring;
 #[path = "file_command_route/save_dispatch.rs"]
-mod save_dispatch;
+pub(in crate::source_closure) mod save_dispatch;
 #[path = "file_command_route/shortcut_arbitration.rs"]
-mod shortcut_arbitration;
+pub(in crate::source_closure) mod shortcut_arbitration;
 
 const FILE_COMMANDS: &str = "crates/katana-ui/src/state/command_inventory/file_commands.rs";
 const INVENTORY: &str = "crates/katana-ui/src/state/command_inventory/mod.rs";
 const SHORTCUTS: &str = "crates/katana-ui/src/shell_ui/shell_ui_shortcuts.rs";
 const UPDATE: &str = "crates/katana-ui/src/shell_ui/shell_ui_update.rs";
+
+mod reference;
+pub(in crate::source_closure) use reference::file_command_reference_route;
 
 #[derive(serde::Serialize)]
 pub(in crate::source_closure::requirement_diagnostic) struct FileCommandRouteDiagnostic {
@@ -54,10 +57,7 @@ pub(super) fn audit(root: &std::path::Path) -> Result<FileCommandRouteDiagnostic
         .iter()
         .map(|path| read_and_verify(root, path))
         .collect::<Result<Vec<_>, _>>()?;
-    let texts = bytes
-        .iter()
-        .map(|value| std::str::from_utf8(value).map_err(|e| e.to_string()))
-        .collect::<Result<Vec<_>, _>>()?;
+    let texts = source_texts(&bytes)?;
     let [file_commands, inventory, shortcuts, update] = texts.as_slice() else {
         return Err("fixed file-command source inventory changed".into());
     };
@@ -95,3 +95,10 @@ fn fixed_sources(paths: &[&'static str], bytes: &[Vec<u8>]) -> Vec<FixedSource> 
 #[cfg(test)]
 #[path = "file_command_route/tests.rs"]
 mod tests;
+
+fn source_texts(bytes: &[Vec<u8>]) -> Result<Vec<&str>, String> {
+    bytes
+        .iter()
+        .map(|value| std::str::from_utf8(value).map_err(|e| e.to_string()))
+        .collect()
+}

@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
-use syn::{Expr, ExprStruct, File, Member, Stmt, spanned::Spanned};
+use syn::{Expr, ExprStruct, Member, Stmt, spanned::Spanned};
 
 use crate::source_closure::{
     fingerprint::sha256_hex,
@@ -9,8 +9,10 @@ use crate::source_closure::{
 };
 
 #[path = "inventory_syntax.rs"]
-pub(super) mod syntax;
+pub(in crate::source_closure) mod syntax;
 use syntax::{extension, extension_statements, unique_method};
+#[path = "inventory_wire.rs"]
+mod wire;
 
 const DIRECTORY: &str = "crates/katana-ui/src/state/command_inventory";
 const FIXED_MODULE_COUNT: usize = 5;
@@ -26,10 +28,10 @@ const FIELDS: [&str; 7] = [
 ];
 
 #[derive(Serialize)]
-pub(super) struct CommandInventoryEvidence {
+pub(in crate::source_closure) struct CommandInventoryEvidence {
     inventory_path: &'static str,
     inventory_sha256: String,
-    registrations: Vec<Registration>,
+    pub(in crate::source_closure) registrations: Vec<Registration>,
 }
 
 impl CommandInventoryEvidence {
@@ -47,26 +49,26 @@ impl CommandInventoryEvidence {
     }
 }
 
-#[derive(Serialize)]
-struct Registration {
-    path: String,
+pub(in crate::source_closure) struct Registration {
+    pub(in crate::source_closure) path: String,
+    pub(in crate::source_closure) owner: String,
     file_sha256: String,
-    inventory_extension: SyntaxEvidence,
-    commands: Vec<Command>,
+    pub(in crate::source_closure) inventory_extension: SyntaxEvidence,
+    pub(in crate::source_closure) commands: Vec<Command>,
 }
 
 #[derive(Serialize)]
-struct Command {
-    id: String,
-    source: SyntaxEvidence,
-    fields: BTreeMap<String, SyntaxEvidence>,
+pub(in crate::source_closure) struct Command {
+    pub(in crate::source_closure) id: String,
+    pub(in crate::source_closure) source: SyntaxEvidence,
+    pub(in crate::source_closure) fields: BTreeMap<String, SyntaxEvidence>,
 }
 
-pub(super) fn capture(
+pub(in crate::source_closure) fn capture(
     inventory: &str,
     mut read: impl FnMut(&str) -> Result<String, String>,
 ) -> Result<CommandInventoryEvidence, String> {
-    let syntax = parse(inventory)?;
+    let syntax = syn::parse_file(inventory).map_err(|error| error.to_string())?;
     let source = SourceText::new(inventory, &syntax)?;
     let method = unique_method(&syntax, "CommandInventory", "all")?;
     let mut registrations = Vec::new();
@@ -113,19 +115,16 @@ fn registration(
 ) -> Result<Registration, String> {
     let path = format!("{DIRECTORY}/{module}.rs");
     let text = read(&path)?;
-    let syntax = parse(&text)?;
+    let syntax = syn::parse_file(&text).map_err(|error| error.to_string())?;
     let source = SourceText::new(&text, &syntax)?;
     let method = unique_method(&syntax, owner, "get")?;
     Ok(Registration {
         path,
+        owner: owner.into(),
         file_sha256: sha256_hex(text.as_bytes()),
         inventory_extension,
         commands: commands(&method.block.stmts, &source)?,
     })
-}
-
-fn parse(text: &str) -> Result<File, String> {
-    syn::parse_file(text).map_err(|error| error.to_string())
 }
 
 fn commands(statements: &[Stmt], source: &SourceText<'_>) -> Result<Vec<Command>, String> {

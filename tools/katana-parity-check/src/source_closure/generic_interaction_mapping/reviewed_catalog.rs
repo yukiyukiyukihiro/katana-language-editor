@@ -4,7 +4,7 @@ use super::{
     validation,
 };
 use crate::source_closure::{
-    artifact_model::{ActionOriginsArtifact, BranchCatalogArtifact},
+    artifact_model::{ActionOriginsArtifact, BranchCatalogArtifact, SourceClosureArtifact},
     canonical_leaf_binding::CanonicalLeafBindingEvidence,
     external_ui_dependency::{EditorInputRegistryProof, RegistryInputSourceProof},
 };
@@ -22,6 +22,7 @@ mod context_save;
 mod diagnostic_panel_toggle;
 #[path = "reviewed_diagnostic_quickfix.rs"]
 mod diagnostic_quickfix;
+mod document_dirty_refresh;
 #[path = "reviewed_document_search_navigation.rs"]
 mod document_search_navigation;
 mod markdown_jump;
@@ -65,8 +66,10 @@ pub(in crate::source_closure) fn inspect_reviewed_catalog(
     actions: &ActionOriginsArtifact,
     sources: &[(&str, &str, &str)],
     editor_input: Option<EditorInputRegistryProof>,
+    closure: &SourceClosureArtifact,
+    read_sdk: impl FnOnce(&str) -> Result<Vec<u8>, String>,
 ) -> Result<ReviewedMappingCatalog, String> {
-    let fragments = collect_fragments(evidence, branches, actions, sources)?;
+    let fragments = collect_fragments(evidence, branches, actions, sources, closure, read_sdk)?;
     let ime_mapping = editor_input
         .as_ref()
         .map(|_| super::reviewed_text_edit::inspect_ime_commit(evidence, branches))
@@ -87,6 +90,8 @@ fn collect_fragments(
     branches: &BranchCatalogArtifact,
     actions: &ActionOriginsArtifact,
     sources: &[(&str, &str, &str)],
+    closure: &SourceClosureArtifact,
+    read_sdk: impl FnOnce(&str) -> Result<Vec<u8>, String>,
 ) -> Result<Vec<GenericInteractionMapping>, String> {
     Ok(vec![
         inspect_reviewed_search(evidence, branches, actions, sources)?.mapping_fragment,
@@ -101,6 +106,7 @@ fn collect_fragments(
         diagnostic_panel_toggle::inspect(evidence, branches, sources)?,
         document_search_navigation::inspect(evidence, branches, sources)?,
         markdown_jump::inspect(evidence, branches, sources)?,
+        document_dirty_refresh::inspect(evidence, branches, actions, sources, closure, read_sdk)?,
     ])
 }
 

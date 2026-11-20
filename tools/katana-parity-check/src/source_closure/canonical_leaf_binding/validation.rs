@@ -64,7 +64,12 @@ impl CanonicalLeafBindingEvidence {
         self.validate_source_and_scopes(source, branches, source_closure_bytes)?;
         self.validate_inventory_and_bindings(source, branches)?;
         self.validate_structured_candidates(source, branches)?;
-        self.validate_semantic_memberships(source, branches, source_closure_bytes, context)
+        let membership =
+            self.validate_semantic_memberships(source, branches, source_closure_bytes, context)?;
+        match self.validate_reference(source, branches, source_closure_bytes)? {
+            Some(reference) => Ok(membership.bind_reference(reference)),
+            None => Ok(membership),
+        }
     }
 
     fn validate_source_and_scopes(
@@ -128,53 +133,6 @@ impl CanonicalLeafBindingEvidence {
                 capture_input: None,
             },
             &self.semantic_memberships,
-            context,
-        )
-    }
-
-    #[cfg(test)]
-    pub(in crate::source_closure) fn validate_sdk_authenticated(
-        &self,
-        source: &SourceClosureArtifact,
-        branches: &BranchCatalogArtifact,
-        source_bytes: &[u8],
-        sdk: &crate::source_closure::fixed_reference::SdkSourceRoot,
-    ) -> Result<(), String> {
-        self.check_revision()?;
-        let context = semantic::ValidationContext::new()?;
-        self.validate_sdk_with_context(source, branches, source_bytes, sdk, &context)
-            .map(|_| ())
-    }
-
-    pub(in crate::source_closure) fn validate_sdk_with_context(
-        &self,
-        source: &SourceClosureArtifact,
-        branches: &BranchCatalogArtifact,
-        source_bytes: &[u8],
-        sdk: &crate::source_closure::fixed_reference::SdkSourceRoot,
-        context: &semantic::ValidationContext,
-    ) -> Result<semantic::ValidatedMembership, String> {
-        self.check_revision()?;
-        self.source_anchors
-            .validate_sdk_authenticated(source, source_bytes, sdk)?;
-        self.branch_scopes
-            .validate_sdk_authenticated(source, source_bytes, branches, sdk)?;
-        self.validate_with_context(source, branches, source_bytes, context)?;
-        let mut branch_bytes =
-            serde_json::to_vec_pretty(branches).map_err(|error| error.to_string())?;
-        branch_bytes.push(b'\n');
-        semantic::validate_sdk(
-            &semantic::CurrentSourceContext {
-                source,
-                source_bytes,
-                branches,
-                branch_bytes: &branch_bytes,
-                anchors: &self.source_anchors,
-                scopes: &self.branch_scopes,
-                capture_input: None,
-            },
-            &self.semantic_memberships,
-            semantic::SdkInputs { sdk, archive: None },
             context,
         )
     }

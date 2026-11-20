@@ -9,12 +9,16 @@ use super::model::{
     SourceClosureArtifact, StorybookArtifacts,
 };
 
+mod membership;
+
 pub(super) struct LoadedArtifacts {
     pub(super) source_closure: SourceClosureArtifact,
     pub(super) source_closure_bytes: Vec<u8>,
     pub(super) action_origins: ActionOriginsArtifact,
     pub(super) branch_catalog: BranchCatalogArtifact,
+    pub(super) branch_catalog_bytes: Vec<u8>,
     pub(super) leaf_manifest: LeafManifestArtifact,
+    pub(super) leaf_manifest_bytes: Vec<u8>,
     pub(super) execution_record: ExecutionRecordArtifact,
     pub(super) storybook: StorybookArtifacts,
     pub(super) context_menu_target_manifest: Option<ContextMenuTargetManifest>,
@@ -22,33 +26,14 @@ pub(super) struct LoadedArtifacts {
 
 impl LoadedArtifacts {
     pub(super) fn from_paths(artifacts: &ArtifactPaths) -> Result<Self, String> {
-        let source_closure_bytes = std::fs::read(&artifacts.source_closure).map_err(|error| {
-            format!("source-closure: failed to read publication bytes: {error}")
-        })?;
-        let source_closure = serde_json::from_slice(&source_closure_bytes)
-            .map_err(|error| format!("source-closure: invalid JSON: {error}"))?;
-        Ok(Self {
-            source_closure,
-            source_closure_bytes,
-            action_origins: read_artifact(&artifacts.action_origins)
-                .map_err(|error| format!("action-origins: {error}"))?,
-            branch_catalog: read_artifact(&artifacts.branch_catalog)
-                .map_err(|error| format!("branch-catalog: {error}"))?,
-            leaf_manifest: read_artifact(&artifacts.leaf_manifest)
-                .map_err(|error| format!("leaf-manifest: {error}"))?,
-            execution_record: read_artifact(&artifacts.execution_record)
-                .map_err(|error| format!("execution-record: {error}"))?,
-            storybook: read_artifact(&artifacts.storybook_artifacts)
-                .map_err(|error| format!("storybook-artifacts: {error}"))?,
-            context_menu_target_manifest: if artifacts.context_menu_target_manifest.exists() {
-                Some(
-                    read_artifact(&artifacts.context_menu_target_manifest)
-                        .map_err(|error| format!("context-menu-target-manifest: {error}"))?,
-                )
-            } else {
-                None
-            },
-        })
+        membership::read(artifacts)?.into_loaded(artifacts)
+    }
+
+    pub(super) fn require_final_source(
+        &self,
+        validated: &crate::source_closure::requirement_reference_catalog::semantic_membership::canonical::ValidatedMembership,
+    ) -> Result<(), String> {
+        membership::require_final(self, validated)
     }
 }
 

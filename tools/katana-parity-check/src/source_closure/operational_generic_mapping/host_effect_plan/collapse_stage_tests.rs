@@ -1,4 +1,4 @@
-use super::attach_if_present;
+use super::{attach_if_present, select, selection_json};
 use crate::source_closure::requirement_reference_catalog::semantic_membership::canonical::ValidationContext;
 use crate::source_closure::requirement_reference_catalog::semantic_membership::canonical::tests::OpenFixture;
 use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidate;
@@ -29,9 +29,87 @@ fn attaches_only_exact_candidate_to_in_process_stage_and_rejects_duplicates() ->
     attach_if_present(&mut stages, &fixture.binding.structured, &fixture.branches)?;
     assert!(stages.in_process_host[0].collapse_relation.is_some());
     assert!(stages.native_external_host[0].collapse_relation.is_none());
+    assert_selection_contract(candidate, &fixture)?;
     assert_duplicate_stage_rejected(candidate, &fixture)?;
     assert_nearby_candidate_ignored(candidate, &fixture)?;
     Ok(())
+}
+
+fn assert_selection_contract(
+    candidate: &StructuredLeafCandidate,
+    fixture: &OpenFixture,
+) -> Result<(), String> {
+    let leaf_id = format!("source-candidate:{}", candidate.identity_fingerprint);
+    let mut stages = stages_for(candidate);
+    stages.in_process_host[0].leaf_id.clone_from(&leaf_id);
+    assert!(
+        select(&stages).is_err(),
+        "action variant alone is not reviewed"
+    );
+    attach_if_present(&mut stages, &fixture.binding.structured, &fixture.branches)?;
+    assert_selection_json(&stages, candidate, &leaf_id)?;
+    assert_selection_ambiguity(candidate, fixture, &mut stages)?;
+    assert_selection_identity_changes(stages, leaf_id);
+    Ok(())
+}
+
+fn assert_selection_json(
+    stages: &super::super::HostEffectStages,
+    candidate: &StructuredLeafCandidate,
+    leaf_id: &str,
+) -> Result<(), String> {
+    let output = selection_json(stages)?;
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&output).map_err(|error| error.to_string())?,
+        serde_json::json!({
+            "expected_leaf_id": leaf_id,
+            "expected_source_candidate_fingerprint": candidate.identity_fingerprint,
+        })
+    );
+    Ok(())
+}
+
+fn assert_selection_ambiguity(
+    candidate: &StructuredLeafCandidate,
+    fixture: &OpenFixture,
+    stages: &mut super::super::HostEffectStages,
+) -> Result<(), String> {
+    let mut duplicate = stages_for(candidate);
+    duplicate.in_process_host[0]
+        .leaf_id
+        .clone_from(&stages.in_process_host[0].leaf_id);
+    attach_if_present(
+        &mut duplicate,
+        &fixture.binding.structured,
+        &fixture.branches,
+    )?;
+    stages
+        .in_process_host
+        .append(&mut duplicate.in_process_host);
+    assert!(select(stages).is_err(), "ambiguous reviewed stage");
+    let _ = stages.in_process_host.pop();
+    Ok(())
+}
+
+fn assert_selection_identity_changes(mut stages: super::super::HostEffectStages, leaf_id: String) {
+    stages.in_process_host[0].leaf_id.push_str("-changed");
+    assert!(select(&stages).is_err(), "noncanonical leaf");
+    stages.in_process_host[0].leaf_id = leaf_id;
+    stages.in_process_host[0]
+        .source_candidate_fingerprint
+        .push_str("-changed");
+    assert!(select(&stages).is_err(), "different relation candidate");
+    stages.in_process_host.clear();
+    assert!(select(&stages).is_err(), "native is not in-process");
+}
+
+#[test]
+fn selection_cli_does_not_admit_uploaded_plan_as_input() {
+    let args = ["select-host-effect-collapse", "--plan", "uploaded.json"].map(str::to_owned);
+    assert!(matches!(
+        crate::source_closure::operational_lifecycle::run_cli(&args),
+        Err(error) if error == "unknown source-closure option: --plan"
+    ));
 }
 
 fn assert_duplicate_stage_rejected(

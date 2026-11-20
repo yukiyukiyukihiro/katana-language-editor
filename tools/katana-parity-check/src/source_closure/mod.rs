@@ -100,6 +100,7 @@ mod scan_state;
 mod source_action_binding;
 mod source_anchor;
 mod source_anchor_binding;
+mod source_reference_closure;
 pub(crate) mod source_requirement_alias_ledger;
 #[cfg(test)]
 mod source_requirement_alias_ledger_tests;
@@ -114,7 +115,9 @@ mod source_roots_ledger;
 mod source_roots_ledger_contract_tests;
 #[cfg(test)]
 mod source_roots_tests;
+mod source_scan_queue;
 mod source_validation;
+mod static_command;
 mod storybook_media_validation;
 mod structured_leaf_candidates;
 mod user_mandated_extensions;

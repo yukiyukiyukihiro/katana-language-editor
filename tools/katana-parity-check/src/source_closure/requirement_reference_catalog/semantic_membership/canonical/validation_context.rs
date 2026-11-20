@@ -1,12 +1,19 @@
 use super::super::{fixed_baseline, retention};
 use super::{branch_anchors, carry_forward, identity, requirement_anchors::BaselineRequirements};
+use crate::source_closure::source_anchor::typed_context::TypedAnchor;
 use serde_json::Value;
+use std::sync::{Arc, Mutex};
+
+#[path = "typed_parse_cache.rs"]
+mod typed_parse_cache;
+use typed_parse_cache::TypedParseCache;
 
 pub(in crate::source_closure) struct ValidationContext {
     pub(super) baseline: retention::Baseline,
     pub(super) baseline_source_anchors: branch_anchors::BaselineAnchors,
     pub(super) baseline_requirements: BaselineRequirements,
     pub(super) retained_reasons: Vec<Vec<Vec<carry_forward::RetainedReason>>>,
+    typed_parse_cache: Mutex<TypedParseCache>,
     #[cfg(test)]
     decode_count: usize,
 }
@@ -30,6 +37,7 @@ impl ValidationContext {
             baseline_source_anchors,
             baseline_requirements,
             retained_reasons,
+            typed_parse_cache: Mutex::new(TypedParseCache::default()),
             #[cfg(test)]
             decode_count: 1,
         })
@@ -37,6 +45,10 @@ impl ValidationContext {
 
     pub(super) fn validate_baseline(&self, baseline: &retention::Baseline) -> Result<(), String> {
         identity::same("all ten ordered baseline sets", &self.baseline, baseline)
+    }
+
+    pub(super) fn typed_anchors(&self, source: &str) -> Result<Arc<[TypedAnchor]>, String> {
+        TypedParseCache::collect(&self.typed_parse_cache, source)
     }
 
     #[cfg(test)]

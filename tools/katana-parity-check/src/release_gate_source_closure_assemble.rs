@@ -1,11 +1,17 @@
 use crate::release_gate::ReleaseGateAudit;
+use crate::release_gate_source_closure_graph::{
+    SourceClosureWorkflowDocument, SourceClosureWorkflowGraph,
+};
 
 impl ReleaseGateAudit {
     pub(crate) fn validate_source_closure_assemble_input_contract(
-        lines: &[&str],
+        graph: &SourceClosureWorkflowGraph<'_>,
     ) -> Result<(), String> {
-        let assemble = Self::job_section(lines, "assemble-validate-materialize")?;
-        let step = Self::step_section(assemble, "Assemble canonical input")?;
+        let assemble = graph.job(
+            SourceClosureWorkflowDocument::Generation,
+            "assemble-validate-materialize",
+        )?;
+        let step = Self::step_section(&assemble, "Assemble canonical input")?;
         let command = step
             .iter()
             .map(|line| line.trim())

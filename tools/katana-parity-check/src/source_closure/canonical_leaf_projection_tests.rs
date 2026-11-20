@@ -17,9 +17,8 @@ fn fixture_evidence() -> Result<(CanonicalLeafBindingEvidence, BranchCatalogArti
         StructuredLeafCandidatesReport::build(&facts.source, &branches, &facts.requirements, &t3)?;
     Ok((
         CanonicalLeafBindingEvidence {
-            semantic_memberships: CanonicalMembershipEvidence::NotCaptured {
-                reason: "explicit unit fixture; no semantic capture".into(),
-            },
+            reference_closure: partial_reference(),
+            semantic_memberships: partial_semantic(),
             source_analysis_revision: SOURCE_ANALYSIS_REVISION.into(),
             inventory: RequirementSourceInventoryReport {
                 requirements_sha256: "fixture".into(),
@@ -103,4 +102,16 @@ fn rejects_duplicate_leaf_provenance_with_a_missing_candidate_at_equal_populatio
         Err(error) if error.contains("duplicate candidate provenance")
     ));
     Ok(())
+}
+
+fn partial_semantic() -> CanonicalMembershipEvidence {
+    CanonicalMembershipEvidence::NotCaptured {
+        reason: "explicit unit fixture; no semantic capture".into(),
+    }
+}
+
+fn partial_reference() -> crate::source_closure::source_reference_closure::ReferenceClosureCapture {
+    crate::source_closure::source_reference_closure::ReferenceClosureCapture::NotCaptured {
+        reason: "explicit projection-only fixture".into(),
+    }
 }

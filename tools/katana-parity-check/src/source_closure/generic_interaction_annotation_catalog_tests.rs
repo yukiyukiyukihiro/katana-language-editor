@@ -36,6 +36,7 @@ fn fixture_evidence(
     structured: StructuredLeafCandidatesReport,
 ) -> CanonicalLeafBindingEvidence {
     CanonicalLeafBindingEvidence {
+        reference_closure: crate::source_closure::source_reference_closure::ReferenceClosureCapture::NotCaptured { reason: "explicit projection-only fixture".into() },
         semantic_memberships: crate::source_closure::requirement_reference_catalog::semantic_membership::canonical::CanonicalMembershipEvidence::NotCaptured {
             reason: "explicit unit fixture; no semantic capture".into(),
         },

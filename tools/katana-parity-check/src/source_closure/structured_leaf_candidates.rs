@@ -11,6 +11,7 @@ use super::source_action_binding::{
 
 mod join;
 mod validation;
+pub(super) use validation::route_identity;
 
 use join::JoinedCandidates;
 use validation::{binding_index, branch_index, source_file_index};
@@ -21,6 +22,15 @@ pub(crate) struct StructuredLeafCandidate {
     pub(crate) identity_fingerprint: String,
     pub(crate) requirement_binding: RequirementBinding,
     pub(crate) route: SourceActionRouteCandidate,
+}
+
+impl StructuredLeafCandidate {
+    pub(in crate::source_closure) fn derive(
+        binding: RequirementBinding,
+        route: SourceActionRouteCandidate,
+    ) -> Result<Self, String> {
+        validation::candidate(binding, route)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -105,7 +115,7 @@ impl StructuredLeafCandidatesReport {
         Ok(report)
     }
 
-    fn fingerprint_value(&self) -> Result<String, String> {
+    pub(super) fn fingerprint_value(&self) -> Result<String, String> {
         let input = FingerprintInput {
             root: &self.root,
             requirement_binding_fingerprint: &self.requirement_binding_fingerprint,

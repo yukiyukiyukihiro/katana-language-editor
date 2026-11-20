@@ -9,7 +9,9 @@ use super::operational_cli::CliOptions;
 #[path = "operational_consumer_join.rs"]
 mod consumer_join;
 #[path = "operational_generic_mapping/host_effect_plan.rs"]
-mod host_effect_plan;
+pub(super) mod host_effect_plan;
+#[path = "operational_generic_mapping/host_workflow_total.rs"]
+pub(super) mod host_workflow_total;
 
 pub(super) fn join_consumer_artifacts(options: &CliOptions) -> Result<(), String> {
     consumer_join::publish(options)

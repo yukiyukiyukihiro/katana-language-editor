@@ -11,6 +11,7 @@ CALLER_PROFILES = {
 }
 REUSABLE_PATH = ".github/workflows/d2-native-acceptance.yml"
 RELEASE_AUXILIARY_PATHS = frozenset((".github/workflows/source-closure.yml",))
+RELEASE_GENERATION_PATH = ".github/workflows/source-closure-generation.yml"
 
 
 def workflow_identity_path(value, qualified=False, ref_required=False):
@@ -45,7 +46,9 @@ def caller_identity(run, event_name):
                 caller_ref=caller_ref, workflow_id=workflow_id)
 
 
-def validate_reference_ref(path_ref, reusable_sha, optional_ref):
+def validate_reference_ref(path_ref, reusable_sha, optional_ref, candidate_sha=None):
+    if candidate_sha is not None:
+        require(reusable_sha == candidate_sha, "reusable workflow is not pinned to candidate SHA")
     if optional_ref is None:
         require(path_ref == reusable_sha, "SHA-pinned reusable path/ref mismatch")
     else:
@@ -54,25 +57,47 @@ def validate_reference_ref(path_ref, reusable_sha, optional_ref):
                  optional_ref == "refs/tags/" + path_ref), "reusable workflow ref/path mismatch")
 
 
-def reusable_identity(run, caller_path, event_ref):
-    references = run.get("referenced_workflows")
-    require(type(references) is list and 1 <= len(references) <= 2,
-            "unapproved reusable workflow references")
-    native, auxiliaries = [], []
+def _allowed_reference_shapes(caller_path):
+    allowed_shapes = (frozenset((REUSABLE_PATH,)),)
+    if caller_path == ".github/workflows/release.yml":
+        allowed_shapes = (
+            frozenset((REUSABLE_PATH,)),
+            frozenset((REUSABLE_PATH, *RELEASE_AUXILIARY_PATHS)),
+            frozenset((REUSABLE_PATH, *RELEASE_AUXILIARY_PATHS, RELEASE_GENERATION_PATH)),
+        )
+    return allowed_shapes
+
+
+def _parse_references(references):
+    parsed = []
     for reference in references:
         require(type(reference) is dict, "invalid reusable workflow identity")
         path, path_ref = workflow_identity_path(reference.get("path"), qualified=True, ref_required=True)
         reference_sha = sha(reference.get("sha"))
         optional_ref = reference.get("ref")
-        validate_reference_ref(path_ref, reference_sha, optional_ref)
-        if path == REUSABLE_PATH:
-            native.append((path, reference_sha, optional_ref))
-        elif caller_path == ".github/workflows/release.yml" and path in RELEASE_AUXILIARY_PATHS:
-            auxiliaries.append(path)
-        else:
-            require(False, "unapproved reusable workflow reference")
-    require(len(native) == 1 and len(auxiliaries) <= 1, "missing/duplicate native workflow reference")
-    reusable_path, reusable_sha, optional_ref = native[0]
+        parsed.append((path, path_ref, reference_sha, optional_ref))
+    return parsed
+
+
+def reusable_identity(run, caller_path, event_ref, candidate_sha):
+    references = run.get("referenced_workflows")
+    require(type(references) is list and references,
+            "unapproved reusable workflow references")
+    parsed = _parse_references(references)
+    paths = [item[0] for item in parsed]
+    shape = frozenset(paths)
+    require(len(paths) == len(shape) and shape in _allowed_reference_shapes(caller_path),
+            "unapproved reusable workflow reference shape")
+    strict_candidate_pin = caller_path == ".github/workflows/release.yml" and len(paths) == 3
+    for path, path_ref, reference_sha, optional_ref in parsed:
+        validate_reference_ref(path_ref, reference_sha, optional_ref,
+                               candidate_sha if strict_candidate_pin else None)
+    native_path = REUSABLE_PATH
+    native = next(reference for reference in references
+                  if workflow_identity_path(reference["path"], qualified=True, ref_required=True)[0] == native_path)
+    reusable_path, _ = workflow_identity_path(native["path"], qualified=True, ref_required=True)
+    reusable_sha = sha(native["sha"])
+    optional_ref = native.get("ref")
     if event_ref is not None:
         require(type(event_ref) is str and event_ref, "invalid provenance event ref")
     return dict(reusable_path=reusable_path, reusable_ref=optional_ref, reusable_sha=reusable_sha)
@@ -85,7 +110,7 @@ def validate_run(run, run_id, attempt, checkout, event_name=None, event_ref=None
     require(type(run.get("run_attempt")) is int and run["run_attempt"] == attempt and
             run.get("repository", {}).get("full_name") == REPO, "run/repository mismatch")
     caller = caller_identity(run, event_name)
-    reusable = reusable_identity(run, caller["caller_path"], event_ref)
+    reusable = reusable_identity(run, caller["caller_path"], event_ref, checkout)
     return dict(**caller, **reusable, checkout_sha=checkout)
 
 

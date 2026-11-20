@@ -88,3 +88,61 @@ fn consumer_artifact_validation_requires_canonical_inputs() {
         matches!(run_cli(&arguments), Err(error) if error.contains("missing required option --input"))
     );
 }
+
+#[test]
+fn total_mapping_validation_requires_immutable_source_inputs() {
+    for (arguments, missing) in [
+        (vec!["validate-total-mapping"], "--input"),
+        (
+            vec!["validate-total-mapping", "--input", "leaf-manifest.json"],
+            "--source-closure",
+        ),
+        (
+            vec![
+                "validate-total-mapping",
+                "--input",
+                "leaf-manifest.json",
+                "--source-closure",
+                "source-closure.json",
+            ],
+            "--branches",
+        ),
+    ] {
+        let arguments = arguments.into_iter().map(str::to_owned).collect::<Vec<_>>();
+        assert!(matches!(
+            run_cli(&arguments),
+            Err(error) if error.contains(&format!("missing required option {missing}"))
+        ));
+    }
+}
+
+#[test]
+fn total_mapping_validation_rejects_publication_options() {
+    for option in ["--output", "--artifact-dir", "--profile-id", "--run-id"] {
+        let arguments = vec![
+            "validate-total-mapping".into(),
+            option.into(),
+            "unexpected-publication-value".into(),
+        ];
+        assert!(matches!(
+            run_cli(&arguments),
+            Err(error) if error == format!("unknown source-closure option: {option}")
+        ));
+    }
+}
+
+#[test]
+fn total_mapping_validation_rejects_duplicate_immutable_input() {
+    let arguments = [
+        "validate-total-mapping",
+        "--input",
+        "first.json",
+        "--input",
+        "second.json",
+    ]
+    .map(str::to_owned);
+    assert!(matches!(
+        run_cli(&arguments),
+        Err(error) if error == "option --input must occur exactly once"
+    ));
+}

@@ -1,61 +1,40 @@
-use std::collections::{BTreeSet, VecDeque};
+use super::checkout::{checked_path, read_and_verify, verify_fixed_blob};
+use crate::source_closure::{
+    scan_state::ScanState,
+    source_scan_queue::{self, QueueAuthority, QueueCapture},
+};
 use std::path::{Path, PathBuf};
 
-use syn::parse_file;
+pub(super) struct DiagnosticAuthority<'a>(pub(super) &'a Path);
 
-use super::super::ast_scan::SourceClosureVisitor;
-use super::super::fingerprint::sha256_hex;
-use super::super::scan_state::ScanState;
-use super::checkout::{checked_path, read_and_verify};
-
-pub(super) fn scan_source(
-    root: &Path,
-    path: &Path,
-    state: &mut ScanState,
-    queue: &mut VecDeque<PathBuf>,
-    seen: &mut BTreeSet<PathBuf>,
-) -> Result<Option<(String, String)>, String> {
-    let canonical = checked_path(root, path)?;
-    if !seen.insert(canonical.clone()) {
-        return Ok(None);
+impl QueueAuthority for DiagnosticAuthority<'_> {
+    fn root(&self) -> &Path {
+        self.0
     }
-    let relative = canonical
-        .strip_prefix(root)
-        .map_err(|_| "source path escapes KatanA checkout".to_string())?
-        .to_string_lossy()
-        .replace('\\', "/");
-    let bytes = read_and_verify(root, &relative)?;
-    let hash = sha256_hex(&bytes);
-    let text = std::str::from_utf8(&bytes)
-        .map_err(|error| format!("source is not UTF-8: {relative}: {error}"))?;
-    let syntax =
-        parse_file(text).map_err(|error| format!("failed to parse source {relative}: {error}"))?;
-    state.record_file(relative.clone(), hash);
-    let mut discovered = Vec::new();
-    SourceClosureVisitor::new(root, &canonical, &relative, state, &mut discovered)
-        .scan_file(&syntax);
-    enqueue_discovered(root, discovered, queue, state);
-    let _ = read_and_verify(root, &relative)?;
-    Ok(Some((relative, text.to_owned())))
+    fn checked(&self, path: &Path) -> Result<PathBuf, String> {
+        checked_path(self.0, path)
+    }
+    fn read(&self, relative: &str) -> Result<Vec<u8>, String> {
+        read_and_verify(self.0, relative)
+    }
+    fn verify(&self, relative: &str, sha: &str) -> Result<(), String> {
+        verify_fixed_blob(self.0, relative, Some(sha))
+    }
+    fn missing_child(
+        &self,
+        path: &Path,
+        error: String,
+        state: &mut ScanState,
+    ) -> Result<(), String> {
+        let relative = crate::source_closure::path_resolution::relative_path(self.0, path);
+        state.mark_target_unresolved(&relative, &std::io::Error::other(error));
+        Ok(())
+    }
 }
 
-fn enqueue_discovered(
-    root: &Path,
-    discovered: Vec<PathBuf>,
-    queue: &mut VecDeque<PathBuf>,
-    state: &mut ScanState,
-) {
-    for child in discovered {
-        match checked_path(root, &child) {
-            Ok(child) => queue.push_back(child),
-            Err(error) => {
-                let io_error = std::io::Error::other(error);
-                let child_relative = child
-                    .strip_prefix(root)
-                    .map(|path| path.to_string_lossy().replace('\\', "/"))
-                    .unwrap_or_else(|_| child.to_string_lossy().into_owned());
-                state.mark_target_unresolved(&child_relative, &io_error);
-            }
-        }
-    }
+pub(super) fn capture(root: &Path, paths: Vec<String>) -> Result<QueueCapture, String> {
+    source_scan_queue::run(
+        &DiagnosticAuthority(root),
+        paths.iter().map(|path| root.join(path)).collect(),
+    )
 }

@@ -7,8 +7,10 @@ pub(super) mod collapse_relation;
 mod document_update;
 mod envelope;
 mod exact_no_action_branch;
-mod file_command_route;
-pub(super) use file_command_route::{COMMAND_SOURCE_SHA256, capture_command_source};
+pub(super) mod file_command_route;
+pub(super) use file_command_route::{
+    COMMAND_SOURCE_SHA256, capture_command_source, file_command_reference_route,
+};
 mod image_ingest_route;
 mod inputs;
 mod layout_route;
@@ -27,7 +29,8 @@ pub(super) use tab_activation_route::{
 };
 mod tab_drag_route;
 pub(super) use tab_drag_route::{
-    REORDER_START, SAME_SLOT_TRANSFER_START, SAME_SLOT_UNGROUP_START, reviewed_tab_drag_candidates,
+    REORDER_START, SAME_SLOT_TRANSFER_START, SAME_SLOT_UNGROUP_START, drag_route_id,
+    reference_tab_drag_candidates, reviewed_tab_drag_candidates,
 };
 mod tab_group_popup_route;
 pub(super) use tab_group_popup_route::reviewed_popup_candidates;
@@ -59,6 +62,20 @@ pub(super) fn audit_requirement_bindings(options: &CliOptions) -> Result<(), Str
     let captured = analysis::capture_source(&katana_root, checked)?;
     let envelope = DiagnosticEnvelope::collect(&katana_root, captured)?;
     write_new_json(output, &envelope)
+}
+
+#[cfg(test)]
+pub(in crate::source_closure) fn reference_seed_paths(
+    root: &std::path::Path,
+) -> Result<Vec<String>, String> {
+    Ok(inputs::read(root)?.paths)
+}
+
+#[cfg(test)]
+pub(in crate::source_closure) fn reference_queue_state(
+    root: &std::path::Path,
+) -> Result<crate::source_closure::scan_state::ScanState, String> {
+    Ok(source_scan::capture(root, inputs::read(root)?.paths)?.state)
 }
 
 #[cfg(test)]

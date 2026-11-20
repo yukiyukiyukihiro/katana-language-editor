@@ -2,36 +2,15 @@ use super::{compare_plan_bytes, ensure_run_id, ensure_supported_profile, partiti
 use crate::source_closure::requirement_reference_catalog::semantic_membership::canonical::ValidationContext;
 use crate::source_closure::requirement_reference_catalog::semantic_membership::canonical::tests::OpenFixture;
 
+#[path = "host_effect_plan/fixture_plan_tests.rs"]
+mod fixture_plan;
+
 #[test]
 fn joins_identity_against_actual_host_effect_plan() -> Result<(), String> {
-    let context = ValidationContext::new()?;
-    let fixture = OpenFixture::load(&context)?;
-    let manifest = fixture.manifest()?;
-    let profile_id = ["macos-latest", "windows-latest", "ubuntu-latest"]
-        .into_iter()
-        .find(|id| {
-            manifest
-                .leafs
-                .iter()
-                .filter(|leaf| leaf.required_profile_ids.iter().any(|p| p == *id))
-                .count()
-                >= 3
-        })
-        .ok_or("fixture lacks a profile population")?;
-    let mapping = mapping_for_fixture(&fixture, profile_id)?;
-    let leafs = mapping.enrich(&fixture.binding, &fixture.branches)?;
-    let stages = partition_stages(leafs, &fixture.binding, profile_id)?;
-    let plan = super::HostEffectPlan {
-        schema: "kle.host-effect-plan.v1",
-        planned_run_id: "run".into(),
-        profile_id: profile_id.into(),
-        source_closure_sha256: "source-hash".into(),
-        profile_fingerprint: "profile-hash".into(),
-        mapping_sha256: "mapping-hash".into(),
-        stages,
-    };
+    let plan = fixture_plan::build()?;
     let stage = plan.stages.in_process_host.first().ok_or("missing stage")?;
     assert_identity_binding(&plan, stage)?;
+    super::binding_intake::tests::assert_issued_plan_digest_and_record_reader(&plan)?;
     Ok(())
 }
 

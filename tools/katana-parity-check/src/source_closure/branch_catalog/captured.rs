@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use super::materialize_branch_catalog_with_reader;
 use crate::source_closure::{
     fingerprint::sha256_hex,
-    model::{BranchCatalogArtifact, ManifestRoot},
+    model::{BranchCatalogArtifact, ManifestRoot, ProfileRecord},
     scan_state::ScanState,
 };
 
@@ -12,8 +12,18 @@ pub(in crate::source_closure) fn materialize_captured_branch_catalog(
     state: &ScanState,
     sources: &[(&str, &str, &str)],
 ) -> Result<BranchCatalogArtifact, String> {
+    /* WHY: 元producerの空profiles診断を保ち、明示入力だけを別入口で受け取る。 */
+    materialize_captured_branch_catalog_with_profiles(root, state, &[], sources)
+}
+
+pub(in crate::source_closure) fn materialize_captured_branch_catalog_with_profiles(
+    root: ManifestRoot,
+    state: &ScanState,
+    profiles: &[ProfileRecord],
+    sources: &[(&str, &str, &str)],
+) -> Result<BranchCatalogArtifact, String> {
     let captured = authenticated_index(state, sources)?;
-    materialize_branch_catalog_with_reader(root, state, &[], |path| {
+    materialize_branch_catalog_with_reader(root, state, profiles, |path| {
         let path = path
             .to_str()
             .ok_or("captured branch source path is not UTF-8")?;

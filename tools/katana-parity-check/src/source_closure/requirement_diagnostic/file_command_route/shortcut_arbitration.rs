@@ -11,7 +11,7 @@ use crate::source_closure::{
 };
 
 #[path = "shortcut_dispatch.rs"]
-mod shortcut_dispatch;
+pub(in crate::source_closure) mod shortcut_dispatch;
 
 pub(super) const CONTEXT: &str = "crates/katana-ui/src/state/shortcut_context.rs";
 pub(super) const KEYS: &str = "crates/katana-ui/src/shell_ui/shortcut_keys.rs";
@@ -41,19 +41,19 @@ const RESERVATION: &[&str] = &[
 ];
 
 #[derive(Serialize)]
-pub(super) struct ShortcutArbitration {
-    context_priority: ShortcutRule,
-    context_eligibility: ShortcutRule,
-    editor_reservation: ShortcutRule,
-    dispatch: shortcut_dispatch::ShortcutDispatch,
+pub(in crate::source_closure) struct ShortcutArbitration {
+    pub(in crate::source_closure) context_priority: ShortcutRule,
+    pub(in crate::source_closure) context_eligibility: ShortcutRule,
+    pub(in crate::source_closure) editor_reservation: ShortcutRule,
+    pub(in crate::source_closure) dispatch: shortcut_dispatch::ShortcutDispatch,
 }
 
 #[derive(Serialize)]
-pub(super) struct ShortcutRule {
+pub(in crate::source_closure) struct ShortcutRule {
     requirement_ids: &'static [&'static str],
-    path: &'static str,
+    pub(in crate::source_closure) path: &'static str,
     file_sha256: String,
-    ordered_statements: Vec<SyntaxEvidence>,
+    pub(in crate::source_closure) ordered_statements: Vec<SyntaxEvidence>,
 }
 
 pub(super) fn capture(root: &Path, shortcuts: &str) -> Result<ShortcutArbitration, String> {
@@ -66,7 +66,11 @@ pub(super) fn fixed_text(root: &Path, path: &str) -> Result<String, String> {
     String::from_utf8(read_and_verify(root, path)?).map_err(|error| error.to_string())
 }
 
-fn capture_text(context: &str, keys: &str, shortcuts: &str) -> Result<ShortcutArbitration, String> {
+pub(in crate::source_closure) fn capture_text(
+    context: &str,
+    keys: &str,
+    shortcuts: &str,
+) -> Result<ShortcutArbitration, String> {
     let context = FixedSource::parse(CONTEXT, context, "ShortcutContextResolver")?;
     let keys = FixedSource::parse(KEYS, keys, "ShortcutKeyOps")?;
     Ok(ShortcutArbitration {
@@ -126,7 +130,7 @@ impl<'a> FixedSource<'a> {
     }
 }
 
-pub(super) fn ordered_statements(
+pub(in crate::source_closure) fn ordered_statements(
     source: &SourceText<'_>,
     block: &Block,
 ) -> Result<Vec<SyntaxEvidence>, String> {
@@ -173,7 +177,7 @@ fn verify_statements(
     Ok(())
 }
 
-pub(super) fn tokens(text: &str) -> Result<String, String> {
+pub(in crate::source_closure) fn tokens(text: &str) -> Result<String, String> {
     text.parse::<TokenStream>()
         .map(|tokens| tokens.to_string())
         .map_err(|error| error.to_string())

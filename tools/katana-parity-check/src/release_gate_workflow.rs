@@ -130,10 +130,10 @@ fn reject_ignored_workflow_failures(lines: &[&str]) -> Result<(), String> {
 }
 
 impl ReleaseGateAudit {
-    pub(crate) fn job_section<'a>(
-        lines: &'a [&'a str],
+    pub(crate) fn job_section<'lines, 'line>(
+        lines: &'lines [&'line str],
         job: &str,
-    ) -> Result<&'a [&'a str], String> {
+    ) -> Result<&'lines [&'line str], String> {
         let header = format!("  {job}:");
         let starts = lines
             .iter()
@@ -175,10 +175,10 @@ impl ReleaseGateAudit {
             .ok_or_else(|| format!("source-closure native host E2E is missing `{expected}`"))
     }
 
-    pub(crate) fn step_section<'a>(
-        lines: &'a [&'a str],
+    pub(crate) fn step_section<'lines, 'line>(
+        lines: &'lines [&'line str],
         step_name: &str,
-    ) -> Result<&'a [&'a str], String> {
+    ) -> Result<&'lines [&'line str], String> {
         let header = format!("      - name: {step_name}");
         let start = lines
             .iter()

@@ -23,12 +23,12 @@ const SAVE_PATTERN: &str = "AppAction::SaveDocument";
 const SAVE_ARM: &[&str] = &["AppAction::SaveDocument => self.handle_save_document(),"];
 
 #[derive(Serialize)]
-pub(super) struct SaveDispatch {
-    frame: ShortcutRule,
-    take_action: ShortcutRule,
-    process_action: ShortcutRule,
-    save_arm: ShortcutRule,
-    save_handler: ShortcutRule,
+pub(in crate::source_closure) struct SaveDispatch {
+    pub(in crate::source_closure) frame: ShortcutRule,
+    pub(in crate::source_closure) take_action: ShortcutRule,
+    pub(in crate::source_closure) process_action: ShortcutRule,
+    pub(in crate::source_closure) save_arm: ShortcutRule,
+    pub(in crate::source_closure) save_handler: ShortcutRule,
 }
 
 pub(super) fn capture(root: &Path, update: &str) -> Result<SaveDispatch, String> {
@@ -38,7 +38,7 @@ pub(super) fn capture(root: &Path, update: &str) -> Result<SaveDispatch, String>
     capture_text(update, &action, &dispatch, &document)
 }
 
-fn capture_text(
+pub(in crate::source_closure) fn capture_text(
     update: &str,
     action: &str,
     dispatch: &str,

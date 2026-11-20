@@ -5,7 +5,7 @@ use crate::source_closure::requirement_reference_catalog::semantic_membership::c
 pub(super) fn validate_canonical_binding(
     loaded: &LoadedArtifacts,
     context: &ValidationContext,
-) -> Result<(), String> {
+) -> Result<super::semantic::ValidatedMembership, String> {
     loaded
         .leaf_manifest
         .canonical_binding
@@ -15,20 +15,19 @@ pub(super) fn validate_canonical_binding(
             &loaded.source_closure_bytes,
             context,
         )
-        .map(|_| ())
 }
 
 pub(super) fn validate(
     loaded: &LoadedArtifacts,
     mode: ArtifactValidationMode,
     context: &ValidationContext,
-) -> Result<(), String> {
+) -> Result<Option<super::semantic::ValidatedMembership>, String> {
     let binding = &loaded.leaf_manifest.canonical_binding;
     if !matches!(
         mode,
         ArtifactValidationMode::KleRelease | ArtifactValidationMode::Full
     ) {
-        return Ok(());
+        return Ok(None);
     }
     binding.check_revision()?;
     let sdk = SdkSourceRoot::open_default()
@@ -41,5 +40,8 @@ pub(super) fn validate(
             &sdk,
             context,
         )
-        .map(|_| ())
+        .and_then(|validated| {
+            loaded.require_final_source(&validated)?;
+            Ok(Some(validated))
+        })
 }

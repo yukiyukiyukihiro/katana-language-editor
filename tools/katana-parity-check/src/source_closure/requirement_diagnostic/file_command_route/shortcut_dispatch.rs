@@ -47,9 +47,9 @@ const CONSUME_STATEMENTS: &[&str] = &[
 ];
 
 #[derive(Serialize)]
-pub(super) struct ShortcutDispatch {
-    registered_action_selection: ShortcutRule,
-    input_consumption: ShortcutRule,
+pub(in crate::source_closure) struct ShortcutDispatch {
+    pub(in crate::source_closure) registered_action_selection: ShortcutRule,
+    pub(in crate::source_closure) input_consumption: ShortcutRule,
 }
 
 pub(super) fn capture(text: &str) -> Result<ShortcutDispatch, String> {

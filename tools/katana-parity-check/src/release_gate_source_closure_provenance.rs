@@ -1,11 +1,17 @@
 use crate::release_gate::ReleaseGateAudit;
+use crate::release_gate_source_closure_graph::{
+    SourceClosureWorkflowDocument, SourceClosureWorkflowGraph,
+};
 
 impl ReleaseGateAudit {
     pub(crate) fn validate_source_closure_provenance_capture_contract(
-        lines: &[&str],
+        graph: &SourceClosureWorkflowGraph<'_>,
     ) -> Result<(), String> {
-        let assemble = Self::job_section(lines, "assemble-validate-materialize")?;
-        let step = Self::step_section(assemble, "Capture same-run read-only provenance")?;
+        let assemble = graph.job(
+            SourceClosureWorkflowDocument::Generation,
+            "assemble-validate-materialize",
+        )?;
+        let step = Self::step_section(&assemble, "Capture same-run read-only provenance")?;
         let command = step
             .iter()
             .map(|line| line.trim())

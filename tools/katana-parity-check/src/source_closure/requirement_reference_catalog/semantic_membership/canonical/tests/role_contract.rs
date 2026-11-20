@@ -3,7 +3,6 @@ use super::*;
 const REVIEWED_OCCURRENCES: usize = 21;
 const REVIEWED_LOCAL_SYMBOLS: usize = 22;
 const REVIEWED_TRAIT_PAIRS: usize = 4;
-const REVIEWED_FILE_REFERENCE_FIXTURE: usize = 210;
 
 #[test]
 fn checker_requires_the_pinned_role_contract() -> Result<(), String> {
@@ -27,7 +26,10 @@ fn checker_requires_the_pinned_role_contract() -> Result<(), String> {
 fn reviewed_file_and_symbol_references_bind_without_claiming_execution() -> Result<(), String> {
     let context = ValidationContext::new()?;
     let fixture = OpenFixture::load(&context)?;
+    fixture.validated(&context)?;
     let catalog = captured(&fixture.binding.semantic_memberships)?;
+    let reviewed_files =
+        super::super::role_contract::file_population_tests::verify(&catalog.references)?;
     let occurrences = catalog
         .membership_view
         .rows
@@ -43,10 +45,7 @@ fn reviewed_file_and_symbol_references_bind_without_claiming_execution() -> Resu
         .collect::<Vec<_>>();
     assert_eq!(
         bound.len(),
-        REVIEWED_OCCURRENCES
-            + REVIEWED_LOCAL_SYMBOLS
-            + REVIEWED_FILE_REFERENCE_FIXTURE
-            + REVIEWED_TRAIT_PAIRS
+        REVIEWED_OCCURRENCES + REVIEWED_LOCAL_SYMBOLS + reviewed_files + REVIEWED_TRAIT_PAIRS
     );
     assert_eq!(
         bound

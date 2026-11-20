@@ -15,7 +15,7 @@ mod reference_selector;
 #[path = "requirement_reference_catalog/row_selection.rs"]
 mod row_selection;
 #[path = "requirement_reference_catalog/rows.rs"]
-mod rows;
+pub(in crate::source_closure) mod rows;
 #[path = "requirement_reference_catalog/selection.rs"]
 mod selection;
 #[path = "requirement_reference_catalog/semantic_membership.rs"]

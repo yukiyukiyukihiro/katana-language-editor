@@ -15,7 +15,8 @@ use syn::{
 use super::ast_resolution::collect_lexical_imports;
 use super::ast_scan::SourceClosureVisitor;
 pub(super) use super::{ast_resolution, lexical_resolver, scan_state};
-use dispatch::{app_action_pattern_variants, direct_handler_calls};
+pub(super) use dispatch::app_action_pattern_variants;
+use dispatch::direct_handler_calls;
 use input::input_candidates_for_condition;
 
 include!("ast_visit/items.inc");

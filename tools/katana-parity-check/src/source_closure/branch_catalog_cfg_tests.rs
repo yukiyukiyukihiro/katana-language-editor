@@ -199,3 +199,6 @@ fn assert_catalog_keeps_all_branches_unclassified(
         catalog.unclassified_branch_ids.contains(&branch.branch_id) && branch.outcomes.is_empty()
     }));
 }
+
+#[path = "branch_catalog_cfg_tests/source_derived_profile_tests.rs"]
+mod source_derived_profile_tests;

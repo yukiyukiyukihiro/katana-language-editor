@@ -211,28 +211,10 @@ class TrackedDispatchTests(unittest.TestCase):
         self.assertEqual([node.id for node in run.args], ['root', 'tracked_directory', 'system', 'tracked_plan'])
 
     def test_real_main_routes_sealed_plan_on_posix_and_windows(self):
+        from tracked_ntfs_routing_fixture import routing_context
+
         for system in ('macos', 'windows'):
-            with self.subTest(system=system), tempfile.TemporaryDirectory() as directory, contextlib.ExitStack() as stack:
-                plan = dict(host_os=system, required_pairs=[], selected=[], not_required=[],
-                    new_suite=unittest.TestSuite(), old_suite=unittest.TestSuite(),
-                    runtime_to_source={}, subtest_cases={})
-                record = dict(host_os=system, required_pairs=[], selected=[], not_required=[],
-                    completed_pairs=[], success=True, skips=0, tests_run=0)
-                new = dict(plan, sealed_marker='new domain plan')
-                for target, name, value in ((normal, 'admission', []), (normal, 'host_os', system),
-                        (normal, 'build_inventory', self.inventory), (normal, 'read_json', self.policy),
-                        (normal, 'discover', unittest.TestSuite()),
-                        (tracked, 'split', (new, self.inventory, self.policy, unittest.TestSuite())),
-                        (relevant, 'split', (plan, self.inventory, self.policy, unittest.TestSuite())),
-                        (relevant, '_split_builder', (plan, self.inventory, self.policy, unittest.TestSuite())),
-                        (cleanup, 'split', (plan, self.inventory, self.policy, unittest.TestSuite())),
-                        (cleanup, 'run_domain', record),
-                        (normal, 'dispatch', plan), (normal, 'run_selected', record),
-                        (normal, 'launch_resolver', record), (relevant, 'launch', record),
-                        (normal.tempfile, 'mkdtemp', directory)):
-                    stack.enter_context(patch.object(target, name, return_value=value))
-                stack.enter_context(patch.object(sys, 'argv', ['normal-unit']))
-                route = stack.enter_context(patch.object(tracked, 'run_domain', return_value=record))
+            with self.subTest(system=system), routing_context(self, ROOT, system) as (directory, new, route):
                 self.assertEqual(normal.main(), 0)
                 route.assert_called_once_with(ROOT, Path(directory), system, new)
 

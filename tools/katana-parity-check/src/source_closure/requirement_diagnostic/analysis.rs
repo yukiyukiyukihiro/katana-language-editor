@@ -1,16 +1,14 @@
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::checkout::{read_and_verify, verify_checkout, verify_fixed_blob};
 use super::inputs::DiagnosticInputs;
 use super::root::diagnostic_root;
-use super::source_scan::scan_source;
 use crate::source_closure::{
     branch_catalog::ValidatedScopeSourceBytes,
     external_ui_dependency::audit_locked_sources,
     fingerprint::sha256_hex,
     model::{ExternalUiDependency, ManifestRoot, SourceClosureArtifact, SourceClosureFile},
-    qualified_action_binding,
     scan_state::ScanState,
 };
 
@@ -48,21 +46,8 @@ pub(super) fn capture_source(
 type InvocationSources = Vec<(String, String)>;
 
 fn scan(katana_root: &Path, paths: Vec<String>) -> Result<(ScanState, InvocationSources), String> {
-    let mut state = ScanState::default();
-    let mut queue = paths
-        .into_iter()
-        .map(|path| katana_root.join(path))
-        .collect::<VecDeque<_>>();
-    let mut seen = BTreeSet::new();
-    let mut invocation_sources = Vec::new();
-    while let Some(path) = queue.pop_front() {
-        if let Some(source) = scan_source(katana_root, &path, &mut state, &mut queue, &mut seen)? {
-            invocation_sources.push(source);
-        }
-    }
-    state.finalize_unscanned_targets();
-    qualified_action_binding::resolve(&mut state, |path| read_and_verify(katana_root, path))?;
-    Ok((state, invocation_sources))
+    let captured = super::source_scan::capture(katana_root, paths)?;
+    Ok((captured.state, captured.sources))
 }
 
 fn make_source(
@@ -70,30 +55,10 @@ fn make_source(
     root: ManifestRoot,
     external_ui: ExternalUiDependency,
 ) -> SourceClosureArtifact {
-    let edge_index = state
-        .edges
-        .iter()
-        .map(|edge| (edge.id.clone(), edge.clone()))
-        .collect::<BTreeMap<_, _>>();
-    let files = state
-        .files
-        .iter()
-        .map(|(path, file)| SourceClosureFile {
-            path: path.clone(),
-            sha256: file.sha256.clone(),
-            incoming_edges: file
-                .incoming_edges
-                .iter()
-                .filter_map(|id| edge_index.get(id).cloned())
-                .collect(),
-            classification: file.classification.clone(),
-            classification_rationale: file.classification_rationale.clone(),
-        })
-        .collect();
     SourceClosureArtifact {
         root,
         profiles: Vec::new(),
-        files,
+        files: source_files(state),
         external_ui_semantic_dependencies: vec![external_ui],
         unresolved_edges: state.unresolved_edges.clone(),
         source_derived_native_target: None,
@@ -129,4 +94,27 @@ impl DiagnosticCapture {
         )?;
         verify_checkout(katana_root)
     }
+}
+
+fn source_files(state: &ScanState) -> Vec<SourceClosureFile> {
+    let edge_index = state
+        .edges
+        .iter()
+        .map(|edge| (edge.id.clone(), edge.clone()))
+        .collect::<BTreeMap<_, _>>();
+    state
+        .files
+        .iter()
+        .map(|(path, file)| SourceClosureFile {
+            path: path.clone(),
+            sha256: file.sha256.clone(),
+            incoming_edges: file
+                .incoming_edges
+                .iter()
+                .filter_map(|id| edge_index.get(id).cloned())
+                .collect(),
+            classification: file.classification.clone(),
+            classification_rationale: file.classification_rationale.clone(),
+        })
+        .collect()
 }

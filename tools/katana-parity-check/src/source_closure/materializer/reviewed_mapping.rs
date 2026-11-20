@@ -1,10 +1,11 @@
 use super::{EvidenceCapture, SourceClosureMaterializer, preparation, semantic};
 use crate::source_closure::{
     actual_reference::ActualReferenceVerifier,
-    artifact_model::{ActionOriginsArtifact, BranchCatalogArtifact},
+    artifact_model::{ActionOriginsArtifact, BranchCatalogArtifact, SourceClosureArtifact},
     branch_catalog::ValidatedScopeSourceBytes,
     canonical_leaf_binding::CanonicalLeafBindingEvidence,
     external_ui_dependency::captured_editor_input_entries,
+    fixed_reference::SdkSourceRoot,
     generic_interaction_mapping::{
         self,
         reviewed_catalog::{ReviewedMappingCatalog, inspect_reviewed_catalog},
@@ -23,7 +24,11 @@ impl SourceClosureMaterializer {
         inspect(
             verified,
             katana_root,
-            generic_interaction_mapping::inspect_reviewed_search,
+            |binding, branches, actions, sources, _| {
+                generic_interaction_mapping::inspect_reviewed_search(
+                    binding, branches, actions, sources,
+                )
+            },
         )
     }
 
@@ -31,7 +36,13 @@ impl SourceClosureMaterializer {
         verified: &VerifiedSourceClosureInput,
         katana_root: &Path,
     ) -> Result<ReviewedTextEditMapping, String> {
-        inspect(verified, katana_root, inspect_reviewed_text_edit)
+        inspect(
+            verified,
+            katana_root,
+            |binding, branches, actions, sources, _| {
+                inspect_reviewed_text_edit(binding, branches, actions, sources)
+            },
+        )
     }
 
     pub(in crate::source_closure) fn inspect_reviewed_catalog(
@@ -49,8 +60,16 @@ impl SourceClosureMaterializer {
         inspect(
             verified,
             katana_root,
-            |binding, branches, actions, sources| {
-                inspect_reviewed_catalog(binding, branches, actions, sources, editor_input)
+            |binding, branches, actions, sources, closure| {
+                inspect_reviewed_catalog(
+                    binding,
+                    branches,
+                    actions,
+                    sources,
+                    editor_input,
+                    closure,
+                    |path| SdkSourceRoot::open(katana_root)?.read(path),
+                )
             },
         )
     }
@@ -59,7 +78,7 @@ impl SourceClosureMaterializer {
         verified: &VerifiedSourceClosureInput,
         katana_root: &Path,
     ) -> Result<ReviewedTabPopupMapping, String> {
-        inspect(verified, katana_root, |binding, branches, _, sources| {
+        inspect(verified, katana_root, |binding, branches, _, sources, _| {
             inspect_reviewed_tab_popup(binding, branches, sources)
         })
     }
@@ -73,6 +92,7 @@ fn inspect<T>(
         &BranchCatalogArtifact,
         &ActionOriginsArtifact,
         &[ValidatedScopeSourceBytes<'_>],
+        &SourceClosureArtifact,
     ) -> Result<T, String>,
 ) -> Result<T, String> {
     let context = semantic::ValidationContext::new()?;
@@ -86,5 +106,11 @@ fn inspect<T>(
         &source_bytes,
         &prepared.branches,
     )?;
-    capture(binding, &prepared.branches, &prepared.actions, &sources)
+    capture(
+        binding,
+        &prepared.branches,
+        &prepared.actions,
+        &sources,
+        &prepared.source,
+    )
 }

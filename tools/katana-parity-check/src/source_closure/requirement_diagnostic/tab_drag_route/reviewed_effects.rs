@@ -5,6 +5,9 @@ use crate::source_closure::structured_leaf_candidates::{
     StructuredLeafCandidate, StructuredLeafCandidatesReport,
 };
 
+mod reference;
+pub(in crate::source_closure) use reference::reference_tab_drag_candidates;
+
 const REQUIREMENT: &str = "document.tab-operation-family";
 const DECISION: &str = "crates/katana-ui/src/views/top_bar/tab_bar/drag.rs";
 const DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch_secondary.rs";
@@ -59,35 +62,20 @@ const SOURCES: &[SourcePin] = &[
     },
 ];
 
-const ROUTES: &[RoutePin] = &[
-    RoutePin {
-        requirement: REQUIREMENT,
-        action: "ReorderDocument",
-        binding_path: DECISION,
-        branch_lines: (REORDER_START, 65),
-        construction_lines: (61, 65),
-        dispatch_path: DISPATCH,
-        dispatch_lines: (35, 39),
-    },
-    RoutePin {
-        requirement: REQUIREMENT,
-        action: "ReorderDocument",
-        binding_path: DECISION,
-        branch_lines: (SAME_SLOT_TRANSFER_START, 86),
-        construction_lines: (81, 85),
-        dispatch_path: DISPATCH,
-        dispatch_lines: (35, 39),
-    },
-    RoutePin {
-        requirement: REQUIREMENT,
-        action: "ReorderDocument",
-        binding_path: DECISION,
-        branch_lines: (SAME_SLOT_UNGROUP_START, 101),
-        construction_lines: (96, 100),
-        dispatch_path: DISPATCH,
-        dispatch_lines: (35, 39),
-    },
-];
+mod route_pins;
+use route_pins::ROUTES;
+
+pub(in crate::source_closure) fn drag_route_id(start: usize, end: usize) -> Result<String, String> {
+    let matching = ROUTES
+        .iter()
+        .filter(|pin| pin.route.branch_lines == (start, end))
+        .map(|pin| pin.id)
+        .collect::<Vec<_>>();
+    match matching.as_slice() {
+        [id] => Ok((*id).into()),
+        _ => Err("drag source span has no unique reviewed route ID".into()),
+    }
+}
 
 pub(in crate::source_closure) fn reviewed_tab_drag_candidates<'a>(
     report: &'a StructuredLeafCandidatesReport,
@@ -99,5 +87,8 @@ pub(in crate::source_closure) fn reviewed_tab_drag_candidates<'a>(
         required_source(sources, super::WRAPPER)?,
         required_source(sources, super::ROUTE)?,
     )?;
-    ROUTES.iter().map(|route| route.candidate(report)).collect()
+    ROUTES
+        .iter()
+        .map(|pin| pin.route.candidate(report))
+        .collect()
 }

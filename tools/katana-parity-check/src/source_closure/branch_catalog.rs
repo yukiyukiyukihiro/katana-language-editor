@@ -1,7 +1,10 @@
 mod captured;
 mod cfg_scope;
 pub(super) use captured::materialize_captured_branch_catalog;
+#[cfg(test)]
+pub(super) use captured::materialize_captured_branch_catalog_with_profiles;
 mod scope_evidence;
+pub(in crate::source_closure) use scope_evidence::ValidatedScopeView;
 pub(crate) use scope_evidence::{BranchScopeEvidence, ValidatedScopeSourceBytes};
 #[path = "branch_catalog/record.rs"]
 mod record;

@@ -20,8 +20,13 @@ mod projection;
 mod publication_eligibility;
 #[path = "canonical/publication_proof.rs"]
 mod publication_proof;
+#[path = "canonical/reference_subjects.rs"]
+mod reference_subjects;
 #[path = "canonical/requirement_anchors.rs"]
 mod requirement_anchors;
+pub(in crate::source_closure) use reference_subjects::{
+    ReferenceCatalogView, ReferenceSubject, reference_catalog_view,
+};
 #[path = "canonical/retained_action_diagnostics.rs"]
 mod retained_action_diagnostics;
 #[path = "canonical/reviewed_breadcrumb_source.rs"]

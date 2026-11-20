@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from runner_platform import InventoryError, build_inventory, plan_native, validate_policy, validate_schema
+from runner_documentation_contract import SEALED_NTFS_SOURCE, sealed_ntfs_policy_errors
 
 
 def documented_policy_errors(documented, required, own_modules):
@@ -24,6 +25,9 @@ def documented_policy_errors(documented, required, own_modules):
         entry = required[source]
         if entry["classification"] != classification:
             errors.append(f"classification differs: {source}")
+            continue
+        if source == SEALED_NTFS_SOURCE:
+            errors.extend(sealed_ntfs_policy_errors(source, entry))
             continue
         positive, negative = shapes[classification]
         if classification == "G" and source.split("::")[0] in resolver_files:

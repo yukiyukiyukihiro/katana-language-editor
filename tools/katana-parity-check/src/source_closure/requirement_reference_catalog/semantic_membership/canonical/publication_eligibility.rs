@@ -4,7 +4,11 @@ use crate::source_closure::fingerprint::sha256_hex;
 pub(in crate::source_closure) struct ValidatedMembership {
     identity: String,
     errors: Vec<String>,
+    reference: Option<crate::source_closure::source_reference_closure::ValidatedReferenceClosure>,
 }
+
+#[path = "publication_eligibility/source_binding.rs"]
+mod source_binding;
 impl ValidatedMembership {
     pub(super) fn not_captured(evidence: &CanonicalMembershipEvidence) -> Result<Self, String> {
         Self::from_verified(evidence)
@@ -13,6 +17,7 @@ impl ValidatedMembership {
         Ok(Self {
             identity: identity::hash(evidence)?,
             errors: evidence_errors(evidence),
+            reference: None,
         })
     }
     pub(in crate::source_closure) fn require_identity(
@@ -72,13 +77,7 @@ fn evidence_errors_allowing(
         return vec!["semantic publication denied: semantic_memberships_not_captured".into()];
     };
     let mut errors = Vec::new();
-    if let Err(error) = super::role_contract::verify_with_facts(
-        &catalog.role_contract,
-        &catalog.typed_facts,
-        &catalog.references,
-    ) {
-        errors.push(format!("semantic publication denied: {error}"));
-    }
+    append_role_errors(catalog, &mut errors);
     /* WHY: 契約はcheckerが採用した実identityだけ。未採用の契約は公開許可にならない。 */
     if catalog.role_contract.entries.is_empty()
         || catalog.membership_view.has_unreviewed_occurrences()
@@ -113,4 +112,17 @@ fn has_open_checker_coverage(
                 .iter()
                 .any(|item| disallowed(&item.open_obligations))
         })
+}
+
+fn append_role_errors(
+    catalog: &super::model::CanonicalMembershipCatalog,
+    errors: &mut Vec<String>,
+) {
+    if let Err(error) = super::role_contract::verify_with_facts(
+        &catalog.role_contract,
+        &catalog.typed_facts,
+        &catalog.references,
+    ) {
+        errors.push(format!("semantic publication denied: {error}"));
+    }
 }

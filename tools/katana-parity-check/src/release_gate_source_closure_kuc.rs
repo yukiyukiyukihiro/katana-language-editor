@@ -1,30 +1,47 @@
 use crate::release_gate::ReleaseGateAudit;
+use crate::release_gate_source_closure_graph::{
+    SourceClosureWorkflowDocument, SourceClosureWorkflowGraph,
+};
 use crate::release_gate_sources::WORKSPACE_MANIFEST;
 
 const KUC_DEPENDENCY_CHECKOUT: &str = "Checkout KUC dependency source";
+const SOURCE_CLOSURE_KUC_JOB_COUNT: usize = 6;
 const KUC_CHECKOUT_EVIDENCE: &[&str] = &[
     "uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd",
     "repository: HiroyukiFuruno/katana-ui-core",
     "path: katana-ui-core",
 ];
-const SOURCE_CLOSURE_KUC_JOBS: &[&str] = &[
-    "capture-profile",
-    "assemble-validate-materialize",
-    "produce-consumer-profile",
-    "validate-joined-consumer",
-    "native-host-e2e",
-];
-
 impl ReleaseGateAudit {
     pub(crate) fn validate_source_closure_kuc_checkout_contract(
-        lines: &[&str],
+        graph: &SourceClosureWorkflowGraph<'_>,
     ) -> Result<(), String> {
-        for job_name in SOURCE_CLOSURE_KUC_JOBS {
-            let job = Self::job_section(lines, job_name)?;
-            validate_kuc_checkout(job, job_name)?;
+        for (document, job_name) in source_closure_kuc_jobs() {
+            let job = graph.job(document, job_name)?;
+            validate_kuc_checkout(&job, job_name)?;
         }
         Ok(())
     }
+}
+
+fn source_closure_kuc_jobs()
+-> [(SourceClosureWorkflowDocument, &'static str); SOURCE_CLOSURE_KUC_JOB_COUNT] {
+    [
+        (SourceClosureWorkflowDocument::Generation, "capture-profile"),
+        (
+            SourceClosureWorkflowDocument::Generation,
+            "assemble-validate-materialize",
+        ),
+        (
+            SourceClosureWorkflowDocument::Consumer,
+            "produce-consumer-profile",
+        ),
+        (
+            SourceClosureWorkflowDocument::Consumer,
+            "validate-joined-consumer",
+        ),
+        (SourceClosureWorkflowDocument::Consumer, "native-host-e2e"),
+        (SourceClosureWorkflowDocument::HostEffect, "host-effect"),
+    ]
 }
 
 fn validate_kuc_checkout(lines: &[&str], job_name: &str) -> Result<(), String> {

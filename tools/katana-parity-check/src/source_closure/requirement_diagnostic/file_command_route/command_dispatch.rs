@@ -144,7 +144,10 @@ fn variants(
     Ok(variants)
 }
 
-pub(super) fn match_action<'a>(syntax: &'a File, name: &str) -> Result<&'a ExprMatch, String> {
+pub(in crate::source_closure) fn match_action<'a>(
+    syntax: &'a File,
+    name: &str,
+) -> Result<&'a ExprMatch, String> {
     let method = unique_method(syntax, "KatanaApp", name)?;
     let [Stmt::Expr(Expr::Match(dispatch), None)] = method.block.stmts.as_slice() else {
         return Err("dispatcher is not one top-level match".into());

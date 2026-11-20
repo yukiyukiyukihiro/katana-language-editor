@@ -10,10 +10,13 @@ use super::super::{
     requirement_source_inventory::RequirementSourceInventoryReport,
     source_action_binding::SourceActionBindingReport,
     source_requirement_alias_ledger::RequirementSourceAliasLedger,
+    static_command::{SourceSaveDraftV1, diagnostic_draft},
     structured_leaf_candidates::StructuredLeafCandidatesReport,
 };
 use super::{DIAGNOSTIC_SCHEMA, analysis::DiagnosticCapture};
 
+#[path = "envelope/canonical_parents.rs"]
+mod canonical_parents;
 mod routes;
 use routes::RouteDiagnostics;
 
@@ -33,6 +36,7 @@ pub(super) struct DiagnosticEnvelope {
     pub(super) source_action_bindings: SourceActionBindingReport,
     pub(super) source_leaf_candidates: StructuredLeafCandidatesReport,
     source_selection_diagnostic: SourceSelection,
+    file_save_source_draft: SourceSaveDraftV1,
     #[serde(flatten)]
     routes: RouteDiagnostics,
 }
@@ -43,39 +47,77 @@ struct RequirementAnalysis {
     all_bindings: RequirementBindingResult,
     source_action_bindings: SourceActionBindingReport,
     source_leaf_candidates: StructuredLeafCandidatesReport,
+    canonical_all_bindings: RequirementBindingResult,
+    canonical_source_action_bindings: SourceActionBindingReport,
+    canonical_source_leaf_candidates: StructuredLeafCandidatesReport,
 }
 
 impl RequirementAnalysis {
+    fn file_save_source_draft(
+        &self,
+        root: &Path,
+        requirements: &[u8],
+    ) -> Result<SourceSaveDraftV1, String> {
+        self.verify_same_capture_parents()?;
+        diagnostic_draft(
+            root,
+            &self.all_bindings,
+            &self.source_action_bindings,
+            &self.source_leaf_candidates,
+            requirements,
+        )
+    }
+
+    fn verify_same_capture_parents(&self) -> Result<(), String> {
+        canonical_parents::verify(
+            &self.all_bindings,
+            &self.source_action_bindings,
+            &self.source_leaf_candidates,
+            &self.canonical_all_bindings,
+            &self.canonical_source_action_bindings,
+            &self.canonical_source_leaf_candidates,
+        )
+    }
+
     fn collect(
         captured: &DiagnosticCapture,
         branches: &BranchCatalogArtifact,
     ) -> Result<Self, String> {
-        let source = &captured.source;
-        let state = &captured.state;
-        let requirements = &captured.requirements;
-        let bindings = RequirementSourceAliasLedger::bind_verified_requirements(source, branches)?;
-        let inventory = RequirementSourceInventoryReport::build(
-            requirements,
-            source,
-            &RequirementSourceAliasLedger::verified_alias_entries()?,
-        )?;
-        let all_bindings = RequirementBindingResult::build(&inventory.entries(), source, branches)?;
-        let source_action_bindings =
-            SourceActionBindingReport::build(state, source, &all_bindings)?;
-        let source_leaf_candidates = StructuredLeafCandidatesReport::build(
-            source,
-            branches,
-            &all_bindings,
-            &source_action_bindings,
-        )?;
-        Ok(Self {
-            bindings,
-            inventory,
-            all_bindings,
-            source_action_bindings,
-            source_leaf_candidates,
-        })
+        let records = capture_records(captured, branches)?;
+        Ok(Self { ..records })
     }
+}
+
+fn capture_records(
+    captured: &DiagnosticCapture,
+    branches: &BranchCatalogArtifact,
+) -> Result<RequirementAnalysis, String> {
+    let source = &captured.source;
+    let bindings = RequirementSourceAliasLedger::bind_verified_requirements(source, branches)?;
+    let inventory = RequirementSourceInventoryReport::build(
+        &captured.requirements,
+        source,
+        &RequirementSourceAliasLedger::verified_alias_entries()?,
+    )?;
+    let all_bindings = RequirementBindingResult::build(&inventory.entries(), source, branches)?;
+    let source_action_bindings =
+        SourceActionBindingReport::build(&captured.state, source, &all_bindings)?;
+    let source_leaf_candidates = StructuredLeafCandidatesReport::build(
+        source,
+        branches,
+        &all_bindings,
+        &source_action_bindings,
+    )?;
+    Ok(RequirementAnalysis {
+        bindings,
+        inventory,
+        canonical_all_bindings: all_bindings.clone(),
+        canonical_source_action_bindings: source_action_bindings.clone(),
+        canonical_source_leaf_candidates: source_leaf_candidates.clone(),
+        all_bindings,
+        source_action_bindings,
+        source_leaf_candidates,
+    })
 }
 
 impl DiagnosticEnvelope {
@@ -85,6 +127,8 @@ impl DiagnosticEnvelope {
         let source_selection_diagnostic =
             select_sources(&captured, &branches, &actions, &requirements)?;
         let routes = RouteDiagnostics::collect(katana_root, &branches, &requirements)?;
+        let file_save_source_draft =
+            requirements.file_save_source_draft(katana_root, &captured.requirements)?;
         captured.verify_unchanged(katana_root)?;
         Ok(Self {
             schema_version: DIAGNOSTIC_SCHEMA,
@@ -101,6 +145,7 @@ impl DiagnosticEnvelope {
             source_action_bindings: requirements.source_action_bindings,
             source_leaf_candidates: requirements.source_leaf_candidates,
             source_selection_diagnostic,
+            file_save_source_draft,
             routes,
         })
     }
@@ -139,3 +184,7 @@ fn source_artifacts(
 #[cfg(test)]
 #[path = "source_selection_tests.rs"]
 mod source_selection_tests;
+
+#[cfg(test)]
+#[path = "../static_command/diagnostic_tests.rs"]
+mod file_save_source_tests;

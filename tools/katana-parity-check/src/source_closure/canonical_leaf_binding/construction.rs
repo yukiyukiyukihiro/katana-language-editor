@@ -17,6 +17,29 @@ impl CanonicalLeafBindingEvidence {
         source_anchors: SourceAnchorEvidence,
         branch_scopes: BranchScopeEvidence,
         semantic_memberships: super::semantic::CanonicalMembershipEvidence,
+        sdk: &crate::source_closure::fixed_reference::SdkSourceRoot,
+    ) -> Result<Self, String> {
+        let mut binding = Self::build_population(
+            source,
+            branches,
+            state,
+            source_anchors,
+            branch_scopes,
+            semantic_memberships,
+        )?;
+        let source_bytes = source.publication_bytes()?;
+        binding.reference_closure =
+            binding.capture_reference_sdk(source, branches, &source_bytes, sdk)?;
+        Ok(binding)
+    }
+
+    fn build_population(
+        source: &SourceClosureArtifact,
+        branches: &BranchCatalogArtifact,
+        state: &ScanState,
+        source_anchors: SourceAnchorEvidence,
+        branch_scopes: BranchScopeEvidence,
+        semantic_memberships: super::semantic::CanonicalMembershipEvidence,
     ) -> Result<Self, String> {
         let inventory = inventory(source)?;
         let t2 = RequirementBindingResult::build(&inventory.entries(), source, branches)?;
@@ -31,7 +54,29 @@ impl CanonicalLeafBindingEvidence {
             source_anchors,
             branch_scopes,
             semantic_memberships,
+            reference_closure: crate::source_closure::source_reference_closure::ReferenceClosureCapture::NotCaptured {
+                reason: "explicit partial source evidence".into(),
+            },
         })
+    }
+
+    #[cfg(test)]
+    pub(in crate::source_closure) fn build_partial_with_evidence(
+        source: &SourceClosureArtifact,
+        branches: &BranchCatalogArtifact,
+        state: &ScanState,
+        source_anchors: SourceAnchorEvidence,
+        branch_scopes: BranchScopeEvidence,
+        semantic_memberships: super::semantic::CanonicalMembershipEvidence,
+    ) -> Result<Self, String> {
+        Self::build_population(
+            source,
+            branches,
+            state,
+            source_anchors,
+            branch_scopes,
+            semantic_memberships,
+        )
     }
 
     #[cfg(test)]
@@ -57,7 +102,7 @@ impl CanonicalLeafBindingEvidence {
         state: &ScanState,
         source_anchors: SourceAnchorEvidence,
     ) -> Result<Self, String> {
-        Self::build_with_evidence(
+        Self::build_population(
             source,
             branches,
             state,

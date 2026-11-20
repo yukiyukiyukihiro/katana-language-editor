@@ -18,6 +18,8 @@ use inputs::{copy_source_inputs, read_regular, write_bytes};
 mod inputs;
 #[path = "consumer_join_records.rs"]
 mod records;
+#[path = "operational_consumer_join/source_authority.rs"]
+mod source_authority;
 
 #[cfg(test)]
 #[path = "operational_consumer_join_tests.rs"]
@@ -32,7 +34,7 @@ const PROFILE_OPTIONS: [(&str, &str); 3] = [
 pub(super) fn publish(options: &CliOptions) -> Result<(), String> {
     let context = semantic::ValidationContext::new()?;
     let inputs = load_immutable_inputs_with_context(options, &context)?;
-    validate_collection_inputs(&inputs)?;
+    validate_collection_inputs(&inputs, &context)?;
     let mapping_bytes = read_regular(Path::new(options.one("mapping")?))?;
     let mapping: GenericInteractionMapping = serde_json::from_slice(&mapping_bytes)
         .map_err(|error| format!("consumer join mapping is invalid: {error}"))?;
@@ -51,12 +53,20 @@ pub(super) fn publish(options: &CliOptions) -> Result<(), String> {
     })
 }
 
-fn validate_collection_inputs(inputs: &ImmutableMappingInputs) -> Result<(), String> {
+fn validate_collection_inputs(
+    inputs: &ImmutableMappingInputs,
+    context: &semantic::ValidationContext,
+) -> Result<(), String> {
     let binding = &inputs.manifest.canonical_binding;
     inputs
         .validated_membership
         .require_collection_ready(&binding.semantic_memberships)?;
-    let unresolved = binding.source_completeness_errors();
+    let source = inputs.source.publication_bytes()?;
+    if sha256_hex(&source) != inputs.source_sha256 {
+        return Err("consumer join source bytes differ from validated input".into());
+    }
+    let validated = source_authority::validate(inputs, &source, context)?;
+    let unresolved = validated.source_completeness_errors(&source, &inputs.branches, binding)?;
     if !unresolved.is_empty() {
         return Err(format!(
             "consumer join requires complete source semantics: {}",

@@ -45,6 +45,10 @@ impl ActualReferenceVerifier {
 }
 
 impl ActualReferenceBinding<'_> {
+    pub(in crate::source_closure) fn sdk(&self) -> &SdkSourceRoot {
+        &self.sdk_source_root
+    }
+
     pub(crate) fn input(&self) -> &super::operational_input::SourceClosureInput {
         self.verified.input()
     }

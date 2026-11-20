@@ -166,3 +166,11 @@ fn write_complete_artifacts(
     write_file(&paths.storybook_artifacts, &story)?;
     Ok(paths)
 }
+
+pub(super) fn profile_partition_fixture(
+    root: ManifestRoot,
+) -> (LeafStatusRecord, ActionOriginsArtifact) {
+    let leaf = leaf_record("menu.editor.format_bold".into());
+    let actions = facts::action_artifact(root, &leaf.leaf_id);
+    (leaf, actions)
+}

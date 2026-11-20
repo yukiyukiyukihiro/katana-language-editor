@@ -24,7 +24,7 @@ fn index<'a>(fixture: &Fixture, refs: &'a Catalog) -> Result<SourceIndex<'a>, St
         let text = String::from_utf8(fixture.sdk.read(&file.path)?).map_err(|e| e.to_string())?;
         index.insert(
             file.path.as_str(),
-            (file.sha256.as_str(), typed_context::collect(&text)?),
+            (file.sha256.as_str(), typed_context::collect(&text)?.into()),
         );
     }
     Ok(index)

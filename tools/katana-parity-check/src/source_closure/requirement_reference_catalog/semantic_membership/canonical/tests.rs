@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 #[path = "tests/admission.rs"]
 pub(in crate::source_closure) mod admission;
 #[path = "tests/embedded.rs"]
@@ -12,10 +14,18 @@ mod model;
 mod projection;
 #[path = "tests/publication.rs"]
 mod publication;
+#[path = "tests/reference_edges.rs"]
+mod reference_edges;
+#[path = "tests/reference_fixture.rs"]
+mod reference_fixture;
+#[path = "tests/reference_queue.rs"]
+mod reference_queue;
 #[path = "tests/retention_transition.rs"]
 mod retention_transition;
 #[path = "tests/role_contract.rs"]
 mod role_contract;
+#[path = "tests/source_reference.rs"]
+mod source_reference;
 #[path = "tests/validation_context.rs"]
 mod validation_context;
 
@@ -50,14 +60,12 @@ impl OpenFixture {
         context: &ValidationContext,
         extra_paths: &[&str],
     ) -> Result<Self, String> {
-        let mut paths = extra_paths.to_vec();
-        for path in super::role_contract::reviewed_source_paths() {
-            paths.push(path);
-        }
-        let fixture = sdk_fixture::Fixture::load_with_paths(&paths)?;
+        let fixture = reference_fixture::sdk_fixture(extra_paths)?;
         let mut source = fixture.closure;
         let root = fixed_reference_root()?;
-        let state = scan_fixture_sources(&source, &fixture.sdk, root)?;
+        let state = reference_fixture::scan(&fixture.sdk, root)?;
+        source.files = reference_fixture::files(&state);
+        source.unresolved_edges = state.unresolved_edges.clone();
         source.profiles = syntactic_profiles(&source);
         let capture = capture_fixture_artifacts(&source, &state, root)?;
         let binding =
@@ -163,29 +171,6 @@ fn capture_fixture_artifacts(
     })
 }
 
-fn scan_fixture_sources(
-    source: &SourceClosureArtifact,
-    sdk: &SdkSourceRoot,
-    root: &std::path::Path,
-) -> Result<ScanState, String> {
-    let mut state = ScanState::default();
-    let mut discovered = Vec::new();
-    for file in &source.files {
-        let bytes = sdk.read(&file.path)?;
-        let text = std::str::from_utf8(&bytes).map_err(|e| e.to_string())?;
-        let syntax = syn::parse_file(text).map_err(|e| e.to_string())?;
-        crate::source_closure::ast_scan::SourceClosureVisitor::new(
-            root,
-            &root.join(&file.path),
-            &file.path,
-            &mut state,
-            &mut discovered,
-        )
-        .scan_file(&syntax);
-    }
-    Ok(state)
-}
-
 fn syntactic_profiles(source: &SourceClosureArtifact) -> Vec<ProfileRecord> {
     /* WHY: profileは構文比較用の単体fixture。実runner/capture authorityは申告しない。 */
     crate::source_closure::root_model::CANONICAL_PROFILE_IDS
@@ -220,5 +205,6 @@ fn build_fixture_binding(
         current.anchors.clone(),
         current.scopes.clone(),
         semantic,
+        sdk,
     )
 }

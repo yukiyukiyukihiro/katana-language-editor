@@ -1,6 +1,6 @@
 use syn::{Expr, File, ImplItem, Item, Stmt, Type, spanned::Spanned};
 
-pub(in crate::source_closure::requirement_diagnostic::file_command_route) fn unique_method<'a>(
+pub(in crate::source_closure) fn unique_method<'a>(
     file: &'a File,
     owner: &str,
     method: &str,
@@ -8,9 +8,7 @@ pub(in crate::source_closure::requirement_diagnostic::file_command_route) fn uni
     unique_impl_method(file, owner, None, method)
 }
 
-pub(in crate::source_closure::requirement_diagnostic::file_command_route) fn unique_impl_method<
-    'a,
->(
+pub(in crate::source_closure) fn unique_impl_method<'a>(
     file: &'a File,
     owner: &str,
     trait_name: Option<&str>,

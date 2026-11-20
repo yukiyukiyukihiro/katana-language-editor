@@ -11,7 +11,7 @@ const START: &str = "## Editor Parity Requirements";
 const END: &str = "### Non-Aggregate Authoring Leaf Catalog";
 const SOURCE_COLUMN_INDEX: usize = 3;
 
-pub(super) fn collect(document: &str) -> Result<Vec<RequirementRow>, String> {
+pub(in crate::source_closure) fn collect(document: &str) -> Result<Vec<RequirementRow>, String> {
     let section_start = document
         .find(START)
         .ok_or("missing Editor Parity Requirements section")?

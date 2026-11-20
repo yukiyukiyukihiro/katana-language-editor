@@ -1,5 +1,6 @@
 mod build;
 mod helpers;
+pub(in crate::source_closure) mod reference_roles;
 mod types;
 
 pub(crate) use types::{

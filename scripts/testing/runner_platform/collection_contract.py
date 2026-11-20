@@ -4,7 +4,6 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Literal, TypedDict
 
 from .common import InventoryError, read_json
 from .schema import validate_schema
@@ -17,22 +16,12 @@ GLOBAL_SECONDS = 600
 CHILD_SECONDS = 30
 
 
-class CollectionRecord(TypedDict):
-    schema_version: int
-    kind: Literal["collection"]
-    collection_only: Literal[True]
-    cross_os_complete: Literal[False]
-    host_os: str
-    python: str
-    inventory_digest: str
-    policy_digest: str
-    plan_digest: str
-    source_before: str
-    source_after: str
-    candidates: list[dict[str, object]]
-    collected_source_ids: list[str]
-    foreign_assignments: list[list[str]]
-    children: list[dict[str, object]]
+def __getattr__(name):
+    # 旧direct importだけを互換維持し、子の検証経路へ親専用typingを持ち込まない。
+    if name == "CollectionRecord":
+        from .collection_record import CollectionRecord
+        return CollectionRecord
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def host_os():

@@ -42,12 +42,20 @@ mod release_gate_source_anchor_tests;
 mod release_gate_source_closure_artifact;
 mod release_gate_source_closure_assemble;
 mod release_gate_source_closure_consumer;
+mod release_gate_source_closure_consumer_join;
+mod release_gate_source_closure_generation;
+mod release_gate_source_closure_graph;
+mod release_gate_source_closure_host_effect;
+#[cfg(test)]
+mod release_gate_source_closure_host_effect_tests;
 mod release_gate_source_closure_kuc;
 #[cfg(test)]
 mod release_gate_source_closure_kuc_tests;
 mod release_gate_source_closure_provenance;
 mod release_gate_source_closure_recipe;
 mod release_gate_source_closure_reference;
+#[cfg(test)]
+mod release_gate_source_closure_test_graph;
 mod release_gate_sources;
 #[cfg(test)]
 mod release_gate_tests;

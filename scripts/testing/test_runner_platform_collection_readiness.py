@@ -50,6 +50,9 @@ class CollectionReadinessTests(DeadlineCollectionFixture, unittest.TestCase):
         ready = CollectionReadiness()
         self.addCleanup(ready.close)
         self.previous_profile = sys.getprofile()
+        self.monitoring = getattr(sys, "monitoring", None)
+        if self.monitoring is not None:
+            self.previous_tools = tuple(self.monitoring.get_tool(tool) for tool in (3, 4))
         self.write("test_sample.py", SAMPLE + ready.source(before, mode))
         inventory, _ = self.reviewed()
         path, _ = self.context(inventory)
@@ -65,6 +68,8 @@ class CollectionReadinessTests(DeadlineCollectionFixture, unittest.TestCase):
         self.assertEqual(record["workers_alive"], dict(stdout=False, stderr=False, stdin=False, wait=False))
         self.assertTrue(all(ready.record()["sockets_closed"]))
         self.assertIs(sys.getprofile(), self.previous_profile)
+        if self.monitoring is not None:
+            self.assertEqual(tuple(self.monitoring.get_tool(tool) for tool in (3, 4)), self.previous_tools)
         self.assertEqual((self.root / "tmp/acceptance/import-entered").is_file(), marker)
         self.assertFalse((self.root / "body-marker").exists())
         self.assertEqual([t.name for t in threading.enumerate() if t.name.startswith("oracle-leaf-")], [])
@@ -98,6 +103,8 @@ class CollectionReadinessTests(DeadlineCollectionFixture, unittest.TestCase):
         self.assertEqual(ready.pid, self.last_observation.processes[0].pid)
         self.assertEqual(ready.deadline, self.last_launch["deadline"])
         self.assertEqual(self.last_launch["deadline"] - self.last_launch["started"], 0.5)
+        self.assertLessEqual(ready.frame_at, ready.ready_at)
+        self.assertLess(ready.frame_at, ready.deadline)
         self.assertLess(ready.ready_at, ready.deadline)
         self.assert_ownership(ready)
 

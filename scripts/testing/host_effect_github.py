@@ -10,7 +10,7 @@ from pathlib import Path
 from d2_native.artifacts import archive_files
 from d2_native.contract import REPO, decimal, positive, require
 from d2_native.github_io import API, api, logs, page_items
-from d2_native.job_logs import STAMP
+from kle_host_workflow_logs import records as log_records, proof_like
 from d2_native.shapes import sha
 
 
@@ -89,26 +89,16 @@ def _job(jobs, run_id, attempt, trigger_sha, profile):
 
 def _uploaded_id(raw_log, expected_job, expected_name):
     records, markers, upload_positions = [], [], []
-    for index, row in enumerate(raw_log.decode("utf-8-sig").splitlines()):
-        columns = row.split("\t", 2)
-        require(len(columns) == 3 and columns[0] == expected_job and columns[1],
-                "ambiguous host-effect log attribution")
-        stamp = STAMP.fullmatch(columns[2])
-        require(stamp is not None, "missing host-effect log timestamp")
-        match = UPLOAD.fullmatch(stamp[1])
-        if PROVENANCE_MARKER in stamp[1]:
-            require(stamp[1].startswith(PROVENANCE_MARKER) and
-                    columns[1] == STEP_ORDER[2], "host-effect provenance outside verification step")
-            encoded = stamp[1][len(PROVENANCE_MARKER):]
-            try:
-                value = json.loads(encoded, object_pairs_hook=_unique_json_pairs)
-            except (json.JSONDecodeError, ValueError) as error:
-                raise ValueError("invalid host-effect provenance JSON") from error
-            require(type(value) is dict and json.dumps(value, sort_keys=True, separators=(",", ":")) == encoded,
-                    "noncanonical host-effect provenance JSON")
-            markers.append((index, encoded))
+    for index, step, body in log_records(raw_log, expected_job):
+        match = UPLOAD.fullmatch(body)
+        if proof_like(body) and match is None and PROVENANCE_MARKER not in body:
+            raise ValueError("malformed host upload proof")
+        if PROVENANCE_MARKER in body:
+            require(body.startswith(PROVENANCE_MARKER) and
+                    step == STEP_ORDER[2], "host-effect provenance outside verification step")
+            markers.append((index, _logged_marker(body)))
         if match:
-            require(columns[1] == STEP_ORDER[-1], "artifact upload outside upload step")
+            require(step == STEP_ORDER[-1], "artifact upload outside upload step")
             records.append((match.group("name"), int(match.group("id"))))
             upload_positions.append(index)
     matches = [artifact_id for name, artifact_id in records if name == expected_name]
@@ -117,6 +107,17 @@ def _uploaded_id(raw_log, expected_job, expected_name):
     require(len(markers) == 1 and len(upload_positions) == 1 and markers[0][0] < upload_positions[0],
             "missing, misplaced, duplicate or mismatched host-effect provenance")
     return matches[0], markers[0][1]
+
+
+def _logged_marker(body):
+    encoded = body[len(PROVENANCE_MARKER):]
+    try:
+        value = json.loads(encoded, object_pairs_hook=_unique_json_pairs)
+    except (json.JSONDecodeError, ValueError) as error:
+        raise ValueError("invalid host-effect provenance JSON") from error
+    require(type(value) is dict and json.dumps(value, sort_keys=True, separators=(",", ":")) == encoded,
+            "noncanonical host-effect provenance JSON")
+    return encoded
 
 
 def _unique_json_pairs(pairs):

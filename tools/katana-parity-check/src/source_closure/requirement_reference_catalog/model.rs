@@ -75,28 +75,28 @@ pub(super) struct Catalog {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct RequirementRow {
-    pub(super) requirement_id: String,
-    pub(super) row_span: Span,
-    pub(super) raw_row: String,
+pub(in crate::source_closure) struct RequirementRow {
+    pub(in crate::source_closure) requirement_id: String,
+    pub(in crate::source_closure) row_span: Span,
+    pub(in crate::source_closure) raw_row: String,
     pub(super) source_cell: String,
     pub(super) source_cell_span: Span,
-    pub(super) occurrences: Vec<Occurrence>,
+    pub(in crate::source_closure) occurrences: Vec<Occurrence>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Occurrence {
+pub(in crate::source_closure) struct Occurrence {
     pub(super) ordinal: usize,
     pub(super) raw: String,
-    pub(super) content: String,
+    pub(in crate::source_closure) content: String,
     pub(super) kind: ReferenceKind,
     pub(super) form: ReferenceForm,
     pub(super) delimiter_width: Option<usize>,
     pub(super) cell_span: Span,
     pub(super) content_span: Span,
     pub(super) document_span: Span,
-    pub(super) document_content_span: Span,
+    pub(in crate::source_closure) document_content_span: Span,
     pub(super) file: Option<FileIdentity>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) files: Vec<FileIdentity>,

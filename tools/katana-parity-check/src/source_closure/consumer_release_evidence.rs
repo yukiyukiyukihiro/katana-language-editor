@@ -8,6 +8,7 @@ mod model;
 mod paths;
 mod profiles;
 mod reconstruction;
+mod source_authority;
 mod validation;
 
 use model::{Bundle, SCHEMA};
@@ -75,16 +76,10 @@ fn validate_canonical_binding(
     context: &semantic::ValidationContext,
 ) -> Result<(), String> {
     let binding = &loaded.leaf_manifest.canonical_binding;
-    let validated = binding
-        .validate_with_context(
-            &loaded.source_closure,
-            &loaded.branch_catalog,
-            source_bytes,
-            context,
-        )
-        .map_err(|error| format!("leaf-manifest canonical binding: {error}"))?;
+    let validated = source_authority::validate(loaded, source_bytes, context)?;
     validated.require_collection_ready(&binding.semantic_memberships)?;
-    let errors = binding.source_completeness_errors();
+    let errors =
+        validated.source_completeness_errors(source_bytes, &loaded.branch_catalog, binding)?;
     if errors.is_empty() {
         Ok(())
     } else {

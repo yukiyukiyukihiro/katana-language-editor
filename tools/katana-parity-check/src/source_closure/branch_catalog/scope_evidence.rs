@@ -9,6 +9,8 @@ mod authenticated;
 mod generation;
 mod model;
 mod validation;
+mod view;
+pub(in crate::source_closure) use view::ValidatedScopeView;
 
 pub(crate) type ValidatedScopeSourceBytes<'a> = (&'a str, &'a str, &'a str);
 
@@ -70,25 +72,41 @@ impl BranchScopeEvidence {
         source_bytes: &[u8],
         branches: &BranchCatalogArtifact,
     ) -> Result<Vec<ValidatedScopeSourceBytes<'a>>, String> {
-        self.validate(source, source_bytes, branches)?;
-        let Self::Captured { catalog } = self else {
-            return Err("semantic capture requires validated branch-scope source bytes".into());
-        };
-        Ok(catalog
-            .files
-            .iter()
-            .map(|file| {
-                (
-                    file.path.as_str(),
-                    file.sha256.as_str(),
-                    file.source_utf8.as_str(),
-                )
-            })
-            .collect())
+        Ok(self
+            .validated_view(source, source_bytes, branches)?
+            .source_bytes())
+    }
+
+    pub(in crate::source_closure) fn validated_view<'s, 'i>(
+        &'s self,
+        source: &'i SourceClosureArtifact,
+        source_bytes: &'i [u8],
+        branches: &'i BranchCatalogArtifact,
+    ) -> Result<ValidatedScopeView<'s, 'i>, String> {
+        view::capture(self, source, source_bytes, branches)
     }
 
     pub(crate) fn is_captured(&self) -> bool {
         matches!(self, Self::Captured { .. })
+    }
+
+    #[cfg(test)]
+    pub(in crate::source_closure) fn validated_branch_sites<'a>(
+        &'a self,
+        source: &SourceClosureArtifact,
+        source_bytes: &[u8],
+        branches: &BranchCatalogArtifact,
+    ) -> Result<Vec<(&'a str, &'a crate::source_closure::edge_model::ClosureEdge)>, String> {
+        self.validate(source, source_bytes, branches)?;
+        let Self::Captured { catalog } = self else {
+            return Err("branch relations require captured scopes".into());
+        };
+        /* WHY: このviewは元AST siteだけを返し、outcomesの意味分類を認定しない。 */
+        Ok(catalog
+            .branches
+            .iter()
+            .map(|row| (row.branch_id.as_str(), &row.edge))
+            .collect())
     }
 }
 

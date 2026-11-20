@@ -348,6 +348,7 @@ def main():
     from . import relevant_git_unit as relevant
     from . import storybook_cleanup_unit as cleanup
     from . import tracked_link_unit as tracked
+    from . import windows_ntfs_unit as windows_ntfs
     tracked_plan, remaining_inventory, remaining_policy, remainder = tracked.split(
         inventory, policy, suite, root, system)
     relevant_plan, remaining_inventory, remaining_policy, remainder = relevant.split(
@@ -356,12 +357,15 @@ def main():
         remaining_inventory, remaining_policy, remainder, root, system)
     cleanup_plan, remaining_inventory, remaining_policy, remainder = cleanup.split(
         remaining_inventory, remaining_policy, remainder, root, system)
+    windows_ntfs_plan, remaining_inventory, remaining_policy, remainder = windows_ntfs.split(
+        remaining_inventory, remaining_policy, remainder, root, system)
     plan = dispatch(remaining_inventory, remaining_policy, remainder, root, system)
     # 旧テストにpolicy filterを掛けない。旧main-only/native入口にも触れない。
     result = unittest.TextTestRunner(verbosity=2).run(plan['old_suite'])
     print(packed(old_suite_summary(result)).decode(), flush=True)
     directory = Path(tempfile.mkdtemp(prefix='resolver-normal-ci-', dir=root / 'tmp/acceptance'))
     cleanup.run_domain(cleanup_plan, directory / 'storybook-cleanup-result.json', system)
+    windows_ntfs.run_domain(root, directory, system, windows_ntfs_plan)
     run_selected(builder_plan, builder_plan['new_suite'], directory / 'builder-result.json',
                  kind='resolver-frame-builder-unit-only')
     record = launch_resolver(root, directory, system)

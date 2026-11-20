@@ -2,13 +2,80 @@ use crate::release_gate::ReleaseGateAudit;
 
 #[path = "release_gate_kle_tests.rs"]
 mod kle;
+mod source_closure;
 
-fn assert_error_contains(result: Result<(), String>, expected: &str) -> Result<(), String> {
+pub(super) fn assert_error_contains(
+    result: Result<(), String>,
+    expected: &str,
+) -> Result<(), String> {
     match result {
         Ok(()) => Err(format!("expected error containing {expected}, got Ok")),
         Err(error) if error.contains(expected) => Ok(()),
         Err(error) => Err(format!("expected error containing {expected}, got {error}")),
     }
+}
+
+#[test]
+fn source_closure_native_host_contract_is_present() -> Result<(), String> {
+    source_closure::source_closure_native_host_contract_is_present()
+}
+
+#[test]
+fn source_closure_native_host_contract_rejects_unsupported_collection_option() -> Result<(), String>
+{
+    source_closure::source_closure_native_host_contract_rejects_unsupported_collection_option()
+}
+
+#[test]
+fn source_closure_native_host_contract_rejects_early_publication() -> Result<(), String> {
+    source_closure::source_closure_native_host_contract_rejects_early_publication()
+}
+
+#[test]
+fn source_closure_join_rejects_a_noncanonical_output_directory() -> Result<(), String> {
+    source_closure::source_closure_join_rejects_a_noncanonical_output_directory()
+}
+
+#[test]
+fn source_closure_materialize_recipe_rejects_unsupported_option() -> Result<(), String> {
+    source_closure::source_closure_materialize_recipe_rejects_unsupported_option()
+}
+
+#[test]
+fn source_closure_native_host_contract_rejects_push_execution() -> Result<(), String> {
+    source_closure::source_closure_native_host_contract_rejects_push_execution()
+}
+
+#[test]
+fn source_closure_native_host_contract_rejects_raw_control_env() -> Result<(), String> {
+    source_closure::source_closure_native_host_contract_rejects_raw_control_env()
+}
+
+#[test]
+fn source_closure_native_host_contract_rejects_fallback() -> Result<(), String> {
+    source_closure::source_closure_native_host_contract_rejects_fallback()
+}
+
+#[test]
+fn source_closure_native_host_contract_rejects_missing_full_editor_parity_gate()
+-> Result<(), String> {
+    source_closure::source_closure_native_host_contract_rejects_missing_full_editor_parity_gate()
+}
+
+#[test]
+fn source_closure_native_host_contract_rejects_native_job_push_trigger() -> Result<(), String> {
+    source_closure::source_closure_native_host_contract_rejects_native_job_push_trigger()
+}
+
+#[test]
+fn source_closure_native_host_contract_rejects_native_job_environment_input() -> Result<(), String>
+{
+    source_closure::source_closure_native_host_contract_rejects_native_job_environment_input()
+}
+
+#[test]
+fn source_closure_native_host_contract_rejects_duplicate_native_job() -> Result<(), String> {
+    source_closure::source_closure_native_host_contract_rejects_duplicate_native_job()
 }
 
 #[test]
@@ -54,143 +121,6 @@ fn release_workflow_manual_guard_fails_when_publish_false_can_continue() -> Resu
     ];
     let result = ReleaseGateAudit::validate_release_workflow_manual_guard_from_lines(&lines);
     assert_error_contains(result, "default")
-}
-
-#[test]
-fn source_closure_native_host_contract_is_present() -> Result<(), String> {
-    ReleaseGateAudit::validate_source_closure_native_host_contract()
-}
-
-#[test]
-fn source_closure_native_host_contract_rejects_unsupported_collection_option() -> Result<(), String>
-{
-    let lines = source_closure_workflow_fixture().replace(
-        "source-closure stage-source-closure\n",
-        "source-closure stage-source-closure --artifact-dir artifacts\n",
-    );
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
-    assert_error_contains(result, "--artifact-dir")
-}
-
-#[test]
-fn source_closure_native_host_contract_rejects_early_publication() -> Result<(), String> {
-    let lines = source_closure_workflow_fixture().replace(
-        "source-closure stage-source-closure\n",
-        "source-closure materialize-closure\n",
-    );
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
-    assert_error_contains(result, "stage-source-closure")
-}
-
-#[test]
-fn source_closure_join_rejects_a_noncanonical_output_directory() -> Result<(), String> {
-    use crate::release_gate_source_closure_artifact::CANONICAL_ARTIFACT_DIRECTORY;
-
-    let output = format!("--output-dir {CANONICAL_ARTIFACT_DIRECTORY}");
-    let fixture = source_closure_workflow_fixture();
-    if !fixture.contains(&output) {
-        return Err("missing canonical output in workflow fixture".into());
-    }
-    let changed = fixture.replace(&output, "--output-dir target/source-collection");
-    let lines = changed.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
-    assert_error_contains(result, &output)
-}
-
-#[test]
-fn source_closure_materialize_recipe_rejects_unsupported_option() -> Result<(), String> {
-    let lines = crate::release_gate_sources::JUSTFILE.replace(
-        "--canonical-root \"artifacts\"",
-        "--artifact-dir \"artifacts\"",
-    );
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_source_closure_materialize_recipe_from_lines(&lines);
-    assert_error_contains(result, "--canonical-root \"artifacts\"")
-}
-
-#[test]
-fn source_closure_native_host_contract_rejects_push_execution() -> Result<(), String> {
-    let lines = source_closure_workflow_fixture().replace(
-        "if: github.event_name == 'workflow_dispatch' && github.ref_protected && inputs.run_native_host_e2e == true",
-        "if: github.event_name == 'push'",
-    );
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
-    assert_error_contains(result, "workflow_dispatch")
-}
-
-#[test]
-fn source_closure_native_host_contract_rejects_raw_control_env() -> Result<(), String> {
-    let lines = source_closure_workflow_fixture().replace(
-        "run: >-",
-        "env:\n          KATANA_OPEN_WORKSPACE_PATH: /tmp/workspace\n        run: >-",
-    );
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
-    assert_error_contains(result, "forbidden")
-}
-
-#[test]
-fn source_closure_native_host_contract_rejects_fallback() -> Result<(), String> {
-    let lines = source_closure_workflow_fixture().replace(
-        "--test physical_open_workspace -- --test-threads=1",
-        "--test physical_open_workspace -- --test-threads=1 || true",
-    );
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
-    assert_error_contains(result, "forbidden")
-}
-
-#[test]
-fn source_closure_native_host_contract_rejects_missing_full_editor_parity_gate()
--> Result<(), String> {
-    let lines = source_closure_workflow_fixture()
-        .replace("KATANA_REPO=../katana just full-parity-check", "true");
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
-    assert_error_contains(result, "full KatanA editor parity gate")
-}
-
-#[test]
-fn source_closure_native_host_contract_rejects_native_job_push_trigger() -> Result<(), String> {
-    let lines = source_closure_workflow_fixture().replace(
-        "    steps:\n      - name: Checkout KLE",
-        "    push:\n      branches: [master]\n    steps:\n      - name: Checkout KLE",
-    );
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
-    assert_error_contains(result, "protected workflow_dispatch-only")
-}
-
-#[test]
-fn source_closure_native_host_contract_rejects_native_job_environment_input() -> Result<(), String>
-{
-    let lines = source_closure_workflow_fixture().replace(
-        "    steps:\n      - name: Checkout KLE",
-        "    env:\n      WORKSPACE_PATH: /tmp/workspace\n    steps:\n      - name: Checkout KLE",
-    );
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
-    assert_error_contains(result, "environment-variable inputs")
-}
-
-#[test]
-fn source_closure_native_host_contract_rejects_duplicate_native_job() -> Result<(), String> {
-    let workflow = source_closure_workflow_fixture();
-    let duplicate = workflow
-        .find("  native-host-e2e:")
-        .map(|index| workflow[index..].to_string())
-        .ok_or_else(|| "fixture native job missing".to_string())?;
-    let lines = format!("{workflow}\n{duplicate}");
-    let lines = lines.lines().collect::<Vec<_>>();
-    let result = ReleaseGateAudit::validate_source_closure_native_host_contract_from_lines(&lines);
-    assert_error_contains(result, "exactly one native-host-e2e")
-}
-
-fn source_closure_workflow_fixture() -> String {
-    crate::release_gate_sources::SOURCE_CLOSURE_WORKFLOW.to_string()
 }
 
 #[test]

@@ -9,6 +9,7 @@ import time
 from workspace_content_oracle_process import LeafCleanupError, run_leaf
 
 from .collection_contract import exclusive_json
+from .collection_profile_arm import CollectionProfileArm
 
 
 def process_record(process, threads):
@@ -85,15 +86,47 @@ class ProcessObservation:
     def execute(self, action):
         previous = sys.getprofile()
         self.previous_profile = previous
-        sys.setprofile(self.profile)
+        profile = self.profile
+        arm = CollectionProfileArm(profile) if previous is None else None
+        eager = False
         try:
+            if previous is not None and not callable(previous):
+                raise TypeError("ownership observation requires a callable previous profile")
+            if arm is None or not arm.start():
+                eager = True
+                sys.setprofile(profile)
             self.fixture.protect_workspace(action)
         except BaseException as error:
             self.primary, self.exception_at = error, time.monotonic()
         finally:
-            sys.setprofile(previous)
-            if self.readiness is not None:
-                self.readiness.close()
+            try:
+                self.restore_profile(previous, profile, eager)
+            except BaseException as error:
+                # 関数入口の既存profileが失敗しても、元の例外と後続の解放を守る。
+                self.errors.append(error)
+                try:
+                    sys.setprofile(previous)
+                except BaseException as restore_error:
+                    self.errors.append(restore_error)
+            if arm is not None:
+                try:
+                    arm.close(self.errors)
+                except BaseException as error:
+                    self.errors.append(error)
+            try:
+                if self.readiness is not None:
+                    self.readiness.close()
+            except BaseException as error:
+                self.errors.append(error)
+
+    def restore_profile(self, previous, profile, eager):
+        try:
+            current = sys.getprofile()
+            # 前 callback が例外を送出すると CPython が profile を解除する。
+            if current is profile or (eager and previous is not None and current is None):
+                sys.setprofile(previous)
+        except BaseException as error:
+            self.errors.append(error)
 
     def capture(self):
         self.records = [process_record(process, self.threads) for process in self.processes]
@@ -104,7 +137,7 @@ class ProcessObservation:
                         popen_entered_at=self.popen_entered_at, popen_returned_at=self.popen_returned_at,
                         deadline=self.deadline, exception_at=self.exception_at,
                         ownership_observed_at=self.recovered_at,
-                        launch=getattr(self.fixture, "last_launch", None),
+                        launch=getattr(self.fixture, "last_launch", None) if self.processes else None,
                         primary=None if self.primary is None else repr(self.primary),
                         callback_errors=[repr(error) for error in self.errors],
                         readiness=None if self.readiness is None else self.readiness.record())

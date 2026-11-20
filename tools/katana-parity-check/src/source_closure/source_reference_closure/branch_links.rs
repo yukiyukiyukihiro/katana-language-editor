@@ -1,0 +1,120 @@
+use super::{InvalidEvidence, SourceParents, family, hash};
+use crate::source_closure::{
+    canonical_leaf_binding::CanonicalLeafBindingEvidence,
+    requirement_reference_catalog::semantic_membership::canonical as semantic,
+    static_command::ValidatedFamilyCd,
+};
+use std::sync::Arc;
+
+mod parsed;
+mod source;
+mod test_support;
+#[cfg(test)]
+mod tests;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+enum Qualification {
+    Open,
+    ExecutionRequired { proof: String, outcome: String },
+    TestSourceSupportOpen { proof: String },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct Relation {
+    ordinal: usize,
+    raw_identity: String,
+    branch_id: String,
+    branch_identity: String,
+    edge_identity: String,
+    owner: String,
+    kind: String,
+    span: String,
+    occurrence_identity: Option<String>,
+    qualification: Qualification,
+}
+
+pub(super) struct BranchRelations {
+    parents: String,
+    inputs: Vec<source::BranchInput>,
+    checked: Arc<ValidatedFamilyCd>,
+    projection: source::PreparedProjection,
+    rows: Vec<Relation>,
+}
+
+pub(super) fn derive(
+    p: &SourceParents<'_>,
+    checked: &family::ValidatedFamily,
+    view: &semantic::ReferenceCatalogView,
+) -> Result<BranchRelations, InvalidEvidence> {
+    let inputs = source::capture(p)?;
+    let occurrence = hash(&family::key::subject(view)?)?;
+    let projection = source::PreparedProjection::new(&checked.checked)?;
+    let rows = projection.project(&inputs, &checked.checked, &occurrence)?;
+    Ok(BranchRelations {
+        parents: hash(&(p.inventory, p.t2, p.t3, p.structured, p.scopes, p.semantic))?,
+        inputs,
+        checked: Arc::clone(&checked.checked),
+        projection,
+        rows,
+    })
+}
+
+fn occurrence(evidence: &semantic::CanonicalMembershipEvidence) -> Result<String, InvalidEvidence> {
+    let view = semantic::reference_catalog_view(evidence)?;
+    hash(&family::key::subject(&view)?)
+}
+
+impl BranchRelations {
+    pub(super) fn require(&self, binding: &CanonicalLeafBindingEvidence) -> Result<(), String> {
+        self.validate(binding, &self.rows)
+    }
+
+    fn validate(
+        &self,
+        binding: &CanonicalLeafBindingEvidence,
+        claims: &[Relation],
+    ) -> Result<(), String> {
+        let parent = hash(&(
+            &binding.inventory,
+            &binding.t2,
+            &binding.t3,
+            &binding.structured,
+            &binding.branch_scopes,
+            &binding.semantic_memberships,
+        ))
+        .map_err(|error| error.to_string())?;
+        if parent != self.parents {
+            return Err("branch relation parents differ from final binding".into());
+        }
+        source::require_raw(&self.inputs, &binding.t2.unbound_branches)?;
+        let subject =
+            occurrence(&binding.semantic_memberships).map_err(|error| error.to_string())?;
+        let expected = self
+            .projection
+            .project(&self.inputs, &self.checked, &subject)
+            .map_err(|error| error.to_string())?;
+        Self::require_claims(claims, &expected)
+    }
+
+    fn require_claims(claims: &[Relation], expected: &[Relation]) -> Result<(), String> {
+        if claims.len() != expected.len() {
+            return Err("branch relation population differs from raw unbound".into());
+        }
+        for (actual, expected) in claims.iter().zip(expected) {
+            if actual.ordinal != expected.ordinal || actual.branch_id != expected.branch_id {
+                return Err(
+                    "branch relation identity/order differs from checked typed source".into(),
+                );
+            }
+            if actual.qualification != expected.qualification {
+                return Err("branch relation role differs from checked typed source".into());
+            }
+            if actual != expected {
+                return Err(
+                    "branch relation identity/order differs from checked typed source".into(),
+                );
+            }
+        }
+        Ok(())
+    }
+}

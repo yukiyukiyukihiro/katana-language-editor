@@ -1,4 +1,5 @@
 use super::operational_cli::{CliOptions, usage};
+use super::operational_generic_mapping::host_effect_plan;
 use super::{functional_frame_intake, operational_generic_mapping};
 
 mod commands;
@@ -24,6 +25,11 @@ const fn command(
 }
 
 const CONSUMER_COMMANDS: &[Command] = &[
+    command(
+        "validate-total-mapping",
+        &["input", "source-closure", "branches", "mapping"],
+        operational_generic_mapping::host_workflow_total::validate,
+    ),
     command(
         "emit-generic-annotation-catalog",
         &["input", "source-closure", "branches", "output"],
@@ -59,6 +65,18 @@ const CONSUMER_COMMANDS: &[Command] = &[
             "output",
         ],
         operational_generic_mapping::emit_host_effect_plan,
+    ),
+    command(
+        "select-host-effect-collapse",
+        &[
+            "input",
+            "source-closure",
+            "branches",
+            "mapping",
+            "profile-id",
+            "run-id",
+        ],
+        host_effect_plan::select_collapse,
     ),
     command(
         "validate-host-effect-plan",

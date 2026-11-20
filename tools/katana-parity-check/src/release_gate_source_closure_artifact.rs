@@ -1,4 +1,7 @@
 use crate::release_gate::ReleaseGateAudit;
+use crate::release_gate_source_closure_graph::{
+    SourceClosureWorkflowDocument, SourceClosureWorkflowGraph,
+};
 
 mod anchor_handoff;
 
@@ -10,11 +13,11 @@ pub(crate) const CANONICAL_ARTIFACT_DIRECTORY: &str =
 
 impl ReleaseGateAudit {
     pub(crate) fn validate_source_closure_artifact_handoff_contract(
-        lines: &[&str],
+        graph: &SourceClosureWorkflowGraph<'_>,
     ) -> Result<(), String> {
-        validate_source_closure_subcontracts(lines)?;
-        let native = Self::job_section(lines, "native-host-e2e")?;
-        let step = Self::step_section(native, "Run full KatanA editor parity gate")?;
+        validate_source_closure_subcontracts(graph)?;
+        let native = graph.job(SourceClosureWorkflowDocument::Consumer, "native-host-e2e")?;
+        let step = Self::step_section(&native, "Run full KatanA editor parity gate")?;
         let command = step
             .iter()
             .map(|line| line.trim())
@@ -30,16 +33,12 @@ impl ReleaseGateAudit {
         Ok(())
     }
 
-    fn validate_source_closure_kle_checkout_commit_contract(lines: &[&str]) -> Result<(), String> {
-        for job_name in [
-            "capture-profile",
-            "assemble-validate-materialize",
-            "produce-consumer-profile",
-            "validate-joined-consumer",
-            "native-host-e2e",
-        ] {
-            let job = Self::job_section(lines, job_name)?;
-            let checkout = Self::step_section(job, "Checkout KLE")?;
+    fn validate_source_closure_kle_checkout_commit_contract(
+        graph: &SourceClosureWorkflowGraph<'_>,
+    ) -> Result<(), String> {
+        for (document, job_name) in source_closure_kle_jobs() {
+            let job = graph.job(document, job_name)?;
+            let checkout = Self::step_section(&job, "Checkout KLE")?;
             Self::exact_trimmed_line(checkout, "ref: ${{ github.sha }}").map_err(|_| {
                 "source-closure KLE checkouts must pin the immutable triggering commit with github.sha".to_string()
             })?;
@@ -47,9 +46,14 @@ impl ReleaseGateAudit {
         Ok(())
     }
 
-    fn validate_source_closure_kle_release_parity(lines: &[&str]) -> Result<(), String> {
-        let joined = Self::job_section(lines, "validate-joined-consumer")?;
-        let step = Self::step_section(joined, "Validate KLE release parity")?;
+    fn validate_source_closure_kle_release_parity(
+        graph: &SourceClosureWorkflowGraph<'_>,
+    ) -> Result<(), String> {
+        let joined = graph.job(
+            SourceClosureWorkflowDocument::Consumer,
+            "validate-joined-consumer",
+        )?;
+        let step = Self::step_section(&joined, "Validate KLE release parity")?;
         let artifact =
             format!("KATANA_PARITY_SOURCE_CLOSURE_ARTIFACT_DIR: {CANONICAL_ARTIFACT_DIRECTORY}");
         if !step.iter().any(|line| line.trim() == artifact)
@@ -63,9 +67,11 @@ impl ReleaseGateAudit {
         Ok(())
     }
 
-    fn validate_source_closure_canonical_git_checkout(lines: &[&str]) -> Result<(), String> {
-        let capture = Self::job_section(lines, "capture-profile")?;
-        let step = Self::step_section(capture, "Disable Git line-ending conversion")?;
+    fn validate_source_closure_canonical_git_checkout(
+        graph: &SourceClosureWorkflowGraph<'_>,
+    ) -> Result<(), String> {
+        let capture = graph.job(SourceClosureWorkflowDocument::Generation, "capture-profile")?;
+        let step = Self::step_section(&capture, "Disable Git line-ending conversion")?;
         let expected = "run: git config --global core.autocrlf false";
         if !step.iter().any(|line| line.trim() == expected) {
             return Err(format!(
@@ -75,9 +81,11 @@ impl ReleaseGateAudit {
         Ok(())
     }
 
-    fn validate_source_closure_fixed_dependency_fetch(lines: &[&str]) -> Result<(), String> {
-        let capture = Self::job_section(lines, "capture-profile")?;
-        let step = Self::step_section(capture, "Fetch fixed KatanA dependencies")?;
+    fn validate_source_closure_fixed_dependency_fetch(
+        graph: &SourceClosureWorkflowGraph<'_>,
+    ) -> Result<(), String> {
+        let capture = graph.job(SourceClosureWorkflowDocument::Generation, "capture-profile")?;
+        let step = Self::step_section(&capture, "Fetch fixed KatanA dependencies")?;
         let expected = "run: cargo fetch --locked --manifest-path ../katana/Cargo.toml";
         if !step.iter().any(|line| line.trim() == expected) {
             return Err(format!(
@@ -88,12 +96,37 @@ impl ReleaseGateAudit {
     }
 }
 
-fn validate_source_closure_subcontracts(lines: &[&str]) -> Result<(), String> {
-    ReleaseGateAudit::validate_source_closure_kuc_checkout_contract(lines)?;
-    ReleaseGateAudit::validate_source_closure_kle_checkout_commit_contract(lines)?;
-    ReleaseGateAudit::validate_source_closure_canonical_git_checkout(lines)?;
-    ReleaseGateAudit::validate_source_closure_fixed_dependency_fetch(lines)?;
-    ReleaseGateAudit::validate_source_closure_kle_release_parity(lines)?;
-    ReleaseGateAudit::validate_consumer_job_dependencies(lines)?;
-    ReleaseGateAudit::validate_source_anchor_catalog_handoff(lines)
+fn validate_source_closure_subcontracts(
+    graph: &SourceClosureWorkflowGraph<'_>,
+) -> Result<(), String> {
+    ReleaseGateAudit::validate_source_closure_kuc_checkout_contract(graph)?;
+    ReleaseGateAudit::validate_source_closure_kle_checkout_commit_contract(graph)?;
+    ReleaseGateAudit::validate_source_closure_canonical_git_checkout(graph)?;
+    ReleaseGateAudit::validate_source_closure_fixed_dependency_fetch(graph)?;
+    ReleaseGateAudit::validate_source_closure_kle_release_parity(graph)?;
+    ReleaseGateAudit::validate_consumer_job_dependencies(graph)?;
+    ReleaseGateAudit::validate_source_anchor_catalog_handoff(graph)
+}
+
+const SOURCE_CLOSURE_KLE_JOB_COUNT: usize = 6;
+
+fn source_closure_kle_jobs()
+-> [(SourceClosureWorkflowDocument, &'static str); SOURCE_CLOSURE_KLE_JOB_COUNT] {
+    [
+        (SourceClosureWorkflowDocument::Generation, "capture-profile"),
+        (
+            SourceClosureWorkflowDocument::Generation,
+            "assemble-validate-materialize",
+        ),
+        (
+            SourceClosureWorkflowDocument::Consumer,
+            "produce-consumer-profile",
+        ),
+        (
+            SourceClosureWorkflowDocument::Consumer,
+            "validate-joined-consumer",
+        ),
+        (SourceClosureWorkflowDocument::Consumer, "native-host-e2e"),
+        (SourceClosureWorkflowDocument::HostEffect, "host-effect"),
+    ]
 }

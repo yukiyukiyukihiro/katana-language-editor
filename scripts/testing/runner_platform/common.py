@@ -3,9 +3,12 @@
 import hashlib
 import json
 import re
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 
 VERSION = 1
+PATH_SYNTAX_CACHE_MAXSIZE = 2048
+PATH_SYNTAX_CACHE_MAX_CHARS = 1024
 OS = {"linux", "macos", "windows"}
 ALIASES = {
     "scripts/testing/test_workspace_content_oracle_controller_bootstrap.py": ("BootstrapProbes", "LocalBootstrapProbes"),
@@ -49,6 +52,17 @@ def reject(message):
 
 
 def safe_path(value: str) -> bool:
+    if type(value) is str and len(value) <= PATH_SYNTAX_CACHE_MAX_CHARS:
+        return _safe_path_cached(value)
+    return _safe_path_uncached(value)
+
+
+@lru_cache(maxsize=PATH_SYNTAX_CACHE_MAXSIZE)
+def _safe_path_cached(value: str) -> bool:
+    return _safe_path_uncached(value)
+
+
+def _safe_path_uncached(value: str) -> bool:
     path = PurePosixPath(value)
     return (bool(value) and "\\" not in value and ":" not in value
             and not any(ord(c) < 32 or ord(c) == 127 for c in value)

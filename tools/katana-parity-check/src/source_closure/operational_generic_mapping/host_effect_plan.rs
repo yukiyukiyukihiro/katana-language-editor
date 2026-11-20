@@ -32,12 +32,29 @@ pub(super) fn emit(options: &CliOptions) -> Result<(), String> {
 }
 
 pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
-    let path = Path::new(options.one("plan")?);
+    checked_plan(options).map(|_| ())
+}
+
+pub(in crate::source_closure) fn select_collapse(options: &CliOptions) -> Result<(), String> {
     let plan = build_plan(options)?;
-    let expected = super::canonical_json_bytes(&plan, "host effect plan")?;
+    let output = collapse_stage::selection_json(&plan.stages)?;
+    println!("{output}");
+    Ok(())
+}
+
+fn checked_plan(options: &CliOptions) -> Result<(HostEffectPlan, String), String> {
+    let plan = build_plan(options)?;
+    let path = Path::new(options.one("plan")?);
+    let digest = checked_plan_digest(&plan, path)?;
+    Ok((plan, digest))
+}
+
+fn checked_plan_digest(plan: &HostEffectPlan, path: &Path) -> Result<String, String> {
+    let expected = super::canonical_json_bytes(plan, "host effect plan")?;
     let supplied =
         std::fs::read(path).map_err(|error| format!("failed to read host effect plan: {error}"))?;
-    compare_plan_bytes(&supplied, &expected)
+    compare_plan_bytes(&supplied, &expected)?;
+    Ok(sha256_hex(&supplied))
 }
 
 pub(super) fn validate_binding(options: &CliOptions) -> Result<(), String> {
@@ -143,3 +160,7 @@ fn ensure_run_id(run_id: &str) -> Result<(), String> {
 #[cfg(test)]
 #[path = "host_effect_plan_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "host_effect_plan/collapse_cli_tests.rs"]
+mod collapse_cli_tests;

@@ -22,6 +22,10 @@ mod reviewed_file_references;
 #[path = "reviewed_trait_pairs.rs"]
 mod reviewed_trait_pairs;
 
+#[cfg(test)]
+#[path = "role_contract/file_population_tests.rs"]
+pub(super) mod file_population_tests;
+
 use super::super::super::model::Catalog;
 
 #[cfg(test)]

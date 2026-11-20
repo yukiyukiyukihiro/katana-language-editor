@@ -126,3 +126,14 @@ fn validate_action_metadata(action: &ActionOrigin, errors: &mut Vec<String>) {
         ));
     }
 }
+
+#[cfg(test)]
+pub(in crate::source_closure) fn required_profile_errors_for_test(
+    leaf: &LeafStatusRecord,
+    actions: &ActionOriginsArtifact,
+    branches: &BranchCatalogArtifact,
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    profile_partition::validate_required_profiles(leaf, actions, branches, &mut errors);
+    errors
+}

@@ -25,6 +25,19 @@ pub(in crate::source_closure) use source::matches_reviewed_host_update;
 
 const ACTION: &str = "UpdateBuffer";
 const ORIGIN: &str = "katana:AppAction::UpdateBuffer";
+pub(super) const STAGED_SHOW_DECLARATION: &str = "BoundInputSession::<P>::show_current_unforwarded(&mut self, ui: &mut egui::Ui) -> Result<StageUnforwardedInput<P>, StageError>";
+
+#[cfg(test)]
+#[path = "source_declaration_tests.rs"]
+mod source_declaration_tests;
+
+pub(super) fn verify_update_sources(
+    actions: &ActionOriginsArtifact,
+    sources: &[(&str, &str, &str)],
+) -> Result<(), String> {
+    source::verify_action_origins(actions)?;
+    source::verify_action_sources(sources)
+}
 
 struct TextInputMode {
     requirement: &'static str,
@@ -156,8 +169,9 @@ fn mapping_entry(
         visible_path: vec!["Editor".into(), "Document text".into()],
         state_preconditions: vec!["Editable non-reference document".into(), mode.condition.into()],
         kuc_component: mode.component.into(),
-        kle_public_show_signature: "EguiTextCommandSurfaceEditor::show_with_closed_frame<Forwarder>(&mut self, ui: &mut egui::Ui, forwarder: &mut Forwarder)".into(),
-        kle_opaque_transit: "KucRootEventBatchForwarder forwards the opaque root batch once; the workspace host applies the document text update".into(),
+        /* WHY: 宣言の対応付けであり、実際の呼出しや配送の成功証拠ではない。 */
+        kle_public_show_signature: STAGED_SHOW_DECLARATION.into(),
+        kle_opaque_transit: "The staged input crosses the opaque root batch; egui::Context selects the final pass, then the host binds it, forwards it, and completes the document update".into(),
         declared_effect_kind: DeclaredEffectKind::InProcessHost,
         semantic_evidence: vec![semantic_evidence(binding)],
     };

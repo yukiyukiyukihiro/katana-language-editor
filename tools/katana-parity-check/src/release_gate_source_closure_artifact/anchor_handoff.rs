@@ -1,15 +1,23 @@
 use crate::release_gate::ReleaseGateAudit;
+use crate::release_gate_source_closure_graph::{
+    SourceClosureWorkflowDocument, SourceClosureWorkflowGraph,
+};
 
 use super::SOURCE_COLLECTION_DIRECTORY;
 use crate::release_gate_native_host_steps::COLLECTION_STEP;
 
 impl ReleaseGateAudit {
-    pub(super) fn validate_source_anchor_catalog_handoff(lines: &[&str]) -> Result<(), String> {
-        let assemble = Self::job_section(lines, "assemble-validate-materialize")?;
-        let emit = Self::step_section(assemble, "Emit source anchor catalog")?;
-        let validate = Self::step_section(assemble, "Validate source anchor catalog")?;
-        let upload = Self::step_section(assemble, "Upload source anchor catalog")?;
-        validate_source_anchor_catalog_order(assemble)?;
+    pub(super) fn validate_source_anchor_catalog_handoff(
+        graph: &SourceClosureWorkflowGraph<'_>,
+    ) -> Result<(), String> {
+        let assemble = graph.job(
+            SourceClosureWorkflowDocument::Generation,
+            "assemble-validate-materialize",
+        )?;
+        let emit = Self::step_section(&assemble, "Emit source anchor catalog")?;
+        let validate = Self::step_section(&assemble, "Validate source anchor catalog")?;
+        let upload = Self::step_section(&assemble, "Upload source anchor catalog")?;
+        validate_source_anchor_catalog_order(&assemble)?;
         validate_source_anchor_catalog_steps(emit, validate, upload)
     }
 }

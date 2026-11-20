@@ -8,8 +8,12 @@ pub(crate) const WORKSPACE_MANIFEST: &str = include_str!("../../../Cargo.toml");
 pub(crate) const RELEASE_WORKFLOW: &str = include_str!("../../../.github/workflows/release.yml");
 pub(crate) const TEST_AND_BUILD_WORKFLOW: &str =
     include_str!("../../../.github/workflows/test-and-build.yml");
-pub(crate) const SOURCE_CLOSURE_WORKFLOW: &str =
+pub(crate) const SOURCE_CLOSURE_CONSUMER_WORKFLOW: &str =
     include_str!("../../../.github/workflows/source-closure.yml");
+pub(crate) const SOURCE_CLOSURE_GENERATION_WORKFLOW: &str =
+    include_str!("../../../.github/workflows/source-closure-generation.yml");
+pub(crate) const KLE_HOST_EFFECT_WORKFLOW: &str =
+    include_str!("../../../.github/workflows/kle-host-effect.yml");
 pub(crate) const PUBLISH_CRATES: &str = include_str!("../../../scripts/release/publish-crates.sh");
 pub(crate) const KUC_RELEASE_SET_HELPER: &str =
     include_str!("../../../scripts/release/kuc_release_set.py");

@@ -128,7 +128,9 @@ pub(super) fn verify_route_facts(
     Ok(())
 }
 
-pub(super) fn route_identity(route: &SourceActionRouteCandidate) -> Result<String, String> {
+pub(in crate::source_closure) fn route_identity(
+    route: &SourceActionRouteCandidate,
+) -> Result<String, String> {
     let bytes = serde_json::to_vec(route)
         .map_err(|error| format!("serialize source action route identity: {error}"))?;
     Ok(sha256_hex(&bytes))

@@ -1,10 +1,15 @@
 use std::path::PathBuf;
 
+use super::super::materialize_branch_catalog_with_reader as from_reader;
 use super::materialize_captured_branch_catalog;
+use super::materialize_captured_branch_catalog as empty;
+use super::materialize_captured_branch_catalog_with_profiles as with_profiles;
 use crate::{
     capability_manifest::capability_manifest_test_fixtures::{FixtureBuilder, FixtureDirectory},
     source_closure::{
-        ast_scan::SourceClosureVisitor, fingerprint::sha256_hex, model::ManifestRoot,
+        ast_scan::SourceClosureVisitor,
+        fingerprint::sha256_hex,
+        model::{BranchCatalogArtifact, ManifestRoot, ProfileRecord},
         scan_state::ScanState,
     },
 };
@@ -123,5 +128,69 @@ fn duplicate_captured_source_is_rejected() -> Result<(), String> {
     let result =
         materialize_captured_branch_catalog(fixture.root, &fixture.state, &[source, source]);
     assert!(matches!(result, Err(error) if error.contains("duplicate captured")));
+    Ok(())
+}
+
+/* WHY: syntactic IDの伝播だけを検査し、runner認証やOS実行の証拠にはしない。 */
+fn profile(id: &str) -> ProfileRecord {
+    ProfileRecord {
+        id: id.into(),
+        runner_label: "syntactic-only".into(),
+        katana_revision: "unit-test-only".into(),
+        fingerprint: "unit-only".into(),
+        rustc_host_triple: "syntactic-only".into(),
+        rustc_cfg_sha256: "unit-only".into(),
+        cargo_resolution_sha256: "unit-only".into(),
+        lockfile_sha256: "unit-only".into(),
+        active_edge_ids: Vec::new(),
+        inactive_cfg_edges: Vec::new(),
+    }
+}
+
+fn bytes(catalog: &BranchCatalogArtifact) -> Result<Vec<u8>, String> {
+    serde_json::to_vec(catalog).map_err(|error| error.to_string())
+}
+
+#[test]
+fn explicit_profiles_match_full_shared_reader_records() -> Result<(), String> {
+    let f = fixture()?;
+    let profiles = [profile("syntactic-a"), profile("syntactic-b")];
+    let sources = [(PATH, f.hash.as_str(), TEXT)];
+    let expected = from_reader(f.root.clone(), &f.state, &profiles, |_| Ok(TEXT.into()))?;
+    let actual = with_profiles(f.root, &f.state, &profiles, &sources)?;
+    assert!(!actual.branches.is_empty());
+    assert_eq!(bytes(&actual)?, bytes(&expected)?);
+    for branch in &actual.branches {
+        assert_eq!(branch.active_profile_ids, ["syntactic-a", "syntactic-b"]);
+    }
+    assert!(!f.path.exists());
+    Ok(())
+}
+
+#[test]
+fn explicit_profile_mutation_and_empty_compatibility_never_invent_profiles() -> Result<(), String> {
+    let f = fixture()?;
+    let sources = [(PATH, f.hash.as_str(), TEXT)];
+    let mut profiles = [profile("syntactic-only")];
+    let mut expected = with_profiles(f.root.clone(), &f.state, &profiles, &sources)?;
+    assert!(!expected.branches.is_empty());
+    for branch in &expected.branches {
+        assert_eq!(branch.active_profile_ids, ["syntactic-only"]);
+    }
+    assert_ne!(profiles[0].id, "changed-syntactic-only");
+    profiles[0].id = "changed-syntactic-only".into();
+    let actual = with_profiles(f.root.clone(), &f.state, &profiles, &sources)?;
+    assert_ne!(bytes(&actual)?, bytes(&expected)?);
+    for branch in &mut expected.branches {
+        branch.active_profile_ids = vec![profiles[0].id.clone()];
+    }
+    assert_eq!(bytes(&actual)?, bytes(&expected)?);
+    let legacy = empty(f.root.clone(), &f.state, &sources)?;
+    let explicit_empty = with_profiles(f.root, &f.state, &[], &sources)?;
+    assert_eq!(legacy.branches.len(), expected.branches.len());
+    for branch in &legacy.branches {
+        assert!(branch.active_profile_ids.is_empty());
+    }
+    assert_eq!(bytes(&legacy)?, bytes(&explicit_empty)?);
     Ok(())
 }

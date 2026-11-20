@@ -10,9 +10,10 @@ from workspace_content_oracle_process import run_leaf
 from .collection_admission import admission, manifest, require_hook
 from .collection_prepared import _prepare, _revalidate
 from .collection_contract import (
-    CHILD_SECONDS, GLOBAL_SECONDS, POLICY, CollectionRecord,
+    CHILD_SECONDS, GLOBAL_SECONDS, POLICY,
     cache_prefix, canonical_root, exclusive_json, host_os, output_path,
 )
+from .collection_record import CollectionRecord
 from .collection_join import join_candidates
 from .common import InventoryError, digest, packed, read_json
 from .inventory import build_inventory, plan_native

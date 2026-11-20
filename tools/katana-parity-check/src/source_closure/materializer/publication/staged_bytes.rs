@@ -7,6 +7,8 @@ pub(super) struct StagedBytes {
     source: Vec<u8>,
     branch: Vec<u8>,
     leaf: Vec<u8>,
+    source_proof:
+        Result<crate::source_closure::source_reference_closure::ValidatedSourceBytes, String>,
 }
 
 impl StagedBytes {
@@ -26,11 +28,15 @@ impl StagedBytes {
             context,
         )?;
         validated.require_identity(&binding.semantic_memberships)?;
+        let source_proof = validated.source_reference().and_then(|reference| {
+            reference.bind_final_leaf(&source_bytes, &branch_bytes, &leaf_bytes)
+        });
         Ok((
             Self {
                 source: source_bytes,
                 branch: branch_bytes,
                 leaf: leaf_bytes,
+                source_proof,
             },
             checked,
         ))
@@ -41,13 +47,20 @@ impl StagedBytes {
         prepared: &PreparedArtifacts,
         checked: &semantic::ValidatedMembership,
     ) -> Result<semantic::SemanticPublicationProof, String> {
-        semantic::SemanticPublicationProof::issue(
+        let proof = semantic::SemanticPublicationProof::issue(
             checked,
             &prepared.leaf.canonical_binding.semantic_memberships,
             &self.source,
             &self.branch,
             &self.leaf,
-        )
+        )?;
+        self.require_source_proof()?;
+        checked.require_source_bytes(
+            &self.source,
+            &self.branch,
+            &prepared.leaf.canonical_binding,
+        )?;
+        Ok(proof)
     }
 
     pub(super) fn issue_collection_proof(
@@ -55,13 +68,26 @@ impl StagedBytes {
         prepared: &PreparedArtifacts,
         checked: &semantic::ValidatedMembership,
     ) -> Result<semantic::SemanticCollectionProof, String> {
-        semantic::SemanticCollectionProof::issue(
+        let proof = semantic::SemanticCollectionProof::issue(
             checked,
             &prepared.leaf.canonical_binding.semantic_memberships,
             &self.source,
             &self.branch,
             &self.leaf,
-        )
+        )?;
+        self.require_source_proof()?;
+        checked.require_source_bytes(
+            &self.source,
+            &self.branch,
+            &prepared.leaf.canonical_binding,
+        )?;
+        Ok(proof)
+    }
+
+    fn require_source_proof(&self) -> Result<(), String> {
+        let proof = self.source_proof.as_ref().map_err(Clone::clone)?;
+        proof.require_sdk()?;
+        proof.verify(&self.source, &self.branch, &self.leaf)
     }
 
     pub(super) fn write(

@@ -27,16 +27,15 @@ pub(super) fn raw_from_verified_parts(
     external_sources: Option<ExternalSourceWitness>,
     context: &ValidationContext,
 ) -> Result<RawCanonicalCapture, String> {
-    let typed_facts =
-        typed_facts::build(current, &references, &witness, external_sources.as_ref())?;
+    let typed_facts = typed_facts::build(
+        current,
+        &references,
+        &witness,
+        external_sources.as_ref(),
+        context,
+    )?;
     let core_records = workspace_admission::build(current, &witness)?;
-    let mut capture_open = Vec::new();
-    if core_records.len() != workspace_admission::CORE.len() {
-        capture_open.push("canonical_core_admission_incomplete".into());
-    }
-    if matches!(witness, CaptureWitnessEvidence::NotCaptured { .. }) {
-        capture_open.push("verified_capture_input_unavailable".into());
-    }
+    let capture_open = capture_input_obligations(core_records.len(), &witness);
     let carry_forward_obligations =
         carry_forward::build(context, current.source, current.branches, &references)?;
     Ok(RawCanonicalCapture {
@@ -56,6 +55,17 @@ pub(super) fn raw_from_verified_parts(
         carry_forward_obligations,
         capture_open,
     })
+}
+
+fn capture_input_obligations(count: usize, witness: &CaptureWitnessEvidence) -> Vec<String> {
+    let mut obligations = Vec::new();
+    if count != workspace_admission::CORE.len() {
+        obligations.push("canonical_core_admission_incomplete".into());
+    }
+    if matches!(witness, CaptureWitnessEvidence::NotCaptured { .. }) {
+        obligations.push("verified_capture_input_unavailable".into());
+    }
+    obligations
 }
 
 pub(in crate::source_closure) fn assemble(

@@ -16,7 +16,9 @@ pub(super) fn is_direct_self_receiver(expression: &Expr) -> bool {
     }
 }
 
-pub(super) fn app_action_pattern_variants(pattern: &Pat) -> Vec<(String, proc_macro2::Span)> {
+pub(in crate::source_closure) fn app_action_pattern_variants(
+    pattern: &Pat,
+) -> Vec<(String, proc_macro2::Span)> {
     match pattern {
         Pat::Or(PatOr { cases, .. }) => {
             cases.iter().flat_map(app_action_pattern_variants).collect()

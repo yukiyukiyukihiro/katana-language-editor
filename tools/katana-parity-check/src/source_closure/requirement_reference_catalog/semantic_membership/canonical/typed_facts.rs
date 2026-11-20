@@ -1,5 +1,6 @@
 use super::super::super::model::{Catalog, FileIdentity};
 use super::{
+    ValidationContext,
     admission_witness::{CaptureWitnessEvidence, reviewed_ui_inventory},
     capture::CurrentSourceContext,
     external_facts::{self, ExternalSourceWitness},
@@ -7,14 +8,17 @@ use super::{
     reviewed_source_ranges::ReviewedRange,
     reviewed_status_source, reviewed_toc_source, search_routes,
 };
+#[cfg(test)]
+use crate::source_closure::source_anchor::typed_context;
 use crate::source_closure::{
-    external_ui_dependency::CursorSourceSpan,
-    operational_input::FIXED_KATANA_REVISION,
-    requirement_diagnostic::capture_command_source,
-    source_anchor::typed_context::{self, TypedAnchor},
+    external_ui_dependency::CursorSourceSpan, operational_input::FIXED_KATANA_REVISION,
+    requirement_diagnostic::capture_command_source, source_anchor::typed_context::TypedAnchor,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+
+#[path = "typed_facts/source_index.rs"]
+mod source_index;
+use source_index::{SourceIndex, build_source_index};
 
 #[path = "typed_facts/model.rs"]
 mod model;
@@ -54,9 +58,10 @@ pub(super) fn build(
     refs: &Catalog,
     witness: &CaptureWitnessEvidence,
     external: Option<&ExternalSourceWitness>,
+    context: &ValidationContext,
 ) -> Result<TypedFacts, String> {
     let sources = current.validated_scope_sources()?;
-    let collected = collect_row_facts(refs, &build_source_index(&sources)?)?
+    let collected = collect_row_facts(refs, &build_source_index(&sources, context)?)?
         .with_tab_constructions(external_facts::tab_filter_constructions(refs, external)?);
     let external_definition = external_facts::definitions(refs, witness, external)?;
     let external_invocation = external_facts::invocations(refs, &external_definition, &sources)?;
@@ -81,18 +86,6 @@ pub(super) fn build(
         document_navigation_source: reviewed_document_navigation::capture(witness),
         cursor_entry_source: external_facts::cursor_entry(external, witness)?,
     })
-}
-
-type SourceIndex<'a> = BTreeMap<&'a str, (&'a str, Vec<TypedAnchor>)>;
-
-fn build_source_index<'a>(
-    sources: &[(&'a str, &'a str, &'a str)],
-) -> Result<SourceIndex<'a>, String> {
-    let mut index = BTreeMap::new();
-    for &(path, hash, text) in sources {
-        index.insert(path, (hash, typed_context::collect(text)?));
-    }
-    Ok(index)
 }
 
 fn collect_row_facts(refs: &Catalog, index: &SourceIndex<'_>) -> Result<CollectedFacts, String> {
@@ -180,3 +173,7 @@ impl CollectedFacts {
 #[cfg(test)]
 #[path = "typed_facts_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "typed_facts/cache_tests.rs"]
+mod cache_tests;

@@ -1,5 +1,6 @@
 use super::requirement_reference_catalog::semantic_membership::canonical as semantic;
 mod evidence;
+mod family_authority;
 mod preparation;
 pub(crate) mod publication;
 mod reviewed_mapping;
@@ -87,7 +88,7 @@ impl SourceClosureMaterializer {
         let context = semantic::ValidationContext::new()?;
         let prepared =
             preparation::prepare(verified, katana_root, EvidenceCapture::FixedGit, &context)?;
-        let validated = prepared.validate_memberships(&context)?;
+        let validated = family_authority::for_write(&prepared, katana_root, &context)?;
         publication::write_collection_artifacts(staging_dir, &prepared, &validated, &context)
     }
 
@@ -134,7 +135,7 @@ impl SourceClosureMaterializer {
         publication::ensure_outputs_absent(artifact_dir)?;
         let context = semantic::ValidationContext::new()?;
         let prepared = preparation::prepare(verified, katana_root, capture, &context)?;
-        let validated = prepared.validate_memberships(&context)?;
+        let validated = family_authority::for_write(&prepared, katana_root, &context)?;
         publication::write_artifacts(artifact_dir, &prepared, &validated, &context)
     }
 

@@ -101,10 +101,7 @@ fn assert_uncaptured_membership_rejected(
     fixture: &OpenFixture,
     context: &semantic::ValidationContext,
 ) -> Result<(), String> {
-    manifest.canonical_binding.semantic_memberships =
-        semantic::CanonicalMembershipEvidence::NotCaptured {
-            reason: "explicit unit fixture".into(),
-        };
+    mark_uncaptured_parent(&mut manifest.canonical_binding);
     let mapping = mapping_for_fixture(fixture, manifest)?;
     manifest.leafs = manifest
         .canonical_binding
@@ -121,4 +118,16 @@ fn assert_uncaptured_membership_rejected(
         &missing,
         "semantic_memberships_not_captured",
     )
+}
+
+fn mark_uncaptured_parent(
+    binding: &mut crate::source_closure::canonical_leaf_binding::CanonicalLeafBindingEvidence,
+) {
+    binding.semantic_memberships = semantic::CanonicalMembershipEvidence::NotCaptured {
+        reason: "explicit unit fixture".into(),
+    };
+    binding.reference_closure =
+        crate::source_closure::source_reference_closure::ReferenceClosureCapture::NotCaptured {
+            reason: "explicit unit fixture has no captured semantic reference parent".into(),
+        };
 }

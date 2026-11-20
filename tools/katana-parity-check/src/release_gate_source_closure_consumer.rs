@@ -1,22 +1,44 @@
 use crate::release_gate::ReleaseGateAudit;
-use crate::release_gate_source_closure_artifact::CANONICAL_ARTIFACT_DIRECTORY;
+use crate::release_gate_source_closure_consumer_join::{validate_commands, validate_join_order};
+use crate::release_gate_source_closure_generation::{
+    reject_generator_consumer_admission, validate_generation_outputs, validate_reviewed_source_call,
+};
+use crate::release_gate_source_closure_graph::{
+    SourceClosureWorkflowDocument, SourceClosureWorkflowGraph,
+};
 
 impl ReleaseGateAudit {
-    pub(super) fn validate_consumer_job_dependencies(lines: &[&str]) -> Result<(), String> {
-        let assemble = Self::job_section(lines, "assemble-validate-materialize")?;
-        let producer = Self::job_section(lines, "produce-consumer-profile")?;
-        let joined = Self::job_section(lines, "validate-joined-consumer")?;
-        validate_capture_attempt(lines, assemble)?;
-        validate_dependencies(producer, joined)?;
-        validate_attempt_artifacts(assemble, producer, joined)?;
-        validate_commands(assemble, joined)?;
-        validate_join_order(joined)
+    pub(super) fn validate_consumer_job_dependencies(
+        graph: &SourceClosureWorkflowGraph<'_>,
+    ) -> Result<(), String> {
+        let generation = graph.lines(SourceClosureWorkflowDocument::Generation);
+        let producer = graph.job(
+            SourceClosureWorkflowDocument::Consumer,
+            "produce-consumer-profile",
+        )?;
+        let joined = graph.job(
+            SourceClosureWorkflowDocument::Consumer,
+            "validate-joined-consumer",
+        )?;
+        validate_generator_contract(&generation)?;
+        validate_reviewed_source_call(graph, SourceClosureWorkflowDocument::Consumer)?;
+        validate_dependencies(&producer, &joined)?;
+        validate_attempt_artifacts(&generation, &producer, &joined)?;
+        validate_commands(&joined)?;
+        validate_join_order(&joined)
     }
 }
 
-fn validate_capture_attempt(lines: &[&str], assemble: &[&str]) -> Result<(), String> {
+fn validate_generator_contract(generation: &[&str]) -> Result<(), String> {
+    validate_capture_attempt(generation)?;
+    validate_generation_outputs(generation)?;
+    reject_generator_consumer_admission(generation)
+}
+
+fn validate_capture_attempt(generation: &[&str]) -> Result<(), String> {
     const ATTEMPT: &str = "${{ github.run_id }}-${{ github.run_attempt }}";
-    let capture = ReleaseGateAudit::job_section(lines, "capture-profile")?;
+    let capture = ReleaseGateAudit::job_section(generation, "capture-profile")?;
+    let assemble = ReleaseGateAudit::job_section(generation, "assemble-validate-materialize")?;
     let upload = ReleaseGateAudit::step_section(capture, "Upload profile artifact")?;
     ReleaseGateAudit::exact_trimmed_line(
         upload,
@@ -39,43 +61,6 @@ fn validate_capture_attempt(lines: &[&str], assemble: &[&str]) -> Result<(), Str
     Ok(())
 }
 
-fn validate_commands(assemble: &[&str], joined: &[&str]) -> Result<(), String> {
-    let mapping = ReleaseGateAudit::step_section(assemble, "Validate reviewed source mapping")?;
-    ReleaseGateAudit::exact_trimmed_line(
-        mapping,
-        "cargo run --locked -p katana-parity-check -- source-closure emit-consumer-plan \\",
-    )?;
-    let prepare = ReleaseGateAudit::step_section(joined, "Prepare consumer join destination")?;
-    ReleaseGateAudit::exact_trimmed_line(prepare, "working-directory: katana-language-editor")?;
-    ReleaseGateAudit::exact_trimmed_line(
-        prepare,
-        "run: mkdir -p artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567",
-    )?;
-    validate_final_join(joined)
-}
-
-fn validate_final_join(joined: &[&str]) -> Result<(), String> {
-    let join = ReleaseGateAudit::step_section(joined, "Join verified consumer profiles")?;
-    for line in [
-        "cargo run --locked -p katana-parity-check -- source-closure join-consumer-artifacts",
-        "--input target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/source/leaf-manifest.json",
-        "--source-closure target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/source/source-closure.json",
-        "--branches target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/source/branch-catalog.json",
-        "--mapping target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/source/generic-interaction-mapping.json",
-        "--run-id \"${{ env.SOURCE_CLOSURE_RUN_ID }}\"",
-        "--macos-artifact target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/consumer/macos-latest",
-        "--windows-artifact target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/consumer/windows-latest",
-        "--linux-artifact target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/consumer/ubuntu-latest",
-    ] {
-        ReleaseGateAudit::exact_trimmed_line(join, line)?;
-    }
-    ReleaseGateAudit::exact_trimmed_line(
-        join,
-        &format!("--output-dir {CANONICAL_ARTIFACT_DIRECTORY}"),
-    )?;
-    Ok(())
-}
-
 fn validate_dependencies(producer: &[&str], joined: &[&str]) -> Result<(), String> {
     for (job, section) in [("producer", producer), ("join", joined)] {
         if section.iter().map(|line| line.trim()).any(|line| {
@@ -86,7 +71,7 @@ fn validate_dependencies(producer: &[&str], joined: &[&str]) -> Result<(), Strin
             return Err(format!("source-closure consumer {job} must fail closed"));
         }
     }
-    ReleaseGateAudit::exact_trimmed_line(producer, "needs: assemble-validate-materialize")?;
+    ReleaseGateAudit::exact_trimmed_line(producer, "needs: reviewed-source")?;
     ReleaseGateAudit::exact_trimmed_line(producer, "runs-on: ${{ matrix.profile }}")?;
     ReleaseGateAudit::exact_trimmed_line(
         producer,
@@ -94,7 +79,7 @@ fn validate_dependencies(producer: &[&str], joined: &[&str]) -> Result<(), Strin
     )?;
     ReleaseGateAudit::exact_trimmed_line(
         joined,
-        "needs: [assemble-validate-materialize, produce-consumer-profile]",
+        "needs: [reviewed-source, produce-consumer-profile]",
     )?;
     let producer_step =
         ReleaseGateAudit::step_section(producer, "Produce validated consumer profile")?;
@@ -106,24 +91,24 @@ fn validate_dependencies(producer: &[&str], joined: &[&str]) -> Result<(), Strin
 }
 
 fn validate_attempt_artifacts(
-    assemble: &[&str],
+    generation: &[&str],
     producer: &[&str],
     joined: &[&str],
 ) -> Result<(), String> {
     let mapping =
         "name: source-closure-reviewed-mapping-${{ github.run_id }}-${{ github.run_attempt }}";
-    validate_mapping_artifacts(assemble, producer, joined, mapping)?;
+    validate_mapping_artifacts(generation, producer, joined, mapping)?;
     validate_consumer_profile_artifacts(producer, joined)
 }
 
 fn validate_mapping_artifacts(
-    assemble: &[&str],
+    generation: &[&str],
     producer: &[&str],
     joined: &[&str],
     mapping: &str,
 ) -> Result<(), String> {
     for (job, step, name) in [
-        (assemble, "Upload reviewed source mapping", mapping),
+        (generation, "Upload reviewed source mapping", mapping),
         (producer, "Download mapping review inputs", mapping),
         (joined, "Download mapping review inputs", mapping),
     ] {
@@ -162,94 +147,144 @@ fn validate_consumer_profile_artifacts(producer: &[&str], joined: &[&str]) -> Re
     Ok(())
 }
 
-fn validate_join_order(joined: &[&str]) -> Result<(), String> {
-    let mut next = 0;
-    for name in [
-        "Prepare consumer join destination",
-        "Join verified consumer profiles",
-        "Validate KLE release parity",
-        "Upload assembled source-closure evidence",
-    ] {
-        let header = format!("      - name: {name}");
-        let mut matches = joined
-            .iter()
-            .enumerate()
-            .filter(|(_, line)| **line == header);
-        let (index, _) = matches
-            .next()
-            .ok_or_else(|| format!("missing consumer join step: {name}"))?;
-        if index < next || matches.next().is_some() {
-            return Err(format!(
-                "consumer join step is out of order or duplicated: {name}"
-            ));
-        }
-        next = index + 1;
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::ReleaseGateAudit;
-    use crate::release_gate_sources::SOURCE_CLOSURE_WORKFLOW;
+    use crate::release_gate_source_closure_test_graph::{
+        WorkflowFixtureDocument, WorkflowGraphFixture,
+    };
 
     #[test]
-    fn release_gate_rejects_raw_profile_download_without_attempt() {
-        let workflow = SOURCE_CLOSURE_WORKFLOW.replace(
+    fn release_gate_rejects_raw_profile_download_without_attempt() -> Result<(), String> {
+        let mut fixture = fixture()?;
+        assert!(!fixture.document(WorkflowFixtureDocument::Consumer).contains(
+            "name: source-closure-profile-windows-latest-${{ github.run_id }}-${{ github.run_attempt }}"
+        ));
+        fixture.replace_expected(
+            WorkflowFixtureDocument::Generation,
             "name: source-closure-profile-windows-latest-${{ github.run_id }}-${{ github.run_attempt }}",
             "name: source-closure-profile-windows-latest-${{ github.run_id }}",
-        );
-        let lines = workflow.lines().collect::<Vec<_>>();
+            1,
+        )?;
         assert!(matches!(
-            ReleaseGateAudit::validate_consumer_job_dependencies(&lines),
+            ReleaseGateAudit::validate_consumer_job_dependencies(&fixture.graph()),
             Err(message) if message.contains("source-closure-profile-windows-latest")
         ));
+        Ok(())
     }
 
     #[test]
-    fn release_gate_rejects_consumer_join_without_output_parent() {
-        let workflow = SOURCE_CLOSURE_WORKFLOW.replace(
+    fn release_gate_rejects_consumer_join_without_output_parent() -> Result<(), String> {
+        let mut fixture = fixture()?;
+        fixture.replace_expected(
+            WorkflowFixtureDocument::Consumer,
             "run: mkdir -p artifacts/v0-1-0/source-closure-input/",
             "run: test -d artifacts/v0-1-0/source-closure-input/",
-        );
-        let lines = workflow.lines().collect::<Vec<_>>();
+            1,
+        )?;
         assert!(matches!(
-            ReleaseGateAudit::validate_consumer_job_dependencies(&lines),
+            ReleaseGateAudit::validate_consumer_job_dependencies(&fixture.graph()),
             Err(message) if message.contains("mkdir -p artifacts/v0-1-0/source-closure-input")
         ));
+        Ok(())
     }
 
     #[test]
     fn release_gate_rejects_late_consumer_join_directory_preparation() {
+        let valid = [
+            "      - name: Prepare consumer join destination",
+            "      - name: Join verified consumer profiles",
+            "      - name: Validate KLE release parity",
+            "      - name: Upload assembled source-closure evidence",
+        ];
+        assert!(
+            crate::release_gate_source_closure_consumer_join::validate_join_order(&valid).is_ok()
+        );
         let joined = [
             "      - name: Join verified consumer profiles",
             "      - name: Prepare consumer join destination",
             "      - name: Validate KLE release parity",
             "      - name: Upload assembled source-closure evidence",
         ];
-        assert!(super::validate_join_order(&joined).is_err());
-    }
-
-    #[test]
-    fn release_gate_rejects_consumer_join_without_profile_dependency() {
-        let workflow = SOURCE_CLOSURE_WORKFLOW.replace(
-            "needs: [assemble-validate-materialize, produce-consumer-profile]",
-            "needs: assemble-validate-materialize",
+        assert!(
+            crate::release_gate_source_closure_consumer_join::validate_join_order(&joined).is_err()
         );
-        let lines = workflow.lines().collect::<Vec<_>>();
-        assert!(ReleaseGateAudit::validate_consumer_job_dependencies(&lines).is_err());
     }
 
     #[test]
-    fn release_gate_rejects_consumer_producer_with_disabled_failure() {
-        let workflow = SOURCE_CLOSURE_WORKFLOW.replace(
+    fn release_gate_rejects_consumer_join_without_profile_dependency() -> Result<(), String> {
+        let mut fixture = fixture()?;
+        fixture.replace_expected(
+            WorkflowFixtureDocument::Consumer,
+            "needs: [reviewed-source, produce-consumer-profile]",
+            "needs: reviewed-source",
+            1,
+        )?;
+        assert!(ReleaseGateAudit::validate_consumer_job_dependencies(&fixture.graph()).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn release_gate_rejects_consumer_producer_with_disabled_failure() -> Result<(), String> {
+        let mut fixture = fixture()?;
+        fixture.replace_expected(
+            WorkflowFixtureDocument::Consumer,
             "      - name: Produce validated consumer profile",
             "      - name: Produce validated consumer profile\n        continue-on-error: true",
-        );
-        let lines = workflow.lines().collect::<Vec<_>>();
+            1,
+        )?;
         assert!(matches!(
-            ReleaseGateAudit::validate_consumer_job_dependencies(&lines),
+            ReleaseGateAudit::validate_consumer_job_dependencies(&fixture.graph()),
             Err(message) if message.contains("consumer producer must fail closed")
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn release_gate_rejects_consumer_without_reviewed_source_dependency() -> Result<(), String> {
+        let mut fixture = fixture()?;
+        fixture.replace_expected(
+            WorkflowFixtureDocument::Consumer,
+            "needs: reviewed-source",
+            "needs: source-closure-generation",
+            1,
+        )?;
+        assert!(ReleaseGateAudit::validate_consumer_job_dependencies(&fixture.graph()).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn release_gate_rejects_consumer_without_reusable_generation_call() -> Result<(), String> {
+        let mut fixture = fixture()?;
+        fixture.replace_expected(
+            WorkflowFixtureDocument::Consumer,
+            "uses: ./.github/workflows/source-closure-generation.yml",
+            "uses: ./.github/workflows/other.yml",
+            1,
+        )?;
+        assert!(ReleaseGateAudit::validate_consumer_job_dependencies(&fixture.graph()).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn release_gate_rejects_generator_consumer_plan_admission() -> Result<(), String> {
+        let mut fixture = fixture()?;
+        fixture.replace_expected(
+            WorkflowFixtureDocument::Generation,
+            "run: python3 scripts/testing/kle_host_workflow_mapping.py",
+            "run: cargo run --locked -p katana-parity-check -- source-closure emit-consumer-plan",
+            1,
+        )?;
+        assert!(matches!(
+            ReleaseGateAudit::validate_consumer_job_dependencies(&fixture.graph()),
+            Err(message) if message.contains("must not require consumer-plan admission")
+        ));
+        Ok(())
+    }
+
+    fn fixture() -> Result<WorkflowGraphFixture, String> {
+        let fixture = WorkflowGraphFixture::active();
+        fixture.assert_valid()?;
+        Ok(fixture)
     }
 }
