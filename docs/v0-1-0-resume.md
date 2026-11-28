@@ -13,6 +13,7 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
   修正後の全件走行は別工程。古い成否と混ぜない。
 - [ローカル全件検証の入口](../scripts/diagnostics/README.md) を追加した。旧実行・中断・既知失敗を引き継ぎ、
   同じソース・lock・バイナリでのexact再現が前提。旧実行を登録し、重複起動の拒否も実行して確認した。
+  `just parity-verify-status` の `legacy-collected` は旧receiptが揃ったという意味で、全件合格ではない。
 
 ## 検証済みと未検証
 
@@ -27,6 +28,11 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
   未結合 raw 7,659 件、候補 182 件、タブ分割 22/160 の母集合と拒否条件は維持。
 - App 通常 432/446、Host 単体 1,454/1,463 が最後に回収した結果。残る失敗を KUC 側の
   公開契約と KLE 側で対応可能なものに分ける。KUC #137・#160 等は再開時に公開版と照合する。
+- `isolated-history-observation-1/`: workspaceの単独Undoだけに真正なBeforeInputを使う実験で、
+  観測2件と正式ASTは成功したが、既存Formatテストは変更せず実行して失敗（exit 101）。
+  先行の `InvalidObservation` を越えた後、KUC復元とUIロールバックの両方が
+  `Unavailable(Unfocused)` になった。差分は不採用。KUC #160の公開経路なしで
+  観測ガードを単独で外さず、実復元とロールバックまで再検証する。
 - Floem 経由の `block 0.1.6` の将来互換性警告は未解決。厳格 Clippy 合格とは別の公開ゲート。
 - 同一の cold 起動・import・応答判定を 0.5 秒以内に収める条件は変更しない。
   正式 Python 検証は以前の `normal-unit-path-syntax-1/` で 1,613 件成功。次回も元の条件で回す。
