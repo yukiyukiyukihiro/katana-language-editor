@@ -2,7 +2,7 @@ use super::super::{
     ArtifactValidationMode, FixtureBuilder, LeafManifestArtifact, SourceClosureArtifactValidator,
     TestResult, complete_artifacts, read_artifact, validation_error_message, write_file,
 };
-use crate::source_closure::ArtifactPaths;
+use crate::source_closure::{ArtifactPaths, source_reference_closure::canonical_bytes};
 use std::path::Path;
 
 fn with_open_fixture(
@@ -16,8 +16,8 @@ fn with_open_fixture(
     let root = FixtureBuilder::root()?;
     let paths = complete_artifacts(root.path())?;
     std::fs::write(&paths.source_closure, &fixture.source_bytes)?;
-    write_file(&paths.branch_catalog, &fixture.branches)?;
-    write_file(&paths.leaf_manifest, &fixture.manifest()?)?;
+    write_publication_fixture(&paths.branch_catalog, &fixture.branches)?;
+    write_publication_fixture(&paths.leaf_manifest, &fixture.manifest()?)?;
     let bundle = serde_json::to_vec(&serde_json::json!({
         "schema": "kle.consumer-release-evidence.v1", "run_id": "open",
         "source_closure_sha256": crate::source_closure::fingerprint::sha256_hex(&fixture.source_bytes),
@@ -26,6 +26,12 @@ fn with_open_fixture(
     }))?;
     std::fs::write(&paths.kle_release_evidence, &bundle)?;
     check(root.path(), &paths, &fixture.source_bytes, &bundle)
+}
+
+fn write_publication_fixture(path: &Path, value: &impl serde::Serialize) -> TestResult {
+    let bytes = canonical_bytes(value).map_err(|error| error.to_string())?;
+    std::fs::write(path, bytes)?;
+    Ok(())
 }
 
 fn assert_open_b_denied(result: Result<(), String>, context: &str) -> TestResult {
@@ -130,7 +136,11 @@ fn consumer_verifier_rejects_open_semantics_without_reviewed_selection() -> Test
         let denied = crate::source_closure::consumer_release_evidence::ConsumerReleaseEvidenceVerifier::validate_with_context(
             root, &loaded, source_bytes, bundle, &context,
         );
-        assert!(matches!(denied, Err(error) if error.contains("reviewed_selection_absent")));
+        let error = validation_error_message(denied, "consumer open semantics must reject")?;
+        assert!(
+            error.contains("reviewed_selection_absent"),
+            "unexpected denial: {error}"
+        );
         assert_eq!(semantic::observed_baseline_decodes(), before + 1);
         Ok(())
     })

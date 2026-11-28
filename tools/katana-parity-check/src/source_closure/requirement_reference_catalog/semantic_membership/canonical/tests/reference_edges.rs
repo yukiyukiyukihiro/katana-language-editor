@@ -48,19 +48,37 @@ fn edge(wire: &Value, (row, index): EdgePath) -> &Value {
 }
 
 fn assert_roles(wire: &Value, paths: &[EdgePath]) -> Result<(), String> {
-    let mut counts = [0; 3];
+    let mut counts = [0; 4];
     for &path in paths {
         let role = &edge(wire, path)["role"];
         let index = match role.as_str() {
             Some("declaration_test_support") => 0,
             Some("shared_host_transport") => 2,
+            Some("static_command_family_origin") => {
+                assert_file_commands_origin(wire, path);
+                3
+            }
             _ if role.get("route_candidate").is_some() => 1,
             _ => return Err("unexpected reference role".into()),
         };
         counts[index] += 1;
     }
-    assert_eq!(counts, [6, 2, 4]);
+    assert_eq!(counts, [6, 1, 4, 1]);
     Ok(())
+}
+
+fn assert_file_commands_origin(wire: &Value, path: EdgePath) {
+    let row = &wire["reference_closure"]["captured"]["records"][path.0];
+    let source = "crates/katana-ui/src/state/command_inventory/file_commands.rs";
+    assert_eq!(
+        row["key"]["requirement_id"],
+        "shortcut.command-inventory-family"
+    );
+    assert_eq!(row["key"]["short_reference"], source);
+    assert_eq!(row["key"]["source_path"], source);
+    let origin = edge(wire, path);
+    assert_eq!(origin["evidence_path"], source);
+    assert_eq!(origin["symbol"], "FileCommands::get");
 }
 
 fn reject_changed(
