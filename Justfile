@@ -109,29 +109,33 @@ tab-group-media-evidence:
     if test -n "${KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR:-}"; then prepare_args+=(--expansion-dir "$KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR"); fi
     if test -n "${KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR:-}"; then prepare_args+=(--clear-active-dir "$KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR"); fi
     if test -n "${KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR:-}"; then prepare_args+=(--outside-active-dir "$KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR"); fi
+    if test -n "${KLE_TAB_GROUP_TRANSFER_EVIDENCE_DIR:-}"; then prepare_args+=(--transfer-dir "$KLE_TAB_GROUP_TRANSFER_EVIDENCE_DIR"); fi
     if ! evidence_output="$(PYTHONUTF8=1 python3 scripts/testing/prepare_tab_group_media_evidence.py "${prepare_args[@]}")"; then
         printf '%s\n' 'Failed to prepare tab-group media evidence directories.' >&2
         exit 1
     fi
-    test "$(printf '%s\n' "$evidence_output" | sed -n '$=')" -eq 4
+    test "$(printf '%s\n' "$evidence_output" | sed -n '$=')" -eq 5
     collapse_dir="$(printf '%s\n' "$evidence_output" | sed -n '1p')"
     expansion_dir="$(printf '%s\n' "$evidence_output" | sed -n '2p')"
     clear_active_dir="$(printf '%s\n' "$evidence_output" | sed -n '3p')"
     outside_active_dir="$(printf '%s\n' "$evidence_output" | sed -n '4p')"
-    test -n "$collapse_dir" -a -n "$expansion_dir" -a -n "$clear_active_dir" -a -n "$outside_active_dir"
+    transfer_dir="$(printf '%s\n' "$evidence_output" | sed -n '5p')"
+    test -n "$collapse_dir" -a -n "$expansion_dir" -a -n "$clear_active_dir" -a -n "$outside_active_dir" -a -n "$transfer_dir"
     export KLE_TAB_GROUP_EVIDENCE_DIR="$collapse_dir"
     export KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR="$expansion_dir"
     export KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR="$clear_active_dir"
     export KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR="$outside_active_dir"
+    export KLE_TAB_GROUP_TRANSFER_EVIDENCE_DIR="$transfer_dir"
     if [[ "${OSTYPE:-}" == msys* ]]; then
-        export MSYS2_ENV_CONV_EXCL="${MSYS2_ENV_CONV_EXCL:+$MSYS2_ENV_CONV_EXCL;}KLE_TAB_GROUP_EVIDENCE_DIR;KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR;KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR;KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR;KLE_TAB_GROUP_DOCUMENT_EVIDENCE_DIR"
+        export MSYS2_ENV_CONV_EXCL="${MSYS2_ENV_CONV_EXCL:+$MSYS2_ENV_CONV_EXCL;}KLE_TAB_GROUP_EVIDENCE_DIR;KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR;KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR;KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR;KLE_TAB_GROUP_TRANSFER_EVIDENCE_DIR;KLE_TAB_GROUP_DOCUMENT_EVIDENCE_DIR"
         export MSYS2_ARG_CONV_EXCL="${MSYS2_ARG_CONV_EXCL:+$MSYS2_ARG_CONV_EXCL;}"'\\?\'
     fi
     for test_name in \
         collapse_click_media_and_settled_save_share_storybook_run \
         expansion_media::storybook_root_expansion_emits_three_stage_media_and_snapshots \
         clear_active_media::storybook_root_all_member_collapse_emits_clear_active_media \
-        outside_active_media::storybook_root_collapse_preserves_outside_active_media; do
+        outside_active_media::storybook_root_collapse_preserves_outside_active_media \
+        group_transfer_media::storybook_actual_cross_group_tab_drag_emits_three_stage_media; do
         full_test="functional_input::frame::two_stage_tests::tab_group_media::${test_name}"
         if ! {{CARGO_RAW}} test -j {{JOBS}} -p kle-storybook --bin kle-storybook --locked "$full_test" -- --exact --list | awk -v name="$full_test" '$0 == name ": test" { found++ } END { exit found != 1 }'; then
             printf 'Expected exactly one tab-group media test named %s\n' "$full_test" >&2
@@ -139,7 +143,7 @@ tab-group-media-evidence:
         fi
         {{CARGO}} test -j {{JOBS}} -p kle-storybook --bin kle-storybook --locked "$full_test" -- --exact --test-threads=1
     done
-    for artifact_dir in "$collapse_dir" "$expansion_dir" "$clear_active_dir" "$outside_active_dir"; do
+    for artifact_dir in "$collapse_dir" "$expansion_dir" "$clear_active_dir" "$outside_active_dir" "$transfer_dir"; do
         {{CARGO}} run --locked -p katana-parity-check -- source-closure validate-functional-frames --artifact-dir "$artifact_dir"
         {{CARGO}} run --locked -p katana-parity-check -- source-closure functional-source-binding --artifact-dir "$artifact_dir" --operation emit
         {{CARGO}} run --locked -p katana-parity-check -- source-closure functional-source-binding --artifact-dir "$artifact_dir" --operation verify

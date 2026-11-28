@@ -80,11 +80,18 @@ def main() -> int:
     parser.add_argument("--expansion-dir")
     parser.add_argument("--clear-active-dir")
     parser.add_argument("--outside-active-dir")
+    parser.add_argument("--transfer-dir")
     args = parser.parse_args()
     token = f"{time.time_ns()}-{os.getpid()}"
     paths = prepare_paths(
-        (args.collapse_dir, args.expansion_dir, args.clear_active_dir, args.outside_active_dir),
-        ("collapse", "expansion", "clear-active", "outside-active"),
+        (
+            args.collapse_dir,
+            args.expansion_dir,
+            args.clear_active_dir,
+            args.outside_active_dir,
+            args.transfer_dir,
+        ),
+        ("collapse", "expansion", "clear-active", "outside-active", "transfer"),
         token,
     )
     sys.stdout.buffer.write(("\n".join(str(path) for path in paths) + "\n").encode("utf-8", errors="strict"))

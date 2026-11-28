@@ -111,6 +111,20 @@ fn d2_quality_rejects_missing_clear_active_evidence_and_weakened_upload_conditio
     )?;
     rejected(&missing_clear_active, PREFLIGHT);
 
+    let missing_transfer = mutate(
+        TEST_AND_BUILD_WORKFLOW,
+        "          KLE_TAB_GROUP_TRANSFER_EVIDENCE_DIR: ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-transfer\n",
+        "",
+    )?;
+    rejected(&missing_transfer, PREFLIGHT);
+
+    let omitted_transfer_upload = mutate(
+        TEST_AND_BUILD_WORKFLOW,
+        "            ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-transfer\n",
+        "",
+    )?;
+    rejected(&omitted_transfer_upload, PREFLIGHT);
+
     let weakened_upload = mutate(
         TEST_AND_BUILD_WORKFLOW,
         "      - name: Upload verified tab group media evidence\n        if: success()\n",

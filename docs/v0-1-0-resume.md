@@ -36,6 +36,9 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
 - Floem 経由の `block 0.1.6` の将来互換性警告は未解決。厳格 Clippy 合格とは別の公開ゲート。
 - 同一の cold 起動・import・応答判定を 0.5 秒以内に収める条件は変更しない。
   正式 Python 検証は以前の `normal-unit-path-syntax-1/` で 1,613 件成功。次回も元の条件で回す。
+  現在の正式コレクション登録は作業前から11件のhash差分と10件の未登録がある。
+  品質CI差分の後はレビュー対象のhash差分が14件。起動時の再生成や一括更新ではなく、
+  モジュール初期化・import・テスト登録をレビューした単位で固定し直す。
 
 以下の証跡ディレクトリ名は `tmp/acceptance/resume-20261120/` 相対。これらのログはローカルに保持し、Git へ含めない。
 
@@ -77,6 +80,10 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
    Hosted診断で本文原本を回収する場合は、`kle-host-effect.yml` の
    `evidence_format=collapse-document-v1` と post-run の `--require-collapse-document` を組み合わせる。
    三OSすべてで認証済みZIP内の原本が必要。旧形式の既定動作と正式公開ゲートは変更しない。
+   `group-transfer-five-case-ci-1/` では、既存4件にクロスグループ移動を加えた5件を
+   実Storybook rootから採取した。各3フレームと固定ソース結合を検証し、同位置で所属を
+   移す操作の保存成功が1回であることを確認した。品質CIでも5件目を必須とするが、
+   ローカル合成入力は三OS実行の結果ではない。同位置でのグループ解除の媒体は別の証跡。
    KUC 0.6.1 の公開root AccessKit参照は
    digestのみであり、KLEで独自に直列化したツリーをその原本として代用しない。
 4. 三OSの日本語実IME、正確な色付き `⭐️`（U+2B50 U+FE0F）、計測、hit test、AccessKit、

@@ -90,6 +90,7 @@ pub(super) const CI_QUALITY: &str = r#"  quality:
           KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR: ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-expansion
           KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR: ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-clear-active
           KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR: ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-outside-active
+          KLE_TAB_GROUP_TRANSFER_EVIDENCE_DIR: ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-transfer
         run: |
           set -euo pipefail
           if test "$RUNNER_OS" = Linux; then
@@ -109,6 +110,7 @@ pub(super) const CI_QUALITY: &str = r#"  quality:
             ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-expansion
             ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-clear-active
             ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-outside-active
+            ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-transfer
 
       - name: Run tests
         if: matrix.os != 'ubuntu-latest'
