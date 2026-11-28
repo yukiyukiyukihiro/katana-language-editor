@@ -1,4 +1,3 @@
-import fcntl
 from io import StringIO
 import json
 import os
@@ -93,7 +92,10 @@ sys.exit(7)
 
 
 class CaptureTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "posix", "flock lease capture requires POSIX")
     def test_real_child_preserves_raw_bytes_cwd_exit_and_held_lease(self):
+        import fcntl
+
         prefix = UNIT_HEADER + b"test observed ... "
         suffix = b"FAILED\r\n\nfailures:\n\n---- observed stdout ----\n" + b"\xff\0"
         with TemporaryDirectory() as directory:
