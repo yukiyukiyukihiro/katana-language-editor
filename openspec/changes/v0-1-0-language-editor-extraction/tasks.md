@@ -25,6 +25,9 @@
   ハンドラーの固定SHAと正規分岐に照合してから置換する。別checkoutには依存しない。
   `active-collapse-reviewed-mapping-2/` の固定SDK回帰と正式ASTは終了0。
   この結果を公開用全件mappingや候補全体の統合検証の代わりにはしない。
+- [x] 固定SDKとテスト用profileで既存の全カタログ生成入口を通し、182候補のIDと
+  reviewed行の重複なしの対応を照合した。46 reviewed／136未マップ、最多はタブ操作28件。
+  `reviewed-catalog-census-1/` のcensusと正式ASTは終了0。実行・合格・公開は主張しない。
 
 ## 2026-11-28 再開後の回収
 

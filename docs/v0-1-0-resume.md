@@ -64,6 +64,10 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
    照合する。実行結果は発行しない。`active-collapse-reviewed-mapping-2/` の固定SDK回帰は
    改変・重複拒否を含め成功。公開用の `docs/v0-1-0-generic-interaction-mapping.json` は
    全件分が必要であり、この1行からは作らない。
+   `reviewed-catalog-census-1/case.log` では固定SDKの182候補のIDを照合し、46件の
+   reviewed行と136件の未マップを回収した。未マップ最多はタブ操作28件。
+   カタログはテスト用profile（外部UI入力の原本なし）で生成しており、実入力・公開の件数ではない。
+   診断行のclickはEnterで、検索次候補のpreview移動はeditor移動だけで代用しない。
    `collapse-document-real-2/` では、同じ実Storybook操作から両ファイルのディスク原本と
    active文書の観測を別ディレクトリに採取した。追加採取は診断限定で
    `KLE_TAB_GROUP_DOCUMENT_EVIDENCE_DIR` を指定した場合のみ保存し、旧ZIPには含めない。
