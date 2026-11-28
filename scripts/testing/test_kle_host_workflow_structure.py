@@ -106,6 +106,13 @@ class SourceWorkflowStructureTests(unittest.TestCase):
         self.assertIn("python3 scripts/testing/kle_host_workflow_mapping.py check-inputs", validation)
         self.assertIn("! -s", validation)
         self.assertIn("-L", validation)
+        host = read(".github/workflows/kle-host-effect.yml")
+        self.assertIn("        default: legacy\n        options:\n          - legacy\n          - collapse-document-v1\n", host)
+        host_job = job(host, "host-effect")
+        self.assertIn("      KLE_HOST_EFFECT_EVIDENCE_FORMAT: " + "$" + "{{ inputs.evidence_format }}", host_job)
+        self.assertIn("-${{ github.run_attempt }}-upload/", host_job)
+        for label in ("Select legacy diagnostic archive", "Select collapse document diagnostic archive"):
+            self.assertLess(host_job.index(label), host_job.index("Capture host effect"))
 
     def test_source_outputs_bind_upload_id_raw_digest_and_attempt(self):
         generated = read(".github/workflows/source-closure-generation.yml")

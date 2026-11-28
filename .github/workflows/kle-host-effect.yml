@@ -2,6 +2,15 @@ name: KLE Hosted Host Effect
 
 on:
   workflow_dispatch:
+    inputs:
+      evidence_format:
+        description: Hosted diagnostic archive format
+        type: choice
+        required: true
+        default: legacy
+        options:
+          - legacy
+          - collapse-document-v1
 
 permissions:
   contents: read
@@ -40,6 +49,7 @@ jobs:
       KATANA_REPO: ../katana
       KUC_REPO: ../katana-ui-core
       KLE_HOST_EFFECT_PROFILE: ${{ matrix.profile }}
+      KLE_HOST_EFFECT_EVIDENCE_FORMAT: ${{ inputs.evidence_format }}
       KLE_SOURCE_ARTIFACT_ID: ${{ needs.reviewed-source.outputs.artifact-id }}
       KLE_SOURCE_ARTIFACT_DIGEST: ${{ needs.reviewed-source.outputs.artifact-digest }}
       KLE_SOURCE_RUN_ID: ${{ needs.reviewed-source.outputs.run-id }}
@@ -92,6 +102,14 @@ jobs:
         with:
           toolchain: stable
 
+      - name: Select legacy diagnostic archive
+        if: inputs.evidence_format == 'legacy'
+        run: python -c "print('legacy')"
+
+      - name: Select collapse document diagnostic archive
+        if: inputs.evidence_format == 'collapse-document-v1'
+        run: python -c "print('collapse-document-v1')"
+
       - name: Capture host effect
         run: python scripts/testing/kle_host_workflow_producer.py capture
 
@@ -103,7 +121,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kle-host-effect-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.profile }}
-          path: ${{ github.workspace }}/kle-host-evidence-${{ github.run_id }}-${{ github.run_attempt }}/
+          path: ${{ github.workspace }}/kle-host-evidence-${{ github.run_id }}-${{ github.run_attempt }}-upload/
           if-no-files-found: error
           retention-days: 14
 

@@ -16,6 +16,13 @@ from d2_native.shapes import sha
 
 WORKFLOW = ".github/workflows/kle-host-effect.yml"
 JOB_NAME = "KLE Host Effect"
+LEGACY_FORMAT = "legacy"
+DOCUMENT_FORMAT = "collapse-document-v1"
+DOCUMENT_MEMBER = DOCUMENT_FORMAT + ".json"
+FORMAT_STEPS = {
+    LEGACY_FORMAT: "Select legacy diagnostic archive",
+    DOCUMENT_FORMAT: "Select collapse document diagnostic archive",
+}
 STEP_ORDER = (
     "Checkout KLE",
     "Capture host effect",
@@ -109,6 +116,28 @@ def _uploaded_id(raw_log, expected_job, expected_name):
     return matches[0], markers[0][1]
 
 
+def _archive_format(steps):
+    matches = [(index, step) for index, step in enumerate(steps)
+               if type(step) is dict and step.get("name") in FORMAT_STEPS.values()]
+    if not matches:
+        return LEGACY_FORMAT
+    require(len(matches) == len(FORMAT_STEPS) and
+            {step["name"] for _, step in matches} == set(FORMAT_STEPS.values()),
+            "missing or duplicate host-effect format step")
+    capture = next((index, positive(step.get("number"))) for index, step in enumerate(steps)
+                   if type(step) is dict and step.get("name") == STEP_ORDER[1])
+    by_name = {name: key for key, name in FORMAT_STEPS.items()}
+    selected = []
+    for index, step in matches:
+        require(index < capture[0] and positive(step.get("number")) < capture[1] and
+                step.get("status") == "completed" and
+                step.get("conclusion") in ("success", "skipped"), "invalid host-effect format step")
+        if step["conclusion"] == "success":
+            selected.append(by_name[step["name"]])
+    require(len(selected) == 1, "expected exactly one selected host-effect format")
+    return selected[0]
+
+
 def _logged_marker(body):
     encoded = body[len(PROVENANCE_MARKER):]
     try:
@@ -158,6 +187,7 @@ def verify(run_id, attempt, candidate_sha, runner_profile):
 
     jobs = page_items(f"{API}/runs/{run_id}/attempts/{attempt}/jobs", "jobs")
     job = _job(jobs, run_id, attempt, candidate_sha, runner_profile)
+    archive_format = _archive_format(job["steps"])
     name = _artifact_name(run_id, attempt, runner_profile)
     raw_log, code = logs(run_id, job["id"], attempt)
     require(code == 0, "official host-effect job log fetch failed")
@@ -184,6 +214,8 @@ def verify(run_id, attempt, candidate_sha, runner_profile):
     sha(artifact["digest"][7:], 64)
     files = archive_files(api(f"{API}/artifacts/{artifact['id']}/zip", binary=True), artifact)
     require(files, "empty host-effect artifact")
+    require((DOCUMENT_MEMBER in files) == (archive_format == DOCUMENT_FORMAT),
+            "host-effect ZIP does not match the selected diagnostic format")
     host_effect = files.get("host-effect.json")
     require(type(host_effect) is bytes and host_effect, "missing host-effect.json in authenticated artifact")
     expected_provenance = dict(schema="kle.host-effect.provenance.v1", checkout_sha=candidate_sha,
@@ -195,7 +227,7 @@ def verify(run_id, attempt, candidate_sha, runner_profile):
                 run_id=run_id, run_attempt=attempt, candidate_sha=candidate_sha,
                 runner_profile=runner_profile, runner=RUNNERS[runner_profile],
                 job_id=job["id"], artifact_name=name, artifact_id=artifact["id"],
-                artifact_digest=artifact["digest"], files=files)
+                artifact_digest=artifact["digest"], archive_format=archive_format, files=files)
 
 
 def verify_all(run_id, attempt, candidate_sha):

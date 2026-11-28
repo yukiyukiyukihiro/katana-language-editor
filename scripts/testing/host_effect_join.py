@@ -29,6 +29,7 @@ JUMP_FIXED = COMMON | {"evidence/workspace-markdown-jump-effect.json"}
 JUMP_SCHEMA = "kle.functional-workspace-markdown-jump-index.v1"
 SOURCE_OPTIONS = ("--input", "--source-closure", "--branches", "--mapping")
 FINGERPRINT_PATTERN = r"sha256:[0-9a-f]{64}"
+COLLAPSE_DOCUMENT_MEMBER = host_effect_github.DOCUMENT_MEMBER
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,13 +182,7 @@ def collect_diagnostic_archives(
     Expected identities must come from the canonical reviewed plan. The records
     are diagnostic-only and do not certify native execution or release readiness.
     """
-    if (type(expected_leaf_id) is not str or
-            re.fullmatch("source-candidate:" + FINGERPRINT_PATTERN, expected_leaf_id) is None):
-        raise ValueError("expected_leaf_id must be an exact canonical source candidate leaf ID")
-    if (type(expected_source_candidate_fingerprint) is not str or
-            re.fullmatch(FINGERPRINT_PATTERN, expected_source_candidate_fingerprint) is None):
-        raise ValueError("expected_source_candidate_fingerprint must be sha256:<64 lowercase hex digits>")
-
+    _validate_expected_identity(expected_leaf_id, expected_source_candidate_fingerprint)
     archives = _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id,
                                  expected_source_candidate_fingerprint)
     for archive in archives:
@@ -195,22 +190,57 @@ def collect_diagnostic_archives(
     return archives
 
 
-def _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id, expected_fingerprint):
+def collect_collapse_document_archives(
+    run_id, attempt, candidate_sha, source_args, *,
+    expected_leaf_id, expected_source_candidate_fingerprint,
+) -> tuple[_DiagnosticArchive, ...]:
+    """Check a v2 collapse supplement from each authenticated ZIP, without attesting execution."""
+    import host_effect_collapse_document
+
+    _validate_expected_identity(expected_leaf_id, expected_source_candidate_fingerprint)
+    archives = _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id,
+                                 expected_source_candidate_fingerprint, collapse_document=True)
+    projections = tuple(MappingProxyType(_without_collapse_document(archive.files))
+                        for archive in archives)
+    for archive, projection in zip(archives, projections, strict=True):
+        _run_diagnostic(_command(run_id, archive.profile_id, source_args), projection)
+    for archive, projection in zip(archives, projections, strict=True):
+        host_effect_collapse_document.verify(archive.files[COLLAPSE_DOCUMENT_MEMBER], projection)
+    return archives
+
+
+def _validate_expected_identity(expected_leaf_id, expected_source_candidate_fingerprint):
+    if (type(expected_leaf_id) is not str or
+            re.fullmatch("source-candidate:" + FINGERPRINT_PATTERN, expected_leaf_id) is None):
+        raise ValueError("expected_leaf_id must be an exact canonical source candidate leaf ID")
+    if (type(expected_source_candidate_fingerprint) is not str or
+            re.fullmatch(FINGERPRINT_PATTERN, expected_source_candidate_fingerprint) is None):
+        raise ValueError("expected_source_candidate_fingerprint must be sha256:<64 lowercase hex digits>")
+
+
+def _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id, expected_fingerprint, *,
+                      collapse_document=False):
     authenticated = host_effect_github.verify_all(run_id, attempt, candidate_sha)
     if type(authenticated) is not dict or set(authenticated) != set(PROFILES):
         raise ValueError("authenticated host-effect profile set mismatch")
     checked = []
     input_digests = None
+    expected_format = (host_effect_github.DOCUMENT_FORMAT if collapse_document
+                       else host_effect_github.LEGACY_FORMAT)
     for key in PROFILES:
         record = authenticated[key]
         if (type(record) is not dict or record.get("run_id") != run_id or
                 record.get("run_attempt") != attempt or record.get("candidate_sha") != candidate_sha or
                 record.get("runner_profile") != key):
             raise ValueError("authenticated host-effect identity mismatch")
+        if record.get("archive_format") != expected_format:
+            raise ValueError(f"{key}: selected diagnostic format does not match the requested format")
         files = record.get("files")
         if type(files) is dict:
             files = files.copy()
-        validate_archive_shape(files)
+        elif collapse_document:
+            raise ValueError("authenticated archive files must map paths to nonempty bytes")
+        validate_archive_shape(_without_collapse_document(files) if collapse_document else files)
         binding = _read_json_object(files["host-effect.json"], "host-effect binding record")
         if (binding.get("leaf_id") != expected_leaf_id or
                 binding.get("source_candidate_fingerprint") != expected_fingerprint):
@@ -225,6 +255,16 @@ def _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id, expected
         checked.append((key, record, files, digests))
     return tuple(_diagnostic_archive(key, record, files, expected_leaf_id, expected_fingerprint, digests)
                  for key, record, files, digests in checked)
+
+
+def _without_collapse_document(files):
+    # WHY: 認証済みの原本から補足一件だけ除き、旧診断の厳密な入力集合を保つ。
+    supplement = files.get(COLLAPSE_DOCUMENT_MEMBER)
+    if type(supplement) is not bytes or not supplement:
+        raise ValueError(f"authenticated archive requires nonempty {COLLAPSE_DOCUMENT_MEMBER}")
+    projection = dict(files)
+    del projection[COLLAPSE_DOCUMENT_MEMBER]
+    return projection
 
 
 def _diagnostic_archive(key, record, files, leaf_id, fingerprint, digests):

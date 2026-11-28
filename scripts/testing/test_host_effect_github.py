@@ -16,10 +16,12 @@ NAME = f"kle-host-effect-{RUN_ID}-{ATTEMPT}-linux"
 JOB = f"{producer.JOB_NAME} (linux)"
 
 
-def zip_bytes():
+def zip_bytes(*, document=False):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("host-effect.json", b"authenticated record")
+        if document:
+            archive.writestr(producer.DOCUMENT_MEMBER, b"original document evidence")
     return buffer.getvalue()
 
 
@@ -95,6 +97,8 @@ class ProducerAuthenticationTests(unittest.TestCase):
         self.assertEqual(result["artifact_id"], ARTIFACT_ID)
         self.assertEqual(result["artifact_digest"], artifact()["digest"])
         self.assertEqual(result["files"], {"host-effect.json": b"authenticated record"})
+        self.assertEqual(result["archive_format"], producer.LEGACY_FORMAT)
+        self._check_selected_archive_format()
         env = dict(GITHUB_ACTIONS="true", GITHUB_REPOSITORY=producer.REPO, GITHUB_SHA=SHA,
                    GITHUB_RUN_ID=str(RUN_ID), GITHUB_RUN_ATTEMPT=str(ATTEMPT),
                    KLE_HOST_EFFECT_PROFILE="linux")
@@ -109,6 +113,34 @@ class ProducerAuthenticationTests(unittest.TestCase):
             with patch.dict(producer.os.environ, env, clear=True), \
                     patch.object(producer.subprocess, "run", return_value=fake_result):
                 self.assertNotEqual(producer.producer_marker("/checkout", artifact_path), MARKER)
+
+    def _check_selected_archive_format(self):
+        steps = job()["steps"]
+        completion = dict(status="completed", number=2)
+        selected = [dict(name=producer.FORMAT_STEPS[key], **completion,
+                         conclusion="success" if key == producer.DOCUMENT_FORMAT else "skipped")
+                    for key in producer.FORMAT_STEPS]
+        def with_format(format_steps):
+            return job(steps=[dict(item, number=index) for index, item in
+                              enumerate([steps[0], *format_steps, *steps[1:]], 1)])
+        selected_job = with_format(selected)
+        raw = zip_bytes(document=True)
+        new = artifact(digest="sha256:" + hashlib.sha256(raw).hexdigest(), size_in_bytes=len(raw))
+        mocks = self.configured(jobs=[selected_job], archive=raw, artifacts=[new])
+        with mocks[0], mocks[1], mocks[2]:
+            result = producer.verify(RUN_ID, ATTEMPT, SHA, "linux")
+        self.assertEqual(result["archive_format"], producer.DOCUMENT_FORMAT)
+        self.assertEqual(result["files"][producer.DOCUMENT_MEMBER], b"original document evidence")
+        mocks = self.configured(jobs=[selected_job])
+        with mocks[0], mocks[1], mocks[2], self.assertRaisesRegex(ValueError, "selected diagnostic format"):
+            producer.verify(RUN_ID, ATTEMPT, SHA, "linux")
+        mocks = self.configured(archive=raw, artifacts=[new])
+        with mocks[0], mocks[1], mocks[2], self.assertRaisesRegex(ValueError, "selected diagnostic format"):
+            producer.verify(RUN_ID, ATTEMPT, SHA, "linux")
+        both = [dict(item, conclusion="success") for item in selected]
+        mocks = self.configured(jobs=[with_format(both)])
+        with mocks[0], mocks[1], mocks[2], self.assertRaisesRegex(ValueError, "exactly one selected"):
+            producer.verify(RUN_ID, ATTEMPT, SHA, "linux")
 
     def test_rejects_wrong_run_attempt_candidate_or_workflow(self):
         for overrides in ({"run_attempt": 1}, {"head_sha": "b" * 40},

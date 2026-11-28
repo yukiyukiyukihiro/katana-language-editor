@@ -1,12 +1,15 @@
 """Focused archive shape and fixed Rust command tests for host_effect_join."""
 
 import json
+from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
 import host_effect_join as join
 import host_effect_collapse_document as collapse_document
+import kle_host_workflow_producer as producer
 
 RUN_ID, ATTEMPT, SHA = 42, 1, "a" * 40
 SOURCE_ARGS = ("--input", "input.json", "--source-closure", "closure.json",
@@ -216,6 +219,79 @@ class HostEffectJoinTests(unittest.TestCase):
         profiles = _profiles()
         profiles["linux"]["artifact_digest"] = "unbound ZIP digest"
         self._reject_before_cargo(profiles, "invalid authenticated host-effect archive metadata")
+        self._check_authenticated_collapse_document_archives()
+        self._check_capture_and_upload_namespaces()
+
+    def _check_capture_and_upload_namespaces(self):
+        member = join.COLLAPSE_DOCUMENT_MEMBER
+        fixture = _collapse_document_profiles(member)["linux"]["files"]
+        raw = fixture.pop(member)
+        with tempfile.TemporaryDirectory() as directory:
+            for new_format in (False, True):
+                output = Path(directory).resolve() / str(new_format)
+                evidence = output / "evidence"
+                evidence.mkdir(parents=True)
+                capture = output.with_name(f"{output.name}-document")
+                capture.mkdir()
+                (capture / "collapse-document.json").write_bytes(raw)
+                for name, body in fixture.items():
+                    (output / name).write_bytes(body)
+                for claim in producer._CAPTURE_CLAIMS:
+                    (evidence / claim).touch()
+                media = producer.captured_media(evidence)
+                inputs = {**fixture, **media}
+                upload = producer.stage_upload(output, inputs, collapse_document=new_format)
+                actual = {item.relative_to(upload).as_posix(): item.read_bytes()
+                          for item in upload.rglob("*") if item.is_file()}
+                self.assertEqual(actual, {**fixture, **({member: raw} if new_format else {})})
+                self.assertEqual({path.name for path in evidence.glob("*.claim")}, producer._CAPTURE_CLAIMS)
+                with self.assertRaisesRegex(ValueError, "already exists"):
+                    producer.stage_upload(output, inputs, collapse_document=new_format)
+                (evidence / "foreign.claim").touch()
+                with self.assertRaisesRegex(ValueError, "capture claim set"):
+                    producer.captured_media(evidence)
+
+    def _check_authenticated_collapse_document_archives(self):
+        args = (RUN_ID, ATTEMPT, SHA, SOURCE_ARGS)
+        expected = {"expected_leaf_id": "source-candidate:" + COLLAPSE_FINGERPRINT,
+                    "expected_source_candidate_fingerprint": COLLAPSE_FINGERPRINT}
+        member = "collapse-document-v1.json"
+        profiles = _collapse_document_profiles(member)
+        with (patch.object(join.host_effect_github, "verify_all", return_value=profiles) as auth,
+              patch.object(join, "_run_diagnostic") as rust):
+            with self.assertRaises(ValueError):
+                join.collect_diagnostic_archives(*args, **expected)
+            rust.assert_not_called()
+            archives = join.collect_collapse_document_archives(*args, **expected)
+            auth.assert_called_with(RUN_ID, ATTEMPT, SHA)
+            self.assertEqual(tuple(archive.runner_profile for archive in archives), tuple(join.PROFILES))
+            self.assertEqual(rust.call_count, 3)
+            for call, archive in zip(rust.call_args_list, archives, strict=True):
+                files = profiles[archive.runner_profile]["files"]
+                self.assertEqual(call.args[1], {name: raw for name, raw in files.items() if name != member})
+                self.assertEqual(dict(archive.files), files)
+                with self.assertRaises(TypeError):
+                    archive.files[member] = b"replacement"
+            rust.reset_mock()
+            files = profiles["linux"]["files"]
+            raw = files.pop(member)
+            with self.assertRaises(ValueError):
+                join.collect_collapse_document_archives(*args, **expected)
+            rust.assert_not_called()
+            files[member] = raw
+            files["evidence/unexpected.json"] = b"{}"
+            with self.assertRaises(ValueError):
+                join.collect_collapse_document_archives(*args, **expected)
+            rust.assert_not_called()
+            del files["evidence/unexpected.json"]
+            profiles["linux"]["archive_format"] = join.host_effect_github.LEGACY_FORMAT
+            with self.assertRaisesRegex(ValueError, "selected diagnostic format"):
+                join.collect_collapse_document_archives(*args, **expected)
+            rust.assert_not_called()
+            profiles["linux"]["archive_format"] = join.host_effect_github.DOCUMENT_FORMAT
+            files[member] = b"{}"
+            with self.assertRaises(ValueError):
+                join.collect_collapse_document_archives(*args, **expected)
 
     def test_HEJ_014_rejects_unanimous_malformed_input_digests_before_cargo(self):
         for field in ("source_closure_sha256", "mapping_sha256"):
@@ -270,7 +346,7 @@ def _profiles(jumps=("macos", "windows", "linux")):
                              job_id=100 + number, artifact_id=200 + number,
                              artifact_name=join.host_effect_github._artifact_name(RUN_ID, ATTEMPT, key),
                              artifact_digest="sha256:" + str(number) * 64,
-                             files=files)
+                             archive_format=join.host_effect_github.LEGACY_FORMAT, files=files)
     return profiles
 
 
@@ -293,6 +369,22 @@ def _jump_archive():
         "evidence/result-settled.forwarding.json": b"{}",
         "evidence/result-settled.manifest.json": b"{}",
     }
+
+
+def _collapse_document_profiles(member):
+    profiles = _profiles(())
+    for key, profile in profiles.items():
+        profile["archive_format"] = join.host_effect_github.DOCUMENT_FORMAT
+        supplement, files = _document_fixture(root=f"/workspace/{key}")
+        original = profile["files"]
+        profile["files"] = {name: original[name] for name in join.COLLAPSE_FIXED if name != join.INDEX_PATH}
+        profile["files"].update(files)
+        for sample in supplement["samples"]:
+            stage = sample["stage_id"]
+            profile["files"][f"evidence/{stage}.png"] = b"png"
+            profile["files"][f"evidence/{stage}.manifest.json"] = b"{}"
+        profile["files"][member] = _json_bytes(supplement)
+    return profiles
 
 
 def _json_bytes(value):

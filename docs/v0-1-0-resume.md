@@ -60,7 +60,10 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
    同変数を指定した `just tab-group-media-evidence` は既存の媒体・ソース結合検査後に
    補足とフレームを照合する。検証済みのローカル原本を再読取する場合は、
    `python3 -B scripts/testing/host_effect_collapse_document.py <媒体ディレクトリ> <補足ディレクトリ>`。
-   最終照合では認証済みproducerに原本を接続すること。KUC 0.6.1 の公開root AccessKit参照は
+   Hosted診断で本文原本を回収する場合は、`kle-host-effect.yml` の
+   `evidence_format=collapse-document-v1` と post-run の `--require-collapse-document` を組み合わせる。
+   三OSすべてで認証済みZIP内の原本が必要。旧形式の既定動作と正式公開ゲートは変更しない。
+   KUC 0.6.1 の公開root AccessKit参照は
    digestのみであり、KLEで独自に直列化したツリーをその原本として代用しない。
 4. 三OSの日本語実IME、正確な色付き `⭐️`（U+2B50 U+FE0F）、計測、hit test、AccessKit、
    同一 run の媒体と出所を揃え、既存の正式公開前検査を通す。KUC に汎用 UI、KLE に中立編集、

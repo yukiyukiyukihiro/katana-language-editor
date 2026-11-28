@@ -12,11 +12,14 @@ from d2_native.shapes import sha
 from kle_host_workflow_reviewed import download_reviewed
 
 
-def join(run_id, attempt, candidate):
-    return host_effect_join.diagnostic_summary(collect_diagnostic_archives(run_id, attempt, candidate))
+def join(run_id, attempt, candidate, *, require_collapse_document=False):
+    archives = collect_diagnostic_archives(
+        run_id, attempt, candidate, require_collapse_document=require_collapse_document,
+    )
+    return host_effect_join.diagnostic_summary(archives)
 
 
-def collect_diagnostic_archives(run_id, attempt, candidate):
+def collect_diagnostic_archives(run_id, attempt, candidate, *, require_collapse_document=False):
     """Keep the canonical selection and authenticated originals in one operation."""
     sha(candidate)
     require(inputs.git("rev-parse", "HEAD").decode("ascii").strip() == candidate,
@@ -35,7 +38,9 @@ def collect_diagnostic_archives(run_id, attempt, candidate):
                       for profile in host_effect_join.PROFILES.values()]
         identity = inputs.require_agreement(selections)
         # The uploaded host plan and record are not consulted until the expected identity exists.
-        return host_effect_join.collect_diagnostic_archives(
+        collect = (host_effect_join.collect_collapse_document_archives if require_collapse_document
+                   else host_effect_join.collect_diagnostic_archives)
+        return collect(
             run_id, attempt, candidate, source_args, **identity,
         )
 
@@ -45,9 +50,14 @@ def main():
     parser.add_argument("--run-id", required=True, type=decimal)
     parser.add_argument("--attempt", required=True, type=decimal)
     parser.add_argument("--candidate", required=True)
+    parser.add_argument("--require-collapse-document", action="store_true",
+                        help="require same-archive collapse document originals on all profiles")
     args = parser.parse_args()
-    profiles = join(args.run_id, args.attempt, args.candidate)
-    print(json.dumps({"scope": "synthetic Storybook component diagnostic", "profiles": profiles},
+    profiles = join(args.run_id, args.attempt, args.candidate,
+                    require_collapse_document=args.require_collapse_document)
+    scope = ("synthetic Storybook collapse document diagnostic"
+             if args.require_collapse_document else "synthetic Storybook component diagnostic")
+    print(json.dumps({"scope": scope, "profiles": profiles},
                      sort_keys=True))
 
 

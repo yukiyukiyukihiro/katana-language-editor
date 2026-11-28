@@ -5,6 +5,10 @@ import stat
 from pathlib import Path
 
 from d2_native.contract import positive, require
+from host_effect_github import DOCUMENT_MEMBER
+
+
+_DOCUMENT_CAPTURE_MEMBER = "collapse-document.json"
 
 
 def regular_component(path, directory):
@@ -67,9 +71,29 @@ def create_files(path, files):
             stream.write(raw)
 
 
-def check_output(output, *, captured=False):
+def document_capture_directory(output, *, fresh=False):
+    path = directory(output.with_name(f"{output.name}-document"), fresh=fresh)
+    require(path.parent.resolve(strict=True) == path.parent, "document capture parent is not canonical")
+    return path
+
+
+def read_document_capture(output):
+    path = document_capture_directory(output)
+    require({item.name for item in path.iterdir()} == {_DOCUMENT_CAPTURE_MEMBER},
+            "collapse document capture root is not exact")
+    member = path / _DOCUMENT_CAPTURE_MEMBER
+    regular_component(member, False)
+    raw = member.read_bytes()
+    require(raw, "empty collapse document capture")
+    return raw
+
+
+def check_output(output, *, captured=False, collapse_document=False):
+    require(not (captured and collapse_document), "collapse document cannot appear before verification")
     directory(output)
     expected = {"evidence"} if captured else {"evidence", "host-effect-plan.json", "host-effect.json"}
+    if collapse_document:
+        expected.add(DOCUMENT_MEMBER)
     require({item.name for item in output.iterdir()} == expected, "host-effect root is not exact")
     directory(output / "evidence")
     for name in expected - {"evidence"}:
