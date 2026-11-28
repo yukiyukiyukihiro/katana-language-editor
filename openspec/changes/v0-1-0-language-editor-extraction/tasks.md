@@ -36,6 +36,9 @@
   `same-slot-ungroup-final-4/` に新規採取6件、固定ソース結合、受理62件、CI契約10件、
   正式AST8件を回収。ガバナンス92件と収集登録の照合も成功。ローカルの合成入力であり、
   Hosted・実IMEを証明しない。
+- [x] 同位置解除の媒体をin-processのHostEffect診断受理へ接続。検証済みplanが期待する
+  固定候補・単一分岐・構築位置を先に確定し、移動との交差・誤ったanchor・native種別を拒否する。
+  `ungroup-host-effect-diagnostic-2/test.log` は終了0。公開実行やHostedの成功には数えない。
 
 ## 2026-11-28 再開後の回収
 

@@ -17,6 +17,12 @@ const TRANSFER_DECISION: Anchor = Anchor {
     end_line: 86,
     marker: "Some(AppAction::ReorderDocument",
 };
+const UNGROUP_DECISION: Anchor = Anchor {
+    path: DECISION,
+    start_line: SAME_SLOT_UNGROUP_START,
+    end_line: 101,
+    marker: "to: src,",
+};
 const DISPATCH: Anchor = Anchor {
     path: "crates/katana-ui/src/app/action/dispatch_secondary.rs",
     start_line: 35,
@@ -40,12 +46,7 @@ const UNGROUP_ANCHORS: &[Anchor] = &[
         end_line: 94,
         marker: "Some(None) => {",
     },
-    Anchor {
-        path: DECISION,
-        start_line: SAME_SLOT_UNGROUP_START,
-        end_line: 101,
-        marker: "to: src,",
-    },
+    UNGROUP_DECISION,
     DISPATCH,
     Anchor {
         path: HANDLER,
@@ -92,32 +93,50 @@ pub(in crate::source_closure) fn matches_tab_reorder_binding(
     bytes: &[u8],
     planned: (&str, usize, usize, &str),
 ) -> Result<bool, String> {
+    matches_reorder_binding(bytes, planned, ReorderCase::Transfer)
+}
+
+pub(in crate::source_closure) fn matches_tab_ungroup_binding(
+    bytes: &[u8],
+    planned: (&str, usize, usize, &str),
+) -> Result<bool, String> {
+    matches_reorder_binding(bytes, planned, ReorderCase::Ungroup)
+}
+
+fn matches_reorder_binding(
+    bytes: &[u8],
+    planned: (&str, usize, usize, &str),
+    case: ReorderCase,
+) -> Result<bool, String> {
     let binding: FunctionalSourceBinding =
         serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
+    let (case_id, _) = binding_route(case);
+    let decision = match case {
+        ReorderCase::Transfer => TRANSFER_DECISION,
+        ReorderCase::Ungroup => UNGROUP_DECISION,
+    };
     Ok(binding.schema == SCHEMA
-        && binding.case == TRANSFER_CASE
+        && binding.case == case_id
         && binding.katana_revision == FIXED_KATANA_REVISION
         && (planned.0, planned.1, planned.2)
-            == (
-                TRANSFER_DECISION.path,
-                TRANSFER_DECISION.start_line,
-                TRANSFER_DECISION.end_line,
-            )
+            == (decision.path, decision.start_line, decision.end_line)
         && binding
             .source
             .iter()
             .filter(|anchor| {
-                anchor.path == DECISION
-                    && (
-                        anchor.path.as_str(),
-                        anchor.start_line,
-                        anchor.end_line,
-                        anchor.source_sha256.as_str(),
-                    ) == planned
+                (
+                    anchor.path.as_str(),
+                    anchor.start_line,
+                    anchor.end_line,
+                    anchor.source_sha256.as_str(),
+                ) == planned
             })
             .count()
             == 1)
 }
+
+#[cfg(test)]
+mod ungroup_tests;
 
 #[cfg(test)]
 mod tests {

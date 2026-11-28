@@ -69,7 +69,9 @@ pub(super) use markdown_jump::build as build_markdown_jump;
 pub(in crate::source_closure) use markdown_jump::matches_markdown_jump_binding;
 mod reorder;
 pub(super) use reorder::build as build_tab_reorder;
-pub(in crate::source_closure) use reorder::matches_tab_reorder_binding;
+pub(in crate::source_closure) use reorder::{
+    matches_tab_reorder_binding, matches_tab_ungroup_binding,
+};
 mod text_commit;
 pub(in crate::source_closure) use active_case::matches_active_collapse_binding;
 pub(super) use text_commit::build as build_text_commit;

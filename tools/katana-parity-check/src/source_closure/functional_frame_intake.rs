@@ -8,7 +8,7 @@ pub(super) use binding_cli::bind;
 pub(super) use binding_cli::checked_binding_bytes;
 pub(super) use source_binding::{
     matches_active_collapse_binding, matches_markdown_jump_binding, matches_tab_reorder_binding,
-    matches_text_commit_binding,
+    matches_tab_ungroup_binding, matches_text_commit_binding,
 };
 use std::path::Path;
 
