@@ -19,6 +19,9 @@ use plan_wire::{HostEffectPlan, HostEffectStage, HostEffectStages};
 mod stages;
 use stages::partition_stages;
 
+#[path = "host_effect_plan/stage_selector.rs"]
+mod stage_selector;
+
 pub(super) fn emit(options: &CliOptions) -> Result<(), String> {
     let output = Path::new(options.one("output")?);
     if output.exists() {
@@ -38,6 +41,14 @@ pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
 pub(in crate::source_closure) fn select_collapse(options: &CliOptions) -> Result<(), String> {
     let plan = build_plan(options)?;
     let output = collapse_stage::selection_json(&plan.stages)?;
+    println!("{output}");
+    Ok(())
+}
+
+pub(in crate::source_closure) fn select_stage(options: &CliOptions) -> Result<(), String> {
+    let case = binding_intake::reorder::ReorderRoute::parse(options.one("case")?)?;
+    let plan = build_plan(options)?;
+    let output = stage_selector::selection_json(&plan.stages, case)?;
     println!("{output}");
     Ok(())
 }

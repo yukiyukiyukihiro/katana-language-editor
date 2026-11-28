@@ -1,5 +1,6 @@
-use crate::source_closure::functional_frame_intake::{
-    matches_tab_reorder_binding, matches_tab_ungroup_binding,
+use crate::source_closure::{
+    functional_frame_intake::{matches_tab_reorder_binding, matches_tab_ungroup_binding},
+    requirement_diagnostic::{SAME_SLOT_TRANSFER_START, SAME_SLOT_UNGROUP_START},
 };
 
 use super::super::HostEffectStage;
@@ -20,29 +21,65 @@ const UNGROUP_CONSTRUCTION: &str =
 const CATALOG_EXCERPT: &str =
     "sha256:e5f9a2bf907abf208a541fd9d89e2399f219e4bad4cf04ea8087aa6961361eeb";
 
-pub(super) fn validate(stage: &HostEffectStage, binding: &[u8]) -> Result<(), String> {
-    const MISMATCH: &str = "unsupported host effect binding: tab reorder differs from the reviewed same-position route";
+const TRANSFER_CASE: &str = "tab-drag-same-position-group-transfer";
+const UNGROUP_CASE: &str = "tab-drag-same-position-ungroup";
+const TRANSFER_SPAN: (usize, usize) = (SAME_SLOT_TRANSFER_START, 86);
+const UNGROUP_SPAN: (usize, usize) = (SAME_SLOT_UNGROUP_START, 101);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in super::super) enum ReorderRoute {
+    Transfer,
+    Ungroup,
+}
+
+impl ReorderRoute {
+    pub(in super::super) fn parse(case: &str) -> Result<Self, String> {
+        match case {
+            TRANSFER_CASE => Ok(Self::Transfer),
+            UNGROUP_CASE => Ok(Self::Ungroup),
+            _ => Err(format!("unknown host effect stage case: {case}")),
+        }
+    }
+}
+
+pub(in super::super) fn classify(stage: &HostEffectStage) -> Option<ReorderRoute> {
     let anchor = &stage.requirement_binding;
     if stage.effect_kind != "in_process_host_effect"
+        || stage.source_action_route.action_variant != "ReorderDocument"
         || anchor.source_excerpt_sha256 != CATALOG_EXCERPT
+        || anchor.source_path != DRAG_SOURCE
+        || anchor.source_sha256 != DRAG_SHA256
         || stage.action_origin_ids != ["katana:AppAction::ReorderDocument"]
     {
-        return Err(MISMATCH.into());
+        return None;
     }
+    match (
+        stage.source_candidate_fingerprint.as_str(),
+        (anchor.span_start_line, anchor.span_end_line),
+    ) {
+        (TRANSFER_CANDIDATE, TRANSFER_SPAN) if stage.source_branch_ids == [TRANSFER_BRANCH] => {
+            Some(ReorderRoute::Transfer)
+        }
+        (UNGROUP_CANDIDATE, UNGROUP_SPAN) if matches_ungroup_stage(stage) => {
+            Some(ReorderRoute::Ungroup)
+        }
+        _ => None,
+    }
+}
+
+pub(super) fn validate(stage: &HostEffectStage, binding: &[u8]) -> Result<(), String> {
+    const MISMATCH: &str = "unsupported host effect binding: tab reorder differs from the reviewed same-position route";
+    let route = classify(stage).ok_or(MISMATCH)?;
+    let anchor = &stage.requirement_binding;
     let planned = (
         anchor.source_path.as_str(),
         anchor.span_start_line,
         anchor.span_end_line,
         anchor.source_sha256.as_str(),
     );
-    let matches = match stage.source_candidate_fingerprint.as_str() {
-        TRANSFER_CANDIDATE if stage.source_branch_ids == [TRANSFER_BRANCH] => {
-            matches_tab_reorder_binding(binding, planned)?
-        }
-        UNGROUP_CANDIDATE if matches_ungroup_stage(stage) => {
-            matches_tab_ungroup_binding(binding, planned)?
-        }
-        _ => false,
+    let matches = match route {
+        ReorderRoute::Transfer => matches_tab_reorder_binding(binding, planned)?,
+        ReorderRoute::Ungroup => matches_tab_ungroup_binding(binding, planned)?,
     };
     if !matches {
         return Err(MISMATCH.into());
@@ -53,7 +90,6 @@ pub(super) fn validate(stage: &HostEffectStage, binding: &[u8]) -> Result<(), St
 fn matches_ungroup_stage(stage: &HostEffectStage) -> bool {
     let construction = &stage.source_action_route.construction;
     stage.source_branch_ids == [UNGROUP_BRANCH]
-        && stage.requirement_binding.source_sha256 == DRAG_SHA256
         && construction.path == DRAG_SOURCE
         && construction.sha256 == DRAG_SHA256
         && construction.span == UNGROUP_CONSTRUCTION

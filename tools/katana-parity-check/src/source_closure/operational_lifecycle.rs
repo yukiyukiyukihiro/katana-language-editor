@@ -67,6 +67,19 @@ const CONSUMER_COMMANDS: &[Command] = &[
         operational_generic_mapping::emit_host_effect_plan,
     ),
     command(
+        "select-host-effect-stage",
+        &[
+            "case",
+            "input",
+            "source-closure",
+            "branches",
+            "mapping",
+            "profile-id",
+            "run-id",
+        ],
+        host_effect_plan::select_stage,
+    ),
+    command(
         "select-host-effect-collapse",
         &[
             "input",

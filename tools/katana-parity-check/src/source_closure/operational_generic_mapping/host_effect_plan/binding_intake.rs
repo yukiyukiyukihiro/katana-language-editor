@@ -11,7 +11,7 @@ use super::{CliOptions, checked_plan, collapse_stage, identity_binding, sha256_h
 #[path = "binding_intake/markdown_jump.rs"]
 mod markdown_jump;
 #[path = "binding_intake/reorder.rs"]
-mod reorder;
+pub(super) mod reorder;
 
 const SCHEMA: &str = "kle.host-effect-binding-diagnostic.v2";
 

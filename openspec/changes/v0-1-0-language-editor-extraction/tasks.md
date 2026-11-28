@@ -39,6 +39,9 @@
 - [x] 同位置解除の媒体をin-processのHostEffect診断受理へ接続。検証済みplanが期待する
   固定候補・単一分岐・構築位置を先に確定し、移動との交差・誤ったanchor・native種別を拒否する。
   `ungroup-host-effect-diagnostic-2/test.log` は終了0。公開実行やHostedの成功には数えない。
+- [x] 移動・解除の診断対象を正規planから一意に選択できるCLIを追加。媒体受理と分岐判定を共有し、
+  native・重複・非正規IDを拒否する。`host-effect-stage-select-1/test.log` で対象13件と正式AST8件が成功。
+- [ ] 選択CLIをHosted採取・回収へ接続し、同じ候補・profile・run・媒体を検証する。
 
 ## 2026-11-28 再開後の回収
 

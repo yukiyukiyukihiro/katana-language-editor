@@ -10,10 +10,6 @@ use super::*;
 
 const TRANSFER_CONSTRUCTION: &str =
     "katana:crates/katana-ui/src/views/top_bar/tab_bar/drag.rs:81:25-85:21";
-const TRANSFER_CASE: &str = "tab-drag-same-position-group-transfer";
-const UNGROUP_CASE: &str = "tab-drag-same-position-ungroup";
-const TRANSFER_SPAN: (usize, usize) = (80, 86);
-const UNGROUP_SPAN: (usize, usize) = (95, 101);
 
 /* WHY: 実媒体の証明と混同せず、このfixtureでは受理条件だけを検査する。 */
 #[derive(Serialize)]
@@ -190,3 +186,6 @@ fn rejects_transfer_construction_for_ungroup() -> Result<(), String> {
     assert!(validate(&stage, &evidence).is_err());
     Ok(())
 }
+
+#[path = "stage_selection_tests.rs"]
+mod stage_selection_tests;
