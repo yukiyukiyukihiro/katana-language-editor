@@ -144,6 +144,36 @@ class ParityRunTests(unittest.TestCase):
         write_json(self.state / "legacy.json", {"output": str(output)})
         with self.assertRaisesRegex(ValueError, "not yet collected"):
             parity_run.Run(self.root, self.state, -1)
+        with self.assertRaisesRegex(ValueError, "not yet collected"):
+            parity_run.status_message(self.state)
+
+    def test_status_verifies_collected_legacy_receipts_and_reports_exact_failures(self):
+        output = self.scratch / "legacy"
+        output.mkdir()
+        listing = output / "listing.log"
+        listing.write_text(f"     Running {UNIT} (binary)\n{KNOWN}: test\n\n1 test, 0 benchmarks\n"
+                           f"     Running {INTEGRATION} (binary)\ndelete: test\n\n1 test, 0 benchmarks\n",
+                           encoding="utf-8")
+        write_json(self.state / "legacy.json", dict(output=str(output), listing=str(listing),
+                                                   listing_sha256=digest(listing)))
+        for name in ("before", "after"):
+            (output / f"source-{name}.json").write_bytes(b"same source")
+        (output / "exits.tsv").write_bytes(b"full_pc\t101\nsource_unchanged\t0\nbatch_exit\t1\n")
+        failure = (f"     Running {UNIT} (binary)\n\nrunning 1 test\ntest {KNOWN} ... FAILED\n\n"
+                   f"failures:\n\n    {KNOWN}\n\n"
+                   "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; "
+                   "0 filtered out; finished in 0.01s\n\n").encode()
+        (output / "full_pc.log").write_bytes(
+            failure + f"     Running {INTEGRATION} (binary)\n\n".encode() + exact_log("delete", filtered=0)
+            + b"\nerror: 1 target failed:\n    `-p katana-parity-check --bin katana-parity-check`\n"
+        )
+        result = json.loads(parity_run.status_message(self.state))
+        self.assertEqual(result["phase"], "legacy-collected")
+        self.assertEqual(result["known_failures"], {UNIT: [KNOWN]})
+        self.assertFalse((self.state / "latest.json").exists())
+        (output / "source-after.json").write_bytes(b"different source")
+        with self.assertRaisesRegex(ValueError, "no complete, source-bound receipt"):
+            parity_run.status_message(self.state)
 
     def test_incomplete_full_keeps_observed_and_prior_failures_for_next_run(self):
         self.previous({UNIT: [KNOWN], INTEGRATION: ["delete"]})

@@ -256,6 +256,20 @@ class Run:
         return passed
 
 
+def status_message(directory: Path) -> str:
+    latest = directory / "latest.json"
+    if latest.exists():
+        return latest.read_text(encoding="utf-8").rstrip("\n")
+    registration = directory / "legacy.json"
+    if not registration.exists():
+        return "No recorded run."
+    failures = legacy_failures(directory)
+    return json.dumps(
+        {"phase": "legacy-collected", "registration": str(registration), "known_failures": failures},
+        ensure_ascii=False, indent=2, sort_keys=True,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("run", "status", "register-legacy"))
@@ -263,15 +277,10 @@ def main() -> int:
     args = parser.parse_args()
     if len(args.paths) != (2 if args.action == "register-legacy" else 0):
         parser.error("register-legacy needs a result directory and compiler listing; other actions take no paths")
-    if args.action == "status":
-        path = STATE / "latest.json"
-        legacy = STATE / "legacy.json"
-        if not path.exists() and legacy.exists():
-            print("Previous suite must be collected before the first guarded run:")
-            path = legacy
-        print(path.read_text(encoding="utf-8") if path.exists() else "No recorded run.", end="\n")
-        return 0
     try:
+        if args.action == "status":
+            print(status_message(STATE))
+            return 0
         if args.action == "register-legacy":
             output, listing = (path.resolve(strict=True) for path in args.paths)
             if not output.is_dir() or not (output / "full_pc.log").is_file():

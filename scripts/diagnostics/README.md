@@ -22,3 +22,6 @@
 旧方式の全件実行がある checkout では、最初の起動より前に
 `rtk proxy python3 -B scripts/diagnostics/parity_run.py register-legacy <結果ディレクトリ> <元のコンパイラ列挙ログ>`
 で登録する。実行中なら、元の終了結果・ソース照合・全 ID が揃うまで新しい全件実行を拒否する。
+状態表示も同じ旧ログ検査を実行する。回収済みの場合は `legacy-collected` と再実行する
+完全 ID を表示し、終了結果・ソース照合・列挙が不完全なら理由を出して非ゼロで終了する。
+`legacy-collected` は旧ログ確認の状態であり、新しい全件実行や再現の合格を示さない。
