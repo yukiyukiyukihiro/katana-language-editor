@@ -8,6 +8,10 @@
 - [x] 既存タブグループ4ケースを実Storybook rootから実行し、保存前後・媒体・固定原本との
   結合を確認した。`collapse-intake-real-media-1/test.log` は終了0、3フレーム×4ケース。
   ローカルの合成入力は三OS実IMEや公開合格に数えない。
+- [x] 折りたたみの入力前・適用後・安定後に、両文書のディスク原本と実ownerの
+  本文・選択・編集revisionを採取した。入力側の `second.md` から `document.md` への正常な
+  切替と、両ファイルの不変性を分けて検証した。`collapse-document-real-2/test.log` は既存
+  4ケースと各媒体検証・固定ソース結合が終了0。旧診断ZIPとは別の補足に限る。
 - [ ] 後段で同一runのKUC・host証跡と全leaf/profileを照合し、必要なnative入力を結合する。
   診断結果だけでは最終受理を発行しない。KatanA #336は公開後の別件。
 

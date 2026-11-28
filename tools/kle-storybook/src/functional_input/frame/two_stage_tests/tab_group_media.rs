@@ -8,6 +8,7 @@ use kle_storybook_host::GroupLifecycleAction;
 use serde_json::Value;
 
 mod clear_active_media;
+mod collapse_document;
 mod effect;
 mod evidence;
 mod expansion;
@@ -133,51 +134,34 @@ fn pointer_input(pos: egui::Pos2, pressed: bool) -> egui::RawInput {
     input
 }
 
-fn click_and_write(
-    fixture: &mut Fixture,
-    output: &std::path::Path,
-) -> TestResult<effect::FrameStamp> {
-    let pos = header_position(fixture)?;
-    fixture
-        .host
-        .input_frame(pointer_input(pos, true), |_| Ok(()))?;
-    let click = fixture
-        .host
-        .input_observed_frame(pointer_input(pos, false), |_| Ok(()))?;
-    let stamp = effect::FrameStamp::capture(&click)?;
-    let receipt = click.write_artifact(&fixture.host, output, INPUT)?;
-    assert_eq!(receipt.stage_id(), INPUT);
-    assert_media(output, INPUT)?;
-    Ok(stamp)
-}
-
 #[test]
 fn collapse_click_media_and_settled_save_share_storybook_run() -> TestResult {
     let (mut fixture, group, before) = setup()?;
     let initial_bytes = checked_saved_session_bytes(&fixture)?;
     let initial: Value = serde_json::from_slice(&initial_bytes)?;
     let output = evidence::Output::new()?;
-    let input = click_and_write(&mut fixture, output.path())?;
+    let input = collapse_document::click_and_write(&mut fixture, output.path())?;
     assert_eq!(tab_receipts(&fixture.host), before + 1);
     assert_eq!(saved_session(&fixture)?, initial);
     assert_eq!(
         fixture.owner.try_borrow()?.pending_group_popup_action(),
         Some(&GroupLifecycleAction::ToggleCollapse { id: group.clone() })
     );
-    let applied = write_idle_frame(&mut fixture, output.path(), APPLIED)?;
+    let applied = collapse_document::observe_idle(&mut fixture, output.path(), APPLIED)?;
     assert_eq!(tab_receipts(&fixture.host), before + 2);
     assert_persisted(&fixture, &group)?;
-    let settled = write_idle_frame(&mut fixture, output.path(), SETTLED)?;
+    let settled = collapse_document::observe_idle(&mut fixture, output.path(), SETTLED)?;
     assert_eq!(tab_receipts(&fixture.host), before + 2);
     assert_persisted(&fixture, &group)?;
     evidence::assert_sequence(output.path(), &[INPUT, APPLIED, SETTLED])?;
     output.write_snapshots(&initial_bytes, &checked_saved_session_bytes(&fixture)?)?;
+    collapse_document::check_and_write(output.path(), [&input, &applied, &settled])?;
     effect::write(
         &fixture.host,
         output.path(),
         before,
         &group,
-        (input, applied, settled),
+        (input.stamp, applied.stamp, settled.stamp),
     )?;
     output.write_deferred_index(&group, (INPUT, APPLIED, SETTLED), COLLAPSE_SCHEMA)
 }

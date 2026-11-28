@@ -54,6 +54,11 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
    `three-os-current-static-audit/review.md` と `host-effect-final-intake-design/design.md` は次の設計候補。
    現在の公開 join は KUC 内で完結する証跡向けで、collapse の HostEffect 診断は別経路。
    診断結果を公開証跡にせず、同一 root の入力・効果・settled 媒体を一葉で認証し、全 leaf/profile の完全性は別に検証する。
+   `collapse-document-real-2/` では、同じ実Storybook操作から両ファイルのディスク原本と
+   active文書の観測を別ディレクトリに採取した。追加採取は診断限定で
+   `KLE_TAB_GROUP_DOCUMENT_EVIDENCE_DIR` を指定した場合のみ保存し、旧ZIPには含めない。
+   最終照合では認証済みproducerに原本を接続すること。KUC 0.6.1 の公開root AccessKit参照は
+   digestのみであり、KLEで独自に直列化したツリーをその原本として代用しない。
 4. 三OSの日本語実IME、正確な色付き `⭐️`（U+2B50 U+FE0F）、計測、hit test、AccessKit、
    同一 run の媒体と出所を揃え、既存の正式公開前検査を通す。KUC に汎用 UI、KLE に中立編集、
    非公開 Storybook host に文書状態と I/O を置く境界は維持。Draft PR #16 のレビュー・必須チェックを経て公開する。
