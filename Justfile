@@ -316,6 +316,14 @@ diagnostic-probe-test:
 isolated-runner-test:
     PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts/testing python3 -m runner_platform.normal_unit
 
+# Run the local parity suite only after source-bound replays of prior failures.
+parity-verify-local:
+    env CARGO_BUILD_JOBS=1 JOBS=1 RUSTFLAGS=-Dwarnings nice -n 19 just --justfile ../Justfile --working-directory .. rust-verify "{{justfile_directory()}}" rtk proxy python3 -B scripts/diagnostics/parity_run.py run
+
+# Show the last local parity phase and the pending exact replays without building.
+parity-verify-status:
+    python3 -B scripts/diagnostics/parity_run.py status
+
 # Alias used by KML-style workflows
 test: unit-test
 

@@ -56,6 +56,10 @@ just storybook
 通常の依存更新に`KATANA_REPO`は不要です。KatanA checkoutを実際に検査する専用コマンドだけが要求します。
 Storybookは独立hostの専用demo文書を使用します。正式受入には自動検証と三OSの実入力証跡が必要です。
 
+全件parity検証を再開するときは、`just parity-verify-status` で前回の状態を確認し、
+`just parity-verify-local` を使用します。既知の失敗を同じバイナリで先に再現する手順と、
+中断済み実行・旧ログの引き継ぎは [ローカル全件検証](scripts/diagnostics/README.md) を参照してください。
+
 ## License
 
 MIT

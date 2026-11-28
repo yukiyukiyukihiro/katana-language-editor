@@ -4,6 +4,16 @@
 v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](../openspec/changes/v0-1-0-language-editor-extraction/tasks.md) と
 [公開準備状況](v0-1-0-release-readiness.md) を参照。古い記録の KatanA 実ホスト E2E は、最新指示に従い公開後の #336 とする。
 
+## 2026-11-28 再開後の回収
+
+- `branch-cut1-full-resume-20261127/full-audit.json`: 全1,329 IDを回収、1,327件成功・2件失敗・
+  欠落/追加/重複/スキップ0、2,965入力の前後一致。Cargo実終了101。全件合格ではない。
+- `both-exact-replays.log`: 失敗2件は修正後の同一バイナリで2件とも成功。FileCommandsの固定役割と
+  12辺・14改変の条件、およびconsumerの`reviewed_selection_absent`と1回デコードを維持した。
+  修正後の全件走行は別工程。古い成否と混ぜない。
+- [ローカル全件検証の入口](../scripts/diagnostics/README.md) を追加した。旧実行・中断・既知失敗を引き継ぎ、
+  同じソース・lock・バイナリでのexact再現が前提。旧実行を登録し、重複起動の拒否も実行して確認した。
+
 ## 検証済みと未検証
 
 - 中断前の `branch-cut1-pause-static-final/` で書式、厳格 lint、正式 AST、linter と
@@ -28,16 +38,18 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
 1. `git status --short --branch`、`git stash list`、`git worktree list` で保存地点を確認。
    `release/v0.1.0` の既存 checkout を使い、別 worktree は作らない。公開版 KUC と公開警告の解消状況は再確認する。
    依存コミットの参照先 #21 は旧 KAL v0.5.4 の証跡なので、push 前に今回の v0.5.5 に対応する検証・Issue 記録を照合する。
-2. 未実行の全 PC を打ち切りなしで実行する。KRR を止めず、KLE 専用の検証領域で低優先度・1 ジョブ。
+2. 次の全 PC は打ち切りなしで実行する。失敗箇所ごとの修正と再現を先に確認し、KRRを妨げず、
+   KLE専用の検証領域で低優先度・1ジョブで動かす。
 
    ```sh
-   cd /Users/hiroyuki_furuno/works/private
-   rtk proxy env CARGO_BUILD_JOBS=1 JOBS=1 RUSTFLAGS=-Dwarnings nice -n 19 just rust-verify /Users/hiroyuki_furuno/works/private/katana-language-editor rtk proxy cargo test --locked --no-fail-fast -p katana-parity-check --all-features -- --test-threads=1
+   cd /Users/hiroyuki_furuno/works/private/katana-language-editor
+   rtk proxy just parity-verify-status
+   rtk proxy just parity-verify-local
    ```
 
-   ローカルの検証ドライバー `verify-branch-cut1-full.sh` を使う場合、任意の新しい記録名を渡すと
-   ログと前後 SHA を保存する。`audit-branch-cut1-full.cjs` へ結果ディレクトリと、同じソースでの `pc_list.log` を渡し、
-   実行された ID の不足・追加・重複・失敗を確認する。例外や測定期限を緩めない。
+   旧ドライバー `verify-branch-cut1-full.sh` は既存証跡を読むために保持し、直接再実行しない。
+   新入口のrawログ・列挙・再現・タイミングは `tmp/verification/parity/` に保存する。
+   固定ソースで全IDの不足・追加・重複・失敗を照合し、例外や測定期限を緩めない。
 3. 既存の候補診断で未結合分岐を分類し、真正実行が必要な枝とソース補助を区別する。
    `three-os-current-static-audit/review.md` と `host-effect-final-intake-design/design.md` は次の設計候補。
    現在の公開 join は KUC 内で完結する証跡向けで、collapse の HostEffect 診断は別経路。

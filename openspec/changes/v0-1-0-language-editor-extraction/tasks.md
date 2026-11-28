@@ -1,5 +1,16 @@
 # Tasks: katana-language-editor v0.1.0
 
+## 2026-11-28 再開後の回収
+
+- [/] 不要な全件検証を再起動しない入口を実装した。`just parity-verify-local` は既知失敗のexact再現と
+  同一source/lock/binaryを確認し、未回収・原因不明の中断・重複を拒否する。正式ゲートは維持する。
+  実Cargoの回帰と既存診断86件が成功し、旧実行の重複起動拒否も確認した。
+- [x] 旧全PC1,329件を回収し、2件の失敗を修正後の同一バイナリで再検証した。
+  `branch-cut1-full-resume-20261127/full-audit.json`: 1,327成功/2失敗、欠落・重複・skipなし。
+  `both-exact-replays.log`: 2件成功。12辺と14改変、専用役割の正しい固定原本、公開形式bytes、
+  `reviewed_selection_absent`とデコード1回を保持。旧全体失敗を合格に書き換えない。
+- [ ] 変更がまとまった段階で現候補の全PCを正式に再実行する。実入力・媒体・三OS・公開は別工程。
+
 ## 2026-11-20再開バッチ
 
 - [ ] 認証済みFileCurrent sourceと実branch/siteの限定接続を実装・検証する。
