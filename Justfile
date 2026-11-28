@@ -335,6 +335,10 @@ parity-verify-local:
 parity-verify-status:
     python3 -B scripts/diagnostics/parity_run.py status
 
+# Replay the retained Storybook failures on the current source and lockfile.
+kuc-upgrade-replay OUTPUT:
+    env CARGO_BUILD_JOBS=1 RUSTFLAGS=-Dwarnings nice -n 19 just --justfile ../Justfile --working-directory .. rust-verify "{{justfile_directory()}}" rtk proxy python3 -B scripts/diagnostics/kuc_upgrade_replay.py "{{OUTPUT}}"
+
 # Alias used by KML-style workflows
 test: unit-test
 

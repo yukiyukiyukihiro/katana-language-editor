@@ -119,7 +119,17 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
 
 - KUC v0.7.0候補はPR #163、確認した公開版は0.6.1。依存先に未公開のpath/gitを設定しない。
   registry公開後、他の直接・推移依存も最新互換版を評価し、既知のHost/Appの失敗を元の実経路で再現する。
-  とくに整形後Undo/Redo、IME後Undo、行番号通知、tab submenu/popupを既存失敗ログから正確なIDで選ぶ。
+  `rtk proxy just kuc-upgrade-replay tmp/acceptance/kuc-upgrade-<candidate>` で
+  [固定24 ID](v0-1-0-kuc-upgrade-replays.json) を確認する。出力先は毎回未作成の専用ディレクトリにする。
+  Host 10 IDは `host-full-after-notification-1/tests.log` と `boundary-repair-1/host_all.log` の
+  和集合（修正済みの旧IMEケースを対照として保持）。App 14 IDは
+  `app-full-after-notification-1/tests.log` と `app-after-dependency-1/tests.log` の失敗集合が一致した結果。
+  正確なIDが消失・失敗・skipなら回収して修正する。旧native除外1件は三OS実入力の別義務で、
+  この限定検査の成功を全体・native・公開前検査に代用しない。
+  `kuc-upgrade-baseline-061-1/result.json`: KUC 0.6.1で24件を各1回実行。
+  Host 1成功・9失敗、App 14失敗、欠落・実行基盤エラーなし。失敗23件の実終了コードは101、
+  入口の実終了コードは1。ソース・lock・両バイナリの前後hash一致。成功した旧IMEは元から回復済みの対照。
+  このbaselineから候補版の合格を推定せず、新しい出力先で同じ24件を再実行する。
 - 旧Rust失敗2件の再現は合計3656.10秒だった。次のsource/lock固定後は既存の専用入口で再現してから全件を回す。
   調査で同じbranch catalogの正規化を反復している経路を確認した。最適化する場合も再利用できるのは
   同じ不変入力から生成した正規bytesのみ。外部bytes比較、embedded/SDKの両入口、14改変、
