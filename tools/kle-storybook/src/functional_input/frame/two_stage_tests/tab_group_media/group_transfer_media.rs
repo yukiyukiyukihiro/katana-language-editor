@@ -2,14 +2,13 @@
 
 use super::{
     Fixture, TestResult, assert_media, checked_saved_session_bytes, effect::FrameStamp, evidence,
-    tab_receipts,
+    reorder_effect, tab_receipts,
 };
 use crate::functional_run::FunctionalRunState;
 use serde_json::Value;
 use std::path::Path;
 
 mod input;
-mod reorder_effect;
 mod state;
 
 const INPUT: &str = "drag-input";
@@ -40,7 +39,23 @@ fn storybook_actual_cross_group_tab_drag_emits_three_stage_media() -> TestResult
     state::assert_persisted_membership(&fixture, &initial, &source, &target)?;
     let after = serde_json::to_value(state::saved_groups(&fixture)?)?;
     write_diagnostic(output.path(), &source, &target, &initial["groups"], &after)?;
-    reorder_effect::write(&fixture.host, &output, before, (queued, applied, settled))
+    write_transfer_effect(&fixture, &output, before, (queued, applied, settled))
+}
+
+fn write_transfer_effect(
+    fixture: &Fixture,
+    output: &evidence::Output,
+    before: usize,
+    stages: (FrameStamp, FrameStamp, FrameStamp),
+) -> TestResult {
+    reorder_effect::write(
+        &fixture.host,
+        output,
+        before,
+        stages,
+        INPUT,
+        "kle.functional-tab-reorder-index.v1",
+    )
 }
 
 fn write_diagnostic(

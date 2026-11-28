@@ -14,6 +14,8 @@ mod evidence;
 mod expansion;
 mod expansion_media;
 mod group_transfer_media;
+mod reorder_effect;
+mod same_slot_ungroup_media;
 
 const FIXTURE_COLOR: &str = "#445566";
 mod outside_active_media;

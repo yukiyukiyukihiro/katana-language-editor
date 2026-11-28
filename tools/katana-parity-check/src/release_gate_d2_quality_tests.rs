@@ -135,6 +135,18 @@ fn d2_quality_rejects_missing_clear_active_evidence_and_weakened_upload_conditio
 }
 
 #[test]
+fn d2_quality_rejects_missing_ungroup_capture_or_upload() -> Result<(), String> {
+    for anchor in [
+        "          KLE_TAB_GROUP_UNGROUP_EVIDENCE_DIR: ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-ungroup\n",
+        "            ${{ runner.temp }}/kle-tab-group-media-${{ github.run_id }}-${{ github.run_attempt }}-ungroup\n",
+    ] {
+        let missing = mutate(TEST_AND_BUILD_WORKFLOW, anchor, "")?;
+        rejected(&missing, PREFLIGHT);
+    }
+    Ok(())
+}
+
+#[test]
 fn d2_quality_rejects_preflight_release_condition_and_command_weakening() -> Result<(), String> {
     reject_preflight_command_mutations()?;
     reject_release_checkout_mutation()

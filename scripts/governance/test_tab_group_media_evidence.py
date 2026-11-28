@@ -18,14 +18,17 @@ class TabGroupMediaEvidenceTests(unittest.TestCase):
 
     def run_helper(
         self, collapse: Path, expansion: Path, clear_active: Path, outside_active: Path,
-        transfer: Path | None = None,
+        transfer: Path | None = None, ungroup: Path | None = None,
     ) -> subprocess.CompletedProcess[str]:
         if transfer is None:
             transfer = self.root / "transfer"
+        if ungroup is None:
+            ungroup = self.root / "ungroup"
         return subprocess.run(
             [sys.executable, "-B", str(HELPER), "--collapse-dir", str(collapse),
              "--expansion-dir", str(expansion), "--clear-active-dir", str(clear_active),
-             "--outside-active-dir", str(outside_active), "--transfer-dir", str(transfer)],
+             "--outside-active-dir", str(outside_active), "--transfer-dir", str(transfer),
+             "--ungroup-dir", str(ungroup)],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -62,11 +65,12 @@ class TabGroupMediaEvidenceTests(unittest.TestCase):
         clear_active = self.root / "evidence" / "clear-active"
         outside_active = self.root / "evidence" / "outside-active"
         transfer = self.root / "evidence" / "transfer"
-        result = self.run_helper(collapse, expansion, clear_active, outside_active, transfer)
+        ungroup = self.root / "evidence" / "ungroup"
+        result = self.run_helper(collapse, expansion, clear_active, outside_active, transfer, ungroup)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             result.stdout.splitlines(),
-            [self.expected_path(path) for path in (collapse, expansion, clear_active, outside_active, transfer)],
+            [self.expected_path(path) for path in (collapse, expansion, clear_active, outside_active, transfer, ungroup)],
         )
         self.assertTrue(collapse.parent.is_dir())
         self.assertTrue(expansion.parent.is_dir())
@@ -76,19 +80,22 @@ class TabGroupMediaEvidenceTests(unittest.TestCase):
         self.assertFalse(outside_active.exists())
         self.assertTrue(transfer.parent.is_dir())
         self.assertFalse(transfer.exists())
+        self.assertFalse(ungroup.exists())
 
-    def test_cli_emits_exactly_five_utf8_lf_lines_without_cr(self):
+    def test_cli_emits_exactly_six_utf8_lf_lines_without_cr(self):
         paths = (
             self.root / "証跡" / "collapse",
             self.root / "証跡" / "expansion",
             self.root / "証跡" / "clear-active",
             self.root / "証跡" / "outside-active",
             self.root / "証跡" / "transfer",
+            self.root / "証跡" / "ungroup",
         )
         result = subprocess.run(
             [sys.executable, "-B", str(HELPER), "--collapse-dir", str(paths[0]),
              "--expansion-dir", str(paths[1]), "--clear-active-dir", str(paths[2]),
-             "--outside-active-dir", str(paths[3]), "--transfer-dir", str(paths[4])],
+             "--outside-active-dir", str(paths[3]), "--transfer-dir", str(paths[4]),
+             "--ungroup-dir", str(paths[5])],
             cwd=ROOT,
             capture_output=True,
             check=False,
@@ -98,7 +105,7 @@ class TabGroupMediaEvidenceTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", errors="replace"))
         expected = ("\n".join(self.expected_path(path) for path in paths) + "\n").encode("utf-8")
         self.assertEqual(result.stdout, expected)
-        self.assertEqual(result.stdout.count(b"\n"), 5)
+        self.assertEqual(result.stdout.count(b"\n"), 6)
         self.assertNotIn(b"\r", result.stdout)
 
     def assert_transfer_rejected_without_creation(self, transfer, reason):
@@ -124,6 +131,18 @@ class TabGroupMediaEvidenceTests(unittest.TestCase):
             self.root / "pending-outside-active" / "outside-active" / "transfer",
             "tab-group media evidence directories must be separate",
         )
+
+    def test_rejects_ungroup_aliasing_transfer_without_creating_earlier_parents(self):
+        earlier = tuple(
+            self.root / f"pending-{name}" / name
+            for name in ("collapse", "expansion", "clear-active", "outside-active", "transfer")
+        )
+        result = self.run_helper(*earlier, earlier[-1] / "ungroup")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("tab-group media evidence directories must be separate", result.stderr)
+        for path in earlier:
+            self.assertFalse(path.parent.exists(), f"validation created {path.parent}")
 
     def test_rejects_noncanonical_transfer_without_creating_earlier_parents(self):
         target = self.root / "real-parent"
@@ -207,6 +226,7 @@ class TabGroupMediaEvidenceTests(unittest.TestCase):
             "KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR": str(third_parent / "clear-active"),
             "KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR": str(second_destination / "outside-active"),
             "KLE_TAB_GROUP_TRANSFER_EVIDENCE_DIR": str(self.root / "transfer"),
+            "KLE_TAB_GROUP_UNGROUP_EVIDENCE_DIR": str(self.root / "ungroup"),
         }
         result = subprocess.run(
             ["just", "--justfile", str(ROOT / "Justfile"), "tab-group-media-evidence"],

@@ -53,7 +53,9 @@ fn checked_binding(root: &Path) -> Result<FunctionalSourceBinding, String> {
     let bytes = fs::read(&path).map_err(|error| error.to_string())?;
     let header: IndexHeader = decode(&bytes)?;
     match header.schema.as_str() {
-        TabReorderIndex::SCHEMA => checked_tab_reorder(root, &path, &bytes),
+        TabReorderIndex::SCHEMA | TabReorderIndex::UNGROUP_SCHEMA => {
+            checked_tab_reorder(root, &path, &bytes)
+        }
         MarkdownJumpIndex::SCHEMA => checked_markdown_jump(root, &path, &bytes),
         model::INDEX => checked_text_commit(root, &path, &bytes),
         schema @ (DeferredIndex::SCHEMA_WITH_EFFECT
@@ -93,10 +95,12 @@ fn checked_tab_reorder(
     path: &Path,
     bytes: &[u8],
 ) -> Result<FunctionalSourceBinding, String> {
-    let binding = build_tab_reorder(root)?;
-    Intake::new(root).validate_reorder(&decode(bytes)?)?;
+    let index: TabReorderIndex = decode(bytes)?;
+    let case = index.case()?;
+    let binding = build_tab_reorder(root, case)?;
+    Intake::new(root).validate_reorder(&index)?;
     if fs::read(path).map_err(|error| error.to_string())? != bytes
-        || build_tab_reorder(root)? != binding
+        || build_tab_reorder(root, case)? != binding
     {
         return Err("functional tab reorder inputs changed during validation".into());
     }

@@ -3,10 +3,26 @@ use super::{Intake, deferred::workspace, receipt::Stamp};
 use crate::source_closure::consumer_artifact_intake::files::read_json;
 use serde::Deserialize;
 
-pub(in crate::source_closure::functional_frame_intake) const STAGES: [&str; 3] =
-    ["drag-input", "transfer-applied", "transfer-settled"];
 pub(in crate::source_closure::functional_frame_intake) const EFFECT: &str =
     "workspace-reorder-effect.json";
+const REORDER_STAGE_COUNT: usize = 3;
+
+#[derive(Clone, Copy)]
+pub(in crate::source_closure::functional_frame_intake) enum ReorderCase {
+    Transfer,
+    Ungroup,
+}
+
+impl ReorderCase {
+    pub(in crate::source_closure::functional_frame_intake) fn stages(
+        self,
+    ) -> [&'static str; REORDER_STAGE_COUNT] {
+        match self {
+            Self::Transfer => ["drag-input", "transfer-applied", "transfer-settled"],
+            Self::Ungroup => ["drag-input", "ungroup-applied", "ungroup-settled"],
+        }
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,6 +35,24 @@ pub(in crate::source_closure::functional_frame_intake) struct TabReorderIndex {
 impl TabReorderIndex {
     pub(in crate::source_closure::functional_frame_intake) const SCHEMA: &str =
         "kle.functional-tab-reorder-index.v1";
+    pub(in crate::source_closure::functional_frame_intake) const UNGROUP_SCHEMA: &str =
+        "kle.functional-tab-ungroup-index.v1";
+
+    pub(in crate::source_closure::functional_frame_intake) fn case(
+        &self,
+    ) -> Result<ReorderCase, String> {
+        if self.input_origin == "synthetic_raw_input"
+            && self.dimensions.0 != 0
+            && self.dimensions.1 != 0
+        {
+            match self.schema.as_str() {
+                Self::SCHEMA => return Ok(ReorderCase::Transfer),
+                Self::UNGROUP_SCHEMA => return Ok(ReorderCase::Ungroup),
+                _ => {}
+            }
+        }
+        Err("invalid tab reorder functional stage index".into())
+    }
 }
 
 #[derive(Deserialize)]
@@ -41,14 +75,8 @@ impl Intake<'_> {
         mut self,
         index: &TabReorderIndex,
     ) -> Result<(), String> {
-        if index.schema != TabReorderIndex::SCHEMA
-            || index.input_origin != "synthetic_raw_input"
-            || index.dimensions.0 == 0
-            || index.dimensions.1 == 0
-        {
-            return Err("invalid tab reorder functional stage index".into());
-        }
-        let [input, applied, settled] = STAGES;
+        let case = index.case()?;
+        let [input, applied, settled] = case.stages();
         let input = self.read_frame(input, index.dimensions)?;
         let applied = self.read_frame(applied, index.dimensions)?;
         let settled = self.read_frame(settled, index.dimensions)?;
@@ -59,9 +87,9 @@ impl Intake<'_> {
             ..
         } = &applied.host.after
         else {
-            return Err("same-position transfer must preserve the active text document".into());
+            return Err("same-position reorder must preserve the active text document".into());
         };
-        let (before, after) = workspace::validate_reorder(self.root, path)?;
+        let (before, after) = workspace::validate_reorder(self.root, path, case)?;
         let effect: ReorderEffect = read_json(self.root, EFFECT, "tab reorder effect")?;
         effect.validate(
             (&input, &applied, &settled),

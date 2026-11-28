@@ -114,7 +114,10 @@ pub(super) fn reorder_facts(
     reorder::facts(&tab_reports(host, before), frames)
 }
 
-fn tab_reports(host: &StorybookHost, before: usize) -> Vec<(u64, &WorkspaceReportReceipt)> {
+pub(super) fn tab_reports(
+    host: &StorybookHost,
+    before: usize,
+) -> Vec<(u64, &WorkspaceReportReceipt)> {
     host.diagnostics
         .delivered()
         .into_iter()

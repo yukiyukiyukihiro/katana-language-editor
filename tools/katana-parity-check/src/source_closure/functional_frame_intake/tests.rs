@@ -4,6 +4,8 @@ use std::fs;
 mod deferred_clear_active;
 #[path = "tests/deferred_preserve_outside_active.rs"]
 mod deferred_preserve_outside_active;
+#[path = "tests/reorder.rs"]
+mod reorder;
 #[path = "tests/support.rs"]
 mod support;
 use support::{HASH_LENGTH, fixture, mutate_index, run};

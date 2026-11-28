@@ -1,10 +1,12 @@
 use super::{Group, Snapshot, same_expanded};
+use crate::source_closure::functional_frame_intake::validation::reorder::ReorderCase;
 use crate::source_closure::{consumer_artifact_intake::files::safe_file, fingerprint::sha256_hex};
 use std::{collections::BTreeSet, fs, path::Path};
 
 pub(in crate::source_closure::functional_frame_intake::validation) fn validate_reorder(
     root: &Path,
     active: &str,
+    case: ReorderCase,
 ) -> Result<(String, String), String> {
     let (before, before_hash) = read(root, "workspace-before.json")?;
     let (after, after_hash) = read(root, "workspace-after.json")?;
@@ -17,8 +19,62 @@ pub(in crate::source_closure::functional_frame_intake::validation) fn validate_r
     {
         return Err("tab reorder altered document order, active path or workspace context".into());
     }
-    check_group_transition(&before, &after)?;
+    match case {
+        ReorderCase::Transfer => check_group_transition(&before, &after)?,
+        ReorderCase::Ungroup => check_ungroup_transition(&before, &after, active)?,
+    }
     Ok((before_hash, after_hash))
+}
+
+fn check_ungroup_transition(
+    before: &Snapshot,
+    after: &Snapshot,
+    active: &str,
+) -> Result<(), String> {
+    if before.tabs.first().is_none_or(|tab| tab.path != active)
+        || !valid_ungroup_source(before, active)
+        || !matches_ungrouped_groups(before, after, active)
+    {
+        return Err("tab reorder membership does not match a single same-position ungroup".into());
+    }
+    Ok(())
+}
+
+fn valid_ungroup_source(before: &Snapshot, active: &str) -> bool {
+    let mut group_ids = BTreeSet::new();
+    let mut member_paths = BTreeSet::new();
+    before.groups.iter().all(|group| {
+        !group.id.is_empty()
+            && group_ids.insert(&group.id)
+            && !group.members.is_empty()
+            && valid_members(before, group)
+            && group
+                .members
+                .iter()
+                .all(|member| member_paths.insert(member.as_str()))
+    }) && member_paths.contains(active)
+}
+
+fn matches_ungrouped_groups(before: &Snapshot, after: &Snapshot, active: &str) -> bool {
+    let mut remaining = after.groups.iter();
+    for group in &before.groups {
+        if group.members.len() == 1 && group.members[0] == active {
+            continue;
+        }
+        let Some(next) = remaining.next() else {
+            return false;
+        };
+        if !same_group_presentation(group, next)
+            || !group
+                .members
+                .iter()
+                .filter(|member| *member != active)
+                .eq(&next.members)
+        {
+            return false;
+        }
+    }
+    remaining.next().is_none()
 }
 
 fn read(root: &Path, name: &str) -> Result<(Snapshot, String), String> {

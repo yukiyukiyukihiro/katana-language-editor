@@ -11,9 +11,13 @@ pub(super) fn saved_session(fixture: &Fixture) -> TestResult<Value> {
 }
 
 pub(super) fn saved_session_bytes(fixture: &Fixture) -> TestResult<Vec<u8>> {
+    Ok(fs::read(saved_session_path(fixture)?)?)
+}
+
+pub(super) fn saved_session_path(fixture: &Fixture) -> TestResult<PathBuf> {
     let config = fixture.root.join(".kle-demo");
     let store = AppGroupStore::new(config.join("settings.json"), config.join("global.json"));
-    Ok(fs::read(store.workspace_state_path(&fixture.root)?)?)
+    Ok(store.workspace_state_path(&fixture.root)?)
 }
 
 pub(super) fn checked_saved_session_bytes(fixture: &Fixture) -> TestResult<Vec<u8>> {

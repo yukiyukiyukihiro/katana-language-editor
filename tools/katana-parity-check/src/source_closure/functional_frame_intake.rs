@@ -34,7 +34,10 @@ pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
             intake.validate_markdown_jump(&decode(&bytes)?).map(|_| ())
         }
 
-        validation::reorder::TabReorderIndex::SCHEMA => intake.validate_reorder(&decode(&bytes)?),
+        validation::reorder::TabReorderIndex::SCHEMA
+        | validation::reorder::TabReorderIndex::UNGROUP_SCHEMA => {
+            intake.validate_reorder(&decode(&bytes)?)
+        }
         validation::DeferredIndex::SCHEMA
         | validation::DeferredIndex::SCHEMA_WITH_EFFECT
         | validation::DeferredIndex::SCHEMA_EXPANSION

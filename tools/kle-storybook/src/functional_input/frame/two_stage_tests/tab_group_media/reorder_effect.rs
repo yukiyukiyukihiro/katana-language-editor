@@ -1,6 +1,6 @@
-use super::super::effect::{FrameStamp, reorder_facts, workspace_snapshot_sha256};
-use super::super::evidence::Output;
-use super::{INPUT, TestResult};
+use super::TestResult;
+use super::effect::{FrameStamp, reorder_facts, workspace_snapshot_sha256};
+use super::evidence::Output;
 use crate::host_types::StorybookHost;
 use serde::Serialize;
 use std::{fs::OpenOptions, path::Path};
@@ -24,6 +24,8 @@ pub(super) fn write(
     output: &Output,
     before: usize,
     (queued, applied, settled): (FrameStamp, FrameStamp, FrameStamp),
+    input_stage: &str,
+    index_schema: &'static str,
 ) -> TestResult {
     let (started_frame, binding_epoch, successful_session_writes) =
         reorder_facts(host, before, (&queued, &applied, &settled))?;
@@ -41,9 +43,9 @@ pub(super) fn write(
     };
     effect.save(output.path())?;
     output.write_index(&ReorderIndex {
-        schema: "kle.functional-tab-reorder-index.v1",
+        schema: index_schema,
         input_origin: "synthetic_raw_input",
-        dimensions: output.frame_dimensions(INPUT)?,
+        dimensions: output.frame_dimensions(input_stage)?,
     })
 }
 

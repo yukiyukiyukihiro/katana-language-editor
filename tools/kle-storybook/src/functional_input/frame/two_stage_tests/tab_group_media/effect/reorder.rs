@@ -33,11 +33,16 @@ fn assert_timing(
     (started, queue_frame, apply_frame): (u64, u64, u64),
     (queued, applied, settled): (&FrameStamp, &FrameStamp, &FrameStamp),
 ) {
-    assert!(started < queue_frame);
+    assert_eq!(started.checked_add(1), Some(queue_frame));
     assert_eq!(queue_frame, queued.frame_number);
     assert_eq!(apply_frame, applied.frame_number);
-    assert!(
-        queued.frame_number < applied.frame_number && applied.frame_number < settled.frame_number
+    assert_eq!(
+        queued.frame_number.checked_add(1),
+        Some(applied.frame_number)
+    );
+    assert_eq!(
+        applied.frame_number.checked_add(1),
+        Some(settled.frame_number)
     );
 }
 

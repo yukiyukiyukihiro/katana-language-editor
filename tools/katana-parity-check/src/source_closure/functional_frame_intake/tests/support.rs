@@ -186,7 +186,7 @@ pub(super) fn encoded_rgb8_png(width: u32, height: u32) -> TestResult<Vec<u8>> {
     encode(width, height, false, ColorType::Rgb)
 }
 
-fn encode_pixels(width: u32, height: u32, rgba: &[u8]) -> TestResult<Vec<u8>> {
+pub(super) fn encode_pixels(width: u32, height: u32, rgba: &[u8]) -> TestResult<Vec<u8>> {
     let mut bytes = Vec::new();
     {
         let mut encoder = Encoder::new(&mut bytes, width, height);
@@ -233,7 +233,7 @@ pub(super) fn replace_png(dir: &Path, id: &str, png: &[u8]) -> TestResult<()> {
     Ok(())
 }
 
-fn forwarding(id: &str, png_hash: &str, revision: u64) -> Value {
+pub(super) fn forwarding(id: &str, png_hash: &str, revision: u64) -> Value {
     json!({
         "schema": FORWARDING, "stage_id": id, "png_sha256": png_hash,
         "pixel_hash": PIXEL_HASH, "root_record_hash": "1".repeat(HASH_LENGTH),
