@@ -35,10 +35,12 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
   観測ガードを単独で外さず、実復元とロールバックまで再検証する。
 - Floem 経由の `block 0.1.6` の将来互換性警告は未解決。厳格 Clippy 合格とは別の公開ゲート。
 - 同一の cold 起動・import・応答判定を 0.5 秒以内に収める条件は変更しない。
-  正式 Python 検証は以前の `normal-unit-path-syntax-1/` で 1,613 件成功。次回も元の条件で回す。
-  現在の正式コレクション登録は作業前から11件のhash差分と10件の未登録がある。
-  品質CI差分の後はレビュー対象のhash差分が14件。起動時の再生成や一括更新ではなく、
-  モジュール初期化・import・テスト登録をレビューした単位で固定し直す。
+  `admission-rebind-normal-unit-1/tests.log` で正式 Python 検証を再実行し終了0。
+  本体1,613件は失敗・エラー・スキップなし、後続cleanup/builder/resolver/relevant-git/tracked-link/sdk-aliasも完了。
+  これはmacOSの結果であり、Windows/Linuxの正式実行、Rust全件検査、三OS実入力を証明しない。
+  正式コレクション登録をレビュー済みの現物へ更新した。14件のhash差し替え・10件追加、
+  611件不変・削除なし。ポリシー1,951件と診断の登録33件は別の対象であり、ポリシーは変更していない。
+  起動時の再生成はしない。モジュール初期化・import・テスト登録をレビューした単位だけ固定する。
 
 以下の証跡ディレクトリ名は `tmp/acceptance/resume-20261120/` 相対。これらのログはローカルに保持し、Git へ含めない。
 
@@ -47,6 +49,14 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
 1. `git status --short --branch`、`git stash list`、`git worktree list` で保存地点を確認。
    `release/v0.1.0` の既存 checkout を使い、別 worktree は作らない。公開版 KUC と公開警告の解消状況は再確認する。
    依存コミットの参照先 #21 は旧 KAL v0.5.4 の証跡なので、push 前に今回の v0.5.5 に対応する検証・Issue 記録を照合する。
+   検証対象ソースを変更した後は、正式Python検証やCIを起動する前に収集の入口だけを先に通す。
+
+   ```sh
+   rtk proxy env PYTHONPATH=scripts/testing python3 -B -c 'from pathlib import Path; from runner_platform.collection_admission import admission; print(len(admission(Path.cwd())))'
+   ```
+
+   これは正式検証が使う登録チェックと同じで、テストは起動しない。不一致ならレビュー対象を
+   特定し、意図した差分のみを認証した後に同じ入口を通す。成功しても正式テストの代わりにはしない。
 2. 次の全 PC は打ち切りなしで実行する。失敗箇所ごとの修正と再現を先に確認し、KRRを妨げず、
    KLE専用の検証領域で低優先度・1ジョブで動かす。
 
