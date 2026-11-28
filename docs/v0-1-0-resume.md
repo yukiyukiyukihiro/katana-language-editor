@@ -60,6 +60,10 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
    `three-os-current-static-audit/review.md` と `host-effect-final-intake-design/design.md` は次の設計候補。
    現在の公開 join は KUC 内で完結する証跡向けで、collapse の HostEffect 診断は別経路。
    診断結果を公開証跡にせず、同一 root の入力・効果・settled 媒体を一葉で認証し、全 leaf/profile の完全性は別に検証する。
+   reviewed catalogの折りたたみ候補1行は、呼出し側の捕捉bytesと固定アクション経路から
+   照合する。実行結果は発行しない。`active-collapse-reviewed-mapping-2/` の固定SDK回帰は
+   改変・重複拒否を含め成功。公開用の `docs/v0-1-0-generic-interaction-mapping.json` は
+   全件分が必要であり、この1行からは作らない。
    `collapse-document-real-2/` では、同じ実Storybook操作から両ファイルのディスク原本と
    active文書の観測を別ディレクトリに採取した。追加採取は診断限定で
    `KLE_TAB_GROUP_DOCUMENT_EVIDENCE_DIR` を指定した場合のみ保存し、旧ZIPには含めない。

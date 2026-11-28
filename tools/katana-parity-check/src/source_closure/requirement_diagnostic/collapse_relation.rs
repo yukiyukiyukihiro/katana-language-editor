@@ -54,6 +54,16 @@ pub(in crate::source_closure) fn build_from_sdk(
     build(candidates, catalog, &toggle)
 }
 
+pub(in crate::source_closure) fn build_from_captured(
+    candidates: &StructuredLeafCandidatesReport,
+    catalog: &BranchCatalogArtifact,
+    dispatch: &str,
+    handler: &str,
+) -> Result<CollapseRelationDiagnostic, String> {
+    let toggle = super::toggle_collapse::build_record(dispatch.as_bytes(), handler.as_bytes())?;
+    build(candidates, catalog, &toggle)
+}
+
 pub(super) fn build(
     candidates: &StructuredLeafCandidatesReport,
     catalog: &BranchCatalogArtifact,

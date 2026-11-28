@@ -10,6 +10,7 @@ use crate::source_closure::{
 };
 use serde::Serialize;
 
+mod active_collapse;
 #[path = "reviewed_context_authoring.rs"]
 mod context_authoring;
 #[path = "reviewed_context_clipboard.rs"]
@@ -93,10 +94,12 @@ fn collect_fragments(
     closure: &SourceClosureArtifact,
     read_sdk: impl FnOnce(&str) -> Result<Vec<u8>, String>,
 ) -> Result<Vec<GenericInteractionMapping>, String> {
+    let mut tab_mapping = inspect_reviewed_tab_popup(evidence, branches, sources)?.mapping_fragment;
+    active_collapse::review_entry(&mut tab_mapping, evidence, branches, sources)?;
     Ok(vec![
         inspect_reviewed_search(evidence, branches, actions, sources)?.mapping_fragment,
         inspect_reviewed_text_edit(evidence, branches, actions, sources)?.mapping_fragment,
-        inspect_reviewed_tab_popup(evidence, branches, sources)?.mapping_fragment,
+        tab_mapping,
         context_save::inspect(evidence, branches, sources)?,
         context_authoring::inspect(evidence, branches, sources)?,
         context_format::inspect(evidence, branches, sources)?,

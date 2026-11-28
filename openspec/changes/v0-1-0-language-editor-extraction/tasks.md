@@ -21,6 +21,10 @@
   出力する。ローカルの実キャプチャで両形式のZIP往復を確認。GitHub上の実行は未回収。
 - [ ] 後段で同一runのKUC・host証跡と全leaf/profileを照合し、必要なnative入力を結合する。
   診断結果だけでは最終受理を発行しない。KatanA #336は公開後の別件。
+- [x] reviewed catalogの既存折りたたみ候補1行を、捕捉済みヘッダー・ディスパッチ・
+  ハンドラーの固定SHAと正規分岐に照合してから置換する。別checkoutには依存しない。
+  `active-collapse-reviewed-mapping-2/` の固定SDK回帰と正式ASTは終了0。
+  この結果を公開用全件mappingや候補全体の統合検証の代わりにはしない。
 
 ## 2026-11-28 再開後の回収
 

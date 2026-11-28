@@ -168,7 +168,10 @@ pub(super) fn audit_sdk(
     build_record(&sdk.read(DISPATCH)?, &sdk.read(HANDLER)?)
 }
 
-fn build_record(dispatch: &[u8], handler: &[u8]) -> Result<ToggleCollapseDiagnostic, String> {
+pub(super) fn build_record(
+    dispatch: &[u8],
+    handler: &[u8],
+) -> Result<ToggleCollapseDiagnostic, String> {
     let dispatch_text = std::str::from_utf8(dispatch).map_err(|e| e.to_string())?;
     let handler_text = std::str::from_utf8(handler).map_err(|e| e.to_string())?;
     let routes = verify(dispatch_text, handler_text)?;
