@@ -124,7 +124,7 @@ tab-group-media-evidence:
     export KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR="$clear_active_dir"
     export KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR="$outside_active_dir"
     if [[ "${OSTYPE:-}" == msys* ]]; then
-        export MSYS2_ENV_CONV_EXCL="${MSYS2_ENV_CONV_EXCL:+$MSYS2_ENV_CONV_EXCL;}KLE_TAB_GROUP_EVIDENCE_DIR;KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR;KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR;KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR"
+        export MSYS2_ENV_CONV_EXCL="${MSYS2_ENV_CONV_EXCL:+$MSYS2_ENV_CONV_EXCL;}KLE_TAB_GROUP_EVIDENCE_DIR;KLE_TAB_GROUP_EXPANSION_EVIDENCE_DIR;KLE_TAB_GROUP_CLEAR_ACTIVE_EVIDENCE_DIR;KLE_TAB_GROUP_OUTSIDE_ACTIVE_EVIDENCE_DIR;KLE_TAB_GROUP_DOCUMENT_EVIDENCE_DIR"
         export MSYS2_ARG_CONV_EXCL="${MSYS2_ARG_CONV_EXCL:+$MSYS2_ARG_CONV_EXCL;}"'\\?\'
     fi
     for test_name in \
@@ -144,6 +144,9 @@ tab-group-media-evidence:
         {{CARGO}} run --locked -p katana-parity-check -- source-closure functional-source-binding --artifact-dir "$artifact_dir" --operation emit
         {{CARGO}} run --locked -p katana-parity-check -- source-closure functional-source-binding --artifact-dir "$artifact_dir" --operation verify
     done
+    if test -n "${KLE_TAB_GROUP_DOCUMENT_EVIDENCE_DIR:-}"; then
+        PYTHONUTF8=1 python3 -B scripts/testing/host_effect_collapse_document.py "$collapse_dir" "$KLE_TAB_GROUP_DOCUMENT_EVIDENCE_DIR"
+    fi
 
 # Verify Storybook contract behavior and unsupported paths
 storybook-contract-check:

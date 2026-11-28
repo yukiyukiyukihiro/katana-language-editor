@@ -57,6 +57,9 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
    `collapse-document-real-2/` では、同じ実Storybook操作から両ファイルのディスク原本と
    active文書の観測を別ディレクトリに採取した。追加採取は診断限定で
    `KLE_TAB_GROUP_DOCUMENT_EVIDENCE_DIR` を指定した場合のみ保存し、旧ZIPには含めない。
+   同変数を指定した `just tab-group-media-evidence` は既存の媒体・ソース結合検査後に
+   補足とフレームを照合する。検証済みのローカル原本を再読取する場合は、
+   `python3 -B scripts/testing/host_effect_collapse_document.py <媒体ディレクトリ> <補足ディレクトリ>`。
    最終照合では認証済みproducerに原本を接続すること。KUC 0.6.1 の公開root AccessKit参照は
    digestのみであり、KLEで独自に直列化したツリーをその原本として代用しない。
 4. 三OSの日本語実IME、正確な色付き `⭐️`（U+2B50 U+FE0F）、計測、hit test、AccessKit、

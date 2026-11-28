@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import host_effect_join as join
+import host_effect_collapse_document as collapse_document
 
 RUN_ID, ATTEMPT, SHA = 42, 1, "a" * 40
 SOURCE_ARGS = ("--input", "input.json", "--source-closure", "closure.json",
@@ -25,6 +26,48 @@ class HostEffectJoinTests(unittest.TestCase):
         files["evidence/extra.json"] = b"{}"
         with self.assertRaises(ValueError):
             join.validate_archive_shape(files)
+        self._check_collapse_document_supplement()
+
+    def _check_collapse_document_supplement(self):
+        supplement, files = _document_fixture()
+        collapse_document.verify(_json_bytes(supplement), files)
+        windows, windows_files = _document_fixture(r"\\?\C:\workspace", "\\")
+        collapse_document.verify(_json_bytes(windows), windows_files)
+        mutations = {
+            "native-claim": (("input_origin",), "native"),
+            "phase-swap": (("samples", 0, "sampled"), "after_frame"),
+            "wrong-frame": (("samples", 1, "observation", "stamp", "frame_serial"), 71),
+            "boolean-revision": (("samples", 2, "observation", "document", "active", "revision"), True),
+            "wrong-directory": (("samples", 2, "observation", "document", "active", "path"), "/other/document.md"),
+            "disk-replacement": (("samples", 2, "observation", "document", "second_md_bytes"), [99]),
+            "invalid-byte": (("samples", 2, "observation", "document", "document_md_bytes"), [True]),
+        }
+        for label, (path, value) in mutations.items():
+            with self.assertRaises(ValueError, msg=label):
+                changed, _ = _document_fixture()
+                container = changed
+                for part in path[:-1]:
+                    container = container[part]
+                container[path[-1]] = value
+                collapse_document.verify(_json_bytes(changed), files)
+        settled = "evidence/collapse-settled.forwarding.json"
+        frame = json.loads(files[settled])
+        frame["pass_receipts"][0]["root_identity"] = "f" * 64
+        with self.assertRaises(ValueError):
+            collapse_document.verify(_json_bytes(supplement), {**files, settled: _json_bytes(frame)})
+        frame = json.loads(files[settled])
+        frame["host"]["after"]["selection_focus"] += 1
+        with self.assertRaisesRegex(ValueError, "forwarding document projection"):
+            collapse_document.verify(_json_bytes(supplement), {**files, settled: _json_bytes(frame)})
+        index = json.loads(files[join.INDEX_PATH])
+        index["schema"] = "kle.functional-deferred-tab-index.v5"
+        with self.assertRaisesRegex(ValueError, "exact v2"):
+            collapse_document.verify(_json_bytes(supplement), {**files, join.INDEX_PATH: _json_bytes(index)})
+        with self.assertRaisesRegex(ValueError, "expected raw bytes"):
+            collapse_document.verify(_json_bytes(supplement), {k: v for k, v in files.items() if k != settled})
+        duplicate = _json_bytes(supplement).replace(b"{", b'{"purpose":"forged",', 1)
+        with self.assertRaises(ValueError):
+            collapse_document.verify(duplicate, files)
 
     def test_HEJ_002_builds_fixed_locked_rust_command(self):
         command = join._command("42", "macos-latest", [
@@ -250,6 +293,46 @@ def _jump_archive():
         "evidence/result-settled.forwarding.json": b"{}",
         "evidence/result-settled.manifest.json": b"{}",
     }
+
+
+def _json_bytes(value):
+    return json.dumps(value, ensure_ascii=False).encode("utf-8")
+
+
+def _document_fixture(root="/workspace", separator="/"):
+    stages = ("collapse-input", "collapse-applied", "collapse-settled")
+    names = ("second.md", "document.md", "document.md")
+    texts = {"document.md": "\u65e5\u672c\u8a9e \u2b50\ufe0f\n", "second.md": "second\n"}
+    group = "group_fixture"
+    index = {"schema": "kle.functional-deferred-tab-index.v2", "input_origin": "synthetic_raw_input",
+             "input_stage": stages[0], "applied_stage": stages[1], "settled_stage": stages[2],
+             "workspace_group_key": group, "dimensions": [1, 1]}
+    effect = {"schema": "kle.deferred-tab-effect-diagnostic.v2", "workspace_group_key": group,
+              "binding_epoch": 2, "successful_session_writes": 1}
+    samples = []
+    files = {join.INDEX_PATH: _json_bytes(index)}
+    previous = None
+    for ordinal, (stage, name, key) in enumerate(zip(stages, names, ("queued", "applied", "settled")), 1):
+        active = {"path": f"{root}{separator}{name}", "text": texts[name], "revision": 1,
+                  "selection_anchor": 0, "selection_focus": 0}
+        stamp = {"frame_number": ordinal, "frame_serial": ordinal + 1}
+        effect[key] = stamp
+        host = {k: v for k, v in active.items() if k != "revision"}
+        host.update(kind="text", document_revision=1, binding_epoch=min(ordinal, 2),
+                    active_index=int(ordinal == 1))
+        receipt = {"root_identity": "e" * 64, "frame_serial": stamp["frame_serial"], "consumed_once": True}
+        files[f"evidence/{stage}.forwarding.json"] = _json_bytes({
+            "schema": "kle.functional-frame-forwarding.v2", "stage_id": stage,
+            "host": {"before": previous or host, "after": host}, "pass_receipts": [receipt],
+        })
+        previous = host
+        document = {"active": active, "document_md_bytes": list(texts["document.md"].encode()),
+                    "second_md_bytes": list(texts["second.md"].encode())}
+        samples.append({"stage_id": stage, "sampled": "before_pointer_press" if ordinal == 1 else "after_frame",
+                        "observation": {"document": document, "stamp": stamp}})
+    files["evidence/workspace-effect.json"] = _json_bytes(effect)
+    return {"purpose": "local_untrusted_diagnostic_only", "input_origin": "synthetic_raw_input",
+            "samples": samples}, files
 
 
 if __name__ == "__main__":
