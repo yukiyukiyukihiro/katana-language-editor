@@ -1,5 +1,16 @@
 # Tasks: katana-language-editor v0.1.0
 
+## タブグループ証跡の受け渡し
+
+- [x] GitHubで認証した候補SHA・run/attempt・job/artifact情報と媒体原本を、固定Rust診断に
+  成功した三OS分の組として保持する実装を追加した。既存CLIの表示・全profile照合・診断扱いは維持。
+  関連単体37件とrunner区分1,951件の照合が成功。実GitHub runは未回収。
+- [x] 既存タブグループ4ケースを実Storybook rootから実行し、保存前後・媒体・固定原本との
+  結合を確認した。`collapse-intake-real-media-1/test.log` は終了0、3フレーム×4ケース。
+  ローカルの合成入力は三OS実IMEや公開合格に数えない。
+- [ ] 後段で同一runのKUC・host証跡と全leaf/profileを照合し、必要なnative入力を結合する。
+  診断結果だけでは最終受理を発行しない。KatanA #336は公開後の別件。
+
 ## 2026-11-28 再開後の回収
 
 - [/] 不要な全件検証を再起動しない入口を実装した。`just parity-verify-local` は既知失敗のexact再現と

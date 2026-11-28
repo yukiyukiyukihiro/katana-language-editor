@@ -6,11 +6,14 @@ locked Cargo CLI is never injectable. Success validates provenance plus a
 diagnostic binding; it does not attest native input or release readiness.
 """
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 import json
 import re
 import subprocess
 import tempfile
 from pathlib import Path, PurePosixPath
+from types import MappingProxyType
 
 import host_effect_github
 
@@ -26,6 +29,33 @@ JUMP_FIXED = COMMON | {"evidence/workspace-markdown-jump-effect.json"}
 JUMP_SCHEMA = "kle.functional-workspace-markdown-jump-index.v1"
 SOURCE_OPTIONS = ("--input", "--source-closure", "--branches", "--mapping")
 FINGERPRINT_PATTERN = r"sha256:[0-9a-f]{64}"
+
+
+@dataclass(frozen=True, slots=True)
+class _DiagnosticArchive:
+    """In-process diagnostic record, not a publication or execution token."""
+
+    repository: str
+    workflow: str
+    workflow_id: int
+    run_id: int
+    run_attempt: int
+    candidate_sha: str
+    runner_profile: str
+    runner: str
+    job_id: int
+    artifact_name: str
+    artifact_id: int
+    artifact_digest: str
+    leaf_id: str
+    source_candidate_fingerprint: str
+    source_closure_sha256: str
+    mapping_sha256: str
+    files: Mapping[str, bytes]
+
+    @property
+    def profile_id(self) -> str:
+        return self.runner
 
 
 def validate_archive_shape(files):
@@ -128,6 +158,29 @@ def verify_all(run_id, attempt, candidate_sha, source_args, *,
     The caller must derive both expected identities from the canonical reviewed
     plan, never from an uploaded record or plan.
     """
+    archives = collect_diagnostic_archives(
+        run_id, attempt, candidate_sha, source_args, expected_leaf_id=expected_leaf_id,
+        expected_source_candidate_fingerprint=expected_source_candidate_fingerprint,
+    )
+    return diagnostic_summary(archives)
+
+
+def diagnostic_summary(archives: tuple[_DiagnosticArchive, ...]) -> dict[str, dict[str, str]]:
+    """Project the existing diagnostics-only result without returning originals."""
+    return {archive.runner_profile: {"profile_id": archive.profile_id, "diagnostic": "passed",
+                                     "provenance": "authenticated-github-archive"}
+            for archive in archives}
+
+
+def collect_diagnostic_archives(
+    run_id, attempt, candidate_sha, source_args, *,
+    expected_leaf_id, expected_source_candidate_fingerprint,
+) -> tuple[_DiagnosticArchive, ...]:
+    """Retain authenticated originals only after all three fixed Rust diagnostics pass.
+
+    Expected identities must come from the canonical reviewed plan. The records
+    are diagnostic-only and do not certify native execution or release readiness.
+    """
     if (type(expected_leaf_id) is not str or
             re.fullmatch("source-candidate:" + FINGERPRINT_PATTERN, expected_leaf_id) is None):
         raise ValueError("expected_leaf_id must be an exact canonical source candidate leaf ID")
@@ -137,19 +190,16 @@ def verify_all(run_id, attempt, candidate_sha, source_args, *,
 
     archives = _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id,
                                  expected_source_candidate_fingerprint)
-    results = {}
-    for key, profile_id in PROFILES.items():
-        _run_diagnostic(_command(run_id, profile_id, source_args), archives[key])
-        results[key] = {"profile_id": profile_id, "diagnostic": "passed",
-                        "provenance": "authenticated-github-archive"}
-    return results
+    for archive in archives:
+        _run_diagnostic(_command(run_id, archive.profile_id, source_args), archive.files)
+    return archives
 
 
 def _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id, expected_fingerprint):
     authenticated = host_effect_github.verify_all(run_id, attempt, candidate_sha)
     if type(authenticated) is not dict or set(authenticated) != set(PROFILES):
         raise ValueError("authenticated host-effect profile set mismatch")
-    archives = {}
+    checked = []
     input_digests = None
     for key in PROFILES:
         record = authenticated[key]
@@ -158,6 +208,8 @@ def _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id, expected
                 record.get("runner_profile") != key):
             raise ValueError("authenticated host-effect identity mismatch")
         files = record.get("files")
+        if type(files) is dict:
+            files = files.copy()
         validate_archive_shape(files)
         binding = _read_json_object(files["host-effect.json"], "host-effect binding record")
         if (binding.get("leaf_id") != expected_leaf_id or
@@ -170,8 +222,29 @@ def _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id, expected
         if input_digests is not None and digests != input_digests:
             raise ValueError(f"{key}: host-effect source closure or mapping digest mismatch")
         input_digests = digests
-        archives[key] = files
-    return archives
+        checked.append((key, record, files, digests))
+    return tuple(_diagnostic_archive(key, record, files, expected_leaf_id, expected_fingerprint, digests)
+                 for key, record, files, digests in checked)
+
+
+def _diagnostic_archive(key, record, files, leaf_id, fingerprint, digests):
+    name = f"{host_effect_github.ARTIFACT_PREFIX}-{record['run_id']}-{record['run_attempt']}-{key}"
+    digest = record.get("artifact_digest")
+    if (record.get("repository") != host_effect_github.REPO or
+            record.get("workflow") != host_effect_github.WORKFLOW or
+            record.get("runner") != PROFILES[key] or record.get("artifact_name") != name or
+            type(digest) is not str or re.fullmatch(FINGERPRINT_PATTERN, digest) is None or
+            any(type(record.get(field)) is not int or record[field] <= 0
+                for field in ("workflow_id", "job_id", "artifact_id"))):
+        raise ValueError(f"{key}: invalid authenticated host-effect archive metadata")
+    return _DiagnosticArchive(
+        repository=record["repository"], workflow=record["workflow"], workflow_id=record["workflow_id"],
+        run_id=record["run_id"], run_attempt=record["run_attempt"], candidate_sha=record["candidate_sha"],
+        runner_profile=key, runner=record["runner"], job_id=record["job_id"],
+        artifact_name=name, artifact_id=record["artifact_id"], artifact_digest=digest,
+        leaf_id=leaf_id, source_candidate_fingerprint=fingerprint,
+        source_closure_sha256=digests[0], mapping_sha256=digests[1], files=MappingProxyType(files),
+    )
 
 
 def _run_diagnostic(command, files):

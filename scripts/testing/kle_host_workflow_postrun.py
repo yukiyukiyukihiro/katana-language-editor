@@ -13,6 +13,11 @@ from kle_host_workflow_reviewed import download_reviewed
 
 
 def join(run_id, attempt, candidate):
+    return host_effect_join.diagnostic_summary(collect_diagnostic_archives(run_id, attempt, candidate))
+
+
+def collect_diagnostic_archives(run_id, attempt, candidate):
+    """Keep the canonical selection and authenticated originals in one operation."""
     sha(candidate)
     require(inputs.git("rev-parse", "HEAD").decode("ascii").strip() == candidate,
             "local KLE checkout must match the dispatched candidate")
@@ -30,7 +35,9 @@ def join(run_id, attempt, candidate):
                       for profile in host_effect_join.PROFILES.values()]
         identity = inputs.require_agreement(selections)
         # The uploaded host plan and record are not consulted until the expected identity exists.
-        return host_effect_join.verify_all(run_id, attempt, candidate, source_args, **identity)
+        return host_effect_join.collect_diagnostic_archives(
+            run_id, attempt, candidate, source_args, **identity,
+        )
 
 
 def main():

@@ -138,7 +138,8 @@ class HostEffectJoinTests(unittest.TestCase):
             authenticate.assert_not_called()
 
     def test_HEJ_013_returns_all_exact_matches_and_propagates_cargo_failure(self):
-        with (patch.object(join.host_effect_github, "verify_all", return_value=_profiles()) as auth,
+        profiles = _profiles()
+        with (patch.object(join.host_effect_github, "verify_all", return_value=profiles) as auth,
               patch.object(join.subprocess, "run") as cargo):
             result = join.verify_all(RUN_ID, ATTEMPT, SHA, SOURCE_ARGS, **EXPECTED)
             auth.assert_called_once_with(RUN_ID, ATTEMPT, SHA)
@@ -152,6 +153,26 @@ class HostEffectJoinTests(unittest.TestCase):
             cargo.side_effect = [None, None, subprocess.CalledProcessError(1, "cargo")]
             with self.assertRaises(subprocess.CalledProcessError):
                 join.verify_all(RUN_ID, ATTEMPT, SHA, SOURCE_ARGS, **EXPECTED)
+            cargo.side_effect = None
+            archives = join.collect_diagnostic_archives(RUN_ID, ATTEMPT, SHA, SOURCE_ARGS, **EXPECTED)
+        self.assertEqual(join.diagnostic_summary(archives), result)
+        self.assertEqual(tuple(item.runner_profile for item in archives), tuple(join.PROFILES))
+        for item in archives:
+            authenticated = profiles[item.runner_profile]
+            self.assertEqual((item.run_id, item.run_attempt, item.candidate_sha), (RUN_ID, ATTEMPT, SHA))
+            self.assertEqual((item.job_id, item.artifact_id, item.artifact_digest),
+                             (authenticated["job_id"], authenticated["artifact_id"], authenticated["artifact_digest"]))
+            self.assertEqual(item.leaf_id, EXPECTED["expected_leaf_id"])
+            self.assertEqual(item.source_candidate_fingerprint, JUMP_FINGERPRINT)
+            self.assertEqual(dict(item.files), authenticated["files"])
+            authenticated["files"].clear()
+            self.assertIn("host-effect.json", item.files)
+            with self.assertRaises(TypeError):
+                item.files["host-effect.json"] = b"different"
+
+        profiles = _profiles()
+        profiles["linux"]["artifact_digest"] = "unbound ZIP digest"
+        self._reject_before_cargo(profiles, "invalid authenticated host-effect archive metadata")
 
     def test_HEJ_014_rejects_unanimous_malformed_input_digests_before_cargo(self):
         for field in ("source_closure_sha256", "mapping_sha256"):
@@ -198,8 +219,15 @@ def _profiles(jumps=("macos", "windows", "linux")):
             "source_closure_sha256": "sha256:" + "c" * 64,
             "mapping_sha256": "sha256:" + "d" * 64,
         }).encode()
-        profiles[key] = dict(run_id=RUN_ID, run_attempt=ATTEMPT, candidate_sha=SHA,
-                             runner_profile=key, files=files)
+        number = len(profiles) + 1
+        profiles[key] = dict(repository=join.host_effect_github.REPO,
+                             workflow=join.host_effect_github.WORKFLOW, workflow_id=10,
+                             run_id=RUN_ID, run_attempt=ATTEMPT, candidate_sha=SHA,
+                             runner_profile=key, runner=join.host_effect_github.RUNNERS[key],
+                             job_id=100 + number, artifact_id=200 + number,
+                             artifact_name=join.host_effect_github._artifact_name(RUN_ID, ATTEMPT, key),
+                             artifact_digest="sha256:" + str(number) * 64,
+                             files=files)
     return profiles
 
 
