@@ -216,6 +216,19 @@ arbitration and workspace-tree dispatch depend on different KUC contracts
 changes the fixed collapse paths above. KatanA #336 is post-publication and
 does not gate KLE publication.
 
+### 一括クローズの診断結合
+
+`bind-bulk-close-diagnostic --case <case> --artifact-dir <dir> --operation <emit|verify>`
+は、ローカルで採った固定3段階の媒体を、指定ケースのソース範囲と結び付ける。
+有効なケースは `close-others`、`close-all`、`close-right`、`close-left` のみ。
+ケース名・予約と適用の通知・保存前後のタブ順とactive・KUCの同一root・PNGの画素と
+保存原本のハッシュを独立に照合する。残る同じ文書の本文や選択・履歴観測を
+別のファイルから補完しない。出力済みの結合は上書きせず、検証時は原本から再計算する。
+
+`bulk-close-source-binding.json` は固定ソースとの整合を示す診断であり、実行元の認証、
+canonical leaf ID、三OS実IMEまたは正式な実行記録ではない。通常のfunctional intakeは
+この診断を受け付けない。閉じたプレビューの処理をローカルのタブ結果から推定しない。
+
 ## Consumer Release Bundle
 
 The new `kle.consumer-release-evidence.v1` bundle stores the run ID, the exact

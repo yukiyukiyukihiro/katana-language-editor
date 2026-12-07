@@ -4,6 +4,114 @@
 v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](../openspec/changes/v0-1-0-language-editor-extraction/tasks.md) と
 [公開準備状況](v0-1-0-release-readiness.md) を参照。古い記録の KatanA 実ホスト E2E は、最新指示に従い公開後の #336 とする。
 
+## 2026-12-07 再開
+
+- ユーザーの中断指示で、一括クローズ4種の正規候補照合を追加した地点で作業を止める。
+  `bind-bulk-close-candidate` は検証済み leaf manifest・source closure・branch catalog と
+  既存の `bind-bulk-close-diagnostic` の出力を受け取る。レビュー済みの操作生成・dispatchと
+  正規投影から候補IDを求め、採取物の原本ハッシュと照合する。出力は診断専用。
+  次の検査は固定SDKから生成された候補と、`target/acceptance/kle-bulk-close-local-HZ2Ysg`
+  の4ケースを照合し、別候補・別ケース・改変された原本を拒否すること。
+  テスト側の固定入力は既存の `semantic_membership::canonical::tests::OpenFixture`
+  から manifest、source bytes、branch catalog を取得できる。テスト用profileは公開証跡に含めない。
+  その後、正式収集では検証済みplanから期待IDを導出し、Hostedのrun/job/artifact認証と
+  全profile一致を先に確認する。ローカル診断を実行記録へ昇格しない。三OS実IME・D2は別途未完。
+- タブグループの既定媒体検査 `just JOBS=1 tab-group-media-evidence` は6件を採取し、全件の
+  入力・適用・安定フレームと固定原本との照合を完了（`current-tab-group-media-formal.log`、終了0）。
+  同位置移動へ解除のアクション生成位置を結び付ける対照は旧コードで失敗、固定原本のファイル・
+  SHA・生成範囲を要求した後は候補選択と受理の10件が成功した。ローカルの合成入力でありHosted証跡ではない。
+- Hostedの解除では、私有の採取記録に候補、profile、run/attempt、候補SHA、媒体のハッシュを保存する。
+  検証前とアップロード用のバイト列確定時に照合する。ローカルの契約テスト40件が成功。
+  Hosted移動の接続と `HEAD:docs/v0-1-0-generic-interaction-mapping.json` の全候補分は未完了。
+- 空名継続の最小回帰は未合格。現行公開KUCでは初回から同じAccessKit IDの入力欄を公開するが、
+  KLEの実投影では開始要求が無入力8フレーム続けても消えず、開始確定に到達していない。
+  `current-tab-group-rename-frame-diagnostic.log` はその観測のみで、改名成功ではない。
+  KUCの公開full rootだけでも、初回lease保持は通知1回、同一対象のlease再投影は通知0回と再現。
+  `current-tab-group-kuc-public-root-rename.log` と [KUC #209](https://github.com/HiroyukiFuruno/katana-ui-core/issues/209) を参照。
+- crates.io と [KUC Release](https://github.com/HiroyukiFuruno/katana-ui-core/releases/tag/v0.7.8) で
+  `0.7.8` を確認。Release の三 OS ツールは、KLE 自身の実入力受入証跡ではない。
+  KLE workspace は registry の KUC `0.7.8` とフレームワーク `0.38.0` を使い、
+  `just update` で互換範囲の推移依存を更新した。Git オブジェクト監査用の gix も更新した。
+  固定 KatanA の参照テストだけはソース原本に対応する `0.36.1` を維持する。
+- `hosted-ungroup-normal-unit-2/tests.log:1672` の正式 Python 本体は 1,622 件中 2 件失敗。
+  失敗した EOF と資源回収の 2 ID は 12 月 7 日に既存の 0.5 秒期限で再実行し、2 件とも成功した。
+  正式本体の全件合格に読み替えない。HostEffect 集中検査 39 件は同日に成功した。
+- `#142` の FileTree は `0.7.8` に含まれる。KUC の行 ID・メニュー ID は操作対象の識別だけに使う。
+  Storybook host は既存の探索スナップショットからディレクトリと Markdown を解決し、最終パスの
+  同一入力で確定した選択だけを既存の保留入口へ渡す。破棄パス、不明 ID、空ディレクトリ、
+  Demo グループ、古い group projection は保留操作を上書きしない。実行経路で保存と開く順番を
+  検証するまでは、owner 直呼びのテストや合成入力の媒体を公開証跡としない。
+- Floem の固定 revision は 12 月 7 日時点の upstream HEAD と一致。
+  [KLE #15](https://github.com/HiroyukiFuruno/katana-language-editor/issues/15) と
+  [Floem #1086](https://github.com/lapce/floem/issues/1086) は open。検査の無効化は行わない。
+  `cargo tree --locked --target aarch64-apple-darwin -i block@0.1.6` で Floem からの依存を確認した。
+- `kuc-078-app-stack-eight-exact.log` は、保持 root をヒープに移した修正後、以前スタックで落ちた
+  8 ID をすべて操作の検証まで回収した。1 件合格、7 件失敗（終了 101）。見出し 3 件、整形・保存 2 件、
+  および正式モードの対照 1 件は `InvalidObservation`、残り 1 件は同一入力内の Text/Undo/Text。
+  ツールバーから検索を開く別試験は `kuc-078-keyboard-search-exact.log` で合格した。
+  この回収結果は、旧バイナリで回した 24 ID の受領書に混ぜない。
+- FileTree は公開 root を実際に複数 pass 描画し、途中 pass だけに選択の結果が出る現象を再現した。
+  [KUC #206](https://github.com/HiroyukiFuruno/katana-ui-core/issues/206) に確定 pass の期待動作を記載。
+  `kuc-078-host-focused-final.log` のディスク探索・ディレクトリグループ保存は 7 件成功したが、
+  途中 pass の結果を KLE で適用せず、ファイルツリーからの GUI 操作まで通ったとは扱わない。
+- `kuc-078-isolated-runner-test.log` は正式 Python 本体 1,622 件中 1 件が失敗（終了 1）。
+  残る `test_previous_profile_receives_all_events_during_real_timeout` の単独再現は、事後時刻診断を加えた
+  同じ 0.5 秒条件で成功。失敗時の起動・import・応答到達時刻を記録し、正式全件の合格とは区別する。
+  `kuc-078-collector-process-recheck.log` は同モジュールの 6 件中 3 件が失敗。失敗時は
+  起動計時から `Popen` まで 66–132 ms、子の import marker 未到達、応答 0 bytes。
+  期限や回収条件は未変更。正式全件を先に繰り返さず、同じ cold 起動の最小ケースで再計測する。
+  ファイル列挙中の重複確認と、`find_spec` が必要としない抽象基底クラスの読み込みを除いた後、
+  同じ冷起動の6件、隔離の11件が通った。`kuc-078-isolated-runner-formal-recheck.log` は正式終了0。
+  本体1,622件で失敗・エラー・スキップ0、後続の補助検査も回収済み。macOSのPython検査に限る。
+- `kuc-078-governance-pinned-recheck.log` のガバナンス検査は 92 件全件成功。旧 `=0.6.1` と
+  非固定 `0.7.8`、path 置換を拒否する条件を維持し、公開版 fixture と収集指紋だけを更新した。
+- `kuc-078-shortcut-history-exact.log` は、公開 KUC shortcut-only 投影から確定フレームの通知を受ける
+  `Primary+F` と既存ツールバーの 2 件が成功。同じビルドの見出し後Undoは失敗し、フレーム16の
+  入力前後とも `Unfocused` だった。KUC 単体で ContextMenu → Toolbar Undo を行った
+  `kuc-078-public-undo-rollback-split.log` では同フレーム10で入力前のみ観測があり、
+  Storybook と同じ前後欠落はまだ再現していない。証跡不足を過去の選択データで代用しない。
+- `kuc-078-search-multipass-final.log` は検索開閉、query 入力、discard 後の一度だけの切替、
+  置換後のディスク保持の 4 件成功。`kuc-078-shortcut-ast-final.log` は AST 8 件、
+  `kuc-078-storybook-clippy-recheck.log` は Storybook 2 パッケージの厳格 Clippy が成功。
+  独立したディスク探索・グループ作成 1 件も `kuc-078-directory-group-clippy-replay.log` で再確認した。
+- `kuc-078-public-ordered-history-prefix.log` は KUC 単体の切り分け。前置文字だけ異なる 2 入力で、
+  AccessKit の本文は異なるが、外部Undo通知は操作・フレーム・位置が同じだった。
+  [KUC #207](https://github.com/HiroyukiFuruno/katana-ui-core/issues/207) は前置編集の境界だけを依頼。
+  通知へ `None` を返す診断なので、正しい Undo を証明したものではない。
+- `kuc-078-source-roles-exact.log` は固定ソース参照と権限の 5 件すべて成功（5,931.45 秒）。
+  8参照・12辺の役割分離、embedded/SDK 両入口の変異拒否、未承認 selection の公開拒否を回収した。
+  この回帰は実行パスから媒体を発行せず、三OSの実績には含めない。
+- 単独Undo/Redoのみ、真正な同一フレームの入力前選択と `Unfocused` の入力後を区別する。
+  通常編集と同一入力内の編集・履歴混在には前後の選択を引き続き要求する。
+  `kuc-078-isolated-undo-replay.log` は日本語IME後の実復元と拒否対照が成功（3/4）。
+  `kuc-078-isolated-undo-app-replay.log` はコンテキスト整形・保存・Undoと検索が成功（2/3）。
+  浮動ツールバーの見出し後Undoは入力前後とも `Unfocused` で失敗。別のIME選択復元は
+  `kuc-078-ime-idle-checkpoint.log` で復元直後は一致し、次の無入力描画で不一致と確定した。
+  `kuc-078-restore-idle-public.log` は投影再同期なしのKUC単体でも同じ不一致を再現。
+  [KUC #208](https://github.com/HiroyukiFuruno/katana-ui-core/issues/208) は次フレームでの選択保持を依頼。
+- `consumer_artifact_runner.rs` の `FullTextCommandSurfaceScenarioSession::new_consumer_artifact()` は
+  fixture の描画で、三OSで実行しても KLE のネイティブ入力の証明にはならない。KUC 0.7.8 の
+  [公開ツール](https://github.com/HiroyukiFuruno/katana-ui-core/releases/tag/v0.7.8) も独自ウィンドウを開く。
+  KLE の確定フレームの KUC Unicode 観測と媒体を、信頼された実行元が取得した同じウィンドウ・
+  同じ run の入力原本に結合する。receipt と同じ経路から持ってきた digest で自己証明しない。
+- `native-acceptance` を有効にした Storybook の実ウィンドウに、受動的な収集経路を追加。
+  `--interactive --workspace-path <絶対パス>` に `document.md`（内容は `☆` のみ）を与え、
+  `KLE_STORYBOOK_NATIVE_IME_CAPTURE_DIR` には未作成の絶対パスを指定する。`--frames` は併用しない。
+  `KLE_STORYBOOK_NATIVE_IME_CHALLENGE` は実行元が今回の起動用に発行した64桁の小文字16進数とし、
+  実行元は観測上の process ID と起動時の値を入力原本側で照合する。
+  入力フックはイベントを注入せず、最小化中の再配信も描画されるまで計上しない。IME 確定の最終フレームに
+  KUC の転送 receipt と同一フレームの計測・hit test・AccessKit・PNG を結び付ける。
+  `window-observation.json` はローカル観測であり、三OSの正式な来歴・認証、同じ run の OS 入力原本、
+  正式 D2 receipt の代替ではない。`kuc-078-native-evidence-final-exact.log` の6件は、実KUC描画と拒否対照の
+  ローカル検査。公式の `d2-native-receipt-check` は現在の同一 run の受領書がなく不合格。
+- Markdown 操作が成功した後だけ、KUC の一度限りのフォーカス要求で本文へ戻す。Undo/Redo 自体は
+  過去の選択観測を使わない。`kuc-078-floating-toolbar-history-recheck.log` の浮動ツールバー履歴26件が成功。
+- 未読込・非対応文書で本文内検索を準備しないようにし、旧ウィンドウ回帰の `MissingActiveHost` 3件を
+  `kuc-078-native-readonly-minimal-replay.log` で同じテストIDを再実行して回収した（3/3成功）。
+  修正後の個別結果とは別に、`kuc-078-window-lifecycle-after-readonly.log` の macOS ウィンドウ回帰58件と
+  `kuc-078-readonly-keyboard-search-recheck.log` のキーボード検索8件を全件回収した。
+  macOSの隔離環境を要求する `native_copy` はこの回帰の対象外。三OSの実入力証跡は未取得。
+
 ## 2026-11-28 再開後の回収
 
 - `branch-cut1-full-resume-20261127/full-audit.json`: 全1,329 IDを回収、1,327件成功・2件失敗・
@@ -123,7 +231,14 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
 ### 次の依存更新と全Rust検証
 
 - KUC v0.7.0候補はPR #163、確認した公開版は0.6.1。依存先に未公開のpath/gitを設定しない。
-  registry公開後、他の直接・推移依存も最新互換版を評価し、既知のHost/Appの失敗を元の実経路で再現する。
+  registry公開後、直接依存は最新安定版への移行を評価し、推移依存はその制約内の最新版に更新する。
+  API差分は内部の接続で吸収し、旧版専用の互換層は残さない。
+  KUCとeguiを直接扱う接続の版整合は汎用APIから分けて確認し、既知のHost/Appの失敗を元の実経路で再現する。
+  Cargo manifest/lock以外に、KUC checkoutが `source-closure.yml` の3箇所、
+  `source-closure-generation.yml` の2箇所、`kle-host-effect.yml`・
+  `release-preflight.yml`・`release.yml` 各1箇所にある。
+  `kuc_release_set.py` の承認版とRustの公開・品質CI契約も同時に照合する。
+  Git SDKの固定試験原本に含まれる同じ番号は置換対象ではない。
   `rtk proxy just kuc-upgrade-replay tmp/acceptance/kuc-upgrade-<candidate>` で
   [固定24 ID](v0-1-0-kuc-upgrade-replays.json) を確認する。出力先は毎回未作成の専用ディレクトリにする。
   Host 10 IDは `host-full-after-notification-1/tests.log` と `boundary-repair-1/host_all.log` の

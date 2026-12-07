@@ -1,0 +1,45 @@
+# v0.1.0 実IME証跡とD2の境界
+
+## 目的
+
+macOS、Windows、LinuxのKLE Storybook実ウィンドウに対するOSの日本語IME入力と、
+同じ確定フレームの `⭐️` (U+2B50 U+FE0F)、計測、hit test、AccessKit、描画を検証する。
+既存のD2 Native Copy受領書はmacOS上のクリップボード受入を表す。三OSのIME証明に流用せず、
+既存D2に対する公開条件も変更しない。KatanAの実ホストE2Eは公開後の#336とする。
+
+## 証跡を発行する側
+
+- 実行元は同一checkout、ビルド、workflow run/attempt、OSを記録し、ウィンドウ起動ごとに
+  新しいchallengeを発行する。入力先のプロセスをOS側で確認し、実IMEの原本をアプリとは別に採取する。
+- KLEはイベントを注入しない。確定したフレームにKUCの転送、計測、hit test、AccessKit、媒体を結び付ける。
+  `window-observation.json` はこの観測だけを表し、OS由来の認定や実行元の認証は行わない。
+- 実行元が発行した期待値のダイジェストは、観測や媒体を置くディレクトリとは別の認証経路で取得する。
+  成果物の自己申告だけではoriginやダイジェストを信頼しない。OSや実行元が確認できない場合は失敗とする。
+
+## 検証側
+
+入力原本、ウィンドウ観測、KUCのnative artifact、媒体を、外部で確定した期待値に照合する。
+OSごとに同じchallenge、プロセス、本文の確定イベント列、KUCの描画観測を要求する。
+異なるOSの証跡の欠落、run/attemptの混在、本文・フレーム・PNG・マニフェストのすり替えは拒否する。
+
+検証CLIの成功は提示された期待値に対する照合結果であり、その期待値を認証したりD2受領書を発行したりしない。
+公開ゲートからの呼び出しには、認証済み実行元から期待値を取得する接続と、三OSの実入力実績が必要。
+合成イベント、OS横断ビルド、KUC単体のウィンドウはKLEの実入力証跡に数えない。
+
+```sh
+cargo run --locked -p kle-storybook --features native-acceptance -- \
+  --verify-native-ime "$candidate_directory" "$external_index" "$attested_index_sha256"
+```
+
+`candidate_directory` には `macos`、`windows`、`linux` の3ディレクトリだけを置く。それぞれに
+OS原本、KLEウィンドウ観測、KUC native artifactとその期待値、KUCのPNGとマニフェストを配置する。
+`external_index` はこのディレクトリの外に置き、SHA-256は実行元の認証済み経路から取得する。
+検証器はPNGをデコードし、寸法と画素のSHA-256もKUCの同一描画に照合する。
+
+## 現在の実行環境
+
+KLEリポジトリ所有者の権限で確認した登録済みself-hosted runnerは0台。
+`source-closure` の三OS matrixは実IMEの担当ではなく、既存の保護されたmacOS native jobは
+公開後のKatanA実ホスト用である。共有のmacOSコンソールで入力ソースを変更しない。
+実行段階ではKLE専用の各OSセッションを用意し、OSのIMEと対象ウィンドウへの入力を事前確認する。
+公開に使う証跡は同一の公開候補SHAとrun/attemptに固定し、別のPRや過去runから転用しない。
