@@ -15,10 +15,22 @@ def manifest(root):
             for path in source_files(root)]
 
 
+def _admission_snapshot(root):
+    candidates = {}
+    actual = []
+    for path in source_files(root):
+        relative = path.relative_to(root).as_posix()
+        raw = path.read_bytes()
+        actual.append({"path": relative, "sha256": digest(raw)})
+        if relative.startswith("scripts/testing/") and relative.endswith(".py"):
+            candidates[relative] = raw
+    return actual, candidates
+
+
 def admission(root):
     document = read_json(checked(root, root / ADMISSION))
     validate_schema(document, "collection_admission")
-    actual = manifest(root)
+    actual, candidates = _admission_snapshot(root)
     reviewed = [item for item in actual if item["path"] != ADMISSION]
     if document["files"] != reviewed:
         raise InventoryError("reviewed collection admission file-set/hash mismatch")
@@ -32,7 +44,7 @@ def admission(root):
         if top_level in names and (len(relative) > 1 or path.suffix == ".py"):
             raise InventoryError(f"stdlib shadow in admitted import path: {path}")
     from .collection_safety import case_boundaries
-    case_boundaries(root, actual)
+    case_boundaries(candidates)
     return actual
 
 

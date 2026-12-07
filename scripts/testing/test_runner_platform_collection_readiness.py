@@ -80,9 +80,12 @@ class CollectionReadinessTests(DeadlineCollectionFixture, unittest.TestCase):
     def bad_frame(self, mode, error_type):
         path, ready = self.prepare(mode)
         prepared = self.prepare_launch(path)
-        with self.assertRaisesRegex(AssertionError, "readiness failed"):
+        with self.assertRaisesRegex(AssertionError, "readiness failed") as failure:
             self.observed_process(lambda: self.launch_prepared(prepared, seconds=0.5), TimeoutError, ready)
-        self.assertIsInstance(ready.error, error_type)
+        detail = str(failure.exception)
+        for field in ("launch", "popen_entered_at", "popen_returned_at", "import_marker_present"):
+            self.assertIn(repr(field), detail)
+        self.assertIsInstance(ready.error, error_type, detail)
         self.assertIs(type(self.last_observation.primary), TimeoutError)
         self.assertEqual(str(self.last_observation.primary), "leaf deadline exceeded (stdin/stdout/stderr/wait)")
         self.assertEqual(ready.deadline, self.last_launch["deadline"])

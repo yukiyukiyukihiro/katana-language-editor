@@ -37,15 +37,18 @@ class ImportResolutionFixture:
     def assert_no_marker(self):
         self.assertFalse(self.marker.exists())
 
-    def trees(self):
-        return {path.relative_to(self.root).as_posix(): ast.parse(path.read_bytes())
+    def sources(self):
+        return {path.relative_to(self.root).as_posix(): path.read_bytes()
                 for path in self.testing.rglob("*.py")}
+
+    def trees(self):
+        return {name: ast.parse(raw) for name, raw in self.sources().items()}
 
     def inventory(self):
         return build_inventory(self.root)
 
     def boundaries(self):
-        case_boundaries(self.root, [{"path": rel} for rel in self.trees()])
+        case_boundaries(self.sources())
 
     def assert_one(self):
         rows = self.inventory()["rows"]

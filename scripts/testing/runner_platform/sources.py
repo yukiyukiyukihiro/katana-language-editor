@@ -13,10 +13,10 @@ def checked(root: Path, path: Path) -> Path:
     relative = path.relative_to(root)
     if not safe_path(relative.as_posix()):
         raise InventoryError(f"unsafe source path: {path}")
-    current = root
+    current = os.fspath(root)
     for part in relative.parts:
-        current /= part
-        if current.is_symlink():
+        current = os.path.join(current, part)
+        if os.path.islink(current):
             raise InventoryError(f"symlink in source scope: {current}")
     if not path.resolve().is_relative_to(root):
         raise InventoryError(f"source outside root: {path}")
@@ -35,7 +35,7 @@ def source_files(root: Path) -> list[Path]:
         for current, dirs, names in os.walk(start, followlinks=False,
                                              onerror=lambda error: fail_walk(error)):
             directory = Path(current)
-            for name in dirs + names:
+            for name in dirs:
                 checked(root, directory / name)
             dirs[:] = [name for name in dirs if name not in EXCLUDED]
             for name in names:

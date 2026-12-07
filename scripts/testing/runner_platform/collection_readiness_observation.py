@@ -174,7 +174,8 @@ class ProcessObservation:
             return
         state = self.readiness.record()
         self.fixture.assertTrue(state["attempted"], "readiness checkpoint not observed")
-        self.fixture.assertIsNone(self.readiness.error, "readiness failed: " + str(state))
+        if self.readiness.error is not None:
+            self.fixture.assertIsNone(self.readiness.error, self.readiness_failure(state))
         self.fixture.assertTrue(state["valid"], "readiness frame not accepted")
         self.fixture.assertEqual(state["close_errors"], [])
         self.fixture.assertTrue(all(state["sockets_closed"]))
@@ -182,6 +183,13 @@ class ProcessObservation:
         self.fixture.assertEqual(str(self.primary), "leaf deadline exceeded (stdin/stdout/stderr/wait)")
         self.fixture.assertEqual([t.name for t in threading.enumerate()
                                  if t.name.startswith("oracle-leaf-")], [])
+
+    def readiness_failure(self, state):
+        marker = self.fixture.root / "tmp/acceptance/import-entered"
+        return "readiness failed: " + str(dict(
+            readiness=state, launch=getattr(self.fixture, "last_launch", None),
+            popen_entered_at=self.popen_entered_at, popen_returned_at=self.popen_returned_at,
+            import_marker_present=marker.is_file(), ownership_observed_at=self.recovered_at))
 
 
 def observed_process(fixture, action, expected, readiness):

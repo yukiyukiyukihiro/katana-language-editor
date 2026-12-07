@@ -34,10 +34,9 @@ def check(cls, tree, trees, rel, seen):
         check(parent, parent_tree, trees, target, seen)
 
 
-def case_boundaries(root, files):
-    trees = {item["path"]: ast.parse((root / item["path"]).read_bytes())
-             for item in files if item["path"].startswith("scripts/testing/")
-             and item["path"].endswith(".py")}
+def case_boundaries(source_bytes):
+    trees = {relative: ast.parse(raw, filename=relative)
+             for relative, raw in source_bytes.items()}
 
     for rel, tree in trees.items():
         if not Path(rel).name.startswith("test_"):

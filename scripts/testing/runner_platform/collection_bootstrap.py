@@ -1,20 +1,12 @@
 """Isolated stdlib-first child entry; no checkout import precedes verification."""
 
-# collectorが遅延利用するstdlibも、checkoutの検索pathを追加する前に確定する。
-
-import ast
 import hashlib
-import importlib.abc
 import importlib.machinery
-import inspect
 import json
 import os
 from pathlib import Path
 import sys
 import sysconfig
-import textwrap
-import types
-import unittest
 
 PREFIX = "--kle-collect-only="
 STDLIB = Path(sysconfig.get_path("stdlib")).resolve()
@@ -56,7 +48,7 @@ class SourceOnly(importlib.machinery.SourceFileLoader):
         return self.source_to_code(self.get_data(self.path), self.path)
 
 
-class Origins(importlib.abc.MetaPathFinder):
+class Origins:
     def __init__(self, root, files, context_path):
         self.root, self.files = root, files
         self.context_path = context_path
@@ -116,6 +108,15 @@ def verify_cache_prefix(context_path):
         raise ValueError("fresh child-specific pycache prefix and -B are mandatory")
 
 
+def preload_collector_stdlib():
+    # collectorが遅延利用するstdlibは、正しい起動を確認してから検索path追加前に確定する。
+    import ast
+    import inspect
+    import textwrap
+    import types
+    import unittest
+
+
 def main():
     if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
         raise ValueError("collection requires -I -S -B")
@@ -123,6 +124,7 @@ def main():
         raise ValueError("exact collection sentinel required")
     context_path = Path(sys.argv[1][len(PREFIX):])
     verify_cache_prefix(context_path)
+    preload_collector_stdlib()
     context = read(context_path)
     root = Path(context["root"])
     if not root.is_absolute() or root != root.resolve(strict=True):

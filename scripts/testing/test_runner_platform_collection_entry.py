@@ -9,10 +9,31 @@ from workspace_content_oracle_process import run_leaf
 from runner_platform import InventoryError
 from runner_platform.collection_contract import ADMISSION, SENTINEL
 from runner_platform.collection_test_support import CollectionFixture, MAIN, SAMPLE
-from runner_platform.common import packed
+from runner_platform.common import digest, packed
 
 
 class CollectionEntryTests(CollectionFixture, unittest.TestCase):
+    def test_ast_checks_digest_covered_bytes_after_path_changes(self):
+        from runner_platform.collection_admission import _admission_snapshot, admission
+        from runner_platform.collection_safety import case_boundaries
+
+        relative = "scripts/testing/test_sample.py"
+        unsafe = SAMPLE.replace(
+            " def setUp", " def __init__(self, name):\n  super().__init__(name)\n def setUp")
+        self.write("test_sample.py", unsafe)
+        self.reviewed()
+        manifest, sources = _admission_snapshot(self.root)
+        self.assertEqual(sources[relative], unsafe.encode())
+        self.assertEqual(
+            next(item["sha256"] for item in manifest if item["path"] == relative),
+            digest(sources[relative]))
+        self.write("test_sample.py", SAMPLE)
+        with self.assertRaisesRegex(InventoryError, "constructor/magic"):
+            case_boundaries(sources)
+        with self.assertRaisesRegex(InventoryError, "file-set/hash mismatch"):
+            admission(self.root)
+        self.assertFalse((self.root / "body-marker").exists())
+
     def test_missing_main_hook_refuses_before_any_child_or_output_directory(self):
         self.reviewed(main=True)
         self.write("test_workspace_content_oracle_controller_ipc.py", MAIN.replace(" run_main_suite()", " unittest.main()"))

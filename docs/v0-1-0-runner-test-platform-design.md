@@ -568,6 +568,9 @@ GitHub の応答を入力にした移植可能な単体検査。実際の hosted
 | test_verify_all_returns_all_fixed_profiles (170) | P | LMW |
 | test_verify_all_rejects_missing_or_substituted_identity (183) | P | LMW |
 | test_verify_all_rejects_duplicate_job_or_artifact_ids (200) | P | LMW |
+| test_accepts_historic_legacy_pair_and_all_current_selections (150) | P | LMW |
+| test_rejects_inexact_current_set_and_invalid_capture (170) | P | LMW |
+| test_ungroup_rejects_collapse_document_supplement (213) | P | LMW |
 
 ### scripts/testing/test_host_effect_join.py::HostEffectJoinTests
 
@@ -587,6 +590,14 @@ GitHub の応答を入力にした移植可能な単体検査。実際の hosted
 | test_HEJ_012_requires_exact_keyword_only_expected_identity (124) | P | LMW |
 | test_HEJ_013_returns_all_exact_matches_and_propagates_cargo_failure (140) | P | LMW |
 | test_HEJ_014_rejects_unanimous_malformed_input_digests_before_cargo (156) | P | LMW |
+| test_ungroup_shape_requires_explicit_selection_and_exact_member_set (27) | P | LMW |
+| test_ungroup_index_rejects_other_schemas_native_claims_and_invalid_dimensions (46) | P | LMW |
+| test_ungroup_join_checks_all_authenticated_formats_before_rust (72) | P | LMW |
+| test_ungroup_join_keeps_the_fixed_rust_gate_and_original_bytes (86) | P | LMW |
+| test_transfer_shape_requires_exact_fixture_layout_and_snapshot_diagnostic (28) | P | LMW |
+| test_transfer_join_uses_rust_gate_and_keeps_diagnostic_only_groups_non_authoritative (44) | P | LMW |
+| test_position_shape_is_transfer_base_without_cross_group_diagnostic (29) | P | LMW |
+| test_position_join_uses_rust_gate_and_rejects_same_position_formats (50) | P | LMW |
 
 ### scripts/testing/test_just_entrypoints.py::JustEntrypointTests
 
@@ -3618,6 +3629,10 @@ P/W契約を示す。unit/静的登録であり、三OS実行やnative/IME/公�
 | test_source_input_guard_and_helper_share_the_same_fixed_contract (96) | P | L,M,W |
 | test_source_outputs_bind_upload_id_raw_digest_and_attempt (110) | P | L,M,W |
 | test_total_enrich_is_actual_and_retained_count_independent (36) | P | L,M,W |
+| test_ungroup_selector_is_explicit_and_does_not_change_collapse_default (140) | P | L,M,W |
+| test_ungroup_capture_owns_only_its_output_and_exact_claims (176) | P | L,M,W |
+| test_drag_capture_rejects_missing_provenance_before_output_or_storybook (231) | P | L,M,W |
+| test_ungroup_capture_provenance_starts_in_private_sibling_and_rejects_media_mismatch (188) | P | L,M,W |
 
 ### scripts/testing/test_windows_ntfs_domain.py::WindowsNtfsDomainTests
 
