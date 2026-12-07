@@ -19,6 +19,31 @@ mod creation;
 mod queued;
 
 #[test]
+fn applied_bulk_close_is_distinct_from_single_and_rejected_close() -> TestResult {
+    for (outcome, processed) in [
+        (WorkspaceCloseOutcome::BulkProcessed, true),
+        (WorkspaceCloseOutcome::Closed { path: None }, false),
+        (WorkspaceCloseOutcome::InvalidOthersIndex, false),
+    ] {
+        let receipt =
+            WorkspaceReportReceipt::from_outcome(WorkspaceTabOutcome::Close(WorkspaceOperation {
+                outcome: WorkspaceCloseReport {
+                    outcome,
+                    persistence: None,
+                    unavailable: Vec::new(),
+                },
+                binding_epoch: Ok(GROUP_BINDING_EPOCH),
+            }));
+        assert!(receipt.queued_bulk_close_scope().is_none());
+        assert_eq!(
+            receipt.bulk_close_outcome().map(|op| &op.binding_epoch),
+            processed.then_some(&Ok(GROUP_BINDING_EPOCH))
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn receipt_keeps_failed_group_save_payload() -> TestResult {
     let mut receipts = super::receipts([failed_save()]);
     let receipt = receipts.pop().ok_or("one tab report must be drained")?;

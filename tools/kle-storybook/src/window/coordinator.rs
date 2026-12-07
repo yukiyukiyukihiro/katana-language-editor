@@ -1,8 +1,11 @@
 use super::WindowLifecycleFailure;
+#[cfg(feature = "native-acceptance")]
+use super::native_evidence::NativeEvidenceCapture;
 use crate::host_types::StorybookHost;
 use crate::host_types_runtime::CapturedPasses;
 use crate::root_runtime::{AppDomainError, RootPass};
 mod error;
+mod evidence;
 pub(crate) use error::NativeFrameError;
 use error::RejectedPasses;
 
@@ -12,6 +15,8 @@ type Passes = Vec<Result<RootPass, AppDomainError>>;
 pub(super) struct NativeCoordinator {
     context: Option<egui::Context>,
     pending: Option<PendingFrame>,
+    #[cfg(feature = "native-acceptance")]
+    evidence: Option<NativeEvidenceCapture>,
 }
 
 struct PendingFrame {
@@ -59,6 +64,13 @@ impl NativeCoordinator {
             ui.ctx().request_repaint();
         }
         pending.results.push(result);
+        #[cfg(feature = "native-acceptance")]
+        if first
+            && let Some(evidence) = &mut self.evidence
+            && evidence.claim_frame(pending.frame)
+        {
+            ui.ctx().request_repaint();
+        }
         self.pending = Some(pending);
         Ok(first)
     }
@@ -144,9 +156,10 @@ impl NativeCoordinator {
             results: pending.results,
             pass: (pending.frame, 0, pending.start_pass),
         };
-        host.finish_captured(capture, completed, None)
+        let (root, _) = host
+            .finish_captured(capture, completed, None)
             .map_err(WindowLifecycleFailure::Host)?;
-        Ok(())
+        self.finish_evidence(context, pending.frame, &root)
     }
 
     fn reject(&mut self, reason: &'static str) -> WindowLifecycleFailure {

@@ -39,6 +39,7 @@ pub(super) fn search_state() -> SearchState {
         whole_word: true,
         regex: true,
         validation_error: None,
+        ..SearchState::default()
     }
 }
 

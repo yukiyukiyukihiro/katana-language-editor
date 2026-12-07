@@ -42,6 +42,8 @@ impl std::error::Error for StorybookDispatchEvidenceError {}
 pub(crate) struct StorybookGenericRootForwarder {
     dispatch_receipt: Option<EguiTextCommandSurfaceRootEventDispatchReceipt>,
     class_dispatch_records: Vec<(EguiTextCommandSurfaceRootEventChildClass, usize)>,
+    global_action_events:
+        ::std::vec::Vec<katana_ui_core::egui::text_command_surface::KucGlobalActionEvent>,
     callbacks: crate::root_runtime::root_dispatch_evidence::callbacks::CallbackTrace,
 }
 
@@ -49,6 +51,8 @@ pub(crate) struct StorybookGenericRootForwarder {
 pub(crate) struct StorybookDispatchEvidence {
     dispatch_receipt: EguiTextCommandSurfaceRootEventDispatchReceipt,
     class_dispatch_records: Vec<(EguiTextCommandSurfaceRootEventChildClass, usize)>,
+    global_action_events:
+        ::std::vec::Vec<katana_ui_core::egui::text_command_surface::KucGlobalActionEvent>,
 }
 
 impl StorybookDispatchEvidence {
@@ -60,6 +64,12 @@ impl StorybookDispatchEvidence {
         &self,
     ) -> &[(EguiTextCommandSurfaceRootEventChildClass, usize)] {
         &self.class_dispatch_records
+    }
+
+    pub(crate) fn global_action_events(
+        &self,
+    ) -> &[katana_ui_core::egui::text_command_surface::KucGlobalActionEvent] {
+        &self.global_action_events
     }
 }
 
@@ -74,6 +84,7 @@ impl StorybookGenericRootForwarder {
         Ok(StorybookDispatchEvidence {
             dispatch_receipt,
             class_dispatch_records,
+            global_action_events: self.global_action_events,
         })
     }
 
@@ -98,6 +109,7 @@ impl KucRootEventBatchForwarder for StorybookGenericRootForwarder {
     ) -> Result<(), Self::Error> {
         self.dispatch_receipt = None;
         self.class_dispatch_records.clear();
+        self.global_action_events.clear();
         self.callbacks.clear();
         let receipt = transport.dispatch_once(self).map_err(RawDebugError::new)?;
         self.retain_closed_class_dispatches(receipt);

@@ -116,7 +116,7 @@ class ProducerOrderingTests(unittest.TestCase):
         with patch.object(producer.inputs, "select", side_effect=ValueError("selector rejected")):
             with patch.object(producer.safe, "flat_files") as read_host:
                 with self.assertRaisesRegex(ValueError, "selector rejected"):
-                    producer.verify(Path("unread"), [], "linux", 123, 2)
+                    producer.verify(Path("unread"), [], "linux", 123, 2, "a" * 40)
                 read_host.assert_not_called()
 
 

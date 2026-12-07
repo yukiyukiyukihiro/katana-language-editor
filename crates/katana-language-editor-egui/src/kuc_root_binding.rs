@@ -28,7 +28,7 @@ use katana_ui_core::egui::text_command_surface::{
 /// }
 /// ```
 pub struct KucRootBinding {
-    root: EguiTextCommandSurfaceHostRoot,
+    root: Box<EguiTextCommandSurfaceHostRoot>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,7 +75,9 @@ impl KucRootBinding {
     pub fn new(
         initial_lease: EguiTextCommandSurfaceHostProjectionLease,
     ) -> Result<Self, KucRootBindingFactoryError> {
-        let root = EguiTextCommandSurfaceRootFactory::new().retain_with_lease(initial_lease)?;
+        /* WHY: 大きな保持ルートを、この境界から先の値移動でスタックに重ねない。 */
+        let root =
+            Box::new(EguiTextCommandSurfaceRootFactory::new().retain_with_lease(initial_lease)?);
         Ok(Self { root })
     }
 

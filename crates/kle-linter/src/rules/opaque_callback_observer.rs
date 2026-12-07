@@ -3,8 +3,10 @@ use syn::{Expr, ImplItem, ItemImpl, Stmt, Type};
 const ROOT: &str = "katana_ui_core::egui::text_command_surface";
 const STANDARD_TYPE_PATH_SEGMENTS: usize = 3;
 mod bindings;
+mod body;
 mod catalog;
 pub(super) use bindings::has_bindings;
+use body::valid_body;
 use catalog::CALLBACKS;
 
 pub(super) fn is_observer(node: &ItemImpl) -> bool {
@@ -55,9 +57,7 @@ fn valid_method(item: &ImplItem, name: &str, class: &str, event: &str) -> bool {
         && signature.generics.where_clause.is_none()
         && valid_inputs(signature, event)
         && valid_output(&signature.output)
-        && method.block.stmts.len() == 2
-        && record_statement(&method.block.stmts[0], class)
-        && unit_ok(&method.block.stmts[1])
+        && valid_body(&method.block.stmts, class)
 }
 
 fn valid_inputs(signature: &syn::Signature, event: &str) -> bool {

@@ -15,7 +15,7 @@ impl ObservedStagedDocumentFrame {
                 .ui_selection_after_input()
                 .clone(),
         );
-        if !self.receipt.consumed_once() || observation.snapshots().is_err() {
+        if !self.receipt.consumed_once() || observation.isolated_before().is_err() {
             return Err(ObservedIsolatedHistoryError::InvalidObservation);
         }
         let Ok([effect]) = <[_; 1]>::try_from(self.staging.take()?) else {

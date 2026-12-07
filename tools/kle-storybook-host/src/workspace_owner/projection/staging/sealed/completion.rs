@@ -1,102 +1,37 @@
-use super::super::PendingInput;
-use super::{
-    BoundObservedRuntime, ForwardedInput, ForwardedObservedKucFrame, PendingDocumentEffect,
-    WorkspaceLeaseProvider,
-};
-use crate::{CompleteRuntimeError, HistoryObservation};
-use crate::{
-    HistoryRestoreExecutionError, HostError, WorkspaceEffectOutcome, WorkspaceProjectionError,
-    history_input::HistoryRestoreInput,
-};
+use super::{BoundObservedRuntime, ForwardedObservedKucFrame, PendingDocumentEffect};
+use crate::{CompleteRuntimeError, HistoryObservation, WorkspaceProjectionError};
 use katana_language_editor_egui::KucRootBindingReceipt;
-
-impl PendingDocumentEffect {
-    pub(super) fn restore_bound(
-        mut self,
-        observation: HistoryObservation,
-        provider: &WorkspaceLeaseProvider,
-        port: &mut ForwardedInput<'_, WorkspaceLeaseProvider>,
-    ) -> Result<(), CompleteRuntimeError> {
-        observation
-            .snapshots()
-            .map_err(|_| CompleteRuntimeError::InvalidObservation)?;
-        let binding = observation.binding;
-        let Some(PendingInput::Document(batch)) = self.input.take() else {
-            return Err(CompleteRuntimeError::Effect);
-        };
-        let input = restore_input(batch, observation);
-        let delivery = self
-            .cancellation
-            .claim_history()
-            .map_err(|_| CompleteRuntimeError::Closed)?;
-        let scope = &self.cancellation.scope;
-        let result = restore_with_owner(provider, binding, input, port, scope);
-        result.map_err(|error| {
-            if let Some(delivery) = delivery {
-                delivery.reject();
-            }
-            record_rejection(scope, error)
-        })
-    }
-}
-
-fn restore_with_owner(
-    provider: &WorkspaceLeaseProvider,
-    binding: crate::HistoryBinding,
-    input: HistoryRestoreInput,
-    port: &mut ForwardedInput<'_, WorkspaceLeaseProvider>,
-    scope: &super::super::WorkspaceEffectScope,
-) -> Result<(), HistoryRestoreExecutionError> {
-    let mut owner = provider
-        .owner
-        .try_borrow_mut()
-        .map_err(|_| WorkspaceProjectionError::OwnerBorrow)?;
-    provider.restore_bound_history(&mut owner, binding, input, port, scope)
-}
-
-fn restore_input(
-    batch: crate::event_batch::EventBatch,
-    observation: HistoryObservation,
-) -> HistoryRestoreInput {
-    if let Some(operation) = batch.isolated_history_operation() {
-        HistoryRestoreInput::bound_isolated(operation, observation)
-    } else {
-        HistoryRestoreInput::terminal(batch, observation)
-    }
-}
-
-fn record_rejection(
-    scope: &super::super::WorkspaceEffectScope,
-    error: HistoryRestoreExecutionError,
-) -> CompleteRuntimeError {
-    if let HistoryRestoreExecutionError::Host(error @ HostError::UnobservedTerminalHistory) = error
-    {
-        let message = error.to_string();
-        scope.record_outcome(WorkspaceEffectOutcome::OperationRejected(error));
-        return crate::ObservedIsolatedHistoryError::OperationRejected(message).into();
-    }
-    scope.record_outcome(WorkspaceEffectOutcome::Fault(
-        WorkspaceProjectionError::HistoryRestore(error.to_string()),
-    ));
-    CompleteRuntimeError::BoundRestore(error)
-}
+use katana_ui_core::egui::text_command_surface::KucGlobalActionEvent;
 
 impl BoundObservedRuntime<'_> {
     pub fn receipt(&self) -> &KucRootBindingReceipt {
         self.port.receipt()
     }
 
-    pub fn complete(mut self) -> Result<ForwardedObservedKucFrame, CompleteRuntimeError> {
+    pub fn complete(self) -> Result<ForwardedObservedKucFrame, CompleteRuntimeError> {
+        self.complete_with_global_actions(&[])
+    }
+
+    pub fn complete_with_global_actions(
+        mut self,
+        events: &[KucGlobalActionEvent],
+    ) -> Result<ForwardedObservedKucFrame, CompleteRuntimeError> {
         self.source
             .validate()
             .map_err(CompleteRuntimeError::Projection)?;
         if !self.port.receipt().consumed_once() {
             return Err(CompleteRuntimeError::InvalidObservation);
         }
+        let global_effect = self.global_search.claim(events)?;
         if let Some(effect) = self.effect.take() {
             self.complete_effect(effect)?;
         } else {
             self.complete_idle()?;
+        }
+        if let Some(effect) = global_effect {
+            effect
+                .consume_once()
+                .map_err(|_| CompleteRuntimeError::GlobalActionEffect)?;
         }
         Ok(self.port.finish())
     }

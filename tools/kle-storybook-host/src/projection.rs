@@ -146,6 +146,7 @@ impl<'a> LeaseFactory<'a> {
         text.selection_end = snapshot.selection().focus();
         text.readonly = snapshot.is_read_only();
         text.automatic_gutter = Some(TextSurfaceAutomaticGutterPresentation::new());
+        text.focus_request = state.borrow().authoring_focus_request();
         text.scroll_request = state.borrow().search_navigation.pending_for(
             snapshot.revision(),
             state.borrow().latest_projection_revision,

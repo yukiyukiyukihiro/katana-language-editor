@@ -4,6 +4,7 @@ use super::{
     validate_interactive_evidence,
 };
 use katana_language_editor_egui::{BoundInputSession, EguiTextCommandSurfaceEditor};
+use katana_ui_core::egui::text_command_surface::KucGlobalShortcut;
 use kle_storybook_host::{
     WorkspaceDialogLabels, WorkspaceInputScope, WorkspaceLeaseProvider, WorkspaceProjectionError,
 };
@@ -41,7 +42,14 @@ impl StorybookProjection for WorkspaceProjection {
             .map_err(AppDomainError::stage::<WorkspaceProjectionError>)?;
         let (scope, projection) = self
             .provider
-            .begin_workspace_input(key, &self.labels)
+            .begin_workspace_input_with_search_shortcut(
+                key,
+                &self.labels,
+                Some(KucGlobalShortcut::new(
+                    egui::Key::F,
+                    egui::Modifiers::COMMAND,
+                )),
+            )
             .map_err(AppDomainError::WorkspaceProjection)?;
         self.session
             .synchronize_stage(projection)
@@ -77,7 +85,7 @@ impl StorybookProjection for WorkspaceProjection {
         let dispatch = dispatch_evidence(forwarder)?;
         validate_interactive_evidence(bound.receipt(), &dispatch)?;
         let (before, closed, receipt) = bound
-            .complete()
+            .complete_with_global_actions(dispatch.global_action_events())
             .map_err(|error| AppDomainError::WorkspaceHistory(Box::new(error)))?
             .into_parts();
         Ok(FinishedRoot {

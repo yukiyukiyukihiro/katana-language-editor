@@ -19,10 +19,11 @@ katana-language-editor-egui = { path = "../../crates/katana-language-editor-egui
 katana-ui-core = { workspace = true, features = ["storybook-artifacts"] }
 egui = { workspace = true }
 eframe = { workspace = true }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = "0.11"
 tempfile.workspace = true
 
 [dev-dependencies]
-sha2 = "0.11"
 kle-storybook-host = { path = "../kle-storybook-host", features = ["internal-test-fixtures"] }

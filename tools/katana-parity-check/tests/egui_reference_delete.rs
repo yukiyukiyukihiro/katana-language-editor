@@ -23,10 +23,14 @@ mod reference_editor;
 use reference_editor::{FrameObservation, ReferenceEditor, cursor};
 
 const EDIT_ID_SOURCE: &str = "fixed-egui-reference-delete";
-// KatanA source-closure側の固定0.36.1証跡とは分離し、ここではKLE runtimeのlockを固定する。
-const EGUI_VERSION: &str = "0.36.2";
+// 固定 KatanA の参照実装と KLE の実行環境は同じバージョンとして扱わない。
+const REFERENCE_EGUI_VERSION: &str = "0.36.1";
+const REFERENCE_EGUI_CHECKSUM: &str =
+    "c977ac91dfaa651633fd9722e4ce9ccb32cda4c748b89a5cb57e504036e37c13";
+const RUNTIME_EGUI_VERSION: &str = "0.38.0";
+const RUNTIME_EGUI_CHECKSUM: &str =
+    "e31ec8afef9124ff0d878187fc02023e61af8823e328bbefd4a4c2b112ca438b";
 const EGUI_SOURCE: &str = "registry+https://github.com/rust-lang/crates.io-index";
-const EGUI_CHECKSUM: &str = "dc938cc27cd911415e1e4d151bc56ff9df063d8db081374e87aeb805ea74b2ba";
 
 fn key_event(key: Key) -> Event {
     Event::Key {
@@ -60,20 +64,44 @@ fn fixed_reference_egui_identity() -> Result<(), Box<dyn std::error::Error>> {
         .filter(|package| package.get("name").and_then(toml::Value::as_str) == Some("egui"))
         .collect();
 
-    assert_eq!(egui_packages.len(), 1);
-    let package = egui_packages[0];
-    assert_eq!(
-        package.get("version").and_then(toml::Value::as_str),
-        Some(EGUI_VERSION)
-    );
-    assert_eq!(
-        package.get("source").and_then(toml::Value::as_str),
-        Some(EGUI_SOURCE)
-    );
-    assert_eq!(
-        package.get("checksum").and_then(toml::Value::as_str),
-        Some(EGUI_CHECKSUM)
-    );
+    let expected = [
+        (REFERENCE_EGUI_VERSION, REFERENCE_EGUI_CHECKSUM),
+        (RUNTIME_EGUI_VERSION, RUNTIME_EGUI_CHECKSUM),
+    ];
+    assert_eq!(egui_packages.len(), expected.len());
+    for (version, checksum) in expected {
+        let candidates = egui_packages.iter().filter(|package| {
+            package.get("version").and_then(toml::Value::as_str) == Some(version)
+                && package.get("source").and_then(toml::Value::as_str) == Some(EGUI_SOURCE)
+                && package.get("checksum").and_then(toml::Value::as_str) == Some(checksum)
+        });
+        assert_eq!(candidates.count(), 1, "egui registry identity: {version}");
+    }
+    assert_egui_dependencies(packages)?;
+    Ok(())
+}
+
+fn assert_egui_dependencies(packages: &[toml::Value]) -> Result<(), Box<dyn std::error::Error>> {
+    for (name, version) in [
+        ("katana-parity-check", REFERENCE_EGUI_VERSION),
+        ("katana-language-editor-egui", RUNTIME_EGUI_VERSION),
+        ("katana-ui-core", RUNTIME_EGUI_VERSION),
+    ] {
+        let package = packages
+            .iter()
+            .find(|package| package.get("name").and_then(toml::Value::as_str) == Some(name))
+            .ok_or_else(|| format!("{name} missing from Cargo.lock"))?;
+        let dependencies = package
+            .get("dependencies")
+            .and_then(toml::Value::as_array)
+            .ok_or_else(|| format!("{name} dependency array missing"))?;
+        let versions = dependencies
+            .iter()
+            .filter_map(toml::Value::as_str)
+            .filter_map(|dependency| dependency.strip_prefix("egui "))
+            .collect::<Vec<_>>();
+        assert_eq!(versions, [version], "egui dependency for {name}");
+    }
     Ok(())
 }
 

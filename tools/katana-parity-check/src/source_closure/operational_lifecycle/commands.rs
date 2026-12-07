@@ -1,8 +1,38 @@
 use super::{Command, command};
 use crate::source_closure::{
+    functional_frame_intake, operational_generic_mapping::bulk_close_candidate,
     operational_input_assembly, operational_profile_capture, operational_provenance_capture,
     requirement_diagnostic, requirement_reference_catalog, source_anchor,
 };
+
+pub(super) const FRAME_COMMANDS: &[Command] = &[
+    command(
+        "validate-functional-frames",
+        &["artifact-dir"],
+        functional_frame_intake::validate,
+    ),
+    command(
+        "functional-source-binding",
+        &["artifact-dir", "operation"],
+        functional_frame_intake::bind,
+    ),
+    command(
+        "bind-bulk-close-diagnostic",
+        &["artifact-dir", "case", "operation"],
+        functional_frame_intake::bind_bulk_close,
+    ),
+    command(
+        "bind-bulk-close-candidate",
+        &[
+            "artifact-dir",
+            "case",
+            "input",
+            "source-closure",
+            "branches",
+        ],
+        bulk_close_candidate::bind,
+    ),
+];
 
 pub(super) const SOURCE_COMMANDS: &[Command] = &[
     command(

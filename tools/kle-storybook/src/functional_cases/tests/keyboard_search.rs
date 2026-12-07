@@ -5,7 +5,8 @@ use egui::{Key, Modifiers};
 
 mod fixture;
 use fixture::{
-    THIRD_MATCH_RANGE, expect_empty, expect_query_focus, expect_unchanged, navigate, press, primary,
+    THIRD_MATCH_RANGE, expect_empty, expect_query_focus, expect_unchanged, focus_editor_at_end,
+    navigate, press, primary,
 };
 
 const FORWARD_NAVIGATION: &[(usize, (usize, usize))] = &[
@@ -83,7 +84,7 @@ fn empty_query_navigation_is_a_no_op() -> TestResult {
 fn opening_search_focuses_query_without_extra_focus_input() -> TestResult {
     let mut fixture = CaseFixture::new()?;
     fixture.host.prepare_input_case(&fixture.root)?;
-    fixture.host.input_focus_text()?;
+    focus_editor_at_end(&mut fixture)?;
     fixture.host.input_toolbar("search")?;
     expect_query_focus(&mut fixture)?;
     fixture
@@ -98,7 +99,7 @@ fn opening_search_focuses_query_without_extra_focus_input() -> TestResult {
 fn primary_f_opens_then_closes_search() -> TestResult {
     let mut fixture = CaseFixture::new()?;
     fixture.host.prepare_input_case(&fixture.root)?;
-    fixture.host.input_focus_text()?;
+    focus_editor_at_end(&mut fixture)?;
     press(&mut fixture, Key::F, primary())?;
     expect_empty(&fixture, "")?;
     expect_query_focus(&mut fixture)?;

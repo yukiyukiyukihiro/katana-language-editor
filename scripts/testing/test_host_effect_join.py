@@ -20,9 +20,180 @@ EXPECTED = {
     "expected_leaf_id": "source-candidate:" + JUMP_FINGERPRINT,
     "expected_source_candidate_fingerprint": JUMP_FINGERPRINT,
 }
+UNGROUP_FORMAT = join.host_effect_github.UNGROUP_FORMAT
+TRANSFER_FORMAT = join.host_effect_github.TRANSFER_FORMAT
+POSITION_FORMAT = join.host_effect_github.POSITION_FORMAT
 
 
 class HostEffectJoinTests(unittest.TestCase):
+    def test_position_shape_is_transfer_base_without_cross_group_diagnostic(self):
+        files = _position_archive()
+        join.validate_archive_shape(files, archive_format=POSITION_FORMAT)
+        for label, wrong_format in (("legacy", join.host_effect_github.LEGACY_FORMAT),
+                                    ("ungroup", UNGROUP_FORMAT), ("transfer", TRANSFER_FORMAT),
+                                    ("unknown", "unknown")):
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                join.validate_archive_shape(files, archive_format=wrong_format)
+        for label, name in (("cross-group-diagnostic", join.TRANSFER_DIAGNOSTIC_MEMBER),
+                            ("transfer-stage", "evidence/transfer-applied.png"),
+                            ("ungroup-stage", "evidence/ungroup-applied.png")):
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                join.validate_archive_shape({**files, name: b"{}"}, archive_format=POSITION_FORMAT)
+        index = json.loads(files[join.INDEX_PATH])
+        for label, change in (("transfer-schema", {"schema": join.TRANSFER_SCHEMA}),
+                              ("native-origin", {"input_origin": "native"}),
+                              ("boolean-dimension", {"dimensions": [True, 1]})):
+            with self.subTest(label=label), self.assertRaisesRegex(ValueError, "position reorder"):
+                join.validate_archive_shape({**files, join.INDEX_PATH: _json_bytes({**index, **change})},
+                                            archive_format=POSITION_FORMAT)
+
+    def test_position_join_uses_rust_gate_and_rejects_same_position_formats(self):
+        profiles = _position_profiles()
+        with (patch.object(join.host_effect_github, "verify_all", return_value=profiles),
+              patch.object(join, "_run_diagnostic") as rust):
+            archives = join.collect_diagnostic_archives(
+                RUN_ID, ATTEMPT, SHA, SOURCE_ARGS, archive_format=POSITION_FORMAT, **EXPECTED)
+        self.assertEqual(len(archives), 3)
+        self.assertEqual(rust.call_count, 3)
+        for call in rust.call_args_list:
+            self.assertNotIn(join.TRANSFER_DIAGNOSTIC_MEMBER, call.args[1])
+            self.assertIn("evidence/functional-source-binding.json", call.args[1])
+        for label, profile, old_format in (
+                ("linux-legacy", "linux", join.host_effect_github.LEGACY_FORMAT),
+                ("linux-ungroup", "linux", UNGROUP_FORMAT),
+                ("linux-transfer", "linux", TRANSFER_FORMAT),
+                ("macos-legacy", "macos", join.host_effect_github.LEGACY_FORMAT),
+                ("macos-ungroup", "macos", UNGROUP_FORMAT),
+                ("macos-transfer", "macos", TRANSFER_FORMAT),
+                ("windows-legacy", "windows", join.host_effect_github.LEGACY_FORMAT),
+                ("windows-ungroup", "windows", UNGROUP_FORMAT),
+                ("windows-transfer", "windows", TRANSFER_FORMAT)):
+            profiles[profile]["archive_format"] = old_format
+            with self.subTest(label=label):
+                with patch.object(join.host_effect_github, "verify_all", return_value=profiles), \
+                        patch.object(join, "_run_diagnostic") as cargo, \
+                        self.assertRaisesRegex(ValueError, "selected diagnostic format"):
+                    join.collect_diagnostic_archives(
+                        RUN_ID, ATTEMPT, SHA, SOURCE_ARGS,
+                        archive_format=POSITION_FORMAT, **EXPECTED)
+                cargo.assert_not_called()
+            profiles[profile]["archive_format"] = POSITION_FORMAT
+
+    def test_transfer_shape_requires_exact_fixture_layout_and_snapshot_diagnostic(self):
+        files = _transfer_archive()
+        join.validate_archive_shape(files, archive_format=TRANSFER_FORMAT)
+        for wrong_format in (join.host_effect_github.LEGACY_FORMAT, UNGROUP_FORMAT, "unknown"):
+            with self.subTest(archive_format=wrong_format), self.assertRaises(ValueError):
+                join.validate_archive_shape(files, archive_format=wrong_format)
+        for name in (join.TRANSFER_DIAGNOSTIC_MEMBER, "evidence/transfer-settled.png"):
+            missing = {key: value for key, value in files.items() if key != name}
+            with self.subTest(missing=name), self.assertRaises(ValueError):
+                join.validate_archive_shape(missing, archive_format=TRANSFER_FORMAT)
+        diagnostic = json.loads(files[join.TRANSFER_DIAGNOSTIC_MEMBER])
+        diagnostic["groups_after"] = []
+        with self.assertRaisesRegex(ValueError, "diagnostic schema"):
+            join.validate_archive_shape({**files, join.TRANSFER_DIAGNOSTIC_MEMBER: _json_bytes(diagnostic)},
+                                        archive_format=TRANSFER_FORMAT)
+
+    def test_transfer_join_uses_rust_gate_and_keeps_diagnostic_only_groups_non_authoritative(self):
+        profiles = _transfer_profiles()
+        with (patch.object(join.host_effect_github, "verify_all", return_value=profiles),
+              patch.object(join, "_run_diagnostic") as rust):
+            archives = join.collect_diagnostic_archives(
+                RUN_ID, ATTEMPT, SHA, SOURCE_ARGS, archive_format=TRANSFER_FORMAT, **EXPECTED)
+        self.assertEqual(len(archives), 3)
+        self.assertEqual(rust.call_count, 3)
+        for call in rust.call_args_list:
+            self.assertIn(join.TRANSFER_DIAGNOSTIC_MEMBER, call.args[1])
+
+    def test_ungroup_shape_requires_explicit_selection_and_exact_member_set(self):
+        files = _ungroup_archive()
+        join.validate_archive_shape(files, archive_format=UNGROUP_FORMAT)
+        for wrong_format in (join.host_effect_github.LEGACY_FORMAT,
+                             join.host_effect_github.DOCUMENT_FORMAT, "unknown"):
+            with self.subTest(archive_format=wrong_format), self.assertRaises(ValueError):
+                join.validate_archive_shape(files, archive_format=wrong_format)
+        for other in (_jump_archive(), _collapse_archive()):
+            with self.assertRaisesRegex(ValueError, "tab ungroup stage index"):
+                join.validate_archive_shape(other, archive_format=UNGROUP_FORMAT)
+        for name in files:
+            missing = {key: value for key, value in files.items() if key != name}
+            with self.subTest(missing=name), self.assertRaises(ValueError):
+                join.validate_archive_shape(missing, archive_format=UNGROUP_FORMAT)
+        for name in (join.COLLAPSE_DOCUMENT_MEMBER, "evidence/workspace-effect.json",
+                     "evidence/transfer-settled.png", "evidence/native-input.json"):
+            with self.subTest(extra=name), self.assertRaises(ValueError):
+                join.validate_archive_shape({**files, name: b"{}"}, archive_format=UNGROUP_FORMAT)
+
+    def test_ungroup_index_rejects_other_schemas_native_claims_and_invalid_dimensions(self):
+        files = _ungroup_archive()
+        index = json.loads(files[join.INDEX_PATH])
+        invalid = [
+            {**index, **change} for change in (
+                {"schema": "kle.functional-tab-reorder-index.v1"},
+                {"schema": "kle.functional-tab-ungroup-index.v2"},
+                {"input_origin": "native"},
+                {"input_origin": "native_raw_input"},
+                {"native_input": True},
+                {"input_stage": "drag-input"},
+                {"dimensions": [True, 1]},
+                {"dimensions": [1, 0]},
+                {"dimensions": [-1, 1]},
+                {"dimensions": [1, 2**32]},
+                {"dimensions": [1.0, 1]},
+                {"dimensions": [1]},
+                {"dimensions": [1, 1, 1]},
+            )
+        ]
+        invalid.extend({k: v for k, v in index.items() if k != name} for name in index)
+        duplicate = files[join.INDEX_PATH].replace(b"{", b'{"input_origin":"native",', 1)
+        for raw in [*map(_json_bytes, invalid), duplicate]:
+            with self.subTest(index=raw), self.assertRaisesRegex(ValueError, "stage (index|dimensions)"):
+                join.validate_archive_shape({**files, join.INDEX_PATH: raw}, archive_format=UNGROUP_FORMAT)
+
+    def test_ungroup_join_checks_all_authenticated_formats_before_rust(self):
+        for profile in join.PROFILES:
+            for other in (join.host_effect_github.LEGACY_FORMAT, join.host_effect_github.DOCUMENT_FORMAT):
+                profiles = _ungroup_profiles()
+                profiles[profile]["archive_format"] = other
+                with self.subTest(profile=profile, other=other):
+                    self._reject_before_cargo(profiles, "selected diagnostic format", archive_format=UNGROUP_FORMAT)
+        self._reject_before_cargo(_profiles(), "selected diagnostic format", archive_format=UNGROUP_FORMAT)
+        self._reject_before_cargo(_ungroup_profiles(), "selected diagnostic format")
+        profiles = _ungroup_profiles()
+        index = json.loads(profiles["linux"]["files"][join.INDEX_PATH])
+        profiles["linux"]["files"][join.INDEX_PATH] = _json_bytes({**index, "input_origin": "native"})
+        self._reject_before_cargo(profiles, "tab ungroup stage index", archive_format=UNGROUP_FORMAT)
+
+    def test_ungroup_join_keeps_the_fixed_rust_gate_and_original_bytes(self):
+        profiles = _ungroup_profiles()
+        args = RUN_ID, ATTEMPT, SHA, SOURCE_ARGS
+        options = dict(EXPECTED, archive_format=UNGROUP_FORMAT)
+
+        def check_rust(command, *, cwd, check):
+            profile = next(key for key, runner in join.PROFILES.items() if runner == command[-1])
+            files = profiles[profile]["files"]
+            self.assertEqual(command[:8], ["cargo", "run", "--locked", "-p", "katana-parity-check",
+                                           "--", "source-closure", "validate-host-effect-binding"])
+            self.assertEqual(command[8:16], list(SOURCE_ARGS))
+            self.assertEqual(cwd, join.ROOT)
+            self.assertTrue(check)
+            root = Path(command[command.index("--artifact-dir") + 1]).parent
+            self.assertEqual(Path(command[command.index("--plan") + 1]), root / "host-effect-plan.json")
+            self.assertEqual(Path(command[command.index("--record") + 1]), root / "host-effect.json")
+            self.assertEqual({path.relative_to(root).as_posix(): path.read_bytes()
+                              for path in root.rglob("*") if path.is_file()}, files)
+
+        with (patch.object(join.host_effect_github, "verify_all", return_value=profiles),
+              patch.object(join.subprocess, "run", side_effect=check_rust) as cargo):
+            archives = join.collect_diagnostic_archives(*args, **options)
+            self.assertEqual(tuple(archive.runner_profile for archive in archives), tuple(join.PROFILES))
+            self.assertEqual([call.args[0][-1] for call in cargo.call_args_list], list(join.PROFILES.values()))
+            self.assertEqual(join.verify_all(*args, **options), join.diagnostic_summary(archives))
+            cargo.side_effect = [None, None, subprocess.CalledProcessError(1, "cargo")]
+            with self.assertRaises(subprocess.CalledProcessError):
+                join.verify_all(*args, **options)
+
     def test_HEJ_001_accepts_exact_collapse_archive_and_rejects_unknown_member(self):
         files = _collapse_archive()
         join.validate_archive_shape(files)
@@ -306,11 +477,11 @@ class HostEffectJoinTests(unittest.TestCase):
                 with self.subTest(field=field, invalid=invalid):
                     self._reject_before_cargo(profiles, "input digests must be sha256:")
 
-    def _reject_before_cargo(self, profiles, message):
+    def _reject_before_cargo(self, profiles, message, **options):
         with (patch.object(join.host_effect_github, "verify_all", return_value=profiles),
               patch.object(join.subprocess, "run") as cargo):
             with self.assertRaisesRegex(ValueError, message):
-                join.verify_all(RUN_ID, ATTEMPT, SHA, SOURCE_ARGS, **EXPECTED)
+                join.verify_all(RUN_ID, ATTEMPT, SHA, SOURCE_ARGS, **EXPECTED, **options)
             cargo.assert_not_called()
 
 
@@ -369,6 +540,93 @@ def _jump_archive():
         "evidence/result-settled.forwarding.json": b"{}",
         "evidence/result-settled.manifest.json": b"{}",
     }
+
+
+def _ungroup_archive():
+    files = {
+        "host-effect-plan.json": b"{}", "host-effect.json": b"{}",
+        "evidence/functional-stage-index.json": _json_bytes({
+            "schema": "kle.functional-tab-ungroup-index.v1",
+            "input_origin": "synthetic_raw_input",
+            "dimensions": [1200, 800],
+        }),
+        "evidence/functional-source-binding.json": b"{}",
+        "evidence/workspace-before.json": b"{}",
+        "evidence/workspace-after.json": b"{}",
+        "evidence/workspace-reorder-effect.json": b"{}",
+    }
+    for stage in ("drag-input", "ungroup-applied", "ungroup-settled"):
+        files.update({f"evidence/{stage}.png": b"png", f"evidence/{stage}.forwarding.json": b"{}",
+                      f"evidence/{stage}.manifest.json": b"{}"})
+    return files
+
+
+def _transfer_archive():
+    before = {"version": 2, "groups": [{"id": "source", "name": "Drag source",
+             "color_hex": "#445566", "collapsed": False, "members": ["second.md"]},
+            {"id": "target", "name": "Drop target", "color_hex": "#445566",
+             "collapsed": False, "members": ["document.md", "third.md"]}]}
+    after = {"version": 2, "groups": [{"id": "target", "name": "Drop target",
+            "color_hex": "#445566", "collapsed": False,
+            "members": ["document.md", "third.md", "second.md"]}]}
+    diagnostic = {"applied_stage": "transfer-applied",
+                  "classification": "diagnostic_only_not_intake_validation",
+                  "groups_after": after["groups"], "groups_before": before["groups"],
+                  "input_stage": "drag-input", "settled_stage": "transfer-settled",
+                  "source_group": "source", "target_group": "target"}
+    files = {**_ungroup_archive(), "evidence/workspace-before.json": _json_bytes(before),
+             "evidence/workspace-after.json": _json_bytes(after),
+             "evidence/cross-group-transfer-diagnostic.json": _json_bytes(diagnostic),
+             join.INDEX_PATH: _json_bytes({"schema": join.TRANSFER_SCHEMA,
+                 "input_origin": "synthetic_raw_input", "dimensions": [1264, 704]})}
+    for stage in ("ungroup-applied", "ungroup-settled"):
+        for suffix in ("png", "forwarding.json", "manifest.json"):
+            files.pop(f"evidence/{stage}.{suffix}")
+    for stage in join.TRANSFER_STAGES[1:]:
+        files.update({f"evidence/{stage}.{suffix}": b"{}" for suffix in ("png", "forwarding.json", "manifest.json")})
+    files.pop("evidence/drag-input.claim", None)
+    return files
+
+
+def _transfer_profiles():
+    profiles = _profiles()
+    for profile in profiles.values():
+        profile["archive_format"] = TRANSFER_FORMAT
+        profile["files"] = {**_transfer_archive(), "host-effect.json": profile["files"]["host-effect.json"]}
+    return profiles
+
+
+def _position_archive():
+    files = _transfer_archive()
+    files.pop(join.TRANSFER_DIAGNOSTIC_MEMBER)
+    for stage in join.TRANSFER_STAGES[1:]:
+        for suffix in ("png", "forwarding.json", "manifest.json"):
+            files.pop(f"evidence/{stage}.{suffix}")
+    for stage in join.POSITION_STAGES[1:]:
+        files.update({f"evidence/{stage}.{suffix}": b"{}"
+                      for suffix in ("png", "forwarding.json", "manifest.json")})
+    files[join.INDEX_PATH] = _json_bytes({"schema": join.POSITION_SCHEMA,
+                                          "input_origin": "synthetic_raw_input",
+                                          "dimensions": [1264, 704]})
+    return files
+
+
+def _position_profiles():
+    profiles = _profiles()
+    for profile in profiles.values():
+        profile["archive_format"] = POSITION_FORMAT
+        profiles_files = _position_archive()
+        profiles_files["host-effect.json"] = profile["files"]["host-effect.json"]
+        profile["files"] = profiles_files
+    return profiles
+
+
+def _ungroup_profiles():
+    profiles = _profiles()
+    for profile in profiles.values():
+        profile["archive_format"] = UNGROUP_FORMAT
+        profile["files"] = {**_ungroup_archive(), "host-effect.json": profile["files"]["host-effect.json"]}
+    return profiles
 
 
 def _collapse_document_profiles(member):

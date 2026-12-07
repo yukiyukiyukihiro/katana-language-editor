@@ -41,7 +41,7 @@ fn files(tree: &[WorkspaceSearchEntry]) -> Vec<std::path::PathBuf> {
     for entry in tree {
         match entry {
             WorkspaceSearchEntry::File(path) => result.push(path.clone()),
-            WorkspaceSearchEntry::Directory(children) => result.extend(files(children)),
+            WorkspaceSearchEntry::Directory { children, .. } => result.extend(files(children)),
         }
     }
     result

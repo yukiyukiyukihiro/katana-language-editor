@@ -1,4 +1,5 @@
 mod binding_cli;
+mod bulk_close;
 mod model;
 mod source_binding;
 mod validation;
@@ -6,9 +7,11 @@ mod validation;
 use super::operational_cli::CliOptions;
 pub(super) use binding_cli::bind;
 pub(super) use binding_cli::checked_binding_bytes;
+pub(super) use bulk_close::bind as bind_bulk_close;
+pub(super) use bulk_close::{Case as BulkCloseCase, bulk_close_candidate_input};
 pub(super) use source_binding::{
-    matches_active_collapse_binding, matches_markdown_jump_binding, matches_tab_reorder_binding,
-    matches_tab_ungroup_binding, matches_text_commit_binding,
+    matches_active_collapse_binding, matches_markdown_jump_binding, matches_tab_position_binding,
+    matches_tab_reorder_binding, matches_tab_ungroup_binding, matches_text_commit_binding,
 };
 use std::path::Path;
 
@@ -34,8 +37,7 @@ pub(super) fn validate(options: &CliOptions) -> Result<(), String> {
             intake.validate_markdown_jump(&decode(&bytes)?).map(|_| ())
         }
 
-        validation::reorder::TabReorderIndex::SCHEMA
-        | validation::reorder::TabReorderIndex::UNGROUP_SCHEMA => {
+        schema if validation::reorder::TabReorderIndex::case_for_schema(schema).is_some() => {
             intake.validate_reorder(&decode(&bytes)?)
         }
         validation::DeferredIndex::SCHEMA

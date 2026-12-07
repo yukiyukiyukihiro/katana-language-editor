@@ -61,18 +61,15 @@ impl Scenario {
 }
 
 pub(super) fn has_button(output: &egui::FullOutput, name: &str) -> TestResult<bool> {
-    let tree: &egui::accesskit::TreeUpdate = output
+    let tree = output
         .platform_output
         .accesskit_update
         .as_ref()
         .ok_or("missing AX tree")?;
-    Ok(has_button_in_tree(tree, name))
-}
-
-fn has_button_in_tree(tree: &egui::accesskit::TreeUpdate, name: &str) -> bool {
-    tree.nodes
-        .iter()
-        .any(|(_, node)| node.role() == egui::accesskit::Role::Button && node.label() == Some(name))
+    Ok(tree.nodes.iter().any(|(_, node)| {
+        node.role() == egui::accesskit::Role::Button
+            && super::ax_diagnostic::node_label(node) == Some(name)
+    }))
 }
 
 #[test]
@@ -126,7 +123,7 @@ fn grouped_tab_keeps_create_submenu_even_without_addable_groups() -> TestResult 
         assert!(has_button(&menu, "Remove from Group")?);
         let submenu = scenario.open_group_submenu(&menu)?;
         assert!(has_button(&submenu, "Create New Group")?);
-        assert!(!has_button(&submenu, "Group")?);
+        assert!(close_scope::same_button_ids(&menu, &submenu, "Group")?);
     }
     Ok(())
 }

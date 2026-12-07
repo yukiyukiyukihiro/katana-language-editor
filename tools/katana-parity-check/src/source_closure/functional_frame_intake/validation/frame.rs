@@ -5,7 +5,7 @@ use super::Intake;
 use std::{fs, path::Path};
 
 impl Intake<'_> {
-    pub(super) fn read_frame(
+    pub(in crate::source_closure::functional_frame_intake) fn read_frame(
         &mut self,
         id: &str,
         dimensions: (u32, u32),

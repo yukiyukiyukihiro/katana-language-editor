@@ -119,3 +119,18 @@ pub(super) fn assert_editor(output: &egui::FullOutput, name: &str, expected: boo
 fn is_group_editor(node: &egui::accesskit::Node) -> bool {
     node.role() == egui::accesskit::Role::TextInput && node.label() == Some("Group name")
 }
+
+fn editor_focus_id(output: &egui::FullOutput) -> TestResult<u64> {
+    let tree = output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .ok_or("missing AX update")?;
+    Ok(tree.focus.0)
+}
+
+fn assert_editor_id(output: &egui::FullOutput, name: &str, expected: u64) -> TestResult {
+    assert_editor(output, name, true)?;
+    assert_eq!(editor_focus_id(output)?, expected);
+    Ok(())
+}

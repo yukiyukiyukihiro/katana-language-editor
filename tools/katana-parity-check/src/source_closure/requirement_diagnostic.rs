@@ -36,7 +36,8 @@ mod tab_group_popup_route;
 pub(super) use tab_group_popup_route::reviewed_popup_candidates;
 mod tab_menu_route;
 pub(super) use tab_menu_route::{
-    RESTORE_OFFER_LINES, TRAILING_CLOSE, TRAILING_UNPIN, reviewed_tab_menu_candidates,
+    RESTORE_OFFER_LINES, TRAILING_CLOSE, TRAILING_UNPIN, reviewed_bulk_close_candidate,
+    reviewed_tab_menu_candidates,
 };
 mod task_toggle_route;
 mod theme_refresh;

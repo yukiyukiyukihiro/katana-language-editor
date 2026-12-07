@@ -9,7 +9,10 @@ pub use scan::{WorkspaceScanOptions, WorkspaceSearchScanner};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorkspaceSearchEntry {
     File(PathBuf),
-    Directory(Vec<WorkspaceSearchEntry>),
+    Directory {
+        path: PathBuf,
+        children: Vec<WorkspaceSearchEntry>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,13 +34,13 @@ impl WorkspaceSearchEntry {
         for entry in tree {
             match entry {
                 Self::File(path) => files.push(path.clone()),
-                Self::Directory(children) => Self::collect_files(children, files),
+                Self::Directory { children, .. } => Self::collect_files(children, files),
             }
         }
     }
 
     pub fn markdown_descendants(&self) -> Option<Vec<PathBuf>> {
-        let Self::Directory(children) = self else {
+        let Self::Directory { children, .. } = self else {
             return None;
         };
 
@@ -45,6 +48,13 @@ impl WorkspaceSearchEntry {
         Self::collect_files(children, &mut files);
         files.retain(|path| crate::workspace_content::is_markdown(path));
         Some(files)
+    }
+
+    pub fn directory_path(&self) -> Option<&std::path::Path> {
+        let Self::Directory { path, .. } = self else {
+            return None;
+        };
+        Some(path)
     }
 }
 

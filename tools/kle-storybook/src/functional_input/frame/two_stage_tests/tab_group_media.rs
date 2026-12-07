@@ -7,8 +7,10 @@ use evidence::{checked_saved_session_bytes, saved_session};
 use kle_storybook_host::GroupLifecycleAction;
 use serde_json::Value;
 
+mod bulk_close_media;
 mod clear_active_media;
 mod collapse_document;
+mod different_position_reorder;
 mod effect;
 mod evidence;
 mod expansion;

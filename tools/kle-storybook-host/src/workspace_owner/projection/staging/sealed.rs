@@ -4,10 +4,13 @@ use katana_language_editor_egui::{
     BoundStageInput, ForwardedInput, ForwardedObservedKucFrame, InputStageKey, InputStageProvider,
     StageAttachments, StageAuthority, StageProjection,
 };
-use katana_ui_core::egui::text_command_surface::KucRootEventBatchForwarder;
+use katana_ui_core::egui::text_command_surface::{KucGlobalShortcut, KucRootEventBatchForwarder};
 use std::rc::Rc;
 mod completion;
+mod global_search;
+mod restore;
 mod source;
+use global_search::GlobalSearch;
 use source::Source;
 
 pub struct WorkspaceGrant(StageAttachments);
@@ -23,6 +26,7 @@ pub struct WorkspaceInputScope {
     source: Source,
     staging: StagedDocumentFrame,
     authority: StageAuthority<WorkspaceLeaseProvider>,
+    global_search: GlobalSearch,
 }
 
 pub struct BoundObservedRuntime<'r> {
@@ -30,6 +34,7 @@ pub struct BoundObservedRuntime<'r> {
     effect: Option<PendingDocumentEffect>,
     port: ForwardedInput<'r, WorkspaceLeaseProvider>,
     _staging: StagedDocumentFrame,
+    global_search: GlobalSearch,
 }
 
 impl WorkspaceLeaseProvider {
@@ -37,6 +42,15 @@ impl WorkspaceLeaseProvider {
         &self,
         key: InputStageKey<Self>,
         labels: &WorkspaceDialogLabels,
+    ) -> Result<(WorkspaceInputScope, StageProjection<Self>), WorkspaceProjectionError> {
+        self.begin_workspace_input_with_search_shortcut(key, labels, None)
+    }
+
+    pub fn begin_workspace_input_with_search_shortcut(
+        &self,
+        key: InputStageKey<Self>,
+        labels: &WorkspaceDialogLabels,
+        shortcut: Option<KucGlobalShortcut>,
     ) -> Result<(WorkspaceInputScope, StageProjection<Self>), WorkspaceProjectionError> {
         let provider = key.provider().clone();
         if !Rc::ptr_eq(&self.owner, &provider.owner)
@@ -47,6 +61,7 @@ impl WorkspaceLeaseProvider {
         let staging = provider.staging.begin_sealed()?;
         let dialog = provider.project_search_dialog(labels)?;
         let lease = provider.issue_with_queue(None, Some(Rc::downgrade(&staging.queue)))?;
+        let (lease, global_search) = GlobalSearch::prepare(&provider, lease, shortcut)?;
         let source = Source::capture(provider)?;
         let (projection, authority) = key.seal(WorkspaceGrant((dialog, lease)));
         Ok((
@@ -54,6 +69,7 @@ impl WorkspaceLeaseProvider {
                 source,
                 staging,
                 authority,
+                global_search,
             },
             projection,
         ))
@@ -87,6 +103,7 @@ impl WorkspaceInputScope {
             effect,
             port,
             _staging: self.staging,
+            global_search: self.global_search,
         })
     }
 

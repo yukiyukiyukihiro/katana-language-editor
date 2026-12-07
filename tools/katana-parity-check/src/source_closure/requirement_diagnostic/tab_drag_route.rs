@@ -5,6 +5,7 @@ use ast::{find_if, find_statement, method};
 const CALLER: &str = "crates/katana-ui/src/views/top_bar/tab_bar/tab_item/mod.rs";
 const WRAPPER: &str = "crates/katana-ui/src/views/top_bar/tab_bar/tab_item/drag.rs";
 const ROUTE: &str = "crates/katana-ui/src/views/top_bar/tab_drag.rs";
+const DRAG: &str = "crates/katana-ui/src/views/top_bar/tab_bar/drag.rs";
 
 #[derive(serde::Serialize)]
 pub(in crate::source_closure::requirement_diagnostic) struct TabDragRouteDiagnostic {
@@ -146,6 +147,9 @@ pub(in crate::source_closure) use reviewed_effects::{
     REORDER_START, SAME_SLOT_TRANSFER_START, SAME_SLOT_UNGROUP_START, drag_route_id,
     reference_tab_drag_candidates, reviewed_tab_drag_candidates,
 };
+
+#[path = "tab_drag_route/no_action.rs"]
+mod no_action;
 
 #[path = "tab_drag_route/audit.rs"]
 mod audit_impl;

@@ -1,7 +1,23 @@
-use crate::workspace_owner::tests::fixture::Fixture;
+use crate::{WorkspaceSearchEntry, workspace_owner::tests::fixture::Fixture};
 use std::{fs, path::PathBuf};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+pub(super) fn directory_members(paths: &[PathBuf]) -> TestResult<Vec<PathBuf>> {
+    WorkspaceSearchEntry::Directory {
+        path: PathBuf::new(),
+        children: vec![
+            WorkspaceSearchEntry::Directory {
+                path: PathBuf::new(),
+                children: vec![WorkspaceSearchEntry::File(paths[0].clone())],
+            },
+            WorkspaceSearchEntry::File(paths[1].with_extension("txt")),
+            WorkspaceSearchEntry::File(paths[1].clone()),
+        ],
+    }
+    .markdown_descendants()
+    .ok_or_else(|| "directory members".into())
+}
 
 pub(super) fn queue_creation_without_mutation(
     fixture: &mut Fixture,

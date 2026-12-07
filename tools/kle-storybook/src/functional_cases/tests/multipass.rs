@@ -42,6 +42,31 @@ fn empty_discarded_frame_inspects_the_final_pass_once_without_document_changes()
 }
 
 #[test]
+fn discarded_search_shortcut_toggles_once_after_final_pass() -> TestResult {
+    let mut fixture = CaseFixture::new()?;
+    fixture.host.prepare_input_case(&fixture.root)?;
+    let context = fixture.host.functional_context()?;
+    let passes = install_first_pass_discard(&context)?;
+    let mut input = FunctionalRunState::input();
+    input.events = vec![egui::Event::Key {
+        key: egui::Key::F,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::COMMAND,
+    }];
+    let observed = fixture
+        .host
+        .input_observed_frame(input, |_| Ok(context.cumulative_pass_nr()))?;
+    assert_final_pass(&passes, observed.value);
+    assert!(fixture.host.observe_search()?.visible);
+    fixture.host.input_events(Vec::new())?;
+    assert!(fixture.host.observe_search()?.visible);
+    fixture.host.expect_case_disk(&fixture.root, ORIGINAL)?;
+    Ok(())
+}
+
+#[test]
 fn discarded_replacement_inspects_final_undo_locator_and_preserves_disk() -> TestResult {
     let mut fixture = CaseFixture::new()?;
     fixture.host.prepare_input_case(&fixture.root)?;

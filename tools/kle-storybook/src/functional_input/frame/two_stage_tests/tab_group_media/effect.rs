@@ -9,7 +9,9 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{fs::OpenOptions, path::Path};
 
+mod bulk_close;
 mod reorder;
+pub(super) use bulk_close::BulkCloseFacts;
 
 #[derive(Serialize)]
 pub(super) struct FrameStamp {
@@ -24,6 +26,10 @@ impl FrameStamp {
             frame_number: frame.pass.0,
             frame_serial: receipt.forwarding_receipt().frame_serial(),
         })
+    }
+
+    pub(super) fn frame_number(&self) -> u64 {
+        self.frame_number
     }
 }
 
@@ -112,6 +118,23 @@ pub(super) fn reorder_facts(
     frames: (&FrameStamp, &FrameStamp, &FrameStamp),
 ) -> TestResult<(u64, u64, usize)> {
     reorder::facts(&tab_reports(host, before), frames)
+}
+
+pub(super) fn bulk_close_facts(
+    host: &StorybookHost,
+    before: usize,
+    scope: kle_storybook_host::WorkspaceBulkClose,
+    frames: (&FrameStamp, &FrameStamp, &FrameStamp),
+) -> TestResult<BulkCloseFacts> {
+    bulk_close::facts(&tab_reports(host, before), scope, frames)
+}
+
+pub(super) fn move_facts(
+    host: &StorybookHost,
+    before: usize,
+    frames: (&FrameStamp, &FrameStamp, &FrameStamp),
+) -> TestResult<(u64, u64, usize)> {
+    reorder::move_facts(&tab_reports(host, before), frames)
 }
 
 pub(super) fn tab_reports(

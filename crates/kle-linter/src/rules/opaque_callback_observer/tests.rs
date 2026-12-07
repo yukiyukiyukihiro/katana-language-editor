@@ -3,9 +3,15 @@ use super::{CALLBACKS, ROOT, is_observer};
 fn source() -> String {
     let methods: String = CALLBACKS.iter().map(|(name, class, event)| format!(
         "fn {name}(&mut self, events: std::vec::Vec<{event}>) -> std::result::Result<(), Self::Error> {{
+            {global_retention}
             self.callbacks.record({ROOT}::EguiTextCommandSurfaceRootEventChildClass::{class}, events.len());
             ::std::result::Result::Ok(())
-        }}"
+        }}",
+        global_retention = if *class == "GlobalAction" {
+            "self.global_action_events.extend(events.iter().cloned());"
+        } else {
+            ""
+        }
     )).collect();
     format!(
         "impl {ROOT}::KucRootEventBatchDispatcher for StorybookGenericRootForwarder {{
@@ -48,6 +54,50 @@ fn rejects_payload_access_wrong_counts_and_mapping_in_every_callback() -> syn::R
             assert!(!accepts(&changed)?, "accepted: {changed}");
         }
     }
+    Ok(())
+}
+
+#[test]
+fn retains_only_typed_global_actions_and_rejects_all_other_stateful_shapes() -> syn::Result<()> {
+    let original = source();
+    assert!(accepts(&original)?);
+    rejects_global_transformations(&original)?;
+    rejects_other_callback_retention(&original)
+}
+
+fn rejects_global_transformations(original: &str) -> syn::Result<()> {
+    for (from, to) in [
+        (
+            "self.global_action_events.extend(events.iter().cloned());",
+            "self.global_action_events.extend(events.iter().map(Clone::clone));",
+        ),
+        (
+            "self.global_action_events.extend(events.iter().cloned());",
+            "self.global_action_events.push(events[0].clone());",
+        ),
+        (
+            "self.global_action_events.extend(events.iter().cloned());",
+            "self.global_action_events.extend(events.into_iter());",
+        ),
+        (
+            "self.global_action_events.extend(events.iter().cloned());",
+            "self.other_events.extend(events.iter().cloned());",
+        ),
+    ] {
+        assert!(
+            !accepts(&original.replace(from, to))?,
+            "accepted: {from} -> {to}"
+        );
+    }
+    Ok(())
+}
+
+fn rejects_other_callback_retention(original: &str) -> syn::Result<()> {
+    let other_callback = original.replace(
+        "self.callbacks.record(katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceRootEventChildClass::Text, events.len());",
+        "self.global_action_events.extend(events.iter().cloned()); self.callbacks.record(katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceRootEventChildClass::Text, events.len());",
+    );
+    assert!(!accepts(&other_callback)?);
     Ok(())
 }
 

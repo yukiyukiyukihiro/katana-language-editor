@@ -7,6 +7,8 @@ mod functional_run;
 mod host_runtime;
 mod host_types;
 mod host_types_runtime;
+#[cfg(feature = "native-acceptance")]
+mod native_ime_join;
 mod root_runtime;
 mod scenario_manifest;
 mod scenario_manifest_catalog;
@@ -43,6 +45,13 @@ use host_types::StorybookHost;
 use window::StorybookWindow;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(feature = "native-acceptance")]
+    {
+        let mut args = std::env::args_os().skip(1);
+        if args.next().as_deref() == Some(std::ffi::OsStr::new("--verify-native-ime")) {
+            return native_ime_join::NativeImeJoin::verify(args);
+        }
+    }
     let args = StorybookArgs::parse(std::env::args().skip(1))?;
     run(args)
 }

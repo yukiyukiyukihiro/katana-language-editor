@@ -17,12 +17,12 @@ pub(super) struct FunctionalSourceBinding {
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SourceAnchor {
-    path: String,
-    start_line: usize,
-    end_line: usize,
-    source_sha256: String,
-    excerpt_sha256: String,
+pub(super) struct SourceAnchor {
+    pub(super) path: String,
+    pub(super) start_line: usize,
+    pub(super) end_line: usize,
+    pub(super) source_sha256: String,
+    pub(super) excerpt_sha256: String,
 }
 
 struct Anchor {
@@ -64,13 +64,15 @@ const HEADER_ANCHOR: Anchor = Anchor {
 };
 
 mod active_case;
+mod bulk_close;
+pub(super) use bulk_close::build as build_bulk_close_anchors;
 mod markdown_jump;
 pub(super) use markdown_jump::build as build_markdown_jump;
 pub(in crate::source_closure) use markdown_jump::matches_markdown_jump_binding;
 mod reorder;
 pub(super) use reorder::build as build_tab_reorder;
 pub(in crate::source_closure) use reorder::{
-    matches_tab_reorder_binding, matches_tab_ungroup_binding,
+    matches_tab_position_binding, matches_tab_reorder_binding, matches_tab_ungroup_binding,
 };
 mod text_commit;
 pub(in crate::source_closure) use active_case::matches_active_collapse_binding;

@@ -37,7 +37,27 @@ fn bound_root(file: &syn::File) -> bool {
             && value.fields.iter().filter(|field| field.ident.as_ref().is_some_and(|name| name == "callbacks")
                 && matches!(&field.ty, Type::Path(value) if value.qself.is_none()
                     && exact_path(&value.path, "crate::root_runtime::root_dispatch_evidence::callbacks::CallbackTrace"))).count() == 1
+            && value.fields.iter().filter(|field| field.ident.as_ref().is_some_and(|name| name == "global_action_events")
+                && global_action_events_type(&field.ty)).count() == 1
     )).count() == 1
+}
+
+fn global_action_events_type(ty: &Type) -> bool {
+    let Type::Path(value) = ty else { return false };
+    let mut path = value.path.clone();
+    let Some(last) = path.segments.last_mut() else {
+        return false;
+    };
+    let arguments = std::mem::replace(&mut last.arguments, syn::PathArguments::None);
+    let syn::PathArguments::AngleBracketed(arguments) = arguments else {
+        return false;
+    };
+    value.qself.is_none()
+        && exact_path(&path, "::std::vec::Vec")
+        && arguments.args.len() == 1
+        && matches!(arguments.args.first(), Some(syn::GenericArgument::Type(Type::Path(event)))
+            if event.qself.is_none()
+                && exact_path(&event.path, "katana_ui_core::egui::text_command_surface::KucGlobalActionEvent"))
 }
 
 fn bound_module(file: &syn::File, name: &str, expected: &str) -> bool {

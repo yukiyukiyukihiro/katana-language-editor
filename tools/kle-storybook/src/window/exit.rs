@@ -8,6 +8,8 @@ pub(crate) enum WindowLifecycleFailure {
     Host(StorybookRootError),
     Functional(crate::functional_run::FunctionalRunError),
     Coordinator(super::coordinator::NativeFrameError),
+    #[cfg(feature = "native-acceptance")]
+    NativeEvidence(std::io::Error),
 }
 
 impl From<crate::functional_run::FunctionalRunError> for WindowLifecycleFailure {
@@ -95,6 +97,8 @@ impl fmt::Display for WindowLifecycleFailure {
             Self::Host(error) => fmt::Display::fmt(error, f),
             Self::Functional(error) => fmt::Display::fmt(error, f),
             Self::Coordinator(error) => fmt::Display::fmt(error, f),
+            #[cfg(feature = "native-acceptance")]
+            Self::NativeEvidence(error) => fmt::Display::fmt(error, f),
         }
     }
 }
@@ -105,6 +109,8 @@ impl Error for WindowLifecycleFailure {
             Self::Host(error) => error,
             Self::Functional(error) => error,
             Self::Coordinator(error) => error,
+            #[cfg(feature = "native-acceptance")]
+            Self::NativeEvidence(error) => error,
         })
     }
 }

@@ -14,6 +14,9 @@ RUN_ID, ATTEMPT, SHA = 8123, 2, "a" * 40
 ARTIFACT_ID = 4567
 NAME = f"kle-host-effect-{RUN_ID}-{ATTEMPT}-linux"
 JOB = f"{producer.JOB_NAME} (linux)"
+OLD_FORMATS = (producer.LEGACY_FORMAT, producer.DOCUMENT_FORMAT)
+CURRENT_FORMATS = (*OLD_FORMATS, producer.UNGROUP_FORMAT, producer.TRANSFER_FORMAT,
+                   producer.POSITION_FORMAT)
 
 
 def zip_bytes(*, document=False):
@@ -50,6 +53,15 @@ def job(**changes):
                  runner_group_name="GitHub Actions", steps=steps)
     value.update(changes)
     return value
+
+
+def format_job(formats, selected, *, after_capture=False):
+    steps = job()["steps"]
+    markers = [dict(name=producer.FORMAT_STEPS[key], status="completed",
+                    conclusion="success" if key == selected else "skipped") for key in formats]
+    position = 2 if after_capture else 1
+    steps[position:position] = markers
+    return job(steps=[dict(step, number=number) for number, step in enumerate(steps, 1)])
 
 
 def artifact(**changes):
@@ -115,15 +127,7 @@ class ProducerAuthenticationTests(unittest.TestCase):
                 self.assertNotEqual(producer.producer_marker("/checkout", artifact_path), MARKER)
 
     def _check_selected_archive_format(self):
-        steps = job()["steps"]
-        completion = dict(status="completed", number=2)
-        selected = [dict(name=producer.FORMAT_STEPS[key], **completion,
-                         conclusion="success" if key == producer.DOCUMENT_FORMAT else "skipped")
-                    for key in producer.FORMAT_STEPS]
-        def with_format(format_steps):
-            return job(steps=[dict(item, number=index) for index, item in
-                              enumerate([steps[0], *format_steps, *steps[1:]], 1)])
-        selected_job = with_format(selected)
+        selected_job = format_job(OLD_FORMATS, producer.DOCUMENT_FORMAT)
         raw = zip_bytes(document=True)
         new = artifact(digest="sha256:" + hashlib.sha256(raw).hexdigest(), size_in_bytes=len(raw))
         mocks = self.configured(jobs=[selected_job], archive=raw, artifacts=[new])
@@ -137,9 +141,81 @@ class ProducerAuthenticationTests(unittest.TestCase):
         mocks = self.configured(archive=raw, artifacts=[new])
         with mocks[0], mocks[1], mocks[2], self.assertRaisesRegex(ValueError, "selected diagnostic format"):
             producer.verify(RUN_ID, ATTEMPT, SHA, "linux")
-        both = [dict(item, conclusion="success") for item in selected]
-        mocks = self.configured(jobs=[with_format(both)])
+        both = format_job(OLD_FORMATS, producer.DOCUMENT_FORMAT)
+        both["steps"][1]["conclusion"] = "success"
+        mocks = self.configured(jobs=[both])
         with mocks[0], mocks[1], mocks[2], self.assertRaisesRegex(ValueError, "exactly one selected"):
+            producer.verify(RUN_ID, ATTEMPT, SHA, "linux")
+
+    def test_accepts_historic_legacy_pair_and_all_current_selections(self):
+        ungroup = producer.UNGROUP_FORMAT
+        self.assertEqual(ungroup, "tab-ungroup-v1")
+        self.assertEqual(producer.FORMAT_STEPS[ungroup], "Select tab ungroup diagnostic archive")
+        transfer = producer.TRANSFER_FORMAT
+        self.assertEqual(transfer, "tab-transfer-v1")
+        self.assertEqual(producer.FORMAT_STEPS[transfer], "Select tab transfer diagnostic archive")
+        position = producer.POSITION_FORMAT
+        self.assertEqual(position, "tab-position-reorder-v1")
+        self.assertEqual(producer.FORMAT_STEPS[position],
+                         "Select tab position reorder diagnostic archive")
+        current = CURRENT_FORMATS
+        for formats, selected in ((OLD_FORMATS, producer.LEGACY_FORMAT),
+                                  *((current, selected) for selected in current)):
+            raw = zip_bytes(document=selected == producer.DOCUMENT_FORMAT)
+            metadata = artifact(digest="sha256:" + hashlib.sha256(raw).hexdigest(), size_in_bytes=len(raw))
+            mocks = self.configured(jobs=[format_job(formats, selected)], archive=raw, artifacts=[metadata])
+            with self.subTest(historic=formats == OLD_FORMATS, selected=selected), mocks[0], mocks[1], mocks[2]:
+                self.assertEqual(producer.verify(RUN_ID, ATTEMPT, SHA, "linux")["archive_format"], selected)
+
+    def test_rejects_inexact_current_set_and_invalid_capture(self):
+        ungroup = producer.UNGROUP_FORMAT
+        current = CURRENT_FORMATS
+        invalid = {
+            "old-singleton": format_job(OLD_FORMATS[:1], producer.LEGACY_FORMAT),
+            "ungroup-singleton": format_job((ungroup,), ungroup),
+            "missing-legacy": format_job(current[1:], ungroup),
+            "missing-document": format_job((current[0], *current[2:]), ungroup),
+            "missing-transfer": format_job(current[:3], ungroup),
+            "duplicate-old-marker": format_job((*current, OLD_FORMATS[0]), producer.LEGACY_FORMAT),
+            "duplicate-transfer": format_job((*current, producer.TRANSFER_FORMAT), producer.TRANSFER_FORMAT),
+            "position-without-marker-set": format_job((producer.POSITION_FORMAT,), producer.POSITION_FORMAT),
+            "position-selected-in-old-set": format_job(current[:-1], producer.POSITION_FORMAT),
+            "none-selected": format_job(current, None),
+            "after-capture": format_job(current, ungroup, after_capture=True),
+        }
+        normal_job = format_job(current, ungroup)
+        capture_index = next(index for index, step in enumerate(normal_job["steps"])
+                             if step["name"] == producer.STEP_ORDER[1])
+        capture_number = normal_job["steps"][capture_index]["number"]
+        for label, position, changes in (
+            ("two-selected", 1, {"conclusion": "success"}),
+            ("marker-failed", 2, {"conclusion": "failure"}),
+            ("duplicate-number", 2, {"number": 2}),
+            ("number-after-capture", 3, {"number": capture_number + 1}),
+            ("capture-failed", capture_index, {"conclusion": "failure"}),
+        ):
+            invalid[label] = format_job(current, ungroup)
+            invalid[label]["steps"][position].update(changes)
+        invalid["missing-capture"] = format_job(current, ungroup)
+        capture_index = next(index for index, step in enumerate(invalid["missing-capture"]["steps"])
+                             if step["name"] == producer.STEP_ORDER[1])
+        del invalid["missing-capture"]["steps"][capture_index]
+        invalid["duplicate-capture"] = format_job(current, ungroup)
+        capture_index = next(index for index, step in enumerate(invalid["duplicate-capture"]["steps"])
+                             if step["name"] == producer.STEP_ORDER[1])
+        invalid["duplicate-capture"]["steps"].append(
+            invalid["duplicate-capture"]["steps"][capture_index].copy())
+        for label, selected_job in invalid.items():
+            mocks = self.configured(jobs=[selected_job])
+            with self.subTest(label=label), mocks[0], mocks[1], mocks[2], self.assertRaises(ValueError):
+                producer.verify(RUN_ID, ATTEMPT, SHA, "linux")
+
+    def test_ungroup_rejects_collapse_document_supplement(self):
+        raw = zip_bytes(document=True)
+        metadata = artifact(digest="sha256:" + hashlib.sha256(raw).hexdigest(), size_in_bytes=len(raw))
+        selected = format_job(CURRENT_FORMATS, producer.UNGROUP_FORMAT)
+        mocks = self.configured(jobs=[selected], archive=raw, artifacts=[metadata])
+        with mocks[0], mocks[1], mocks[2], self.assertRaisesRegex(ValueError, "selected diagnostic format"):
             producer.verify(RUN_ID, ATTEMPT, SHA, "linux")
 
     def test_rejects_wrong_run_attempt_candidate_or_workflow(self):

@@ -11,7 +11,7 @@ where
     Option::<T>::deserialize(deserializer)
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Search {
     pub visible: bool,
@@ -30,14 +30,14 @@ pub(super) struct Search {
     pub pending_scroll: Option<ScrollRequest>,
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct MatchRange {
     pub start: usize,
     pub end: usize,
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ScrollRequest {
     pub token: String,
@@ -45,7 +45,7 @@ pub(super) struct ScrollRequest {
     pub alignment: ScrollAlignment,
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) enum ScrollTarget {
     LogicalRow { logical_row: usize },
@@ -54,7 +54,7 @@ pub(super) enum ScrollTarget {
     RelativePixels { delta_x: u32, delta_y: u32 },
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 pub(super) enum ScrollAlignment {
     Nearest,
     Start,
@@ -90,7 +90,7 @@ pub(super) struct Manifest {
     pub(super) png_path: String,
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(super) enum Host {
     Text {

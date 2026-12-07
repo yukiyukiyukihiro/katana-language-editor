@@ -159,3 +159,16 @@ fn stage_request_preserves_opaque_leaf_identity() {
     assert_eq!(stage.leaf_id, "source-leaf:opaque-fingerprint");
     assert_eq!(stage.interaction, GenericInteractionClass::Search);
 }
+
+#[test]
+fn source_leaf_plan_preserves_kuc_clipboard_class() -> Result<(), Box<dyn std::error::Error>> {
+    let validated = validate_plan(source_plan(vec![stage(
+        "source-leaf-clipboard",
+        "clipboard",
+    )])?)?;
+    assert_eq!(
+        validated.stages[0].interaction,
+        GenericInteractionClass::Clipboard
+    );
+    Ok(())
+}

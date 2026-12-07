@@ -53,7 +53,7 @@ fn checked_binding(root: &Path) -> Result<FunctionalSourceBinding, String> {
     let bytes = fs::read(&path).map_err(|error| error.to_string())?;
     let header: IndexHeader = decode(&bytes)?;
     match header.schema.as_str() {
-        TabReorderIndex::SCHEMA | TabReorderIndex::UNGROUP_SCHEMA => {
+        schema if TabReorderIndex::case_for_schema(schema).is_some() => {
             checked_tab_reorder(root, &path, &bytes)
         }
         MarkdownJumpIndex::SCHEMA => checked_markdown_jump(root, &path, &bytes),

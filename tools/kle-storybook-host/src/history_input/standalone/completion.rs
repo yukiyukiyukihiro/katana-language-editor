@@ -138,7 +138,7 @@ impl<'r> ForwardedStandaloneInput<'r> {
             return Ok(None);
         }
         if let Some(operation) = batch.isolated_history_operation().filter(|_| !direct) {
-            observation.snapshots()?;
+            observation.isolated_before()?;
             self.restore(
                 HistoryRestoreInput::bound_isolated(operation, observation),
                 clears_error,

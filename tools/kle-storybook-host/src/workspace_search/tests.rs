@@ -2,6 +2,13 @@ use super::{WorkspaceSearchEntry as Entry, WorkspaceSearchSnapshot as Snapshot};
 use crate::{FilenameEntry, FilenameWorkspace};
 use std::path::PathBuf;
 
+fn directory(children: Vec<Entry>) -> Entry {
+    Entry::Directory {
+        path: PathBuf::new(),
+        children,
+    }
+}
+
 #[test]
 fn collects_only_snapshot_files_in_depth_first_order_without_deduplication() {
     let a = PathBuf::from("a.md");
@@ -10,7 +17,7 @@ fn collects_only_snapshot_files_in_depth_first_order_without_deduplication() {
         root: PathBuf::from("root"),
         tree: vec![
             Entry::File(a.clone()),
-            Entry::Directory(vec![Entry::Directory(vec![]), Entry::File(b.clone())]),
+            directory(vec![directory(vec![]), Entry::File(b.clone())]),
             Entry::File(a.clone()),
         ],
     };
@@ -19,12 +26,12 @@ fn collects_only_snapshot_files_in_depth_first_order_without_deduplication() {
 
 #[test]
 fn markdown_descendants_preserve_nested_order_and_filter_extensions_case_insensitively() {
-    let entry = Entry::Directory(vec![
+    let entry = directory(vec![
         Entry::File(PathBuf::from("first.MD")),
-        Entry::Directory(vec![
+        directory(vec![
             Entry::File(PathBuf::from("nested/second.markdown")),
             Entry::File(PathBuf::from("nested/ignored.txt")),
-            Entry::Directory(vec![Entry::File(PathBuf::from("deep/third.Md"))]),
+            directory(vec![Entry::File(PathBuf::from("deep/third.Md"))]),
         ]),
         Entry::File(PathBuf::from("last.MarkDown")),
     ]);
@@ -46,10 +53,7 @@ fn markdown_descendants_distinguish_files_from_empty_directories() {
         Entry::File(PathBuf::from("doc.md")).markdown_descendants(),
         None
     );
-    assert_eq!(
-        Entry::Directory(vec![]).markdown_descendants(),
-        Some(vec![])
-    );
+    assert_eq!(directory(vec![]).markdown_descendants(), Some(vec![]));
 }
 
 #[test]
@@ -57,11 +61,11 @@ fn filename_names_are_the_same_types_with_unchanged_constructors_and_fields() {
     let entry: Entry = FilenameEntry::File(PathBuf::from("doc.md"));
     let workspace: Snapshot = FilenameWorkspace {
         root: PathBuf::from("root"),
-        tree: vec![FilenameEntry::Directory(vec![entry.clone()])],
+        tree: vec![directory(vec![entry.clone()])],
     };
     let alias: FilenameWorkspace = workspace.clone();
     let alias_entry: FilenameEntry = entry;
     assert_eq!(alias.root, workspace.root);
-    assert_eq!(alias.tree, vec![Entry::Directory(vec![alias_entry])]);
+    assert_eq!(alias.tree, vec![directory(vec![alias_entry])]);
     assert_eq!(alias, workspace);
 }

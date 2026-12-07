@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use super::host::pending;
+use super::host::{pending, pending_optional};
 use super::{RootCase, TestResult};
 use crate::search_navigation::rendered_root_tests::support::render::{
     access_tree, pointer_move, pointer_press, pointer_release, render,
@@ -19,20 +19,23 @@ impl RootCase {
         let press_frame = render(&self.context, &mut self.root, pointer_press(bounds))?;
         access_tree(press_frame.1)?;
         self.dispatch.forward(press_frame.0)?;
-        let request = pending(&self.host)?;
+        assert!(
+            pending_optional(&self.host)?.is_none(),
+            "press alone must not activate the row"
+        );
         let release_frame = render(&self.context, &mut self.root, pointer_release(bounds))?;
         access_tree(release_frame.1)?;
         self.dispatch.forward(release_frame.0)?;
-        let released = pending(&self.host)?;
+        let request = pending(&self.host)?;
+        let idle = render(&self.context, &mut self.root, Vec::new())?;
+        access_tree(idle.1)?;
+        self.dispatch.forward(idle.0)?;
         assert_eq!(
-            released.target, request.target,
-            "release must leave the request pending"
-        );
-        assert_eq!(
-            released.token, request.token,
+            pending(&self.host)?,
+            request,
             "one click must not queue twice"
         );
-        Ok(released)
+        Ok(request)
     }
 
     fn assert_visible_gutter(&self, bounds: egui::Rect) {

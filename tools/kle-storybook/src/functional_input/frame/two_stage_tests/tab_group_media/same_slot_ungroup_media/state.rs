@@ -26,6 +26,52 @@ pub(super) fn fixture(grouped: bool) -> TestResult<Fixture> {
     Ok(fixture)
 }
 
+pub(super) fn same_group_fixture() -> TestResult<(Fixture, String)> {
+    let mut fixture = Fixture::new()?;
+    let first = fixture.root.join("document.md");
+    let second = fixture.root.join("second.md");
+    let creation = fixture.owner.try_borrow_mut()?.create_group_and_open(
+        GROUP.into(),
+        super::super::FIXTURE_COLOR.into(),
+        vec![first, second],
+    )?;
+    creation.binding_epoch?;
+    assert!(!creation.outcome.dispatch.save_before_open?.has_failed());
+    fixture.host.input_events(Vec::new())?;
+    let group_id = creation.outcome.group_id;
+    assert_same_group(&fixture, &group_id)?;
+    Ok((fixture, group_id))
+}
+
+pub(super) fn assert_same_group(fixture: &Fixture, group_id: &str) -> TestResult {
+    let owner = fixture.owner.try_borrow()?;
+    let view = owner.view();
+    let [group] = view.groups.groups() else {
+        return Err("expected only the source group".into());
+    };
+    assert_eq!(group.id, group_id);
+    assert_eq!(group.name, GROUP);
+    assert!(!group.collapsed);
+    assert_eq!(
+        group.members,
+        [
+            fixture.root.join("document.md").display().to_string(),
+            fixture.root.join("second.md").display().to_string(),
+        ]
+    );
+    assert_eq!(
+        view.documents
+            .iter()
+            .map(|document| document.path.clone())
+            .collect::<Vec<_>>(),
+        [
+            fixture.root.join("document.md"),
+            fixture.root.join("second.md")
+        ]
+    );
+    Ok(())
+}
+
 fn create_leading_group(fixture: &mut Fixture) -> TestResult {
     let document = fixture.root.join("document.md");
     let creation = fixture.owner.try_borrow_mut()?.create_group_and_open(

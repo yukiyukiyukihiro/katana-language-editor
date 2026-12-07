@@ -11,6 +11,9 @@ on:
         options:
           - legacy
           - collapse-document-v1
+          - tab-ungroup-v1
+          - tab-transfer-v1
+          - tab-position-reorder-v1
 
 permissions:
   contents: read
@@ -84,7 +87,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: HiroyukiFuruno/katana-ui-core
-          ref: v0.6.1
+          ref: v0.7.8
           path: katana-ui-core
           persist-credentials: false
 
@@ -109,6 +112,18 @@ jobs:
       - name: Select collapse document diagnostic archive
         if: inputs.evidence_format == 'collapse-document-v1'
         run: python -c "print('collapse-document-v1')"
+
+      - name: Select tab ungroup diagnostic archive
+        if: inputs.evidence_format == 'tab-ungroup-v1'
+        run: python -c "print('tab-ungroup-v1')"
+
+      - name: Select tab transfer diagnostic archive
+        if: inputs.evidence_format == 'tab-transfer-v1'
+        run: python -c "print('tab-transfer-v1')"
+
+      - name: Select tab position reorder diagnostic archive
+        if: inputs.evidence_format == 'tab-position-reorder-v1'
+        run: python -c "print('tab-position-reorder-v1')"
 
       - name: Capture host effect
         run: python scripts/testing/kle_host_workflow_producer.py capture

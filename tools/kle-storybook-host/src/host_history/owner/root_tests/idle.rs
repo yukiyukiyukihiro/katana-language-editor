@@ -34,6 +34,7 @@ fn actual_ime_preedit_before_observation_allows_later_undo() -> TestResult {
     assert!(observation.snapshots().is_err());
     let (before, after) = observation.idle_snapshots()?;
     assert!(before.is_some() && after.is_none());
+    completion.assert_before_preedit(before);
     feed_idle(&fixture, observation)?;
     assert_eq!(fixture.host.state(), seed);
     assert_idle_state(&fixture, &disk)?;

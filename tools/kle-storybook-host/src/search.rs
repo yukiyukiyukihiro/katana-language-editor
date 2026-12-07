@@ -5,9 +5,10 @@ use katana_ui_core::{
     molecule::command_chrome::{
         CommandChromeCapability, CommandChromeSearchPresentation, CommandChromeText,
         SearchControlCapabilities, SearchControlIcons, SearchControlStrings,
-        SearchResultSummaryTemplate,
+        SearchNavigationFocusScope, SearchResultSummaryTemplate,
     },
     molecule::structured::{ReplaceMode, SearchOptions},
+    text_surface::{TextSurfaceFocusRequest, TextSurfaceFocusRequestToken},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -18,9 +19,30 @@ pub struct SearchState {
     pub whole_word: bool,
     pub regex: bool,
     pub(crate) validation_error: Option<String>,
+    pub(crate) query_focus_generation: u64,
 }
 
 impl SearchState {
+    pub(crate) fn request_query_focus(&mut self) -> Result<(), HostError> {
+        self.query_focus_generation = self
+            .query_focus_generation
+            .checked_add(1)
+            .ok_or(HostError::RevisionOverflow)?;
+        Ok(())
+    }
+
+    fn query_focus_request(&self) -> Option<TextSurfaceFocusRequest> {
+        (self.query_focus_generation != 0).then(|| {
+            TextSurfaceFocusRequest::new(
+                TextSurfaceFocusRequestToken::new(format!(
+                    "kle.search.open-focus.{}",
+                    self.query_focus_generation
+                )),
+                true,
+            )
+        })
+    }
+
     pub(crate) fn options(&self) -> katana_language_editor::search::SearchOptions {
         katana_language_editor::search::SearchOptions::new(
             katana_language_editor::search::SearchScope::MarkdownText,
@@ -39,6 +61,8 @@ impl SearchState {
         EguiTextCommandSurfaceSearchPresentation {
             state_id: "kle.search".into(),
             label: "Search and replace".into(),
+            navigation_focus_scope: SearchNavigationFocusScope::AnyTextInputFocused,
+            query_focus_request: self.query_focus_request(),
             value: CommandChromeSearchPresentation {
                 query: self.query.clone(),
                 options: SearchOptions {

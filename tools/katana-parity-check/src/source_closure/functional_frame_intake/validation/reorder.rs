@@ -3,6 +3,8 @@ use super::{Intake, deferred::workspace, receipt::Stamp};
 use crate::source_closure::consumer_artifact_intake::files::read_json;
 use serde::Deserialize;
 
+mod position;
+
 pub(in crate::source_closure::functional_frame_intake) const EFFECT: &str =
     "workspace-reorder-effect.json";
 const REORDER_STAGE_COUNT: usize = 3;
@@ -11,6 +13,7 @@ const REORDER_STAGE_COUNT: usize = 3;
 pub(in crate::source_closure::functional_frame_intake) enum ReorderCase {
     Transfer,
     Ungroup,
+    Position,
 }
 
 impl ReorderCase {
@@ -20,6 +23,14 @@ impl ReorderCase {
         match self {
             Self::Transfer => ["drag-input", "transfer-applied", "transfer-settled"],
             Self::Ungroup => ["drag-input", "ungroup-applied", "ungroup-settled"],
+            Self::Position => ["drag-input", "reorder-applied", "reorder-settled"],
+        }
+    }
+
+    fn expected_operation(self) -> &'static str {
+        match self {
+            Self::Position => "move_processed",
+            Self::Transfer | Self::Ungroup => "same_position_processed",
         }
     }
 }
@@ -37,21 +48,31 @@ impl TabReorderIndex {
         "kle.functional-tab-reorder-index.v1";
     pub(in crate::source_closure::functional_frame_intake) const UNGROUP_SCHEMA: &str =
         "kle.functional-tab-ungroup-index.v1";
+    pub(in crate::source_closure::functional_frame_intake) const POSITION_SCHEMA: &str =
+        "kle.functional-tab-position-reorder-index.v1";
+
+    pub(in crate::source_closure::functional_frame_intake) fn case_for_schema(
+        schema: &str,
+    ) -> Option<ReorderCase> {
+        match schema {
+            Self::SCHEMA => Some(ReorderCase::Transfer),
+            Self::UNGROUP_SCHEMA => Some(ReorderCase::Ungroup),
+            Self::POSITION_SCHEMA => Some(ReorderCase::Position),
+            _ => None,
+        }
+    }
 
     pub(in crate::source_closure::functional_frame_intake) fn case(
         &self,
     ) -> Result<ReorderCase, String> {
-        if self.input_origin == "synthetic_raw_input"
-            && self.dimensions.0 != 0
-            && self.dimensions.1 != 0
+        const INVALID: &str = "invalid tab reorder functional stage index";
+        if self.input_origin != "synthetic_raw_input"
+            || self.dimensions.0 == 0
+            || self.dimensions.1 == 0
         {
-            match self.schema.as_str() {
-                Self::SCHEMA => return Ok(ReorderCase::Transfer),
-                Self::UNGROUP_SCHEMA => return Ok(ReorderCase::Ungroup),
-                _ => {}
-            }
+            return Err(INVALID.into());
         }
-        Err("invalid tab reorder functional stage index".into())
+        Self::case_for_schema(&self.schema).ok_or_else(|| INVALID.into())
     }
 }
 
@@ -80,7 +101,6 @@ impl Intake<'_> {
         let input = self.read_frame(input, index.dimensions)?;
         let applied = self.read_frame(applied, index.dimensions)?;
         let settled = self.read_frame(settled, index.dimensions)?;
-        validate_frames(&input, &applied, &settled)?;
         let Host::Text {
             path,
             binding_epoch,
@@ -89,10 +109,19 @@ impl Intake<'_> {
         else {
             return Err("same-position reorder must preserve the active text document".into());
         };
-        let (before, after) = workspace::validate_reorder(self.root, path, case)?;
+        let (before, after, before_index, after_index) =
+            workspace::validate_reorder(self.root, path, case)?;
+        validate_frames(
+            &input,
+            &applied,
+            &settled,
+            case,
+            (before_index, after_index),
+        )?;
         let effect: ReorderEffect = read_json(self.root, EFFECT, "tab reorder effect")?;
         effect.validate(
             (&input, &applied, &settled),
+            case,
             *binding_epoch,
             (&before, &after),
         )
@@ -103,16 +132,22 @@ fn validate_frames(
     input: &Forwarding,
     applied: &Forwarding,
     settled: &Forwarding,
+    case: ReorderCase,
+    indices: (usize, usize),
 ) -> Result<(), String> {
-    if [
-        &input.host.after,
-        &applied.host.before,
-        &applied.host.after,
-        &settled.host.before,
-        &settled.host.after,
-    ]
-    .into_iter()
-    .any(|state| state != &input.host.before)
+    let hosts_ok = match case {
+        ReorderCase::Position => position::validate_hosts(input, applied, settled, indices),
+        ReorderCase::Transfer | ReorderCase::Ungroup => [
+            &input.host.after,
+            &applied.host.before,
+            &applied.host.after,
+            &settled.host.before,
+            &settled.host.after,
+        ]
+        .into_iter()
+        .all(|state| state == &input.host.before),
+    };
+    if !hosts_ok
         || [input, applied, settled]
             .into_iter()
             .flat_map(|frame| &frame.pass_receipts)
@@ -131,11 +166,12 @@ impl ReorderEffect {
     fn validate(
         &self,
         (input, applied, settled): (&Forwarding, &Forwarding, &Forwarding),
+        case: ReorderCase,
         binding_epoch: u64,
         (before, after): (&str, &str),
     ) -> Result<(), String> {
         if self.schema != "kle.tab-reorder-effect-diagnostic.v1"
-            || self.operation != "same_position_processed"
+            || self.operation != case.expected_operation()
             || self.successful_session_writes != 1
             || self.binding_epoch != binding_epoch
             || self.workspace_before_sha256 != before

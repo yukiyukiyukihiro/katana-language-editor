@@ -9,13 +9,14 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HELPER = ROOT / "scripts/release/kuc_release_set.py"
+EXPECTED_VERSION = "0.7.8"
 SPEC = importlib.util.spec_from_file_location("kuc_release_set", HELPER)
 assert SPEC is not None and SPEC.loader is not None
 kuc_release_set = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(kuc_release_set)
 
 
-def manifest(version="=0.6.1", **overrides):
+def manifest(version=f"={EXPECTED_VERSION}", **overrides):
     declaration = {"version": version, "features": ["egui", "text-raster"]}
     declaration.update(overrides)
     return {"workspace": {"dependencies": {"katana-ui-core": declaration}}}
@@ -24,10 +25,10 @@ def manifest(version="=0.6.1", **overrides):
 CHECKSUM = "a" * 64
 
 
-def metadata(source="registry+https://github.com/rust-lang/crates.io-index", req="=0.6.1", resolved_source=None):
+def metadata(source="registry+https://github.com/rust-lang/crates.io-index", req=f"={EXPECTED_VERSION}", resolved_source=None):
     consumer_id = "kle-consumer 1.0.0 (path+file:///workspace)"
     kuc_source = resolved_source or source
-    kuc_id = f"katana-ui-core 0.6.1 ({kuc_source})"
+    kuc_id = f"katana-ui-core {EXPECTED_VERSION} ({kuc_source})"
     return {
         "packages": [
             {
@@ -35,7 +36,7 @@ def metadata(source="registry+https://github.com/rust-lang/crates.io-index", req
                 "id": consumer_id,
                 "dependencies": [{"name": "katana-ui-core", "source": source, "req": req}],
             },
-            {"name": "katana-ui-core", "id": kuc_id, "version": "0.6.1", "source": kuc_source, "dependencies": []},
+            {"name": "katana-ui-core", "id": kuc_id, "version": EXPECTED_VERSION, "source": kuc_source, "dependencies": []},
         ],
         "workspace_members": [consumer_id],
         "resolve": {"nodes": [
@@ -46,7 +47,7 @@ def metadata(source="registry+https://github.com/rust-lang/crates.io-index", req
 
 
 def lockfile(source="registry+https://github.com/rust-lang/crates.io-index", checksum=CHECKSUM):
-    return {"package": [{"name": "katana-ui-core", "version": "0.6.1", "source": source, "checksum": checksum}]}
+    return {"package": [{"name": "katana-ui-core", "version": EXPECTED_VERSION, "source": source, "checksum": checksum}]}
 
 
 class KucReleaseSetTests(unittest.TestCase):
@@ -54,16 +55,16 @@ class KucReleaseSetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / "Cargo.toml"
             path.write_text(
-                '[workspace.dependencies]\nkatana-ui-core = { version = "=0.6.1", features = ["egui", "text-raster"] }\n',
+                f'[workspace.dependencies]\nkatana-ui-core = {{ version = "={EXPECTED_VERSION}", features = ["egui", "text-raster"] }}\n',
                 encoding="utf-8",
             )
             self.assertEqual(
                 kuc_release_set.validate_manifest(kuc_release_set.read_manifest(path)),
-                ("katana-ui-core", "0.6.1"),
+                ("katana-ui-core", EXPECTED_VERSION),
             )
 
     def test_rejects_old_and_unapproved_exact_versions(self):
-        for version in ("=0.4.2", "=0.4.4", "=0.4.5", "=0.5.0", "=0.5.1", "0.4.4", "0.5.1", "=0.6.0", "0.6.1"):
+        for version in ("=0.4.2", "=0.4.4", "=0.4.5", "=0.5.0", "=0.5.1", "0.4.4", "0.5.1", "=0.6.0", "=0.6.1", "0.6.1", "0.7.8"):
             with self.subTest(version=version), self.assertRaises(kuc_release_set.PolicyError):
                 kuc_release_set.validate_manifest(manifest(version))
 
@@ -149,8 +150,8 @@ class KucReleaseSetTests(unittest.TestCase):
 
     def test_rejects_multiple_resolved_kuc_packages(self):
         value = metadata()
-        second_id = "katana-ui-core 0.6.1 (git+https://example.invalid/kuc)"
-        value["packages"].append({"name": "katana-ui-core", "id": second_id, "version": "0.6.1", "source": "git+https://example.invalid/kuc", "checksum": None, "dependencies": []})
+        second_id = f"katana-ui-core {EXPECTED_VERSION} (git+https://example.invalid/kuc)"
+        value["packages"].append({"name": "katana-ui-core", "id": second_id, "version": EXPECTED_VERSION, "source": "git+https://example.invalid/kuc", "checksum": None, "dependencies": []})
         value["resolve"]["nodes"][0]["deps"].append({"name": "katana-ui-core", "pkg": second_id})
         value["resolve"]["nodes"].append({"id": second_id, "deps": []})
         with self.assertRaises(kuc_release_set.PolicyError):
@@ -190,7 +191,7 @@ class KucReleaseSetTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 1)
             self.assertEqual(result.stdout, "")
-            self.assertIn("approved exact pin =0.6.1", result.stderr)
+            self.assertIn(f"approved exact pin ={EXPECTED_VERSION}", result.stderr)
 
     def test_real_offline_path_patch_resolution_is_rejected_by_cli(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -206,13 +207,13 @@ class KucReleaseSetTests(unittest.TestCase):
                 '[package]\nname = "kle-consumer"\nversion = "1.0.0"\nedition = "2024"\n\n'
                 '[workspace]\n\n'
                 '[workspace.dependencies]\n'
-                'katana-ui-core = { version = "=0.6.1", features = ["egui", "text-raster"] }\n\n'
+                f'katana-ui-core = {{ version = "={EXPECTED_VERSION}", features = ["egui", "text-raster"] }}\n\n'
                 '[dependencies]\nkatana-ui-core.workspace = true\n\n'
                 '[patch.crates-io]\nkatana-ui-core = { path = "../patched-kuc" }\n',
                 encoding="utf-8",
             )
             (kuc / "Cargo.toml").write_text(
-                '[package]\nname = "katana-ui-core"\nversion = "0.6.1"\nedition = "2024"\n'
+                f'[package]\nname = "katana-ui-core"\nversion = "{EXPECTED_VERSION}"\nedition = "2024"\n'
                 ' [features]\ndefault = []\negui = []\ntext-raster = []\n',
                 encoding="utf-8",
             )
@@ -251,7 +252,7 @@ class KucReleaseSetTests(unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertEqual(result.stdout, "")
             self.assertIn(
-                "Cargo.lock does not contain the canonical katana-ui-core 0.6.1 package and valid checksum.",
+                f"Cargo.lock does not contain the canonical katana-ui-core {EXPECTED_VERSION} package and valid checksum.",
                 result.stderr,
             )
 

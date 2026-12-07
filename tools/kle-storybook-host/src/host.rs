@@ -4,13 +4,13 @@ use crate::search::SearchState;
 use crate::search_navigation::SearchNavigationState;
 use katana_language_editor::{
     editing::{ByteSelection, DocumentSnapshot, EditTransaction},
-    markdown::{MarkdownEditor, MarkdownOperation},
     search::SearchResults,
 };
 use katana_ui_core::egui::text_command_surface::KucUiSelectionSnapshot;
 use std::{cell::RefCell, rc::Rc};
 use uuid::Uuid;
 
+mod authoring;
 mod preview;
 mod restore;
 
@@ -54,6 +54,7 @@ pub(crate) struct State {
     pub(crate) format_settings: Option<crate::FormatSettings>,
     pub(crate) clipboard: crate::clipboard::ClipboardState,
     pub(crate) image_ingest: crate::image_ingest::ImageIngestState,
+    pub(crate) authoring_focus_generation: u64,
 }
 
 impl FunctionalEditorHost {
@@ -136,19 +137,12 @@ impl State {
             format_settings: None,
             clipboard: crate::clipboard::ClipboardState::disabled(),
             image_ingest: crate::image_ingest::ImageIngestState::default(),
+            authoring_focus_generation: 0,
         }
     }
 
     pub(crate) fn is_dirty(&self) -> bool {
         self.snapshot.revision() != self.saved_revision
-    }
-
-    pub(crate) fn apply_operation(
-        &mut self,
-        operation: MarkdownOperation,
-    ) -> Result<(), HostError> {
-        let transaction = MarkdownEditor::transform(&self.snapshot, operation)?;
-        self.apply_transaction(transaction)
     }
 
     pub(crate) fn apply_transaction(

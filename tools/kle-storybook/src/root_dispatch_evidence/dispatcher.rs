@@ -9,6 +9,7 @@ impl katana_ui_core::egui::text_command_surface::KucRootEventBatchDispatcher
         &mut self,
         events: std::vec::Vec<katana_ui_core::egui::text_command_surface::KucGlobalActionEvent>,
     ) -> std::result::Result<(), Self::Error> {
+        self.global_action_events.extend(events.iter().cloned());
         self.callbacks.record(katana_ui_core::egui::text_command_surface::EguiTextCommandSurfaceRootEventChildClass::GlobalAction, events.len());
         ::std::result::Result::Ok(())
     }

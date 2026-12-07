@@ -18,10 +18,16 @@ WORKFLOW = ".github/workflows/kle-host-effect.yml"
 JOB_NAME = "KLE Host Effect"
 LEGACY_FORMAT = "legacy"
 DOCUMENT_FORMAT = "collapse-document-v1"
+UNGROUP_FORMAT = "tab-ungroup-v1"
+TRANSFER_FORMAT = "tab-transfer-v1"
+POSITION_FORMAT = "tab-position-reorder-v1"
 DOCUMENT_MEMBER = DOCUMENT_FORMAT + ".json"
 FORMAT_STEPS = {
     LEGACY_FORMAT: "Select legacy diagnostic archive",
     DOCUMENT_FORMAT: "Select collapse document diagnostic archive",
+    UNGROUP_FORMAT: "Select tab ungroup diagnostic archive",
+    TRANSFER_FORMAT: "Select tab transfer diagnostic archive",
+    POSITION_FORMAT: "Select tab position reorder diagnostic archive",
 }
 STEP_ORDER = (
     "Checkout KLE",
@@ -121,19 +127,27 @@ def _archive_format(steps):
                if type(step) is dict and step.get("name") in FORMAT_STEPS.values()]
     if not matches:
         return LEGACY_FORMAT
-    require(len(matches) == len(FORMAT_STEPS) and
-            {step["name"] for _, step in matches} == set(FORMAT_STEPS.values()),
+    names = {step["name"] for _, step in matches}
+    historic = {FORMAT_STEPS[key] for key in (LEGACY_FORMAT, DOCUMENT_FORMAT)}
+    require(len(matches) == len(names) and names in (
+        historic, {FORMAT_STEPS[key] for key in (LEGACY_FORMAT, DOCUMENT_FORMAT,
+                                                 UNGROUP_FORMAT, TRANSFER_FORMAT)},
+        set(FORMAT_STEPS.values())),
             "missing or duplicate host-effect format step")
     capture = next((index, positive(step.get("number"))) for index, step in enumerate(steps)
                    if type(step) is dict and step.get("name") == STEP_ORDER[1])
     by_name = {name: key for key, name in FORMAT_STEPS.items()}
-    selected = []
+    selected, numbers = [], set()
     for index, step in matches:
-        require(index < capture[0] and positive(step.get("number")) < capture[1] and
+        number = positive(step.get("number"))
+        require(index < capture[0] and number < capture[1] and
                 step.get("status") == "completed" and
                 step.get("conclusion") in ("success", "skipped"), "invalid host-effect format step")
+        numbers.add(number)
         if step["conclusion"] == "success":
             selected.append(by_name[step["name"]])
+    if len(names) in (len(FORMAT_STEPS) - 1, len(FORMAT_STEPS)):
+        require(len(numbers) == len(matches), "duplicate host-effect format step number")
     require(len(selected) == 1, "expected exactly one selected host-effect format")
     return selected[0]
 

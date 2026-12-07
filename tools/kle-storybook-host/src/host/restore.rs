@@ -55,7 +55,9 @@ impl FunctionalEditorHost {
         validate_input(self.document_identity, &state, binding, &input)?;
         let before = match &input {
             HistoryRestoreInput::Isolated { .. } => genuine_before(editor)?,
-            HistoryRestoreInput::BoundIsolated { observation, .. } => observation.snapshots()?.0,
+            HistoryRestoreInput::BoundIsolated { observation, .. } => {
+                observation.isolated_before()?
+            }
             HistoryRestoreInput::TerminalUndo { observation, .. } => observation.snapshots()?.0,
         };
         let prepared = PreparedHistoryCandidate::prepare_restore(&state, input)?;

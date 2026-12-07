@@ -1,0 +1,95 @@
+use super::NativeImeJoin;
+use super::checks::{check_events, png_pixels};
+use super::io::{exact_entries, lowercase_hex, read_verified};
+use super::schema::{TranscriptEvent, WindowInput};
+use crate::window::EXPECTED_NATIVE_IME_COMMIT;
+use serde_json::json;
+use std::{ffi::OsString, fs};
+
+type TestResult = Result<(), Box<dyn std::error::Error>>;
+const HASH_LENGTH: usize = 64;
+
+#[test]
+fn rejects_non_lowercase_external_hashes() {
+    assert!(!lowercase_hex(&"A".repeat(HASH_LENGTH), HASH_LENGTH));
+    assert!(!lowercase_hex(&"a".repeat(HASH_LENGTH - 1), HASH_LENGTH));
+    assert!(lowercase_hex(&"a".repeat(HASH_LENGTH), HASH_LENGTH));
+}
+
+#[test]
+fn three_argument_cli_rejects_a_bundled_trust_index() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let index = dir.path().join("index.json");
+    fs::write(&index, "{}")?;
+    let error = NativeImeJoin::verify([
+        dir.path().as_os_str().into(),
+        index.into_os_string(),
+        OsString::from("a".repeat(HASH_LENGTH)),
+    ])
+    .err()
+    .ok_or("untrusted index unexpectedly passed")?;
+    assert!(error.to_string().contains("trusted index must be external"));
+    Ok(())
+}
+
+#[test]
+fn rejects_missing_os_and_digest_substitution() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    fs::create_dir(dir.path().join("macos"))?;
+    fs::create_dir(dir.path().join("windows"))?;
+    assert!(exact_entries(dir.path(), &super::PLATFORMS, true).is_err());
+    let path = dir.path().join("foreign.json");
+    fs::write(&path, "{}")?;
+    let error = read_verified(&path, &"a".repeat(HASH_LENGTH))
+        .err()
+        .ok_or("foreign bytes accepted")?;
+    assert!(
+        error
+            .to_string()
+            .contains("external artifact digest mismatch")
+    );
+    Ok(())
+}
+
+#[test]
+fn verifies_distinct_preedit_and_commit_batches_and_rejects_order_drift() -> TestResult {
+    let input = window_input(12, 13)?;
+    let mut transcript = transcript();
+    assert_eq!(check_events(&input, &transcript)?, 13);
+    assert!(check_events(&window_input(12, 12)?, &transcript).is_err());
+    transcript.reverse();
+    assert!(check_events(&input, &transcript).is_err());
+    Ok(())
+}
+
+fn window_input(first: u64, second: u64) -> Result<WindowInput, serde_json::Error> {
+    serde_json::from_value(json!({
+        "batches": [
+            {"frame": first, "events": [{"type": "preedit", "text": "\u{306b}"}]},
+            {"frame": second, "events": [{"type": "commit", "text": EXPECTED_NATIVE_IME_COMMIT}]}
+        ],
+        "committed": EXPECTED_NATIVE_IME_COMMIT,
+        "saw_preedit": true,
+    }))
+}
+
+fn transcript() -> [TranscriptEvent; 2] {
+    [
+        TranscriptEvent {
+            kind: "preedit".into(),
+            text: "\u{306b}".into(),
+        },
+        TranscriptEvent {
+            kind: "commit".into(),
+            text: EXPECTED_NATIVE_IME_COMMIT.into(),
+        },
+    ]
+}
+
+#[test]
+fn rejects_non_png_and_truncated_ihdr() {
+    assert!(png_pixels(b"not-png").is_err());
+    let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+    png.extend_from_slice(b"\0\0\0\rIHDR");
+    assert!(png_pixels(&png).is_err());
+}

@@ -11,6 +11,12 @@ pub enum CompleteRuntimeError {
     BoundRestore(crate::HistoryRestoreExecutionError),
     #[error("history frame observation is invalid or unavailable")]
     InvalidObservation,
+    #[error("history frame observation is invalid or unavailable: {0}")]
+    InvalidSelectionObservation(String),
+    #[error("unexpected workspace global action event")]
+    GlobalActionMismatch,
+    #[error("workspace global action effect failed")]
+    GlobalActionEffect,
     #[error("staged frame is closed")]
     Closed,
     #[error(transparent)]
@@ -54,7 +60,7 @@ impl ObservedStagedDocumentFrame {
             return Self::consume_fallback(std::mem::take(effects));
         }
         if effects[0].is_terminal_undo() {
-            Self::validate_observation(receipt, &observation)?;
+            Self::validate_observation(receipt, &observation, false)?;
             return effects
                 .remove(0)
                 .reject_unbound_terminal()
@@ -75,10 +81,10 @@ impl ObservedStagedDocumentFrame {
                 .has_observed_history()
                 .map_err(|_| CompleteRuntimeError::Effect)?
         {
-            Self::validate_observation(receipt, &observation)?;
+            Self::validate_observation(receipt, &observation, true)?;
             effect.restore_isolated_history(observation, operation, editor)?;
         } else if effect.is_single_document_text_edit() && observation.snapshots().is_ok() {
-            Self::validate_observation(receipt, &observation)?;
+            Self::validate_observation(receipt, &observation, false)?;
             effect
                 .consume_observed(observation)
                 .map_err(|_| CompleteRuntimeError::Effect)?;
@@ -104,8 +110,14 @@ impl ObservedStagedDocumentFrame {
     fn validate_observation(
         receipt: &KucRootBindingReceipt,
         observation: &HistoryObservation,
+        isolated: bool,
     ) -> Result<(), CompleteRuntimeError> {
-        if !receipt.consumed_once() || observation.snapshots().is_err() {
+        let valid = if isolated {
+            observation.isolated_before().is_ok()
+        } else {
+            observation.snapshots().is_ok()
+        };
+        if !receipt.consumed_once() || !valid {
             return Err(CompleteRuntimeError::InvalidObservation);
         }
         Ok(())

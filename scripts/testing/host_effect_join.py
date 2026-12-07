@@ -27,6 +27,17 @@ COLLAPSE_FIXED = COMMON | {"evidence/workspace-before.json", "evidence/workspace
                            "evidence/workspace-effect.json"}
 JUMP_FIXED = COMMON | {"evidence/workspace-markdown-jump-effect.json"}
 JUMP_SCHEMA = "kle.functional-workspace-markdown-jump-index.v1"
+UNGROUP_FIXED = COMMON | {"evidence/workspace-before.json", "evidence/workspace-after.json",
+                         "evidence/workspace-reorder-effect.json"}
+UNGROUP_SCHEMA = "kle.functional-tab-ungroup-index.v1"
+UNGROUP_STAGES = ("drag-input", "ungroup-applied", "ungroup-settled")
+TRANSFER_DIAGNOSTIC_MEMBER = "evidence/cross-group-transfer-diagnostic.json"
+TRANSFER_FIXED = UNGROUP_FIXED | {TRANSFER_DIAGNOSTIC_MEMBER}
+TRANSFER_SCHEMA = "kle.functional-tab-reorder-index.v1"
+TRANSFER_STAGES = ("drag-input", "transfer-applied", "transfer-settled")
+POSITION_FIXED = UNGROUP_FIXED
+POSITION_SCHEMA = "kle.functional-tab-position-reorder-index.v1"
+POSITION_STAGES = ("drag-input", "reorder-applied", "reorder-settled")
 SOURCE_OPTIONS = ("--input", "--source-closure", "--branches", "--mapping")
 FINGERPRINT_PATTERN = r"sha256:[0-9a-f]{64}"
 COLLAPSE_DOCUMENT_MEMBER = host_effect_github.DOCUMENT_MEMBER
@@ -59,8 +70,9 @@ class _DiagnosticArchive:
         return self.runner
 
 
-def validate_archive_shape(files):
+def validate_archive_shape(files, *, archive_format=host_effect_github.LEGACY_FORMAT):
     """Validate archive layout, not media, source binding or run provenance."""
+    _validate_archive_format(archive_format)
     if type(files) is not dict or any(type(k) is not str or type(v) is not bytes or not v
                                       for k, v in files.items()):
         raise ValueError("authenticated archive files must map paths to nonempty bytes")
@@ -75,6 +87,18 @@ def validate_archive_shape(files):
     if not COMMON.issubset(files):
         raise ValueError("host-effect archive is missing required evidence")
     index = _read_json_object(files[INDEX_PATH], "functional stage index")
+    if archive_format == host_effect_github.POSITION_FORMAT:
+        _validate_position_index(index)
+        _validate_member_set(files, POSITION_FIXED, POSITION_STAGES)
+        return
+    if archive_format == host_effect_github.TRANSFER_FORMAT:
+        _validate_member_set(files, TRANSFER_FIXED, TRANSFER_STAGES)
+        _validate_transfer_index(files, index)
+        return
+    if archive_format == host_effect_github.UNGROUP_FORMAT:
+        _validate_ungroup_index(index)
+        _validate_member_set(files, UNGROUP_FIXED, UNGROUP_STAGES)
+        return
     if index.get("schema") == JUMP_SCHEMA:
         _validate_jump_index(index)
         _validate_member_set(files, JUMP_FIXED, ("result-input", "result-settled"))
@@ -123,10 +147,57 @@ def _validate_jump_index(index):
             index["input_origin"] != "synthetic_raw_input"):
         raise ValueError("invalid Markdown jump stage index fields or input origin")
     for key in dimensions:
-        pair = index[key]
-        if (type(pair) is not list or len(pair) != 2 or
-                any(type(value) is not int or not 0 < value < 2**32 for value in pair)):
+        if not _valid_dimensions(index[key]):
             raise ValueError("invalid Markdown jump stage dimensions")
+
+
+def _validate_ungroup_index(index):
+    if (set(index) != {"schema", "input_origin", "dimensions"} or
+            index["schema"] != UNGROUP_SCHEMA or index["input_origin"] != "synthetic_raw_input"):
+        raise ValueError("invalid tab ungroup stage index fields, schema or input origin")
+    if not _valid_dimensions(index["dimensions"]):
+        raise ValueError("invalid tab ungroup stage dimensions")
+
+
+def _validate_transfer_index(files, index):
+    if (set(index) != {"schema", "input_origin", "dimensions"} or
+            index["schema"] != TRANSFER_SCHEMA or
+            index["input_origin"] != "synthetic_raw_input" or
+            not _valid_dimensions(index["dimensions"])):
+        raise ValueError("invalid tab transfer stage index fields, schema, order or input origin")
+    diagnostic = _read_json_object(files[TRANSFER_DIAGNOSTIC_MEMBER], "tab transfer diagnostic")
+    before = _read_json_object(files["evidence/workspace-before.json"], "tab transfer workspace before")
+    after = _read_json_object(files["evidence/workspace-after.json"], "tab transfer workspace after")
+    if (set(diagnostic) != {"applied_stage", "classification", "groups_after", "groups_before",
+                            "input_stage", "settled_stage", "source_group", "target_group"} or
+            diagnostic["classification"] != "diagnostic_only_not_intake_validation" or
+            diagnostic["input_stage"] != TRANSFER_STAGES[0] or
+            diagnostic["applied_stage"] != TRANSFER_STAGES[1] or
+            diagnostic["settled_stage"] != TRANSFER_STAGES[2] or
+            type(diagnostic["source_group"]) is not str or not diagnostic["source_group"] or
+            type(diagnostic["target_group"]) is not str or not diagnostic["target_group"] or
+            diagnostic["groups_before"] != before.get("groups") or
+            diagnostic["groups_after"] != after.get("groups")):
+        raise ValueError("invalid tab transfer diagnostic schema or order")
+
+
+def _validate_position_index(index):
+    if (set(index) != {"schema", "input_origin", "dimensions"} or
+            index["schema"] != POSITION_SCHEMA or
+            index["input_origin"] != "synthetic_raw_input" or
+            not _valid_dimensions(index["dimensions"])):
+        raise ValueError("invalid tab position reorder stage index fields, schema, order or input origin")
+
+
+def _valid_dimensions(pair):
+    return (type(pair) is list and len(pair) == 2 and
+            all(type(value) is int and 0 < value < 2**32 for value in pair))
+
+
+def _validate_archive_format(archive_format):
+    if archive_format not in (host_effect_github.LEGACY_FORMAT, host_effect_github.UNGROUP_FORMAT,
+                              host_effect_github.TRANSFER_FORMAT, host_effect_github.POSITION_FORMAT):
+        raise ValueError("unsupported host-effect diagnostic archive format")
 
 
 def _validate_member_set(files, fixed, stage_ids):
@@ -153,7 +224,8 @@ def _command(run_id, profile_id, source_args):
 
 
 def verify_all(run_id, attempt, candidate_sha, source_args, *,
-               expected_leaf_id, expected_source_candidate_fingerprint):
+               expected_leaf_id, expected_source_candidate_fingerprint,
+               archive_format=host_effect_github.LEGACY_FORMAT):
     """Verify one reviewed leaf across all hosted profiles, or raise.
 
     The caller must derive both expected identities from the canonical reviewed
@@ -162,6 +234,7 @@ def verify_all(run_id, attempt, candidate_sha, source_args, *,
     archives = collect_diagnostic_archives(
         run_id, attempt, candidate_sha, source_args, expected_leaf_id=expected_leaf_id,
         expected_source_candidate_fingerprint=expected_source_candidate_fingerprint,
+        archive_format=archive_format,
     )
     return diagnostic_summary(archives)
 
@@ -176,15 +249,17 @@ def diagnostic_summary(archives: tuple[_DiagnosticArchive, ...]) -> dict[str, di
 def collect_diagnostic_archives(
     run_id, attempt, candidate_sha, source_args, *,
     expected_leaf_id, expected_source_candidate_fingerprint,
+    archive_format=host_effect_github.LEGACY_FORMAT,
 ) -> tuple[_DiagnosticArchive, ...]:
     """Retain authenticated originals only after all three fixed Rust diagnostics pass.
 
     Expected identities must come from the canonical reviewed plan. The records
     are diagnostic-only and do not certify native execution or release readiness.
     """
+    _validate_archive_format(archive_format)
     _validate_expected_identity(expected_leaf_id, expected_source_candidate_fingerprint)
     archives = _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id,
-                                 expected_source_candidate_fingerprint)
+                                 expected_source_candidate_fingerprint, archive_format=archive_format)
     for archive in archives:
         _run_diagnostic(_command(run_id, archive.profile_id, source_args), archive.files)
     return archives
@@ -219,14 +294,13 @@ def _validate_expected_identity(expected_leaf_id, expected_source_candidate_fing
 
 
 def _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id, expected_fingerprint, *,
-                      collapse_document=False):
+                      collapse_document=False, archive_format=host_effect_github.LEGACY_FORMAT):
     authenticated = host_effect_github.verify_all(run_id, attempt, candidate_sha)
     if type(authenticated) is not dict or set(authenticated) != set(PROFILES):
         raise ValueError("authenticated host-effect profile set mismatch")
     checked = []
     input_digests = None
-    expected_format = (host_effect_github.DOCUMENT_FORMAT if collapse_document
-                       else host_effect_github.LEGACY_FORMAT)
+    expected_format = host_effect_github.DOCUMENT_FORMAT if collapse_document else archive_format
     for key in PROFILES:
         record = authenticated[key]
         if (type(record) is not dict or record.get("run_id") != run_id or
@@ -240,7 +314,8 @@ def _checked_archives(run_id, attempt, candidate_sha, expected_leaf_id, expected
             files = files.copy()
         elif collapse_document:
             raise ValueError("authenticated archive files must map paths to nonempty bytes")
-        validate_archive_shape(_without_collapse_document(files) if collapse_document else files)
+        validate_archive_shape(_without_collapse_document(files) if collapse_document else files,
+                               archive_format=archive_format)
         binding = _read_json_object(files["host-effect.json"], "host-effect binding record")
         if (binding.get("leaf_id") != expected_leaf_id or
                 binding.get("source_candidate_fingerprint") != expected_fingerprint):

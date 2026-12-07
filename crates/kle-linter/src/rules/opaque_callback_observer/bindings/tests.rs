@@ -20,6 +20,10 @@ fn rejects_replaced_root_fields() -> syn::Result<()> {
     for source in [
         ROOT.replace("::callbacks::CallbackTrace", "::callbacks::OtherTrace"),
         ROOT.replace("callbacks:", "other:"),
+        ROOT.replace(
+            "::std::vec::Vec<katana_ui_core::egui::text_command_surface::KucGlobalActionEvent>",
+            "::std::vec::Vec<OtherEvent>",
+        ),
         ROOT.replace("root_dispatch_evidence/callbacks.rs", "other.rs"),
         ROOT.replace("root_dispatch_evidence/dispatcher.rs", "other.rs"),
     ] {

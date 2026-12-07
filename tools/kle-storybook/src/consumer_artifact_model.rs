@@ -154,6 +154,7 @@ pub(super) fn interaction_name(interaction: GenericInteractionClass) -> &'static
         GenericInteractionClass::ContextMenu => "context_menu",
         GenericInteractionClass::AccessibilityActivation => "accessibility_activation",
         GenericInteractionClass::ViewportResize => "viewport_resize",
+        GenericInteractionClass::Clipboard => "clipboard",
     }
 }
 
@@ -169,6 +170,7 @@ fn parse_interaction(value: &str) -> Result<GenericInteractionClass, Box<dyn std
         "context_menu" => Ok(GenericInteractionClass::ContextMenu),
         "accessibility_activation" => Ok(GenericInteractionClass::AccessibilityActivation),
         "viewport_resize" => Ok(GenericInteractionClass::ViewportResize),
+        "clipboard" => Ok(GenericInteractionClass::Clipboard),
         _ => Err(format!("unknown KUC generic interaction: {value}").into()),
     }
 }

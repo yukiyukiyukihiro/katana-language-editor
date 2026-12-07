@@ -40,6 +40,38 @@ fn storybook_actual_ungrouped_same_slot_tab_drag_is_noop_without_save() -> TestR
     assert_no_reorder(&fixture.host, before)
 }
 
+#[test]
+fn storybook_actual_grouped_adjacent_same_slot_tab_drag_is_noop_without_save() -> TestResult {
+    let (mut fixture, group_id) = state::same_group_fixture()?;
+    let initial_session = evidence::checked_saved_session_bytes(&fixture)?;
+    let timestamp = UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+    let saved_paths = mark_saved_paths(&fixture, timestamp)?;
+    let unchanged = fixture.capture()?;
+    state::assert_same_group(&fixture, &group_id)?;
+    let before = tab_receipts(&fixture.host);
+
+    let release = input::drag_to_same_group_boundary(&mut fixture)?;
+    input::assert_tabs(&release, true)?;
+    input::assert_same_group_boundary(&release)?;
+    assert_eq!(fixture.capture()?, unchanged);
+    assert_eq!(
+        evidence::checked_saved_session_bytes(&fixture)?,
+        initial_session
+    );
+    state::assert_same_group(&fixture, &group_id)?;
+    fixture.host.input_events(Vec::new())?;
+    assert_eq!(fixture.capture()?, unchanged);
+    assert_eq!(
+        evidence::checked_saved_session_bytes(&fixture)?,
+        initial_session
+    );
+    for path in saved_paths {
+        assert_eq!(fs::metadata(&path)?.modified()?, timestamp, "{path:?}");
+    }
+
+    assert_no_reorder(&fixture.host, before)
+}
+
 fn mark_saved_paths(
     fixture: &Fixture,
     timestamp: SystemTime,

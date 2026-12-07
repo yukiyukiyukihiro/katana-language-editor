@@ -6,6 +6,30 @@ pub(super) fn menu_close_center(output: &egui::FullOutput) -> TestResult<egui::P
     menu_button_center(output, "Close", "a.md")
 }
 
+pub(super) fn same_button_ids(
+    first: &egui::FullOutput,
+    second: &egui::FullOutput,
+    name: &str,
+) -> TestResult<bool> {
+    let ids = |output: &egui::FullOutput| -> TestResult<Vec<_>> {
+        let tree = output
+            .platform_output
+            .accesskit_update
+            .as_ref()
+            .ok_or("missing AX tree")?;
+        Ok(tree
+            .nodes
+            .iter()
+            .filter(|(_, node)| {
+                node.role() == egui::accesskit::Role::Button
+                    && super::super::ax_diagnostic::node_label(node) == Some(name)
+            })
+            .map(|(id, _)| *id)
+            .collect())
+    };
+    Ok(ids(first)? == ids(second)?)
+}
+
 pub(in crate::workspace_owner::projection::tabs::tests) fn menu_button_center(
     output: &egui::FullOutput,
     label: &str,

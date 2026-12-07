@@ -4,6 +4,7 @@ const SELECT: &str = "select-host-effect-stage";
 const CASE: &str = "--case";
 const TRANSFER: &str = "tab-drag-same-position-group-transfer";
 const UNGROUP: &str = "tab-drag-same-position-ungroup";
+const POSITION: &str = "tab-drag-different-position-ungroup";
 const UNKNOWN: &str = "tab-drag-same-position";
 const PLAN: &str = "--plan";
 const UPLOADED_PLAN: &str = "uploaded.json";
@@ -13,7 +14,7 @@ fn selector_dispatches_both_cases_to_plan_validation() {
     const PROFILE: &str = "--profile-id";
     const INVALID_PROFILE: &str = "not-a-captured-profile";
     const EXPECTED: &str = "unsupported host effect plan profile: not-a-captured-profile";
-    for case in [TRANSFER, UNGROUP] {
+    for case in [TRANSFER, UNGROUP, POSITION] {
         /* WHY: 不正なプロファイルで打ち切り、正規プランの読み込み前の配線を検査する。 */
         let args = [SELECT, CASE, case, PROFILE, INVALID_PROFILE].map(str::to_owned);
         assert_eq!(run_cli(&args), Err(EXPECTED.into()));

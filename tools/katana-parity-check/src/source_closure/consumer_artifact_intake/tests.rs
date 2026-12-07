@@ -48,6 +48,21 @@ fn rejects_missing_duplicate_reordered_unknown_and_drifted_stages() -> Result<()
 }
 
 #[test]
+fn rejects_clipboard_plan_until_typed_host_port_is_backed() -> Result<(), String> {
+    let (plan, root) = fixture()?;
+    let mut plan: Value = serde_json::from_slice(&plan).map_err(|error| error.to_string())?;
+    plan["stages"][0]["interaction"] = json!("clipboard");
+    let plan = serde_json::to_vec(&plan).map_err(|error| error.to_string())?;
+    let result = ConsumerArtifactIntake::validate_profile_artifact(&plan, &root);
+    fs::remove_dir_all(root).map_err(|error| error.to_string())?;
+    assert_eq!(
+        result.err().as_deref(),
+        Some("consumer artifact plan contains an invalid stage"),
+    );
+    Ok(())
+}
+
+#[test]
 fn rejects_provenance_media_and_revision_drift() -> Result<(), String> {
     for field in [
         "run_id",

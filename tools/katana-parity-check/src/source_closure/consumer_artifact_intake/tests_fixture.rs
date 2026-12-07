@@ -2,6 +2,7 @@ use super::tests_support::{plain_hash, write, write_json};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::tests_fixture_hash::bound_hash;
@@ -9,9 +10,15 @@ use super::tests_fixture_hash::bound_hash;
 const SOURCE_SHA: &str = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const PROFILE_SHA: &str = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const SHA256_HEX_LENGTH: usize = 64;
+static FIXTURE_SEQUENCE: AtomicUsize = AtomicUsize::new(0);
 
 pub(super) fn fixture() -> Result<(Vec<u8>, PathBuf), String> {
-    let root = std::env::temp_dir().join(format!("consumer-intake-{}", nonce()?));
+    let root = std::env::temp_dir().join(format!(
+        "consumer-intake-{}-{}-{}",
+        std::process::id(),
+        nonce()?,
+        FIXTURE_SEQUENCE.fetch_add(1, Ordering::Relaxed),
+    ));
     fs::create_dir(&root).map_err(|error| error.to_string())?;
     let (stage_a, stage_b) = write_fixture_stages(&root)?;
     write_fixture_evidence(&root, stage_a, stage_b)?;

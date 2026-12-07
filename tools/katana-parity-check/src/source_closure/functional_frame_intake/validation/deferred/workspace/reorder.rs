@@ -3,16 +3,19 @@ use crate::source_closure::functional_frame_intake::validation::reorder::Reorder
 use crate::source_closure::{consumer_artifact_intake::files::safe_file, fingerprint::sha256_hex};
 use std::{collections::BTreeSet, fs, path::Path};
 
+mod position;
+
 pub(in crate::source_closure::functional_frame_intake::validation) fn validate_reorder(
     root: &Path,
     active: &str,
     case: ReorderCase,
-) -> Result<(String, String), String> {
+) -> Result<(String, String, usize, usize), String> {
     let (before, before_hash) = read(root, "workspace-before.json")?;
     let (after, after_hash) = read(root, "workspace-after.json")?;
     if before.version != after.version
         || !has_distinct_tabs(&before)
-        || before.tabs != after.tabs
+        || !has_distinct_tabs(&after)
+        || !position::matches_tab_position_change(&before, &after, active, case)
         || before.active_path.as_deref() != Some(active)
         || before.active_path != after.active_path
         || !same_expanded(&before.expanded_directories, &after.expanded_directories)
@@ -22,8 +25,19 @@ pub(in crate::source_closure::functional_frame_intake::validation) fn validate_r
     match case {
         ReorderCase::Transfer => check_group_transition(&before, &after)?,
         ReorderCase::Ungroup => check_ungroup_transition(&before, &after, active)?,
+        ReorderCase::Position => position::check_position_transition(&before, &after, active)?,
     }
-    Ok((before_hash, after_hash))
+    let before_index = before
+        .tabs
+        .iter()
+        .position(|tab| tab.path == active)
+        .unwrap_or(usize::MAX);
+    let after_index = after
+        .tabs
+        .iter()
+        .position(|tab| tab.path == active)
+        .unwrap_or(usize::MAX);
+    Ok((before_hash, after_hash, before_index, after_index))
 }
 
 fn check_ungroup_transition(

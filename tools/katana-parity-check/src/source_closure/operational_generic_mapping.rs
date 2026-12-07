@@ -6,6 +6,7 @@ use super::artifact_model::{BranchCatalogArtifact, LeafManifestArtifact, SourceC
 use super::generic_interaction_mapping;
 use super::operational_cli::CliOptions;
 
+pub(super) mod bulk_close_candidate;
 #[path = "operational_consumer_join.rs"]
 mod consumer_join;
 #[path = "operational_generic_mapping/host_effect_plan.rs"]

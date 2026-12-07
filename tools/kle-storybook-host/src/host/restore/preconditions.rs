@@ -48,7 +48,7 @@ pub(super) fn validate_input(
             if observation.binding != binding {
                 return Err(HostError::History(HistoryTransitionError::BindingMismatch));
             }
-            observation.snapshots()?;
+            observation.isolated_before()?;
             Ok(())
         }
         crate::history_input::HistoryRestoreInput::TerminalUndo { .. } => {

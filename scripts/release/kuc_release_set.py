@@ -13,7 +13,7 @@ import re
 
 
 DEPENDENCY = "katana-ui-core"
-APPROVED_VERSION = "0.6.1"
+APPROVED_VERSION = "0.7.8"
 REQUIRED_FEATURES = frozenset({"egui", "text-raster"})
 CRATES_IO_SOURCES = frozenset({
     "registry+https://github.com/rust-lang/crates.io-index",

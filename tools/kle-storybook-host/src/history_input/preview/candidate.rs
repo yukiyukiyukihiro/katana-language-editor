@@ -95,7 +95,7 @@ impl HistoryRestoreInput {
         if !matches!(&candidate.history, HistoryOwner::Observed(_)) {
             return Ok(());
         }
-        let (before, _) = observation.snapshots()?;
+        let before = observation.isolated_before()?;
         HistoryObservationFeeder::feed(
             candidate,
             observation.time,

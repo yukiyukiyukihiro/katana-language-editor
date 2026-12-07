@@ -5,6 +5,29 @@ pub(super) fn facts(
     reports: &[(u64, &WorkspaceReportReceipt)],
     (queued, applied, settled): (&FrameStamp, &FrameStamp, &FrameStamp),
 ) -> TestResult<(u64, u64, usize)> {
+    facts_for(
+        reports,
+        (queued, applied, settled),
+        TextReorderOutcome::SamePositionProcessed,
+    )
+}
+
+pub(super) fn move_facts(
+    reports: &[(u64, &WorkspaceReportReceipt)],
+    (queued, applied, settled): (&FrameStamp, &FrameStamp, &FrameStamp),
+) -> TestResult<(u64, u64, usize)> {
+    facts_for(
+        reports,
+        (queued, applied, settled),
+        TextReorderOutcome::MoveProcessed,
+    )
+}
+
+fn facts_for(
+    reports: &[(u64, &WorkspaceReportReceipt)],
+    (queued, applied, settled): (&FrameStamp, &FrameStamp, &FrameStamp),
+    expected_outcome: TextReorderOutcome,
+) -> TestResult<(u64, u64, usize)> {
     let [
         (start_frame, started),
         (queue_frame, pending),
@@ -25,7 +48,7 @@ pub(super) fn facts(
         (*start_frame, *queue_frame, *apply_frame),
         (queued, applied, settled),
     );
-    let (epoch, writes) = applied_facts(finished)?;
+    let (epoch, writes) = applied_facts(finished, expected_outcome)?;
     Ok((*start_frame, epoch, writes))
 }
 
@@ -46,7 +69,10 @@ fn assert_timing(
     );
 }
 
-fn applied_facts(receipt: &WorkspaceReportReceipt) -> TestResult<(u64, usize)> {
+fn applied_facts(
+    receipt: &WorkspaceReportReceipt,
+    expected_outcome: TextReorderOutcome,
+) -> TestResult<(u64, usize)> {
     let Some(TabReorderReceipt::Applied(operation)) = receipt.tab_reorder() else {
         return Err("applied reorder report missing".into());
     };
@@ -58,10 +84,7 @@ fn applied_facts(receipt: &WorkspaceReportReceipt) -> TestResult<(u64, usize)> {
         .outcome
         .as_ref()
         .map_err(|error| error.to_string())?;
-    assert_eq!(
-        report.model_outcome,
-        TextReorderOutcome::SamePositionProcessed
-    );
+    assert_eq!(report.model_outcome, expected_outcome);
     let save = report
         .persistence
         .as_ref()

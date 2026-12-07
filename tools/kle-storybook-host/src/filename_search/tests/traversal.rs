@@ -75,16 +75,7 @@ const SIXTY_FIVE_HITS: &[&str] = &[
 #[test]
 fn visits_all_files_depth_first_without_sorting_dedup_or_extension_restrictions() {
     let mut ws = workspace(&[]);
-    ws.tree = vec![
-        file("z.bin"),
-        FilenameEntry::Directory(vec![
-            file("dir/no_extension"),
-            FilenameEntry::Directory(vec![file("a.txt"), file("z.bin")]),
-            FilenameEntry::Directory(vec![]),
-            file("dir/last.RS"),
-        ]),
-        file("tail.md"),
-    ];
+    ws.tree = mixed_tree();
     let mut state = State::default();
     assert_eq!(
         steady(&mut state, Some(&ws), "", ".", ""),
@@ -103,6 +94,28 @@ fn visits_all_files_depth_first_without_sorting_dedup_or_extension_restrictions(
     );
 }
 
+fn mixed_tree() -> Vec<FilenameEntry> {
+    vec![
+        file("z.bin"),
+        FilenameEntry::Directory {
+            path: PathBuf::new(),
+            children: vec![
+                file("dir/no_extension"),
+                FilenameEntry::Directory {
+                    path: PathBuf::new(),
+                    children: vec![file("a.txt"), file("z.bin")],
+                },
+                FilenameEntry::Directory {
+                    path: PathBuf::new(),
+                    children: vec![],
+                },
+                file("dir/last.RS"),
+            ],
+        },
+        file("tail.md"),
+    ]
+}
+
 #[test]
 fn sixty_five_hits_are_not_capped_at_fifty() {
     let mut ws = workspace(&[]);
@@ -119,9 +132,13 @@ fn sixty_five_hits_are_not_capped_at_fifty() {
 #[test]
 fn directories_never_become_candidates() {
     let mut ws = workspace(&[]);
-    ws.tree = vec![FilenameEntry::Directory(vec![FilenameEntry::Directory(
-        vec![],
-    )])];
+    ws.tree = vec![FilenameEntry::Directory {
+        path: PathBuf::new(),
+        children: vec![FilenameEntry::Directory {
+            path: PathBuf::new(),
+            children: vec![],
+        }],
+    }];
     let mut state = State::default();
     assert_eq!(
         steady(&mut state, Some(&ws), "workspace", "", ""),

@@ -1,9 +1,10 @@
 use super::persisted_test_support::{
-    assert_created_group, assert_persisted_group, queue_creation_without_mutation,
+    assert_created_group, assert_persisted_group, directory_members,
+    queue_creation_without_mutation,
 };
 use crate::{
-    ActiveDocumentView, GroupLifecycleAction, WorkspaceSearchEntry, WorkspaceTabOutcome,
-    WorkspaceTabRejection, workspace_owner::tests::fixture::Fixture,
+    ActiveDocumentView, GroupLifecycleAction, WorkspaceTabOutcome, WorkspaceTabRejection,
+    workspace_owner::tests::fixture::Fixture,
 };
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -75,16 +76,6 @@ fn add_many_opens_first_and_polls_remaining_member_fifo() -> TestResult {
     assert_eq!(polled.outcome.popped, Some(fixture.paths[3].clone()));
     assert!(fixture.owner.view().pending.is_empty());
     Ok(())
-}
-
-fn directory_members(paths: &[std::path::PathBuf]) -> TestResult<Vec<std::path::PathBuf>> {
-    WorkspaceSearchEntry::Directory(vec![
-        WorkspaceSearchEntry::Directory(vec![WorkspaceSearchEntry::File(paths[0].clone())]),
-        WorkspaceSearchEntry::File(paths[1].with_extension("txt")),
-        WorkspaceSearchEntry::File(paths[1].clone()),
-    ])
-    .markdown_descendants()
-    .ok_or_else(|| "directory members".into())
 }
 
 #[test]

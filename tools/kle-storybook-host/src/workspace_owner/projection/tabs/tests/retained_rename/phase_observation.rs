@@ -5,9 +5,10 @@ use std::rc::Rc;
 
 pub(super) fn enabled_start(scenario: &mut Scenario) -> TestResult {
     let before = scenario.owner.borrow().projection.retained_tabs.clone();
-    let sizing = normal_frame(scenario)?;
-    assert_single_pass(&sizing);
-    assert_phase(&sizing, true, false)?;
+    /* WHY: KUCは初回から操作ツリーを公開し、表示が確定するまで開始通知だけを保留する。 */
+    let first = normal_frame(scenario)?;
+    assert_single_pass(&first);
+    assert_phase(&first, false, true)?;
     assert_pending(scenario, Some("g"));
     assert_same_session(scenario, &before);
     let enabled = normal_frame(scenario)?;

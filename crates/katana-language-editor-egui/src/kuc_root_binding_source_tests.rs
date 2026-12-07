@@ -6,7 +6,11 @@ fn binding_retains_only_the_kuc_host_root() -> Result<(), String> {
         .and_then(|(_, rest)| rest.split_once("}\n\n#[derive"))
         .map(|(fields, _)| fields)
         .ok_or("binding definition was not found")?;
-    assert!(fields.contains("root: EguiTextCommandSurfaceHostRoot"));
+    assert_eq!(
+        fields.trim(),
+        "root: Box<EguiTextCommandSurfaceHostRoot>,",
+        "KucRootBinding must retain exactly one private boxed host root"
+    );
     assert!(!fields.contains("pub "));
     Ok(())
 }

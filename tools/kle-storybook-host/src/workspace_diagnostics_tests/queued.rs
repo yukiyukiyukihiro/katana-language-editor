@@ -10,9 +10,8 @@ fn queued_bulk_close_keeps_its_scope_without_claiming_any_closed_records() -> Te
     let receipt =
         WorkspaceReportReceipt::from_outcome(WorkspaceTabOutcome::BulkCloseQueued(action));
     assert_eq!(receipt.severity(), WorkspaceReportSeverity::Observed);
-    assert!(
-        matches!(receipt.outcome, WorkspaceTabOutcome::BulkCloseQueued(retained) if retained == action)
-    );
+    assert_eq!(receipt.queued_bulk_close_scope(), Some(action));
+    assert!(receipt.bulk_close_outcome().is_none());
     Ok(())
 }
 
@@ -21,6 +20,8 @@ fn queued_close_keeps_record_identity_without_claiming_a_closed_document() -> Te
     let identity = uuid::Uuid::new_v4();
     let receipt = WorkspaceReportReceipt::from_outcome(WorkspaceTabOutcome::CloseQueued(identity));
     assert_eq!(receipt.severity(), WorkspaceReportSeverity::Observed);
+    assert!(receipt.queued_bulk_close_scope().is_none());
+    assert!(receipt.bulk_close_outcome().is_none());
     assert!(
         matches!(receipt.outcome, WorkspaceTabOutcome::CloseQueued(record) if record == identity)
     );

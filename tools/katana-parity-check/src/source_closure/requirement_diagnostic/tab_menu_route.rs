@@ -1,4 +1,5 @@
 use super::reviewed_source::RoutePin;
+use crate::source_closure::fixed_reference::SdkSourceRoot;
 use crate::source_closure::structured_leaf_candidates::{
     StructuredLeafCandidate, StructuredLeafCandidatesReport,
 };
@@ -53,6 +54,28 @@ const ROUTES: &[RoutePin] = &[
     },
 ];
 
+const BULK_CLOSE_ACTIONS: &[&str] = &[
+    "CloseOtherDocuments",
+    "CloseAllDocuments",
+    "CloseDocumentsToRight",
+    "CloseDocumentsToLeft",
+];
+
+fn bulk_close_route(action: &str) -> Result<&'static RoutePin, String> {
+    if !BULK_CLOSE_ACTIONS.contains(&action) {
+        return Err(format!("unsupported bulk-close action: {action}"));
+    }
+
+    let mut routes = ROUTES.iter().filter(|route| route.action == action);
+    let route = routes
+        .next()
+        .ok_or_else(|| format!("missing bulk-close route: {action}"))?;
+    if routes.next().is_some() {
+        return Err(format!("ambiguous bulk-close route: {action}"));
+    }
+    Ok(route)
+}
+
 const fn menu(
     action: &'static str,
     branch_lines: (usize, usize),
@@ -78,3 +101,17 @@ pub(in crate::source_closure) fn reviewed_tab_menu_candidates<'a>(
     super::reviewed_source::verify_available_sources(SOURCES, sources)?;
     ROUTES.iter().map(|route| route.candidate(report)).collect()
 }
+
+pub(in crate::source_closure) fn reviewed_bulk_close_candidate<'a>(
+    report: &'a StructuredLeafCandidatesReport,
+    sdk: &SdkSourceRoot,
+    action: &str,
+) -> Result<&'a StructuredLeafCandidate, String> {
+    let route = bulk_close_route(action)?;
+    super::reviewed_source::inspect_sources(SOURCES, |path| sdk.read(path))?;
+    route.candidate(report)
+}
+
+#[cfg(test)]
+#[path = "tab_menu_route/bulk_close_tests.rs"]
+mod bulk_close_tests;

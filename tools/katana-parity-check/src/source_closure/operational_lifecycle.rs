@@ -1,6 +1,6 @@
 use super::operational_cli::{CliOptions, usage};
+use super::operational_generic_mapping;
 use super::operational_generic_mapping::host_effect_plan;
-use super::{functional_frame_intake, operational_generic_mapping};
 
 mod commands;
 
@@ -149,16 +149,6 @@ const CONSUMER_COMMANDS: &[Command] = &[
         operational_generic_mapping::validate_consumer_artifact,
     ),
     command(
-        "validate-functional-frames",
-        &["artifact-dir"],
-        functional_frame_intake::validate,
-    ),
-    command(
-        "functional-source-binding",
-        &["artifact-dir", "operation"],
-        functional_frame_intake::bind,
-    ),
-    command(
         "join-consumer-artifacts",
         &[
             "input",
@@ -183,6 +173,7 @@ pub(super) fn run_cli(args: &[String]) -> Result<(), String> {
     let command = commands::SOURCE_COMMANDS
         .iter()
         .chain(CONSUMER_COMMANDS)
+        .chain(commands::FRAME_COMMANDS)
         .find(|command| command.name == operation)
         .ok_or_else(|| format!("unknown source-closure operation: {operation}\n{}", usage()))?;
     if let Some(accepted_options) = command.accepted_options {

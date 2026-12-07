@@ -15,9 +15,10 @@ impl ScannedEntry {
     pub(super) fn into_public(self) -> WorkspaceSearchEntry {
         match self {
             Self::File(path) => WorkspaceSearchEntry::File(path),
-            Self::Directory { children, .. } => WorkspaceSearchEntry::Directory(
-                children.into_iter().map(Self::into_public).collect(),
-            ),
+            Self::Directory { path, children } => WorkspaceSearchEntry::Directory {
+                path,
+                children: children.into_iter().map(Self::into_public).collect(),
+            },
         }
     }
 

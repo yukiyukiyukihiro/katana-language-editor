@@ -110,5 +110,8 @@ mod persisted_test_support;
 #[path = "directory_group/deferred_ungroup_tests.rs"]
 mod deferred_ungroup_tests;
 #[cfg(test)]
+#[path = "directory_group/scanned_case_tests.rs"]
+mod scanned_case_tests;
+#[cfg(test)]
 #[path = "directory_group/admission_tests.rs"]
 mod tests;

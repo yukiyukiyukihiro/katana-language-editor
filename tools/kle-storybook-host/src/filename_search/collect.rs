@@ -25,7 +25,7 @@ fn visit(
                     results.push(path.clone());
                 }
             }
-            FilenameEntry::Directory(children) => visit(children, root, plan, results),
+            FilenameEntry::Directory { children, .. } => visit(children, root, plan, results),
         }
     }
 }

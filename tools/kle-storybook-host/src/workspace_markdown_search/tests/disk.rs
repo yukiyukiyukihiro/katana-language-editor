@@ -81,10 +81,16 @@ fn only_snapshot_files_are_candidates_without_disk_tree_reconstruction() -> Test
         fixture.write("ignored.md", b"needle ignored")?;
         fixture.write("bad.txt", &[0xff])?;
         let mut workspace = fixture.snapshot(&["bad.txt"]);
-        workspace.tree.push(Entry::Directory(vec![
-            Entry::Directory(vec![]),
-            Entry::File(path.clone()),
-        ]));
+        workspace.tree.push(Entry::Directory {
+            path: std::path::PathBuf::new(),
+            children: vec![
+                Entry::Directory {
+                    path: std::path::PathBuf::new(),
+                    children: vec![],
+                },
+                Entry::File(path.clone()),
+            ],
+        });
         let mut state = State::default();
         search(&mut state, &workspace, "needle")?;
         assert_hit(&state, &path, 0, 0..6, "needle");

@@ -1,4 +1,4 @@
-"""Shared canonical input handling for the hosted collapse diagnostic."""
+"""Shared canonical input handling for hosted Storybook diagnostics."""
 
 import hashlib
 import re
@@ -20,6 +20,9 @@ REVIEWED_MEMBERS = set(INPUTS.values()) | {
     "action-origins.json", "source-derived-native-target.json", "context-menu-target-manifest.json",
 }
 CARGO_CLOSURE = ["cargo", "run", "--locked", "-p", "katana-parity-check", "--", "source-closure"]
+UNGROUP_CASE = "tab-drag-same-position-ungroup"
+TRANSFER_CASE = "tab-drag-same-position-group-transfer"
+POSITION_CASE = "tab-drag-different-position-ungroup"
 
 
 def git(*args):
@@ -68,17 +71,21 @@ def parse_selection(raw):
     require(type(candidate) is str and re.fullmatch("sha256:[0-9a-f]{64}", candidate) is not None,
             "selector returned an invalid candidate fingerprint")
     require(identity["expected_leaf_id"] == "source-candidate:" + candidate,
-            "selector returned an invalid collapse leaf")
+            "selector returned an invalid host-effect leaf")
     return identity
 
 
-def select(source_args, profile, run_id):
+def select(source_args, profile, run_id, *, case=None):
     args = profile_args(source_args, profile, run_id)
-    return parse_selection(closure("select-host-effect-collapse", *args, capture=True))
+    if case is None:
+        return parse_selection(closure("select-host-effect-collapse", *args, capture=True))
+    require(case in (UNGROUP_CASE, TRANSFER_CASE, POSITION_CASE),
+            "unsupported hosted host-effect case")
+    return parse_selection(closure("select-host-effect-stage", *args, "--case", case, capture=True))
 
 
 def require_agreement(selections):
     require(len(selections) == 3, "exactly three hosted selections are required")
     require(all(item == selections[0] for item in selections[1:]),
-            "hosted collapse selections disagree")
+            "hosted host-effect selections disagree")
     return selections[0]

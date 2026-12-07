@@ -5,6 +5,7 @@ use crate::{
 };
 use std::fmt;
 
+mod bulk_close;
 mod classification;
 mod group_reports;
 use classification::classify;

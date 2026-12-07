@@ -8,17 +8,33 @@ fn canonical(mut stage: HostEffectStage) -> HostEffectStage {
     stage
 }
 
+fn position() -> HostEffectStage {
+    let mut stage = stage(
+        POSITION_CANDIDATE,
+        POSITION_BRANCH,
+        POSITION_SPAN,
+        POSITION_CONSTRUCTION,
+    );
+    stage.requirement_binding.source_excerpt_sha256 = POSITION_EXCERPT.into();
+    stage
+}
+
 #[test]
 fn selects_only_the_requested_reviewed_route() -> Result<(), String> {
     const LEAF_FIELD: &str = "expected_leaf_id";
     const CANDIDATE_FIELD: &str = "expected_source_candidate_fingerprint";
     let stages = HostEffectStages {
-        in_process_host: vec![canonical(ungroup()), canonical(transfer())],
+        in_process_host: vec![
+            canonical(ungroup()),
+            canonical(transfer()),
+            canonical(position()),
+        ],
         ..Default::default()
     };
     for (case, candidate) in [
         (ReorderRoute::Transfer, TRANSFER_CANDIDATE),
         (ReorderRoute::Ungroup, UNGROUP_CANDIDATE),
+        (ReorderRoute::Position, POSITION_CANDIDATE),
     ] {
         let identity = selection_json(&stages, case)?;
         let fields: BTreeMap<String, String> =
@@ -30,6 +46,24 @@ fn selects_only_the_requested_reviewed_route() -> Result<(), String> {
         ]);
         assert_eq!(fields, expected);
     }
+    Ok(())
+}
+
+#[test]
+fn position_stage_rejects_same_slot_media_and_mismatched_source() -> Result<(), String> {
+    let stage = position();
+    let expected = bytes(&binding(&stage, POSITION_CASE))?;
+    validate(&stage, &expected)?;
+    for old in [TRANSFER_CASE, UNGROUP_CASE] {
+        assert!(validate(&stage, &bytes(&binding(&stage, old))?).is_err());
+    }
+    assert!(validate(&ungroup(), &expected).is_err());
+    let mut wrong_excerpt = position();
+    wrong_excerpt.requirement_binding.source_excerpt_sha256 = CATALOG_EXCERPT.into();
+    assert!(validate(&wrong_excerpt, &expected).is_err());
+    let mut wrong_action = position();
+    wrong_action.source_action_route.construction.span = UNGROUP_CONSTRUCTION.into();
+    assert!(validate(&wrong_action, &expected).is_err());
     Ok(())
 }
 

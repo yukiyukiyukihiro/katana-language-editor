@@ -28,7 +28,7 @@ fn name(entry: &Entry) -> TestResult<String> {
             .ok_or_else(|| {
                 io::Error::new(io::ErrorKind::InvalidData, "file entry has no name").into()
             }),
-        Entry::Directory(children) => Ok(format!("dir:{}", names(children)?.join(","))),
+        Entry::Directory { children, .. } => Ok(format!("dir:{}", names(children)?.join(","))),
     }
 }
 
@@ -82,6 +82,35 @@ fn retains_configured_empty_directory_and_unicode_names() -> TestResult {
     config.in_memory_dirs.insert(empty);
     let result = WorkspaceSearchScanner::scan(temp.path(), &config)?;
     assert_eq!(names(&result.tree)?, ["dir:", "emoji⭐️.md", "日本語.md"]);
+    Ok(())
+}
+
+#[test]
+fn preserves_sibling_and_configured_empty_directory_paths() -> TestResult {
+    let temp = tempfile::tempdir()?;
+    let first = temp.path().join("sibling-a");
+    let second = temp.path().join("sibling-b");
+    let empty = temp.path().join("empty");
+    fs::create_dir(&first)?;
+    fs::create_dir(&second)?;
+    fs::create_dir(&empty)?;
+    write(&first, "first.md")?;
+    write(&second, "second.md")?;
+    let mut config = options(&["md"], 4);
+    config.in_memory_dirs.insert(empty.clone());
+
+    let result = WorkspaceSearchScanner::scan(temp.path(), &config)?;
+    let paths = result
+        .tree
+        .iter()
+        .filter_map(Entry::directory_path)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        paths,
+        vec![empty.as_path(), first.as_path(), second.as_path()]
+    );
+    assert_ne!(paths[1], paths[2]);
+    assert_eq!(paths[0], empty.as_path());
     Ok(())
 }
 

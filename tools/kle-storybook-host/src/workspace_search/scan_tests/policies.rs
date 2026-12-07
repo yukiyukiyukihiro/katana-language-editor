@@ -15,7 +15,7 @@ fn file_names(tree: &[Entry]) -> Vec<String> {
             Entry::File(path) => path
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned()),
-            Entry::Directory(_) => None,
+            Entry::Directory { .. } => None,
         })
         .collect()
 }
@@ -53,7 +53,7 @@ fn filters_apply_to_entries() -> TestResult {
         snapshot
             .tree
             .iter()
-            .filter(|entry| matches!(entry, Entry::Directory(_)))
+            .filter(|entry| matches!(entry, Entry::Directory { .. }))
             .count(),
         1
     );

@@ -30,6 +30,10 @@ impl Seed {
             disk: fs::read(&fixture.path)?,
         })
     }
+
+    pub(super) fn assert_before_preedit(&self, before: Option<KucUiSelectionSnapshot>) {
+        assert_eq!(before.as_ref(), Some(&self.ui), "before IME composition");
+    }
 }
 
 pub(super) fn cancel_after_manual_edit(
@@ -56,13 +60,13 @@ pub(super) fn undo_and_verify(
         .host
         .restore_history_with_ui(false, fixture.binding, &mut fixture.editor)
         .map_err(|error| format!("completed idle Undo: {error}"))?;
-    assert_restored(fixture, seed)?;
+    assert_restored(fixture, seed, "immediately after restore")?;
     /* WHY: 実復元後の同root receiptも照合し、UI snapshotのEqだけをroot認証にしない。 */
     let _closed = fixture.closed(dispatch, Vec::new())?;
-    assert_restored(fixture, seed)
+    assert_restored(fixture, seed, "after the next rendered frame")
 }
 
-fn assert_restored(fixture: &Fixture, seed: &Seed) -> TestResult {
+fn assert_restored(fixture: &Fixture, seed: &Seed, checkpoint: &str) -> TestResult {
     let state = fixture.host.state();
     assert_eq!(state.text, seed.document.text());
     assert_eq!(state.selection, seed.document.selection());
@@ -75,7 +79,8 @@ fn assert_restored(fixture: &Fixture, seed: &Seed) -> TestResult {
     assert_eq!(fixture.binding, seed.binding);
     assert_eq!(
         fixture.editor.ui_selection_before_input().snapshot(),
-        Some(&seed.ui)
+        Some(&seed.ui),
+        "{checkpoint}"
     );
     assert!(fixture.host.last_effect_error().is_none());
     assert_eq!(fs::read(&fixture.path)?, seed.disk);

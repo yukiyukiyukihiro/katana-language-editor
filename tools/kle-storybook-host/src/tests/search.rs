@@ -9,6 +9,7 @@ use katana_ui_core::molecule::{
 };
 
 mod accelerator;
+mod focus;
 mod rejection;
 mod replacement;
 mod sequence;

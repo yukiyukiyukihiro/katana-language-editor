@@ -25,6 +25,13 @@ pub(super) fn press(fixture: &mut CaseFixture, key: Key, modifiers: Modifiers) -
     Ok(())
 }
 
+pub(super) fn focus_editor_at_end(fixture: &mut CaseFixture) -> TestResult {
+    fixture.host.input_focus_text()?;
+    // KUCのフォーカス用ドラッグで変わった選択を、検索の前に文末へ戻す。
+    press(fixture, Key::ArrowDown, primary())?;
+    expect_unchanged(fixture)
+}
+
 pub(super) fn expect_unchanged(fixture: &CaseFixture) -> TestResult {
     fixture.host.expect_document(
         "search keyboard preserves document and history",

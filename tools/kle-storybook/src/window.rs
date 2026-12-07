@@ -5,10 +5,14 @@ use std::sync::{Arc, Mutex};
 mod coordinator;
 mod exit;
 mod native;
+#[cfg(feature = "native-acceptance")]
+mod native_evidence;
 #[cfg(test)]
 use exit::take_lifecycle_error;
 pub(crate) use exit::{WindowExitError, WindowLifecycleFailure};
 use exit::{finish_native, has_failure, record_first};
+#[cfg(feature = "native-acceptance")]
+pub(crate) use native_evidence::EXPECTED_COMMIT as EXPECTED_NATIVE_IME_COMMIT;
 
 pub struct StorybookWindow {
     frames: usize,
@@ -71,6 +75,11 @@ struct StorybookWindowApp {
 }
 
 impl eframe::App for StorybookWindowApp {
+    #[cfg(feature = "native-acceptance")]
+    fn raw_input_hook(&mut self, _context: &egui::Context, input: &mut egui::RawInput) {
+        self.coordinator.observe_raw_input(input);
+    }
+
     fn logic(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
         self.advance_native(context);
     }
@@ -86,6 +95,12 @@ impl eframe::App for StorybookWindowApp {
         }
         if let Err(error) = self.coordinator.flush_on_exit(&mut self.host) {
             self.host.projection.cancel_unforwarded();
+            record_first(&self.lifecycle_error, error);
+        }
+        #[cfg(feature = "native-acceptance")]
+        if !has_failure(&self.lifecycle_error)
+            && let Err(error) = self.coordinator.require_native_evidence()
+        {
             record_first(&self.lifecycle_error, error);
         }
     }

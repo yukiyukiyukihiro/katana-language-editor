@@ -42,15 +42,15 @@ same-file = "1.0.6"
 objc2 = { version = "0.6.5", default-features = false, features = ["std"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData", "NSString"] }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSPasteboard", "NSImage"] }
-egui = "0.36.2"
-eframe = "0.36.2"
+egui = "0.38.0"
+eframe = "0.38.0"
 floem = { git = "https://github.com/lapce/floem", rev = "1351ffb162faeb8be983f1301d718a0d5fb59c27" }
 ignore = "0.4"
 proc-macro2 = { version = "1", features = ["span-locations"] }
 syn = { version = "3", features = ["full", "visit"] }
-toml = "1.2.1"
+toml = "1.2.3"
 katana-ast-lint = "=0.5.5"
-katana-ui-core = { version = "=0.6.1", features = ["egui", "text-raster"] }
+katana-ui-core = { version = "=0.7.8", features = ["egui", "text-raster"] }
 
 [profile.dev.package.color_quant]
 opt-level = 3
