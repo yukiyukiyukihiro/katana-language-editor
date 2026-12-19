@@ -16,6 +16,34 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
   168 件をローカルで回収。KUC の単体診断は KLE の実入力・三OS の正式証跡を意味しない。
   正規実行記録への結合、三OS 実IME、D2、正式な公開検証は別に残る。
 
+### タブ改名の再検証
+
+- KUC `0.8.3` で KLE の通常投影を再実行し、改名開始通知の到達を確認した。
+  連続変更だけは未合格。日本語入力時の AccessKit は `Group日本語` を返すため、
+  入力欄まで文字は届くが、直前の Select All は維持されていない。
+  元の回帰でも、KLE owner は適用予定フレームの後も `Group` を保持していた。
+  外部変更・削除、確定済み開始通知、古い開始通知の拒否は同じ再検証で 3 件成功。
+- KatanA 固定原本 `4f6a6287` の `group_header_popup.rs:34-51,84-101` は変更時に発行し、
+  Enter と focus 喪失で閉じる。現在の KatanA master の挙動をこの要件と取り違えない。
+  KUC の `tab_strip_retained/lease_state/overlay.rs` は対象を保った再投影でも
+  rename draft を作り直し、保留中の変更を消去する。KLE 側で保存順や整合性検査を緩めない。
+  `cargo test --locked -p kle-kuc-contract-check --test tab_rename_start_contract` の
+  対照では公開 KUC root に同じ Text イベントを入れ、どちらも入力パスの AccessKit は
+  `Group!`。直後の同一投影の再発行なしでは次パスで表示を保持し RenameGroup 1 件、
+  再発行ありでは表示が `Group` に戻り 0 件。
+  既存の開始通知テスト 2 件も成功。この診断は既知の通知欠落を再現するもので、KLE の受入合格ではない。
+  上流の修正条件は、同一対象・同一投影の更新で編集中の選択と確定済み変更を保持し、
+  実際に変更・無効化された投影の古い通知は引き続き拒否すること。
+- 一括クローズ4種は KUC `0.8.3` の Storybook で新規採取した。
+  `tmp/acceptance/resume-20261120/kle-bulk-close-kuc083-buvppW/` の
+  `capture.log` は4種のローカル実行が終了0、`binding.log` は各4ソース範囲・16ファイルの
+  固定原本照合が終了0。正規leaf IDとの結合は未検証。閉じたプレビュー機能の未提供は残り、
+  ローカル合成入力は三OSの実IMEや正式な実行証跡に数えない。
+- 公開側では `origin/master=f791bdc3` との試験マージが release-preflight、release、
+  test-and-build、lefthook の 4 ファイルで競合した。作業ブランチは未マージ。
+  Linux の依存導入と文書検証を統合しても、release PR の全検査・三OS/D2・出所照合、
+  および既存の Git フックは保持する。単なる二枝間差分をマージ時の削除と誤認しない。
+
 ## 2026-12-07 再開
 
 - ユーザーの中断指示で、一括クローズ4種の正規候補照合を追加した地点で作業を止める。
