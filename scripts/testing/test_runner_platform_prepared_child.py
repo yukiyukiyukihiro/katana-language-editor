@@ -7,7 +7,7 @@ import unittest
 
 from runner_platform import InventoryError
 from runner_platform.collection_test_support import CollectionFixture
-from runner_platform.collection_contract import SENTINEL, cache_prefix
+from runner_platform.collection_contract import SENTINEL, cache_prefix, load_context_snapshot
 from runner_platform.collection_readiness_observation import ProcessObservation
 from runner_platform.common import read_json
 from runner_platform.native import launch_child
@@ -84,8 +84,10 @@ class PreparedChildTests(CollectionFixture, unittest.TestCase):
         self.assert_no_spawn(lambda: self.launch_prepared(prepared, 0.5), InventoryError)
 
     def test_prepared_rejects_context_raw_bytes_change(self):
-        path, _, prepared = self.prepared()
-        path.write_bytes(path.read_bytes() + b" \n")
+        path, context, prepared = self.prepared()
+        changed = path.read_bytes() + b" \n"
+        path.write_bytes(changed)
+        self.assertEqual(load_context_snapshot(path), (changed, context))
         self.assert_no_spawn(lambda: self.launch_prepared(prepared, 0.5), InventoryError)
 
     def test_prepared_rejects_source_symlink(self):

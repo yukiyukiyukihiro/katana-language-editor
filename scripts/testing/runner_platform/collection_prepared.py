@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 from .collection_admission import admission, manifest, require_hook
-from .collection_contract import SENTINEL, cache_prefix, load_context
+from .collection_contract import SENTINEL, cache_prefix, load_context_snapshot
 from .common import InventoryError, digest, packed
 
 
@@ -19,8 +19,7 @@ class _Prepared:
 
 def _prepare(path):
     path = Path(path)
-    raw = path.read_bytes()
-    context = load_context(path)
+    raw, context = load_context_snapshot(path)
     root = Path(context["root"])
     before = admission(root)
     if digest(packed(before)) != context["source_digest"]:
@@ -44,8 +43,8 @@ def _prepare(path):
 def _revalidate(prepared):
     if type(prepared) is not _Prepared:
         raise InventoryError("invalid prepared collection")
-    context = load_context(prepared.path)
-    if prepared.path.read_bytes() != prepared.context_bytes:
+    raw, context = load_context_snapshot(prepared.path)
+    if raw != prepared.context_bytes:
         raise InventoryError("prepared context bytes changed")
     before = [dict(path=path, sha256=sha256) for path, sha256 in prepared.sources]
     if manifest(Path(context["root"])) != before:

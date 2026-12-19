@@ -5,7 +5,7 @@ import re
 import sys
 from pathlib import Path
 
-from .common import InventoryError, read_json
+from .common import InventoryError, read_json_snapshot
 from .schema import validate_schema
 from .sources import checked
 
@@ -83,8 +83,12 @@ def cache_prefix(context_path):
 
 
 def load_context(path):
+    return load_context_snapshot(path)[1]
+
+
+def load_context_snapshot(path):
     path = Path(path)
-    context = read_json(path)
+    raw, context = read_json_snapshot(path)
     validate_schema(context, "collection_context")
     root = canonical_root(context["root"])
     if not path.is_absolute() or path != path.resolve(strict=True):
@@ -101,7 +105,7 @@ def load_context(path):
         checked(root, root / context["script"])
     elif context["script"] != "":
         raise InventoryError("discovery context cannot select a script")
-    return context
+    return raw, context
 
 
 def exclusive_json(path, document):

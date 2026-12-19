@@ -32,6 +32,10 @@ def packed(value: object) -> bytes:
 
 
 def read_json(path: Path) -> object:
+    return read_json_snapshot(path)[1]
+
+
+def read_json_snapshot(path: Path) -> tuple[bytes, object]:
     def pairs(items):
         result = {}
         for key, value in items:
@@ -41,8 +45,10 @@ def read_json(path: Path) -> object:
         return result
 
     try:
-        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=pairs,
-                          parse_constant=lambda value: reject(f"non-JSON number: {value}"))
+        raw = path.read_bytes()
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=pairs,
+                           parse_constant=lambda number: reject(f"non-JSON number: {number}"))
+        return raw, value
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise InventoryError(f"invalid JSON {path}: {exc}") from exc
 
