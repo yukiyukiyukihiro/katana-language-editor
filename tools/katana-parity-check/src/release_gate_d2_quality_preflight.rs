@@ -30,7 +30,9 @@ pub(super) const PREFLIGHT_QUALITY: &str = r#"  quality:
           path: katana-ui-core
 
       - name: Install Linux native dependencies
-        run: sudo apt-get update && sudo apt-get install --yes ffmpeg libgtk-3-dev libxkbcommon-dev xvfb xauth
+        run: |
+          bash .github/scripts/install-linux-editor-dependencies.sh
+          sudo apt-get install --yes ffmpeg xvfb xauth
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master

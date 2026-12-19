@@ -1,0 +1,31 @@
+name: Documentation validation
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+      - name: Install documentation lint
+        run: npm install --global markdownlint-cli@0.48.0
+      - name: Validate eligible documentation using the base policy
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TIP_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_REF: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
+        run: |
+          set -euo pipefail
+          if git show "$BASE_SHA:scripts/docs_gate.py" > "$RUNNER_TEMP/docs_gate.py" 2>/dev/null; then
+            python3 "$RUNNER_TEMP/docs_gate.py" ci "$BASE_SHA" "$TIP_SHA" "$HEAD_REF"
+          else
+            echo "Baseline documentation policy unavailable; required CI remains active."
+          fi
+      - name: Test staged and committed documentation validation
+        run: python3 -m unittest discover -s scripts -p test_docs_gate.py

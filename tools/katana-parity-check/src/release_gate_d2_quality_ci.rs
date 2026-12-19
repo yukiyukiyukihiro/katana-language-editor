@@ -28,7 +28,9 @@ pub(super) const CI_QUALITY: &str = r#"  quality:
 
       - name: Install Linux native dependencies
         if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install --yes ffmpeg libgtk-3-dev libxkbcommon-dev xvfb xauth
+        run: |
+          bash .github/scripts/install-linux-editor-dependencies.sh
+          sudo apt-get install --yes ffmpeg xvfb xauth
 
       - name: Install macOS motion artifact encoder
         if: matrix.os == 'macos-latest'

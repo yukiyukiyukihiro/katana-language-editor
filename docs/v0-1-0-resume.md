@@ -51,6 +51,21 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
   Linux の依存導入と文書検証を統合しても、release PR の全検査・三OS/D2・出所照合、
   および既存の Git フックは保持する。単なる二枝間差分をマージ時の削除と誤認しない。
 
+### 公開作業の再開
+
+- `origin/master=f791bdc3` の4競合を解消。LinuxのFloem依存導入と文書分類を取り込み、
+  文書検査は独立したworkflowへ分離した。必須チェック名、無条件のD2、必須coverage、
+  pre-pushのIssue・依存検査と隔離Linux検査を維持した。
+- `tmp/acceptance/resume-20261120/` の `master-merge-release-gate.log` は168件、
+  `master-merge-ast.log` は8件成功。文書・開発ツール15件、ガバナンス94件、
+  対象バージョン、公開対象2 crateのライセンスと未公開の確認も成功。
+- `master-merge-wrong-pid.log` と `master-merge-wrong-pid-raw/` は、既知の誤PID
+  単独ケースが元の0.5秒条件で通過し、子・パイプ・workerが回収された証跡。
+  収集全件の過去の失敗はこの結果で置き換えない。
+- KUC `0.8.3` が引き続き最新で、#240はOpen。GitHub APIでKLEのself-hosted runnerは0台。
+  KLEの三OS実IME証跡とD2 Native Copy受領書は別物であり、合成入力や単独検査を公開前の
+  代用にしない。リリースブランチのpush、PR必須チェック、公開は未実施。
+
 ## 2026-12-07 再開
 
 - ユーザーの中断指示で、一括クローズ4種の正規候補照合を追加した地点で作業を止める。
