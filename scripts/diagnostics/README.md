@@ -25,3 +25,17 @@
 状態表示も同じ旧ログ検査を実行する。回収済みの場合は `legacy-collected` と再実行する
 完全 ID を表示し、終了結果・ソース照合・列挙が不完全なら理由を出して非ゼロで終了する。
 `legacy-collected` は旧ログ確認の状態であり、新しい全件実行や再現の合格を示さない。
+
+## コレクター起動の再現
+
+リポジトリ直下で次のコマンドを実行すると、既知の失敗を含む6件を
+既存の0.5秒の条件のまま直列で再実行する。
+
+```sh
+rtk proxy env PYTHONPATH=scripts/testing nice -n 19 python3 -B \
+  scripts/diagnostics/collector_readiness_replay.py "tmp/verification/collector/$(rtk proxy date -u +%Y%m%dT%H%M%SZ)"
+```
+
+出力先は `tmp/` 内の新規ディレクトリに限る。既存の結果は上書きしない。
+終了コード、ソース照合、子プロセスの回収記録を確認し、期限切れや記録欠落を成功と扱わない。
+この診断は正式な公開検査や三OSの実IME受領書の代わりにはならない。
