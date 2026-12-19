@@ -6,6 +6,7 @@ impl ReleaseGateAudit {
         let lines: Vec<&str> = RELEASE_WORKFLOW.lines().collect();
         Self::validate_release_workflow_manual_guard_from_lines(&lines)?;
         Self::validate_release_source_closure_handoff_from_lines(&lines)?;
+        Self::validate_native_ime_publication_step(&lines)?;
         let names = [
             "Reject partial manual release",
             "Release check",
@@ -26,6 +27,34 @@ impl ReleaseGateAudit {
                 "Release workflow must run release gates and public completion audits in order"
                     .to_string(),
             );
+        }
+        Ok(())
+    }
+
+    pub(crate) fn validate_native_ime_publication_step(lines: &[&str]) -> Result<(), String> {
+        const NAME: &str = "Verify three-OS native IME publication proof";
+        const STEP: &str = r#"      - name: Verify three-OS native IME publication proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KLE_IME_TRIGGER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python3 -B scripts/testing/native_ime_intake.py "$GITHUB_SHA" "$KLE_IME_TRIGGER_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT""#;
+        let release = Self::job_section(lines, "release")?;
+        let required = format!("      - name: {NAME}");
+        if release.iter().filter(|line| **line == required).count() != 1 {
+            return Err("Release requires exactly one native IME publication step".into());
+        }
+        let step = Self::step_section(release, NAME)?;
+        if step.join("\n").trim_end() != STEP {
+            return Err(
+                "Release native IME verification must be unconditional and same-run".into(),
+            );
+        }
+        if Self::line_index(release, &required)
+            >= Self::line_index(release, "      - name: Release check")
+        {
+            return Err("Release native IME verification must precede Release check".into());
         }
         Ok(())
     }

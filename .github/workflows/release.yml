@@ -154,6 +154,14 @@ jobs:
           D2_NATIVE_RECEIPT: ${{ runner.temp }}/kle-d2-native-artifact/receipt.json
         run: python3 scripts/testing/d2_native_acceptance.py verify-receipt --receipt "$D2_NATIVE_RECEIPT" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --expected-sha "$(git rev-parse HEAD)"
 
+      - name: Verify three-OS native IME publication proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KLE_IME_TRIGGER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python3 -B scripts/testing/native_ime_intake.py "$GITHUB_SHA" "$KLE_IME_TRIGGER_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+
       - name: Release check
         env:
           GH_TOKEN: ${{ github.token }}

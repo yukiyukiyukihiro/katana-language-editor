@@ -6,7 +6,8 @@
 - [x] 専用ランナーを使う前の読み取り専用事前検査を追加した。三OSのOS・ラベル・空き状態とAPIページの完全性を検証し、別用途ラベルとの兼用を拒否する。ガバナンス101件が成功し、実GitHub APIでは登録0台で終了1となった（`native-ime-runner-admission-live.log`）。これは実入力の可否判定や公開受入ではない。
 - [x] 候補run/attemptの認証済みGitHub APIから、三OSの専用ジョブと実行ステップを照合する入口を追加した。成功済み `release-preflight` の run `50413841741` も専用ジョブがなければ拒否する。APIのtrigger SHAは、PRのマージ候補checkout SHAや証跡原本を証明しない。
 - [x] 専用ジョブの公式ログ、GitHubのworkflow参照SHA・アップロードID・ZIP digestを照合し、三OSの原本から外部indexを組み立てて既存Storybook検証器へ渡す入口を実装した。run `50413841741` は専用ジョブの欠落で入り口が拒否した。認証済み三OS正例は未取得。
-- [ ] 三OSの採取workflowで各原本の公式ログmarkerを出力し、公開候補ごとに同じworkflowと検証入口を実行する。既存D2のworkflow参照形状の厳格検査も新規の正規参照と合わせ、未認証の追加参照は許可しない。
+- [x] 正式なRelease workflowでD2とは別に実IMEの同一run検証を必須化した。欠落はタグ作成・GitHub Release・crates.io公開の前で拒否する。
+- [ ] 三OSの採取workflowで各原本の公式ログmarkerを出力し、公開候補の同じrun/attemptへ三OS原本を供給する。既存D2のworkflow参照形状の厳格検査も新規の正規参照と合わせ、未認証の追加参照は許可しない。
 - [ ] KLE専用の三OS実行で証跡を採取し、認証済み経路から取得した外部indexと候補IDを使って正式な公開前検査へ接続する。D2 Native Copyと公開後のKatanA #336は別条件。
 
 ## タブグループ証跡の受け渡し

@@ -10,6 +10,35 @@ fn assert_error_contains(result: Result<(), String>, expected: &str) -> Result<(
 }
 
 #[test]
+fn native_ime_publication_step_is_required_and_cannot_skip_verification() -> Result<(), String> {
+    let label = "      - name: Verify three-OS native IME publication proof";
+    let lines = RELEASE_WORKFLOW.lines().collect::<Vec<_>>();
+    ReleaseGateAudit::validate_native_ime_publication_step(&lines)?;
+    for (workflow, message) in [
+        (
+            RELEASE_WORKFLOW.replacen(label, "      - name: Optional proof", 1),
+            "exactly one",
+        ),
+        (
+            RELEASE_WORKFLOW.replacen(label, &format!("{label}\n        if: false"), 1),
+            "unconditional",
+        ),
+        (
+            RELEASE_WORKFLOW.replacen("\"$KLE_IME_TRIGGER_SHA\"", "\"$GITHUB_SHA\"", 1),
+            "same-run",
+        ),
+    ] {
+        assert_ne!(workflow, RELEASE_WORKFLOW);
+        let lines = workflow.lines().collect::<Vec<_>>();
+        assert_error_contains(
+            ReleaseGateAudit::validate_native_ime_publication_step(&lines),
+            message,
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
 fn release_workflow_requires_same_run_source_closure_handoff() -> Result<(), String> {
     let workflow = RELEASE_WORKFLOW.replace("    needs: [source-closure, d2-native]\n", "");
     let lines = workflow.lines().collect::<Vec<_>>();
