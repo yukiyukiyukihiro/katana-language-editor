@@ -7,6 +7,8 @@ use katana_language_editor::HostProjectionProvider;
 
 #[path = "root_close/accessibility.rs"]
 mod accessibility;
+#[path = "root_close/pinned.rs"]
+mod pinned;
 #[path = "root_close/trailing.rs"]
 mod trailing;
 
