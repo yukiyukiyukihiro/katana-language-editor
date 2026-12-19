@@ -36,6 +36,8 @@ cargo run --locked -p kle-storybook --features native-acceptance -- \
 OS原本、KLEウィンドウ観測、KUC native artifactとその期待値、KUCのPNGとマニフェストを配置する。
 `external_index` はこのディレクトリの外に置き、SHA-256は実行元の認証済み経路から取得する。
 検証器はPNGをデコードし、寸法と画素のSHA-256もKUCの同一描画に照合する。
+さらにKUCが返したhit testの矩形から `⭐️` と対照の `☆` の画素をそれぞれ読み、
+観測のRGBA列と完全一致させる。PNG全体と切り出しのハッシュが別々に一致するだけでは受理しない。
 checkout SHA・run ID・attempt は公開候補を選んだ呼び出し元から別に渡す。
 ドライバーはKUC原本と期待値の `runner_id` に、採取ジョブの `RUNNER_NAME` を記録する。
 公開側はこの値をZIP内の自己申告同士で比較するだけでなく、認証済みジョブAPIの `runner_name`

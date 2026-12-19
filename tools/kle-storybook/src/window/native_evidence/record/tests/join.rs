@@ -7,6 +7,7 @@ use katana_ui_core::native_ime_evidence::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{ffi::OsString, path::Path};
+mod glyph_pixels;
 mod identity;
 mod platform;
 

@@ -1,4 +1,5 @@
 mod checks;
+mod glyph_pixels;
 mod invocation;
 mod io;
 mod platform_files;

@@ -71,8 +71,7 @@ pub(super) fn basename(path: &str) -> &str {
 }
 
 pub(super) struct PngPixels {
-    pub(super) width: u32,
-    pub(super) height: u32,
+    pub(super) rgba: image::RgbaImage,
     pub(super) sha256: String,
 }
 
@@ -85,8 +84,7 @@ pub(super) fn png_pixels(bytes: &[u8]) -> Result<PngPixels, image::ImageError> {
     reader.limits(limits);
     let rgba = reader.decode()?.into_rgba8();
     Ok(PngPixels {
-        width: rgba.width(),
-        height: rgba.height(),
         sha256: sha256(rgba.as_raw()),
+        rgba,
     })
 }

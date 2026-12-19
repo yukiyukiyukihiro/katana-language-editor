@@ -1,4 +1,5 @@
 use super::checks::{basename, check_events, png_pixels};
+use super::glyph_pixels::verify_glyph_pixels;
 use super::invocation::ExpectedIdentity;
 use super::io::{exact_entries, invalid, lowercase_hex};
 use super::platform_files::PlatformFiles;
@@ -141,8 +142,8 @@ fn verify_media(
         || basename(&manifest.png_path) != PNG
         || media.image_path != PNG
         || media.manifest_path != MANIFEST
-        || manifest.width != pixels.width
-        || manifest.height != pixels.height
+        || manifest.width != pixels.rgba.width()
+        || manifest.height != pixels.rgba.height()
         || manifest.pixel_hash != pixels.sha256
         || observed.hashes.root_sha256 != manifest.pixel_hash
         || observed.kuc_root_digest != manifest.root_record_hash
@@ -150,5 +151,6 @@ fn verify_media(
     {
         return Err(invalid("KUC observation and media hashes mismatch").into());
     }
+    verify_glyph_pixels(&pixels.rgba, observed)?;
     Ok(())
 }
