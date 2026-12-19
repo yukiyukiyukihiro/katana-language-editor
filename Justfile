@@ -323,8 +323,12 @@ unit-test: diagnostic-probe-test isolated-runner-test
 diagnostic-probe-test:
     PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/diagnostics -p 'test_*.py' -v
 
+# Check the registered test IDs and archived workflow contract before a full collection.
+collector-contract-preflight:
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts/testing python3 -m unittest test_runner_platform_inventory.RunnerInventoryTests.test_current_repository_policy_covers_every_static_body test_d2_native_vtwo_proof.NativeProofTests.test_workflow_and_golden
+
 # Verify invalid isolated-runner arguments without starting Docker.
-isolated-runner-test:
+isolated-runner-test: collector-contract-preflight
     PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts/testing python3 -m runner_platform.normal_unit
 
 # Run the local parity suite only after source-bound replays of prior failures.
@@ -359,7 +363,7 @@ pre-push-check: governance-test fmt-check check-types lint unit-test ast-lint ka
     @echo "pre-push checks passed"
 
 # Verify commit/ref/dependency policies and release cleanup using real local Git fixtures.
-governance-test:
+governance-test: collector-contract-preflight
     python3 -B -m unittest discover -s scripts/governance -p 'test_*.py' -v
 
 # Inspect KLE-only runner availability without registering or scheduling anything.

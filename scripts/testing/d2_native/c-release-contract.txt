@@ -133,8 +133,19 @@ pub(super) const RELEASE_SOURCE_CLOSURE_CALL: &str = r#"  source-closure:
     permissions:
       contents: read"#;
 
+pub(super) const RELEASE_IME_CALL: &str = r#"  native-ime:
+    if: >
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected && inputs.publish_crates == true) || (
+        github.event.pull_request.merged == true &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.event.pull_request.head.ref, 'release/v')
+      )
+    uses: ./.github/workflows/native-ime-acceptance.yml
+    permissions:
+      contents: read"#;
+
 pub(super) const RELEASE_PREAMBLE: &str = r#"  release:
-    needs: [source-closure, d2-native]
+    needs: [source-closure, d2-native, native-ime]
     if: >
       always() && (
         (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected) || (
@@ -154,10 +165,12 @@ pub(super) const RELEASE_RESULTS: &str = r#"      - name: Require source closure
         env:
           SOURCE_RESULT: ${{ needs.source-closure.result }}
           NATIVE_RESULT: ${{ needs.d2-native.result }}
+          IME_RESULT: ${{ needs.native-ime.result }}
         run: |
           set -euo pipefail
           test "$SOURCE_RESULT" = success
-          test "$NATIVE_RESULT" = success"#;
+          test "$NATIVE_RESULT" = success
+          test "$IME_RESULT" = success"#;
 
 pub(super) const RELEASE_DOWNLOAD: &str = r#"      - name: Download D2 native evidence
         uses: actions/download-artifact@v4

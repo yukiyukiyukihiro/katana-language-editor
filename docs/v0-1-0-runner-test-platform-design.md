@@ -3556,6 +3556,7 @@ P/W契約を示す。unit/静的登録であり、三OS実行やnative/IME/公�
 | test_native_only_retains_independent_reusable_workflow_pin (34) | P | L,M,W |
 | test_release_accepts_old_two_and_current_explicit_three_shape (45) | P | L,M,W |
 | test_release_rejects_extra_duplicate_foreign_ref_and_candidate_mismatch (79) | P | L,M,W |
+| test_release_requires_pinned_ime_reference_in_current_shape (104) | P | L,M,W |
 
 ### scripts/testing/test_kle_host_workflow.py::CanonicalInputTests
 

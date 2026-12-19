@@ -44,10 +44,10 @@ class ReusableWorkflowReferenceTests(unittest.TestCase):
                               123, 2, CANDIDATE, "pull_request", "refs/pull/16/merge")
         assert_reusable_identity(self, {key: actual[key] for key in identity}, "refs/heads/main", "d" * 40)
 
-    def test_release_accepts_historical_shapes_and_exact_current_shape(self):
+    def test_release_accepts_old_two_and_current_explicit_three_shape(self):
         old = [reference(REUSABLE_PATH), reference(SOURCE_CLOSURE)]
         current = old + [reference(RELEASE_GENERATION_PATH)]
-        for references in (old, current, current + [reference(RELEASE_IME_PATH)]):
+        for references in (old, current):
             with self.subTest(reference_count=len(references)):
                 identity = reusable_identity(run(references), ".github/workflows/release.yml", "main", CANDIDATE)
                 assert_reusable_identity(self, identity, "main", CANDIDATE)
@@ -85,8 +85,6 @@ class ReusableWorkflowReferenceTests(unittest.TestCase):
         duplicate.append(reference(REUSABLE_PATH))
         cases.append(duplicate)
         cases.append(valid + [reference(".github/workflows/unapproved.yml")])
-        cases.append(valid + [reference(RELEASE_IME_PATH, sha="b" * 40)])
-        cases.append(valid[:2] + [reference(RELEASE_IME_PATH)])
         foreign = copy.deepcopy(valid)
         foreign[0]["path"] = "other/repo/" + REUSABLE_PATH + "@main"
         cases.append(foreign)
@@ -102,6 +100,20 @@ class ReusableWorkflowReferenceTests(unittest.TestCase):
         for references in cases:
             with self.subTest(references=references), self.assertRaises(ValueError):
                 reusable_identity(run(references), ".github/workflows/release.yml", "main", CANDIDATE)
+
+    def test_release_requires_pinned_ime_reference_in_current_shape(self):
+        release = ".github/workflows/release.yml"
+        historical = [reference(REUSABLE_PATH), reference(SOURCE_CLOSURE), reference(RELEASE_GENERATION_PATH)]
+        ime = reference(RELEASE_IME_PATH)
+        exact = historical + [ime]
+        actual = validate_run(workflow_run(exact, release, "workflow_dispatch"),
+                              123, 2, CANDIDATE, "workflow_dispatch", "refs/heads/master")
+        self.assertEqual(actual["reusable_sha"], CANDIDATE)
+        for references in (historical[:2] + [ime], exact + [ime],
+                           historical + [reference(RELEASE_IME_PATH, sha="b" * 40)],
+                           historical + [reference(RELEASE_IME_PATH, ref="refs/heads/other")]):
+            with self.assertRaises(ValueError):
+                reusable_identity(run(references), release, "main", CANDIDATE)
 
 
 if __name__ == "__main__":
