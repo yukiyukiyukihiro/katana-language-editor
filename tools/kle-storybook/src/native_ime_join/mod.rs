@@ -1,11 +1,12 @@
 mod checks;
+mod invocation;
 mod io;
 mod schema;
 #[cfg(test)]
 mod tests;
 mod verifier;
 
-pub(crate) use verifier::NativeImeJoin;
+pub(crate) use invocation::NativeImeJoin;
 
 pub(super) const PLATFORMS: [&str; 3] = ["macos", "windows", "linux"];
 pub(super) const WINDOW: &str = "window-observation.json";

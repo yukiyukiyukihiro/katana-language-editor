@@ -7,6 +7,7 @@ use katana_ui_core::native_ime_evidence::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{ffi::OsString, path::Path};
+mod identity;
 
 const REVISION: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const PREEDIT: &str = "\u{306b}";
@@ -28,6 +29,7 @@ fn synthetic_matrix_joins_real_kuc_outputs_and_rejects_a_different_attempt() -> 
             write_platform(&root, &candidates.join(platform), platform, counter)?;
     }
     verify(&candidates, &index, &data)?;
+    identity::reject_mismatched_expected_run(&candidates, &index, &data)?;
     check_wrong_attempt(&candidates, &index, &data)?;
     check_wrong_pixels(&candidates, &index, data)
 }
@@ -169,12 +171,7 @@ fn fictional_window(media: &super::super::FrameEvidence, platform: &str, challen
 }
 
 fn verify(directory: &Path, index: &Path, data: &Value) -> TestResult {
-    let digest = write_json(index, data)?;
-    crate::native_ime_join::NativeImeJoin::verify([
-        directory.as_os_str().into(),
-        index.as_os_str().into(),
-        OsString::from(digest),
-    ])
+    identity::verify_run(directory, index, data, [REVISION, RUN, ATTEMPT])
 }
 
 fn write_json(

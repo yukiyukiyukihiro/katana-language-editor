@@ -28,13 +28,17 @@ OSごとに同じchallenge、プロセス、本文の確定イベント列、KUC
 
 ```sh
 cargo run --locked -p kle-storybook --features native-acceptance -- \
-  --verify-native-ime "$candidate_directory" "$external_index" "$attested_index_sha256"
+  --verify-native-ime "$candidate_directory" "$external_index" "$attested_index_sha256" \
+  "$expected_checkout_sha" "$expected_run_id" "$expected_run_attempt"
 ```
 
 `candidate_directory` には `macos`、`windows`、`linux` の3ディレクトリだけを置く。それぞれに
 OS原本、KLEウィンドウ観測、KUC native artifactとその期待値、KUCのPNGとマニフェストを配置する。
 `external_index` はこのディレクトリの外に置き、SHA-256は実行元の認証済み経路から取得する。
 検証器はPNGをデコードし、寸法と画素のSHA-256もKUCの同一描画に照合する。
+checkout SHA・run ID・attempt は公開候補を選んだ呼び出し元から別に渡す。
+検証器はindexの出所とは別に選んだ対象と照合し、一式として整合する過去runも拒否する。
+indexからこの3値を読み戻して引数に使ってはいけない。引数照合自体は出所の認証ではない。
 
 ## 現在の実行環境
 

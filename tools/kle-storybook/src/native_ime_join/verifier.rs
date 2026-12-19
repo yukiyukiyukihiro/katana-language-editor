@@ -10,12 +10,7 @@ use super::{
 use katana_ui_core::native_ime_evidence::{
     NativeImeEvidenceArtifact, NativeImeVerificationExpectations,
 };
-use std::{
-    error::Error,
-    ffi::OsString,
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{error::Error, path::Path};
 
 const PLATFORM_FILES: [&str; 6] = [
     TRANSCRIPT,
@@ -25,40 +20,14 @@ const PLATFORM_FILES: [&str; 6] = [
     PNG,
     MANIFEST,
 ];
-const CHECKOUT_HEX_LENGTH: usize = 40;
 const HASH_HEX_LENGTH: usize = 64;
 
-pub(crate) struct NativeImeJoin;
-
-impl NativeImeJoin {
-    pub(crate) fn verify(args: impl IntoIterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
-        let mut args = args.into_iter();
-        let [Some(directory), Some(index), Some(digest), None] =
-            [args.next(), args.next(), args.next(), args.next()]
-        else {
-            return Err(invalid("expected exactly DIRECTORY INDEX SHA256").into());
-        };
-        let path = PathBuf::from(directory);
-        let index = PathBuf::from(index);
-        let digest = digest
-            .into_string()
-            .map_err(|_| invalid("SHA-256 is not UTF-8"))?;
-        if fs::canonicalize(&index)?.starts_with(fs::canonicalize(&path)?) {
-            return Err(invalid("trusted index must be external to the candidate").into());
-        }
-        let index: TrustedIndex = read_verified_json(&index, &digest)?;
-        verify_index(&path, &index)
-    }
-}
-
-fn verify_index(path: &Path, index: &TrustedIndex) -> Result<(), Box<dyn Error>> {
-    if index.schema != INDEX_SCHEMA
-        || !lowercase_hex(&index.checkout_sha, CHECKOUT_HEX_LENGTH)
-        || !positive_decimal(&index.run_id)
-        || !positive_decimal(&index.attempt)
-    {
-        return Err(invalid("invalid trusted index identity").into());
-    }
+pub(super) fn verify_index(
+    path: &Path,
+    index: &TrustedIndex,
+    expected: &super::invocation::ExpectedIdentity,
+) -> Result<(), Box<dyn Error>> {
+    validate_index_identity(index, expected)?;
     exact_entries(path, &PLATFORMS, true)?;
     let mut challenges = std::collections::BTreeSet::new();
     for (platform, expected) in [
@@ -74,10 +43,22 @@ fn verify_index(path: &Path, index: &TrustedIndex) -> Result<(), Box<dyn Error>>
     Ok(())
 }
 
-fn positive_decimal(value: &str) -> bool {
-    !value.starts_with('0')
-        && value.bytes().all(|byte| byte.is_ascii_digit())
-        && value.parse::<u64>().is_ok_and(|number| number > 0)
+fn validate_index_identity(
+    index: &TrustedIndex,
+    expected: &super::invocation::ExpectedIdentity,
+) -> Result<(), Box<dyn Error>> {
+    if index.schema != INDEX_SCHEMA
+        || !super::invocation::valid_identity(&index.checkout_sha, &index.run_id, &index.attempt)
+    {
+        return Err(invalid("invalid trusted index identity").into());
+    }
+    if index.checkout_sha != expected.checkout_sha
+        || index.run_id != expected.run_id
+        || index.attempt != expected.attempt
+    {
+        return Err(invalid("trusted index does not match the expected run identity").into());
+    }
+    Ok(())
 }
 
 fn verify_platform(

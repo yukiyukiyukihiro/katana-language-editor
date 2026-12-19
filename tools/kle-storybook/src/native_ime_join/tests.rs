@@ -8,6 +8,8 @@ use std::{ffi::OsString, fs};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 const HASH_LENGTH: usize = 64;
+const CHECKOUT: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const LEGACY_ARGUMENT_COUNT: usize = 3;
 
 #[test]
 fn rejects_non_lowercase_external_hashes() {
@@ -17,7 +19,7 @@ fn rejects_non_lowercase_external_hashes() {
 }
 
 #[test]
-fn three_argument_cli_rejects_a_bundled_trust_index() -> TestResult {
+fn native_ime_join_cli_rejects_a_bundled_trust_index() -> TestResult {
     let dir = tempfile::tempdir()?;
     let index = dir.path().join("index.json");
     fs::write(&index, "{}")?;
@@ -25,10 +27,53 @@ fn three_argument_cli_rejects_a_bundled_trust_index() -> TestResult {
         dir.path().as_os_str().into(),
         index.into_os_string(),
         OsString::from("a".repeat(HASH_LENGTH)),
+        OsString::from(CHECKOUT),
+        OsString::from("2"),
+        OsString::from("1"),
     ])
     .err()
     .ok_or("untrusted index unexpectedly passed")?;
     assert!(error.to_string().contains("trusted index must be external"));
+    Ok(())
+}
+
+#[test]
+fn cli_rejects_missing_or_extra_run_identity_fields() -> TestResult {
+    let args = ["candidate", "index", "digest", CHECKOUT, "2", "1", "extra"];
+    for len in [LEGACY_ARGUMENT_COUNT, args.len()] {
+        let error = NativeImeJoin::verify(args[..len].iter().copied().map(OsString::from))
+            .err()
+            .ok_or("invocation with the wrong arity must fail")?;
+        assert_eq!(
+            error.to_string(),
+            "expected exactly DIRECTORY INDEX SHA256 CHECKOUT_SHA RUN_ID ATTEMPT"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn cli_rejects_noncanonical_run_identity() -> TestResult {
+    let temp = tempfile::tempdir()?;
+    let candidate = temp.path().join("candidate");
+    fs::create_dir(&candidate)?;
+    let index = temp.path().join("external.json");
+    fs::write(&index, "{}")?;
+    for identity in [
+        ["short", "2", "1"],
+        [CHECKOUT, "0", "1"],
+        [CHECKOUT, "2", "01"],
+    ] {
+        let args = [
+            candidate.as_os_str().into(),
+            index.as_os_str().into(),
+            "digest".into(),
+        ];
+        let error = NativeImeJoin::verify(args.into_iter().chain(identity.map(OsString::from)))
+            .err()
+            .ok_or("malformed expected identity must fail before artifact validation")?;
+        assert_eq!(error.to_string(), "invalid expected run identity");
+    }
     Ok(())
 }
 

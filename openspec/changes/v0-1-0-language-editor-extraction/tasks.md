@@ -1,5 +1,10 @@
 # Tasks: katana-language-editor v0.1.0
 
+## 実IME証跡の公開候補への固定
+
+- [x] 非公開Storybookの実IME照合CLIで、外部indexのダイジェストに加え、呼び出し元が独立に選んだcheckout SHA・run ID・attemptを必須にした。三OSで内部整合する証跡一式でも、期待値のいずれかが異なれば拒否する。合成入力と実KUC描画を使う照合回帰を含む8件が成功した（`native-ime-run-identity-test.log`）。この検査は実IME入力の出所を認証しない。
+- [ ] KLE専用の三OS実行で証跡を採取し、認証済み経路から取得した外部indexと候補IDを使って正式な公開前検査へ接続する。D2 Native Copyと公開後のKatanA #336は別条件。
+
 ## タブグループ証跡の受け渡し
 
 - [x] GitHubで認証した候補SHA・run/attempt・job/artifact情報と媒体原本を、固定Rust診断に
