@@ -7,6 +7,7 @@ use katana_ui_core::native_ime_evidence::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{ffi::OsString, path::Path};
+mod event_sequence;
 mod glyph_pixels;
 mod identity;
 mod platform;
@@ -161,7 +162,7 @@ fn fictional_run_binding(challenge: &str) -> NativeRunBinding {
 fn fictional_transcript(platform: &str, challenge: &str) -> Value {
     json!({"platform":platform,"checkout_sha":REVISION,"run_id":RUN,"attempt":ATTEMPT,"launch_challenge":challenge,
         "observed_app_pid":1,"input_method":"fixture","input_origins":["os-native"],"events":[
-        {"kind":"preedit","text":PREEDIT},{"kind":"commit","text":EXPECTED_COMMIT}]})
+        {"sequence":1,"kind":"preedit","text":PREEDIT},{"sequence":2,"kind":"commit","text":EXPECTED_COMMIT}]})
 }
 
 fn fictional_window(media: &super::super::FrameEvidence, platform: &str, challenge: &str) -> Value {

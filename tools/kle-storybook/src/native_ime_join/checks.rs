@@ -49,7 +49,12 @@ fn check_event(actual: &WindowEvent, expected: Option<&TranscriptEvent>) -> io::
 fn check_commit(events: &[TranscriptEvent]) -> io::Result<()> {
     let mut saw_preedit = false;
     let mut remaining = EXPECTED_NATIVE_IME_COMMIT;
+    let mut previous_sequence = 0;
     for event in events {
+        if event.sequence <= previous_sequence {
+            return Err(invalid("OS IME event sequence is not strictly increasing"));
+        }
+        previous_sequence = event.sequence;
         match event.kind.as_str() {
             "preedit" if !remaining.is_empty() => saw_preedit = true,
             "commit" if saw_preedit => {

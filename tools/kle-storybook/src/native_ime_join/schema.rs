@@ -45,6 +45,7 @@ pub(super) struct OsTranscript {
 #[derive(Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TranscriptEvent {
+    pub(super) sequence: u64,
     pub(super) kind: String,
     pub(super) text: String,
 }

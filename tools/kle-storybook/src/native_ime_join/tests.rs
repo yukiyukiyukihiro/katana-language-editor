@@ -107,6 +107,45 @@ fn verifies_distinct_preedit_and_commit_batches_and_rejects_order_drift() -> Tes
     Ok(())
 }
 
+#[test]
+fn verifies_sparse_sequence_and_rejects_repeated_or_zero_sequence() -> TestResult {
+    let input = window_input(12, 13)?;
+    let mut events = transcript();
+    events[0].sequence = 3;
+    events[1].sequence = 8;
+    assert_eq!(check_events(&input, &events)?, 13);
+    for (preedit, commit) in [(0, 8), (3, 3), (8, 3)] {
+        events[0].sequence = preedit;
+        events[1].sequence = commit;
+        let error = check_events(&input, &events)
+            .err()
+            .ok_or("malformed sequence accepted")?;
+        assert!(error.to_string().contains("not strictly increasing"));
+    }
+    Ok(())
+}
+
+#[test]
+fn preserves_independent_sequences_across_split_ime_commits() -> TestResult {
+    let (first, last) = EXPECTED_NATIVE_IME_COMMIT.split_at('\u{65e5}'.len_utf8());
+    let expected = serde_json::from_value::<Vec<TranscriptEvent>>(json!([
+        {"kind":"preedit","text":"\u{306b}","sequence":3},
+        {"kind":"commit","text":first,"sequence":5},
+        {"kind":"commit","text":last,"sequence":12}
+    ]))?;
+    let input = serde_json::from_value(json!({
+        "batches":[
+            {"frame":2,"events":[{"type":"preedit","text":"\u{306b}"}]},
+            {"frame":4,"events":[{"type":"commit","text":first}]},
+            {"frame":5,"events":[{"type":"commit","text":last}]}
+        ],
+        "committed":EXPECTED_NATIVE_IME_COMMIT,
+        "saw_preedit":true
+    }))?;
+    assert_eq!(check_events(&input, &expected)?, 5);
+    Ok(())
+}
+
 fn window_input(first: u64, second: u64) -> Result<WindowInput, serde_json::Error> {
     serde_json::from_value(json!({
         "batches": [
@@ -121,10 +160,12 @@ fn window_input(first: u64, second: u64) -> Result<WindowInput, serde_json::Erro
 fn transcript() -> [TranscriptEvent; 2] {
     [
         TranscriptEvent {
+            sequence: 1,
             kind: "preedit".into(),
             text: "\u{306b}".into(),
         },
         TranscriptEvent {
+            sequence: 2,
             kind: "commit".into(),
             text: EXPECTED_NATIVE_IME_COMMIT.into(),
         },

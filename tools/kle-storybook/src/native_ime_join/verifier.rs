@@ -106,11 +106,6 @@ fn verify_kuc(
     window: &WindowObservation,
 ) -> Result<(), Box<dyn Error>> {
     let observed = &window.root.observation;
-    let preedit = transcript
-        .events
-        .iter()
-        .rev()
-        .find(|event| event.kind == "preedit");
     if artifact.platform != transcript.platform
         || artifact.revision != transcript.checkout_sha
         || artifact.run.run_id != transcript.run_id
@@ -121,9 +116,33 @@ fn verify_kuc(
         || artifact.rgba_crop != observed.crop
         || artifact.observations != observed.hashes
         || artifact.ime.commit != window.input.committed
-        || preedit.map(|event| event.text.as_str()) != Some(artifact.ime.preedit.as_str())
     {
         return Err(invalid("KUC observation or transcript mismatch").into());
+    }
+    verify_ime_sequence(artifact, transcript)?;
+    Ok(())
+}
+
+fn verify_ime_sequence(
+    artifact: &NativeImeEvidenceArtifact,
+    transcript: &OsTranscript,
+) -> std::io::Result<()> {
+    let preedit = transcript
+        .events
+        .iter()
+        .rev()
+        .find(|event| event.kind == "preedit");
+    let final_commit = transcript
+        .events
+        .last()
+        .filter(|event| event.kind == "commit");
+    if preedit.map(|event| event.text.as_str()) != Some(artifact.ime.preedit.as_str())
+        || preedit.map(|event| event.sequence) != Some(artifact.ime.preedit_sequence)
+        || final_commit.map(|event| event.sequence) != Some(artifact.ime.commit_sequence)
+    {
+        return Err(invalid(
+            "KUC IME event sequence does not match OS transcript",
+        ));
     }
     Ok(())
 }
