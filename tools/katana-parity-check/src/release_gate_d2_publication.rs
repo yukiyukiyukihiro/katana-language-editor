@@ -20,8 +20,7 @@ impl ReleaseGateAudit {
         let preamble = format!("  release:\n{}", body[..first_step].join("\n"));
         if preamble.trim_end() != contract::RELEASE_PREAMBLE {
             return Err(
-                "D2 release must always evaluate both dependencies including manual releases"
-                    .into(),
+                "D2 release must always evaluate all dependencies including manual releases".into(),
             );
         }
         if body

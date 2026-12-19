@@ -102,7 +102,7 @@ impl ReleaseGateAudit {
         let required = [
             "  source-closure:",
             "    uses: ./.github/workflows/source-closure.yml",
-            "    needs: [source-closure, d2-native]",
+            "    needs: [source-closure, d2-native, native-ime]",
             "      - name: Download validated source-closure evidence",
             "          name: source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}",
             "          path: katana-language-editor",

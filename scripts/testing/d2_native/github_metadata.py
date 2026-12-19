@@ -12,6 +12,7 @@ CALLER_PROFILES = {
 REUSABLE_PATH = ".github/workflows/d2-native-acceptance.yml"
 RELEASE_AUXILIARY_PATHS = frozenset((".github/workflows/source-closure.yml",))
 RELEASE_GENERATION_PATH = ".github/workflows/source-closure-generation.yml"
+RELEASE_IME_PATH = ".github/workflows/native-ime-acceptance.yml"
 
 
 def workflow_identity_path(value, qualified=False, ref_required=False):
@@ -64,6 +65,7 @@ def _allowed_reference_shapes(caller_path):
             frozenset((REUSABLE_PATH,)),
             frozenset((REUSABLE_PATH, *RELEASE_AUXILIARY_PATHS)),
             frozenset((REUSABLE_PATH, *RELEASE_AUXILIARY_PATHS, RELEASE_GENERATION_PATH)),
+            frozenset((REUSABLE_PATH, *RELEASE_AUXILIARY_PATHS, RELEASE_GENERATION_PATH, RELEASE_IME_PATH)),
         )
     return allowed_shapes
 
@@ -88,7 +90,7 @@ def reusable_identity(run, caller_path, event_ref, candidate_sha):
     shape = frozenset(paths)
     require(len(paths) == len(shape) and shape in _allowed_reference_shapes(caller_path),
             "unapproved reusable workflow reference shape")
-    strict_candidate_pin = caller_path == ".github/workflows/release.yml" and len(paths) == 3
+    strict_candidate_pin = caller_path == ".github/workflows/release.yml" and RELEASE_GENERATION_PATH in shape
     for path, path_ref, reference_sha, optional_ref in parsed:
         validate_reference_ref(path_ref, reference_sha, optional_ref,
                                candidate_sha if strict_candidate_pin else None)

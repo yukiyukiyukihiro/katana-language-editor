@@ -52,8 +52,19 @@ jobs:
       contents: read
       actions: read
 
+  native-ime:
+    if: >
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected && inputs.publish_crates == true) || (
+        github.event.pull_request.merged == true &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.event.pull_request.head.ref, 'release/v')
+      )
+    uses: ./.github/workflows/native-ime-acceptance.yml
+    permissions:
+      contents: read
+
   release:
-    needs: [source-closure, d2-native]
+    needs: [source-closure, d2-native, native-ime]
     if: >
       always() && (
         (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected) || (
@@ -72,10 +83,12 @@ jobs:
         env:
           SOURCE_RESULT: ${{ needs.source-closure.result }}
           NATIVE_RESULT: ${{ needs.d2-native.result }}
+          IME_RESULT: ${{ needs.native-ime.result }}
         run: |
           set -euo pipefail
           test "$SOURCE_RESULT" = success
           test "$NATIVE_RESULT" = success
+          test "$IME_RESULT" = success
 
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

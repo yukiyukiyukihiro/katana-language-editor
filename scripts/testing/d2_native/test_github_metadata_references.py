@@ -4,7 +4,9 @@ import copy
 import unittest
 
 from .contract import REPO
-from .github_metadata import RELEASE_GENERATION_PATH, REUSABLE_PATH, reusable_identity, validate_run
+from .github_metadata import (
+    RELEASE_GENERATION_PATH, RELEASE_IME_PATH, REUSABLE_PATH, reusable_identity, validate_run,
+)
 
 
 CANDIDATE = "a" * 40
@@ -42,10 +44,10 @@ class ReusableWorkflowReferenceTests(unittest.TestCase):
                               123, 2, CANDIDATE, "pull_request", "refs/pull/16/merge")
         assert_reusable_identity(self, {key: actual[key] for key in identity}, "refs/heads/main", "d" * 40)
 
-    def test_release_accepts_old_two_and_current_explicit_three_shape(self):
+    def test_release_accepts_historical_shapes_and_exact_current_shape(self):
         old = [reference(REUSABLE_PATH), reference(SOURCE_CLOSURE)]
         current = old + [reference(RELEASE_GENERATION_PATH)]
-        for references in (old, current):
+        for references in (old, current, current + [reference(RELEASE_IME_PATH)]):
             with self.subTest(reference_count=len(references)):
                 identity = reusable_identity(run(references), ".github/workflows/release.yml", "main", CANDIDATE)
                 assert_reusable_identity(self, identity, "main", CANDIDATE)
@@ -83,6 +85,8 @@ class ReusableWorkflowReferenceTests(unittest.TestCase):
         duplicate.append(reference(REUSABLE_PATH))
         cases.append(duplicate)
         cases.append(valid + [reference(".github/workflows/unapproved.yml")])
+        cases.append(valid + [reference(RELEASE_IME_PATH, sha="b" * 40)])
+        cases.append(valid[:2] + [reference(RELEASE_IME_PATH)])
         foreign = copy.deepcopy(valid)
         foreign[0]["path"] = "other/repo/" + REUSABLE_PATH + "@main"
         cases.append(foreign)

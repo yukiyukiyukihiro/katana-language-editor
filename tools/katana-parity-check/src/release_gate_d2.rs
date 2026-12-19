@@ -58,6 +58,7 @@ impl ReleaseGateAudit {
             contract::RELEASE_SOURCE_CLOSURE_CALL,
         )?;
         Self::validate_d2_job(release, "d2-native", contract::RELEASE_NATIVE_CALL)?;
+        Self::validate_d2_job(release, "native-ime", contract::RELEASE_IME_CALL)?;
         Self::validate_d2_release(release)?;
         Self::validate_d2_recipes(justfile)
     }

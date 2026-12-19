@@ -1,0 +1,83 @@
+name: KLE native IME acceptance
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: Capture native IME (${{ matrix.platform }})
+    runs-on: [self-hosted, '${{ matrix.runner }}', kle-native-ime]
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos
+            runner: macOS
+            python: python3
+            executable_suffix: ''
+            driver_digest: KLE_NATIVE_IME_DRIVER_SHA256_MACOS
+          - platform: windows
+            runner: Windows
+            python: python
+            executable_suffix: .exe
+            driver_digest: KLE_NATIVE_IME_DRIVER_SHA256_WINDOWS
+          - platform: linux
+            runner: Linux
+            python: python3
+            executable_suffix: ''
+            driver_digest: KLE_NATIVE_IME_DRIVER_SHA256_LINUX
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_BUILD_JOBS: 1
+      CARGO_INCREMENTAL: 0
+      NATIVE_PLATFORM: ${{ matrix.platform }}
+      PYTHON: ${{ matrix.python }}
+      STORYBOOK: target/debug/kle-storybook${{ matrix.executable_suffix }}
+    steps:
+      - name: Checkout KLE
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Require provisioned IME driver
+        env:
+          KLE_NATIVE_IME_DRIVER_SHA256: ${{ vars[matrix.driver_digest] }}
+        run: |
+          set -euo pipefail
+          test -n "$KLE_NATIVE_IME_DRIVER_SHA256"
+          test -f "${KLE_NATIVE_IME_DRIVER:?missing station IME driver}"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
+        with:
+          toolchain: stable
+
+      - name: Build KLE Storybook
+        run: cargo build --locked -p kle-storybook --features native-acceptance
+
+      - name: Capture native IME
+        env:
+          KLE_NATIVE_IME_DRIVER_SHA256: ${{ vars[matrix.driver_digest] }}
+        run: |
+          set -euo pipefail
+          "$PYTHON" -B scripts/testing/native_ime_capture.py --app "$STORYBOOK" --output "$RUNNER_TEMP/kle-native-ime-evidence"
+
+      - name: Verify native IME evidence
+        run: |
+          set -euo pipefail
+          "$STORYBOOK" --verify-native-ime-platform "$RUNNER_TEMP/kle-native-ime-evidence" "$NATIVE_PLATFORM" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+
+      - name: Upload native IME evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: kle-native-ime-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.platform }}
+          path: ${{ runner.temp }}/kle-native-ime-evidence
+          if-no-files-found: error
+          retention-days: 14

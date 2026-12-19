@@ -40,10 +40,11 @@ fn native_ime_publication_step_is_required_and_cannot_skip_verification() -> Res
 
 #[test]
 fn release_workflow_requires_same_run_source_closure_handoff() -> Result<(), String> {
-    let workflow = RELEASE_WORKFLOW.replace("    needs: [source-closure, d2-native]\n", "");
+    let workflow =
+        RELEASE_WORKFLOW.replace("    needs: [source-closure, d2-native, native-ime]\n", "");
     let lines = workflow.lines().collect::<Vec<_>>();
     let result = ReleaseGateAudit::validate_release_source_closure_handoff_from_lines(&lines);
-    assert_error_contains(result, "needs: [source-closure, d2-native]")
+    assert_error_contains(result, "needs: [source-closure, d2-native, native-ime]")
 }
 
 #[test]

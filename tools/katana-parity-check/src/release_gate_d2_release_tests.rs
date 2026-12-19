@@ -2,6 +2,9 @@ use super::super::{NATIVE, PREFLIGHT, STORYBOOK};
 use super::{mutate, validate};
 use crate::release_gate_sources::{JUSTFILE, RELEASE_WORKFLOW, TEST_AND_BUILD_WORKFLOW};
 
+#[path = "release_gate_d2_release_justfile_tests.rs"]
+mod local_gate;
+
 #[test]
 fn d2_release_rejects_bypass_missing_proof_and_wrong_provenance() -> Result<(), String> {
     reject_release_dependency_changes()?;
@@ -12,10 +15,13 @@ fn d2_release_rejects_bypass_missing_proof_and_wrong_provenance() -> Result<(), 
 fn reject_release_dependency_changes() -> Result<(), String> {
     for (before, after) in [
         (
-            "needs: [source-closure, d2-native]",
+            "needs: [source-closure, d2-native, native-ime]",
             "needs: source-closure",
         ),
-        ("needs: [source-closure, d2-native]", "needs: d2-native"),
+        (
+            "needs: [source-closure, d2-native, native-ime]",
+            "needs: d2-native",
+        ),
         ("always() && (", "success() && ("),
         ("test \"$SOURCE_RESULT\" = success", "true"),
         ("test \"$NATIVE_RESULT\" = success", "true"),
@@ -119,7 +125,7 @@ fn reject_late_release_proof(missing: &str, proof: &str) -> Result<(), String> {
 #[test]
 fn d2_rejects_default_feature_and_local_gate_regressions() -> Result<(), String> {
     reject_storybook_native_feature_mutations()?;
-    reject_justfile_release_gate_mutations()
+    local_gate::reject_justfile_release_gate_mutations()
 }
 
 fn reject_storybook_native_feature_mutations() -> Result<(), String> {
@@ -147,64 +153,5 @@ fn reject_storybook_native_feature_mutations() -> Result<(), String> {
             .is_err()
         );
     }
-    Ok(())
-}
-
-fn reject_justfile_release_gate_mutations() -> Result<(), String> {
-    reject_justfile_environment_mutations()?;
-    reject_justfile_gate_invocation_mutations()
-}
-
-fn reject_justfile_environment_mutations() -> Result<(), String> {
-    for (before, after) in [
-        (
-            "env_var_or_default(\"D2_NATIVE_RECEIPT\", \"\")",
-            "env_var(\"D2_NATIVE_RECEIPT\")",
-        ),
-        (
-            "KATANA_REPO := env_var_or_default(\"KATANA_REPO\", \"\")",
-            "KATANA_REPO := env_var(\"KATANA_REPO\")",
-        ),
-    ] {
-        reject_justfile_release_gate_mutation(before, after)?;
-    }
-    Ok(())
-}
-
-fn reject_justfile_gate_invocation_mutations() -> Result<(), String> {
-    for (before, after) in [
-        ("base-tests --jobs {{JOBS}}", "native --jobs {{JOBS}}"),
-        (
-            "${KLE_D2_LOCAL_EVIDENCE_DIR:-${TMPDIR:-/tmp}}",
-            "${TMPDIR:-/tmp}",
-        ),
-        (
-            "--fail-under-lines {{COVERAGE_MIN_LINES}}",
-            "--fail-under-lines 63",
-        ),
-        ("    just d2-native-receipt-check\n", ""),
-        (
-            "--expected-sha \"$(git rev-parse HEAD)\"",
-            "--expected-sha \"$(git rev-parse HEAD)\" --in-job",
-        ),
-    ] {
-        reject_justfile_release_gate_mutation(before, after)?;
-    }
-    Ok(())
-}
-
-fn reject_justfile_release_gate_mutation(before: &str, after: &str) -> Result<(), String> {
-    let justfile = mutate(JUSTFILE, before, after)?;
-    assert!(
-        validate(
-            NATIVE,
-            TEST_AND_BUILD_WORKFLOW,
-            PREFLIGHT,
-            RELEASE_WORKFLOW,
-            STORYBOOK,
-            &justfile
-        )
-        .is_err()
-    );
     Ok(())
 }
