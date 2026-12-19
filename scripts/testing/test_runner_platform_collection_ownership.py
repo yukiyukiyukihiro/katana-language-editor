@@ -1,6 +1,7 @@
 """Typed helper-unit retention fixtures, not real OS unreap-failure evidence."""
 
 import inspect
+import json
 import sys
 import unittest
 
@@ -101,6 +102,11 @@ class CollectionOwnershipHelperTests(CollectionFixture, unittest.TestCase):
             self.assertEqual(observation.processes, [])
         finally:
             sys.setprofile(previous)
+        observation.capture()
+        [archive] = (self.root / "tmp/acceptance").glob("ownership-*.json")
+        record = json.loads(archive.read_bytes())
+        self.assertIs(record["import_marker_present"], False)
+        self.assertIsNone(record["readiness"]["connected_at"])
 
     def typed_failure(self, complete=False):
         return LeafCleanupError(TimeoutError("typed helper fixture"),

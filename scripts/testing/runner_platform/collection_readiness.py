@@ -16,7 +16,7 @@ class CollectionReadiness:
         self.sockets = [self.listener]
         self.error, self.close_errors = None, []
         self.attempted, self.valid, self.reads = False, False, 0
-        self.started = self.frame_at = self.ready_at = self.finished = None
+        self.started = self.connected_at = self.frame_at = self.ready_at = self.finished = None
         self.deadline = self.pid = self.failed_at = None
         try:
             self.listener.bind(("127.0.0.1", 0))
@@ -79,6 +79,7 @@ class CollectionReadiness:
             self.listener.settimeout(self.remaining())
             connection, _ = self.listener.accept()
             self.sockets.append(connection)
+            self.connected_at = time.monotonic()
             self.receive(connection)
             ready_at = time.monotonic()
             self.remaining(ready_at)
@@ -100,7 +101,8 @@ class CollectionReadiness:
     def record(self):
         return dict(attempted=self.attempted, valid=self.valid, nonce=self.nonce,
                     pid=self.pid, deadline=self.deadline, started=self.started,
-                    limit=self.deadline, frame_at=self.frame_at, ready_at=self.ready_at,
+                    limit=self.deadline, connected_at=self.connected_at,
+                    frame_at=self.frame_at, ready_at=self.ready_at,
                     failed_at=self.failed_at, finished=self.finished, reads=self.reads,
                     error=None if self.error is None else repr(self.error),
                     close_errors=[repr(error) for error in self.close_errors],

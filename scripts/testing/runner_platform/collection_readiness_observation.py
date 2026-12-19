@@ -140,6 +140,7 @@ class ProcessObservation:
                         launch=getattr(self.fixture, "last_launch", None) if self.processes else None,
                         primary=None if self.primary is None else repr(self.primary),
                         callback_errors=[repr(error) for error in self.errors],
+                        import_marker_present=(directory / "import-entered").is_file() if self.readiness else None,
                         readiness=None if self.readiness is None else self.readiness.record())
         exclusive_json(directory / ("ownership-" + secrets.token_hex(8) + ".json"), document)
 
