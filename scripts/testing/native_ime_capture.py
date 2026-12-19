@@ -21,6 +21,7 @@ from native_ime_capture_files import assemble
 
 ROOT = Path(__file__).resolve().parents[2]
 CAPTURE_TIMEOUT = 90
+CAPTURE_CHECK_INTERVAL = 0.05
 PROCESS_REAP_TIMEOUT = 5
 DRIVER_LIMIT = 128 * 1024 * 1024
 OS_IDENTITIES = {"Darwin": ("macos", "macOS"), "Linux": ("linux", "Linux"),
@@ -69,10 +70,25 @@ def _without_tokens(environment):
             if key not in {"GH_TOKEN", "GITHUB_TOKEN", "ACTIONS_RUNTIME_TOKEN", "CARGO_REGISTRY_TOKEN"}}
 
 
-def _wait_success(process, deadline, label):
-    remaining = deadline - time.monotonic()
-    require(remaining > 0, "native IME capture deadline exceeded")
-    require(process.wait(timeout=remaining) == 0, f"native IME {label} did not exit successfully")
+def _wait_capture_success(children, deadline):
+    while True:
+        pending = []
+        for process, label in children:
+            status = process.poll()
+            if status is None:
+                pending.append(process)
+            else:
+                require(status == 0, f"native IME {label} did not exit successfully")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("native IME capture deadline exceeded")
+        if not pending:
+            return
+        # WHY: 片方の待機中も、もう片方の異常終了を同じ期限内に回収する。
+        try:
+            pending[0].wait(timeout=min(remaining, CAPTURE_CHECK_INTERVAL))
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def _reap(process):
@@ -109,8 +125,7 @@ def _capture(app, driver, work, output, identity, environment):
         driver_child = subprocess.Popen(_driver_command(driver, app_child.pid, identity, challenge,
                                                         observation, driver_output),
                                         cwd=work, env=env, stdin=subprocess.DEVNULL)
-        _wait_success(driver_child, deadline, "driver")
-        _wait_success(app_child, deadline, "Storybook")
+        _wait_capture_success(((driver_child, "driver"), (app_child, "Storybook")), deadline)
     finally:
         try:
             _reap(driver_child)

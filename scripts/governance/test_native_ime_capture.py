@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "testing"))
 
-from native_ime_capture import (_reap, _wait_success, qualified_identity,
+from native_ime_capture import (_reap, _wait_capture_success, qualified_identity,
                                 snapshot_driver, validate_driver)
 
 
@@ -83,19 +83,55 @@ class NativeImeCaptureTests(unittest.TestCase):
         failed = subprocess.Popen([sys.executable, "-c", "raise SystemExit(3)"])
         try:
             with self.assertRaisesRegex(ValueError, "did not exit successfully"):
-                _wait_success(failed, time.monotonic() + 5, "driver")
+                _wait_capture_success(((failed, "driver"),), time.monotonic() + 5)
         finally:
             _reap(failed)
         self.assertEqual(failed.returncode, 3)
 
         sleeping = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
         try:
-            with self.assertRaises(subprocess.TimeoutExpired):
-                _wait_success(sleeping, time.monotonic() + 0.1, "Storybook")
+            with self.assertRaises(TimeoutError):
+                _wait_capture_success(((sleeping, "Storybook"),), time.monotonic() + 0.1)
         finally:
             _reap(sleeping)
         self.assertIsNotNone(sleeping.returncode)
         self.assertNotEqual(sleeping.returncode, 0)
+
+    def test_storybook_failure_is_reported_while_driver_is_still_waiting(self):
+        driver = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        storybook = None
+        try:
+            storybook = subprocess.Popen([sys.executable, "-c", "raise SystemExit(7)"])
+            with self.assertRaisesRegex(ValueError, "Storybook did not exit successfully"):
+                _wait_capture_success(((driver, "driver"), (storybook, "Storybook")),
+                                      time.monotonic() + 5)
+            self.assertIsNone(driver.poll())
+        finally:
+            try:
+                _reap(driver)
+            finally:
+                _reap(storybook)
+        self.assertEqual(storybook.returncode, 7)
+        self.assertIsNotNone(driver.returncode)
+
+    def test_clean_children_succeed_in_either_inspection_order(self):
+        for inspection_order in (False, True):
+            with self.subTest(inspection_order=inspection_order):
+                driver = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.05)"])
+                storybook = None
+                try:
+                    storybook = subprocess.Popen([sys.executable, "-c", "raise SystemExit(0)"])
+                    children = ((driver, "driver"), (storybook, "Storybook"))
+                    if inspection_order:
+                        children = children[::-1]
+                    _wait_capture_success(children, time.monotonic() + 5)
+                finally:
+                    try:
+                        _reap(driver)
+                    finally:
+                        _reap(storybook)
+                self.assertEqual(driver.returncode, 0)
+                self.assertEqual(storybook.returncode, 0)
 
 
 if __name__ == "__main__":
