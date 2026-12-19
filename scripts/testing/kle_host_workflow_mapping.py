@@ -19,16 +19,26 @@ def main():
     collection = root / "source-collection"
     review = root / "mapping-review"
     mapping = verified_mapping(Path(inputs.MAPPING_PATH), inputs.checked_in_mapping())
+    stage_review(collection, review, mapping)
+
+
+def stage_review(collection, review, mapping):
     review.mkdir(exist_ok=False)
-    with (review / inputs.MAPPING_NAME).open("xb") as output:
-        output.write(mapping)
-    for name in inputs.REVIEWED_MEMBERS - {inputs.MAPPING_NAME}:
-        path = collection / name
-        require(path.is_file() and not path.is_symlink() and path.stat().st_size,
-                f"missing or invalid reviewed source input: {name}")
-        shutil.copyfile(path, review / name)
-    args = inputs.input_args(review)
-    inputs.closure("validate-total-mapping", *args)
+    accepted = False
+    try:
+        with (review / inputs.MAPPING_NAME).open("xb") as output:
+            output.write(mapping)
+        for name in inputs.REVIEWED_MEMBERS - {inputs.MAPPING_NAME}:
+            path = collection / name
+            require(path.is_file() and not path.is_symlink() and path.stat().st_size,
+                    f"missing or invalid reviewed source input: {name}")
+            shutil.copyfile(path, review / name)
+        args = inputs.input_args(review)
+        inputs.closure("validate-total-mapping", *args)
+        accepted = True
+    finally:
+        if not accepted:
+            shutil.rmtree(review)
 
 
 def verified_mapping(path, checked_in):

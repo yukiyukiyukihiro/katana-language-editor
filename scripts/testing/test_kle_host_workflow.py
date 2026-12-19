@@ -37,6 +37,27 @@ class CanonicalInputTests(unittest.TestCase):
             "leaf-manifest.json", "source-closure.json", "branch-catalog.json",
             "generic-interaction-mapping.json",
         ])
+        self.assert_review_staging_failure()
+
+    def assert_review_staging_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            collection = Path(directory) / "source-collection"
+            review = Path(directory) / "mapping-review"
+            collection.mkdir()
+            for name in inputs.REVIEWED_MEMBERS - {inputs.MAPPING_NAME}:
+                (collection / name).write_bytes(b"nonempty source unit fixture")
+            with patch.object(inputs, "closure", side_effect=ValueError("mapping rejected")) as validate:
+                with self.assertRaisesRegex(ValueError, "mapping rejected"):
+                    mapping.stage_review(collection, review, b"checked mapping")
+                validate.assert_called_once_with("validate-total-mapping", *inputs.input_args(review))
+            self.assertFalse(review.exists())
+            with patch.object(inputs, "closure", return_value=None):
+                mapping.stage_review(collection, review, b"previous validated mapping")
+            existing = review / inputs.MAPPING_NAME
+            self.assertEqual({member.name for member in review.iterdir()}, inputs.REVIEWED_MEMBERS)
+            with self.assertRaises(FileExistsError):
+                mapping.stage_review(collection, review, b"replacement")
+            self.assertEqual(existing.read_bytes(), b"previous validated mapping")
 
     def test_mapping_hash_uses_exact_checked_in_bytes(self):
         checked = b"opaque byte string for the digest unit\n"
