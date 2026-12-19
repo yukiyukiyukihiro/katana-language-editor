@@ -2,10 +2,12 @@ use std::path::Path;
 
 use super::checkout::read_and_verify;
 use super::reviewed_source::{RoutePin, SourceEvidence, inspect_sources};
+use crate::source_closure::model::BranchCatalogArtifact;
 use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidatesReport;
 
 mod effects;
 mod pins;
+mod scope_branches;
 mod status;
 use pins::{DIAGNOSTICS, DISPATCH, FRAME, PANEL, RENDERER, SCOPE, STATE, STATUS};
 
@@ -17,6 +19,7 @@ pub(super) struct ProblemsPanelDiagnostic {
     sources: Vec<SourceEvidence>,
     requirements: &'static [RequirementSources],
     toggle_candidate_fingerprint: String,
+    direct_scope_branches: scope_branches::ScopeBranches,
     diagnostic_effects: effects::DiagnosticEffects,
     status_bar: status::StatusBarDiagnostic,
 }
@@ -36,6 +39,7 @@ struct SourceSpan {
 
 pub(super) fn audit(
     root: &Path,
+    branches: &BranchCatalogArtifact,
     candidates: &StructuredLeafCandidatesReport,
 ) -> Result<ProblemsPanelDiagnostic, String> {
     let sources = inspect_sources(pins::SOURCES, |path| read_and_verify(root, path))?;
@@ -47,6 +51,7 @@ pub(super) fn audit(
         sources,
         requirements: REQUIREMENTS,
         toggle_candidate_fingerprint: toggle.identity_fingerprint.clone(),
+        direct_scope_branches: scope_branches::capture(&branches.branches)?,
         diagnostic_effects: effects::audit(root, candidates)?,
         status_bar: status::audit(root)?,
     })

@@ -64,7 +64,7 @@ impl RouteDiagnostics {
             image_ingest_route_diagnostic: image_ingest_route::audit(root)?,
             preview_side_rail_diagnostic: preview_side_rail::audit(root, candidates)?,
             theme_refresh_diagnostic: theme_refresh::audit(root, candidates)?,
-            problems_panel_diagnostic: problems_panel::audit(root, candidates)?,
+            problems_panel_diagnostic: problems_panel::audit(root, branches, candidates)?,
             workspace_search_route_diagnostic: workspace_search_route::audit(root)?,
         })
     }
