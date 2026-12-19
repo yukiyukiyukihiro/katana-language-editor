@@ -18,10 +18,10 @@ def main():
     require(not sys.argv[1:], "unknown mapping preparation operation")
     collection = root / "source-collection"
     review = root / "mapping-review"
-    mapping = Path(inputs.MAPPING_PATH)
-    require(mapping.read_bytes() == inputs.checked_in_mapping(), "working mapping differs from HEAD")
+    mapping = verified_mapping(Path(inputs.MAPPING_PATH), inputs.checked_in_mapping())
     review.mkdir(exist_ok=False)
-    shutil.copyfile(mapping, review / inputs.MAPPING_NAME)
+    with (review / inputs.MAPPING_NAME).open("xb") as output:
+        output.write(mapping)
     for name in inputs.REVIEWED_MEMBERS - {inputs.MAPPING_NAME}:
         path = collection / name
         require(path.is_file() and not path.is_symlink() and path.stat().st_size,
@@ -29,6 +29,13 @@ def main():
         shutil.copyfile(path, review / name)
     args = inputs.input_args(review)
     inputs.closure("validate-total-mapping", *args)
+
+
+def verified_mapping(path, checked_in):
+    require(path.is_file() and not path.is_symlink(), "missing or invalid working mapping")
+    raw = path.read_bytes()
+    require(raw == checked_in, "working mapping differs from HEAD")
+    return raw
 
 
 def validate_raw(root):

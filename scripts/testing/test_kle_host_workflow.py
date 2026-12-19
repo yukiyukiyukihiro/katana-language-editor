@@ -1,11 +1,13 @@
 """Pure contract units. No substitute for real source, hosted jobs or capture."""
 
 import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import kle_host_workflow_inputs as inputs
+import kle_host_workflow_mapping as mapping
 import kle_host_workflow_producer as producer
 import kle_host_workflow_reviewed as reviewed
 
@@ -47,6 +49,16 @@ class CanonicalInputTests(unittest.TestCase):
         del members["branch-catalog.json"]
         with self.assertRaisesRegex(ValueError, "member set"):
             inputs.validate_reviewed_files(members, checked)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / inputs.MAPPING_NAME
+            with self.assertRaisesRegex(ValueError, "invalid working mapping"):
+                mapping.verified_mapping(path, checked)
+            path.write_bytes(checked)
+            verified = mapping.verified_mapping(path, checked)
+            path.write_bytes(checked.rstrip())
+            self.assertEqual(verified, checked)
+            with self.assertRaisesRegex(ValueError, "differs from HEAD"):
+                mapping.verified_mapping(path, checked)
 
     def test_selector_rejects_noncanonical_and_unrelated_identity_fields(self):
         for case in ("duplicate-key", "noncanonical-fingerprint", "unrelated-leaf"):
