@@ -8,6 +8,7 @@ use std::{
 
 mod activity;
 mod chrome;
+mod diagnostics;
 mod dialog;
 mod empty;
 mod history_restore;
@@ -18,6 +19,9 @@ pub(super) mod tabs;
 mod types;
 mod update;
 
+pub use diagnostics::{
+    WorkspaceDiagnosticNavigation, WorkspaceDiagnosticNavigationError, WorkspaceDiagnosticRow,
+};
 pub use dialog::WorkspaceDialogLog;
 pub(crate) use dialog::WorkspaceDialogPort;
 pub(crate) use scope::WorkspaceEffectScope;
@@ -126,6 +130,7 @@ impl HostProjectionProvider for WorkspaceLeaseProvider {
 #[derive(Default)]
 pub(super) struct WorkspaceProjectionState {
     pub(super) revision: u64,
+    diagnostic_root: Option<(uuid::Uuid, u64)>,
     outcome: WorkspaceEffectLog,
     tabs: WorkspaceTabLog,
     pub(super) retained_tabs: Option<Rc<tabs::RetainedTabSession>>,

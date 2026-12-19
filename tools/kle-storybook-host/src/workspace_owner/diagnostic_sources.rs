@@ -35,7 +35,7 @@ fn is_lintable_markdown(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown"))
 }
 
-fn source_text(
+pub(super) fn source_text(
     path: &Path,
     host: Option<&FunctionalEditorHost>,
 ) -> Result<Option<String>, HostError> {

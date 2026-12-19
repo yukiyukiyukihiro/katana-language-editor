@@ -13,6 +13,23 @@ struct CachedDocument {
     text: String,
     context: Rc<DiagnosticContext>,
     diagnostics: Vec<MarkdownDiagnostic>,
+    row_ids: Vec<uuid::Uuid>,
+}
+
+impl CachedDocument {
+    fn new(
+        text: String,
+        context: Rc<DiagnosticContext>,
+        diagnostics: Vec<MarkdownDiagnostic>,
+    ) -> Self {
+        let row_ids = diagnostics.iter().map(|_| uuid::Uuid::new_v4()).collect();
+        Self {
+            text,
+            context,
+            diagnostics,
+            row_ids,
+        }
+    }
 }
 
 #[derive(PartialEq, Eq)]
@@ -30,6 +47,20 @@ impl DiagnosticCache {
         self.documents
             .get(path)
             .map_or(&[], |entry| entry.diagnostics.as_slice())
+    }
+
+    pub(in crate::workspace_owner) fn row_id(
+        &self,
+        path: &Path,
+        index: usize,
+    ) -> Option<uuid::Uuid> {
+        self.documents.get(path)?.row_ids.get(index).copied()
+    }
+
+    pub(in crate::workspace_owner) fn matches_text(&self, path: &Path, text: &str) -> bool {
+        self.documents
+            .get(path)
+            .is_some_and(|entry| entry.text == text)
     }
 
     pub(super) fn refresh(
@@ -50,11 +81,7 @@ impl DiagnosticCache {
             let diagnostics = evaluate(&source, options, settings)?;
             updated.push((
                 source.path,
-                CachedDocument {
-                    text: source.text,
-                    context: Rc::clone(&context),
-                    diagnostics,
-                },
+                CachedDocument::new(source.text, Rc::clone(&context), diagnostics),
             ));
         }
         self.documents.extend(updated);

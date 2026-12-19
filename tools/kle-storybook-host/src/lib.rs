@@ -54,7 +54,8 @@ pub mod test_support;
 
 pub use workspace_owner::projection::{
     BoundObservedRuntime, ObservedDocumentEffectError, PendingDocumentEffect, StagedDocumentFrame,
-    StagedForwardError, WorkspaceInputScope,
+    StagedForwardError, WorkspaceDiagnosticNavigation, WorkspaceDiagnosticNavigationError,
+    WorkspaceDiagnosticRow, WorkspaceInputScope,
 };
 
 pub use workspace_owner::WorkspaceScanSetupError;

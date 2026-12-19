@@ -1,4 +1,5 @@
 use katana_ui_core::molecule::{DiagnosticId, DiagnosticsListEvent};
+use katana_ui_core::text_surface::{TextSurfaceScrollRequestToken, TextSurfaceScrollTarget};
 use kle_storybook_host::{
     ActiveDocumentView, AppGroupStore, BootstrapClipboard, CallerOwnedDocuments,
     DocumentSelectionOutcome, TextAccessPolicy, WorkspaceAppOwner, WorkspaceBootstrap,
@@ -24,6 +25,22 @@ pub(super) struct WorkspaceDiagnosticTarget {
 }
 
 impl WorkspaceDiagnosticTarget {
+    fn pending_target(&self) -> TestResult<TextSurfaceScrollRequestToken> {
+        let owner = self.owner.borrow();
+        let request = owner
+            .view()
+            .search?
+            .and_then(|search| search.pending_scroll)
+            .ok_or("workspace did not project a pending logical row")?;
+        assert_eq!(
+            request.target,
+            TextSurfaceScrollTarget::LogicalRow {
+                logical_row: self.line
+            }
+        );
+        Ok(request.token)
+    }
+
     pub(super) fn new(workspace: &Path, file: PathBuf, line: usize) -> TestResult<Self> {
         let owner = boot_workspace(workspace)?;
         assert!(matches!(owner.view().active, ActiveDocumentView::None));

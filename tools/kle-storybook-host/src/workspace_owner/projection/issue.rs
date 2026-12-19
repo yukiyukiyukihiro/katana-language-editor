@@ -37,8 +37,11 @@ impl WorkspaceLeaseProvider {
             revision,
             catalog,
         )?;
-        tabs.with_activity(Rc::clone(&self.activity))
-            .compose(lease, revision, false)
+        let lease = tabs
+            .with_activity(Rc::clone(&self.activity))
+            .compose(lease, revision, false)?;
+        owner.projection.diagnostic_root = Some((self.tab_root, revision));
+        Ok(lease)
     }
 
     fn document_lease(

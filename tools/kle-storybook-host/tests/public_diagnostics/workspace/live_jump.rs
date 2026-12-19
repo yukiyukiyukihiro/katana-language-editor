@@ -7,10 +7,10 @@ use katana_ui_core::{
         DiagnosticId, DiagnosticItem, DiagnosticLocation, DiagnosticSeverity, DiagnosticsList,
         DiagnosticsListEvent, DiagnosticsListOptions,
     },
-    text_surface::{TextSurfaceScrollRequestToken, TextSurfaceScrollTarget},
+    text_surface::TextSurfaceScrollRequestToken,
 };
 use kle_storybook_host::{
-    SelectionIntent, WorkspaceAppOwner, WorkspaceLeaseProvider, WorkspaceViewMode,
+    SelectionIntent, WorkspaceDiagnosticNavigation, WorkspaceLeaseProvider, WorkspaceViewMode,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -27,12 +27,15 @@ fn accesskit_diagnostic_click_scrolls_the_same_workspace_root() -> TestResult {
     let path = directory.path().join("diagnostic.md");
     let text = long_document();
     std::fs::write(&path, &text)?;
-    let (target, item) = prepare(directory.path(), path)?;
-    let (mut root, mut provider) = workspace_root(&target, &item)?;
-    click_problem(&mut root, &target, &item)?;
+    let target = prepare(directory.path(), path)?;
+    let (mut root, mut provider, navigation, item) = workspace_root(&target)?;
+    click_problem(&mut root, &item)?;
+    provider
+        .activate_diagnostic(navigation, &item.id)?
+        .binding_epoch?;
     let lease = provider.synchronize_lease().map_err(debug)?;
     root.root.synchronize_projection(lease).map_err(debug)?;
-    let token = pending_target(&target)?;
+    let token = target.pending_target()?;
     root.frame(Vec::new())?;
     assert_scroll(&mut root, &token)?;
     target.assert_jump(&text)?;
@@ -48,10 +51,7 @@ fn long_document() -> String {
     format!("# Title\n\n{body}### Skipped heading\n\nThe document continues.\n")
 }
 
-fn prepare(
-    workspace: &Path,
-    file: PathBuf,
-) -> TestResult<(WorkspaceDiagnosticTarget, DiagnosticItem)> {
+fn prepare(workspace: &Path, file: PathBuf) -> TestResult<WorkspaceDiagnosticTarget> {
     let mut owner = boot_workspace(workspace)?;
     owner
         .select_document(&file, SelectionIntent::Background)?
@@ -60,50 +60,64 @@ fn prepare(
         owner.view().active,
         kle_storybook_host::ActiveDocumentView::None
     ));
-    let (line, item) = diagnostic_item(&mut owner, &file)?;
-    let target = WorkspaceDiagnosticTarget {
-        owner: Rc::new(RefCell::new(owner)),
-        file,
-        line,
-    };
-    Ok((target, item))
-}
-
-fn diagnostic_item(
-    owner: &mut WorkspaceAppOwner,
-    file: &Path,
-) -> TestResult<(usize, DiagnosticItem)> {
     let report = owner.diagnostic_report()?;
-    let mut matching = report.diagnostics.iter().filter(|entry| {
-        entry.file == file && entry.rule_id == RULE && entry.official_meta.is_some()
-    });
-    let diagnostic = matching.next().ok_or("workspace did not report MD001")?;
-    assert!(
-        matching.next().is_none(),
-        "fixture has multiple MD001 diagnostics"
-    );
-    let line = diagnostic.range.start_line;
+    let line = report
+        .diagnostics
+        .iter()
+        .find(|entry| entry.file == file && entry.rule_id == RULE)
+        .ok_or("workspace did not report MD001")?
+        .range
+        .start_line;
     assert!(
         line > PARAGRAPHS,
         "target must start beyond the initial viewport"
     );
-    let item = DiagnosticItem::new(
-        RULE,
+    Ok(WorkspaceDiagnosticTarget {
+        owner: Rc::new(RefCell::new(owner)),
+        file,
+        line,
+    })
+}
+
+fn diagnostic_item(
+    navigation: &WorkspaceDiagnosticNavigation,
+    target: &WorkspaceDiagnosticTarget,
+) -> TestResult<DiagnosticItem> {
+    let mut matching = navigation
+        .rows()
+        .iter()
+        .filter(|row| row.diagnostic().file == target.file && row.diagnostic().rule_id == RULE);
+    let row = matching.next().ok_or("workspace did not project MD001")?;
+    assert!(
+        matching.next().is_none(),
+        "fixture has multiple MD001 diagnostics"
+    );
+    let diagnostic = row.diagnostic();
+    assert_eq!(diagnostic.range.start_line, target.line);
+    Ok(DiagnosticItem::new(
+        row.id().as_str(),
         DiagnosticSeverity::Warning,
         &diagnostic.message,
         DiagnosticLocation::new(
             "diagnostic.md",
-            u32::try_from(line)?,
+            u32::try_from(target.line)?,
             u32::try_from(diagnostic.range.start_column)?,
         ),
-    );
-    Ok((line, item))
+    ))
 }
 
 fn workspace_root(
     target: &WorkspaceDiagnosticTarget,
-    item: &DiagnosticItem,
-) -> TestResult<(RetainedDiagnostics, WorkspaceLeaseProvider)> {
+) -> TestResult<(
+    RetainedDiagnostics,
+    WorkspaceLeaseProvider,
+    WorkspaceDiagnosticNavigation,
+    DiagnosticItem,
+)> {
+    let mut provider = WorkspaceLeaseProvider::new(Rc::clone(&target.owner));
+    let lease = provider.retain_lease().map_err(debug)?;
+    let navigation = provider.diagnostic_navigation()?;
+    let item = diagnostic_item(&navigation, target)?;
     let list = DiagnosticsList::new("Problems")
         .option(DiagnosticsListOptions {
             navigate_on_activation: true,
@@ -111,19 +125,15 @@ fn workspace_root(
         })
         .item(item.clone());
     let projection = StatusDiagnosticsProjectionLease::new().with_diagnostics_list(list);
-    let mut provider = WorkspaceLeaseProvider::new(Rc::clone(&target.owner));
-    let lease = provider
-        .retain_lease()
-        .map_err(debug)?
-        .with_status_diagnostics(projection);
-    Ok((RetainedDiagnostics::with_lease(lease)?, provider))
+    Ok((
+        RetainedDiagnostics::with_lease(lease.with_status_diagnostics(projection))?,
+        provider,
+        navigation,
+        item,
+    ))
 }
 
-fn click_problem(
-    root: &mut RetainedDiagnostics,
-    target: &WorkspaceDiagnosticTarget,
-    item: &DiagnosticItem,
-) -> TestResult {
+fn click_problem(root: &mut RetainedDiagnostics, item: &DiagnosticItem) -> TestResult {
     let ready = Rc::new(Cell::new(false));
     root.dispatch = queue_jump(Rc::clone(&ready), item.id.clone());
     let node = root.target(&format!("Warning: {}", item.message))?;
@@ -140,11 +150,6 @@ fn click_problem(
             },
         ]
     );
-    target
-        .owner
-        .borrow_mut()
-        .select_document_and_jump(&target.file, target.line)?
-        .binding_epoch?;
     Ok(())
 }
 
@@ -157,22 +162,6 @@ fn queue_jump(ready: Rc<Cell<bool>>, expected: DiagnosticId) -> RootDispatch {
         }
         Ok(())
     })
-}
-
-fn pending_target(target: &WorkspaceDiagnosticTarget) -> TestResult<TextSurfaceScrollRequestToken> {
-    let owner = target.owner.borrow();
-    let request = owner
-        .view()
-        .search?
-        .and_then(|search| search.pending_scroll)
-        .ok_or("workspace did not project a pending logical row")?;
-    assert_eq!(
-        request.target,
-        TextSurfaceScrollTarget::LogicalRow {
-            logical_row: target.line
-        }
-    );
-    Ok(request.token)
 }
 
 fn assert_scroll(
