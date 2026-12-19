@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 mod demo_seed_restart;
+mod dirty_close_shortcut;
 mod fixture;
 mod non_destructive;
 mod restore;

@@ -1316,6 +1316,9 @@ KatanA #336の採用・実ホストE2Eは公開後の別gateであり、KLE公�
   owner7/tab未mount強制通知拒否1の回帰source、snapshotの要求token比較を追加し親review修復。
   whole fmt078aca→7eeaaa/diffb5dd01実0。全新body未実行。原本の確認画面の到達性holdを
   勝手に解除せず、KUC確認UIやnative実入力の成功とは扱わない。DirtyConfirmationUi保持。
+  - [x] 固定KatanAの `ShortcutContext::Modal` に合わせ、確認要求がある間は実Storybook rootの
+    本文検索 `Primary+F` を抑止した。確認取消、描画後に要求が発生する競合、対象消失後に要求だけ
+    残る場合の3件を回収した（`dirty-close-shortcut-root.log`）。確認画面の提供とは区別する。
 
 - [ ] 固定drag/logicのghost最近接境界と公開KUC0.5のpointer領域方式の差をKUC #116へ
   依頼した。公開policy/anchorと外部root自動検証・依存更新/registry公開が対象。

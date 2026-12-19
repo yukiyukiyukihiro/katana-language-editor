@@ -22,7 +22,7 @@ impl BoundObservedRuntime<'_> {
         if !self.port.receipt().consumed_once() {
             return Err(CompleteRuntimeError::InvalidObservation);
         }
-        let global_effect = self.global_search.claim(events)?;
+        let global_effect = self.global_search.claim(&self.source.provider, events)?;
         if let Some(effect) = self.effect.take() {
             self.complete_effect(effect)?;
         } else {
