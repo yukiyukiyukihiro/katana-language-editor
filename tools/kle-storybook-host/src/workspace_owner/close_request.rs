@@ -48,7 +48,9 @@ impl WorkspaceAppOwner {
         };
         self.run(|owner| {
             owner.pending_close_confirm = None;
-            Ok(owner.force_close_model(slot))
+            let mut report = owner.force_close_model(slot);
+            owner.after_tab_close(&mut report);
+            Ok(report)
         })
     }
 

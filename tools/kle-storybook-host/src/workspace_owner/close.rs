@@ -1,8 +1,8 @@
 use super::{WorkspaceAppOwner, WorkspaceCloseRequest, WorkspaceOperation, WorkspaceOwnerFault};
-use crate::{
-    DocumentAdmissionError, DocumentSelectionReport, SelectionIntent, WorkspaceSaveReport,
-};
+use crate::{DocumentAdmissionError, DocumentSelectionReport, WorkspaceSaveReport};
 use std::path::PathBuf;
+
+mod dispatch;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkspaceBulkClose {
@@ -132,31 +132,6 @@ impl WorkspaceAppOwner {
         action: WorkspaceBulkClose,
     ) -> Result<WorkspaceOperation<WorkspaceCloseReport>, WorkspaceOwnerFault> {
         self.run(|owner| owner.bulk_close_model(action))
-    }
-
-    pub(super) fn close_bulk_from_tab(
-        &mut self,
-        action: WorkspaceBulkClose,
-    ) -> Result<WorkspaceOperation<WorkspaceCloseReport>, WorkspaceOwnerFault> {
-        self.run(|owner| {
-            let mut report = owner.bulk_close_model(action);
-            if matches!(&report.outcome, WorkspaceCloseOutcome::BulkProcessed) {
-                let unloaded_active = owner
-                    .coordinator
-                    .registry_for_owner()
-                    .owner_active_record()
-                    .and_then(|(path, host)| host.is_none().then(|| path.to_owned()));
-                if let Some(path) = unloaded_active {
-                    let selection = owner.coordinator.select_document(
-                        &path,
-                        SelectionIntent::Foreground,
-                        owner.context.selection(),
-                    );
-                    report.reselected_active = Some(Box::new(selection));
-                }
-            }
-            report
-        })
     }
 
     fn bulk_close_model(&mut self, action: WorkspaceBulkClose) -> WorkspaceCloseReport {

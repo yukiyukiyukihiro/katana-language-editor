@@ -4,6 +4,7 @@ use crate::{
     GroupLifecycleAction, WorkspaceCloseOutcome, WorkspaceCloseRequest, WorkspaceCloseRequestError,
 };
 use std::fs;
+mod confirmed;
 mod raw_index;
 type DocumentBytes = Vec<(std::path::PathBuf, Vec<u8>)>;
 
@@ -190,7 +191,6 @@ fn record_identity(f: &Fixture, path: &std::path::Path) -> TestResult<uuid::Uuid
         })
         .ok_or_else(|| "document record not found by path".into())
 }
-
 fn document_bytes(f: &Fixture) -> TestResult<DocumentBytes> {
     f.paths
         .iter()

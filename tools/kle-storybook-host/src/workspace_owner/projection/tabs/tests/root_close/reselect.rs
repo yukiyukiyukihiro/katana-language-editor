@@ -5,16 +5,26 @@ const TEXT: &str = "\u{65e5}\u{672c}\u{8a9e}\u{2b50}\u{fe0f}\n";
 
 #[test]
 fn public_menu_close_left_loads_the_retained_tab_on_the_same_root() -> TestResult {
+    exercise_close("Close Tabs to Left", "missing.md", 1, Some(Bulk::Left(1)))
+}
+
+#[test]
+fn public_menu_single_close_loads_the_retained_tab_on_the_same_root() -> TestResult {
+    exercise_close("Close", "a.md", 0, None)
+}
+
+fn exercise_close(label: &str, anchor: &str, anchor_slot: usize, bulk: Option<Bulk>) -> TestResult {
     let mut scenario = Scenario::new()?;
     let retained = scenario.path.with_file_name("missing.md");
     std::fs::write(&retained, TEXT)?;
     let identity = tab_identity(&scenario, 1)?;
+    let queued_identity = tab_identity(&scenario, anchor_slot)?;
     let before = scenario.owner.borrow().view().documents;
     assert!(!before[1].loaded);
-    choose(&mut scenario, "Close Tabs to Left", "missing.md")?;
+    choose(&mut scenario, label, anchor)?;
     assert_eq!(scenario.owner.borrow().view().documents, before);
     assert!(scenario.provider.advance_workspace_update()?);
-    verify_receipts(&scenario, identity, Some(Bulk::Left(1)))?;
+    verify_receipts(&scenario, queued_identity, bulk)?;
     assert_active(&scenario, &retained, identity)?;
     assert_editor(&mut scenario)?;
     assert!(!scenario.provider.advance_workspace_update()?);

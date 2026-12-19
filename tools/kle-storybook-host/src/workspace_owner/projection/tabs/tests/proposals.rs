@@ -16,7 +16,8 @@ fn pinned_menu_close_preserves_owner_pinned_outcome_without_changes() -> TestRes
     assert!(matches!(
         case.log.drain().as_slice(),
         [WorkspaceTabOutcome::Close(WorkspaceOperation { outcome, .. })]
-            if outcome.outcome == WorkspaceCloseOutcome::Pinned && outcome.persistence.is_none()
+            if outcome.outcome == WorkspaceCloseOutcome::Pinned
+                && outcome.persistence.is_none() && outcome.reselected_active.is_none()
     ));
     assertions::assert_unchanged(&case, &before)
 }
@@ -91,6 +92,7 @@ fn mounted_dirty_close_preserves_pending_confirmation_report() -> TestResult {
                 [crate::WorkspaceOwnerUnavailable::DirtyConfirmationUi]
             );
             assert!(outcome.persistence.is_none());
+            assert!(outcome.reselected_active.is_none());
         }
         _ => return Err("close report missing".into()),
     }

@@ -10,7 +10,6 @@ impl WorkspaceAppOwner {
                 WorkspaceTabRejection::UnknownTarget,
             ));
         };
-        self.request_close_document(index)
-            .map(WorkspaceTabOutcome::Close)
+        self.close_from_tab(index).map(WorkspaceTabOutcome::Close)
     }
 }
