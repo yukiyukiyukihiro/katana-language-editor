@@ -42,6 +42,13 @@ indexからこの3値を読み戻して引数に使ってはいけない。引�
 
 ## 現在の実行環境
 
+`just native-ime-runner-admission` はGitHubのKLEリポジトリのrunner一覧を読み取り専用で取得し、
+`self-hosted`、OS標準ラベル、専用の `kle-native-ime` ラベルが揃った候補を確認する。
+macOS・Windows・Linuxすべてにオンラインかつ空きの候補がなければ終了1。
+API失敗や矛盾した登録情報は終了2。専用runnerに別用途のカスタムラベルを併記しない。
+この結果はジョブ開始前の候補確認であり、ランナーの予約、デスクトップの排他、
+実IMEの利用可能性や証跡の認証は保証しない。
+
 KLEリポジトリ所有者の権限で確認した登録済みself-hosted runnerは0台。
 `source-closure` の三OS matrixは実IMEの担当ではなく、既存の保護されたmacOS native jobは
 公開後のKatanA実ホスト用である。共有のmacOSコンソールで入力ソースを変更しない。

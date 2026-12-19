@@ -362,6 +362,10 @@ pre-push-check: governance-test fmt-check check-types lint unit-test ast-lint ka
 governance-test:
     python3 -B -m unittest discover -s scripts/governance -p 'test_*.py' -v
 
+# Inspect KLE-only runner availability without registering or scheduling anything.
+native-ime-runner-admission:
+    python3 -B scripts/testing/native_ime_runner_admission.py
+
 # Install the configured hooks without bypassing existing strict checks.
 hooks-install:
     lefthook install
