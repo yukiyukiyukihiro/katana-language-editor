@@ -1,12 +1,14 @@
 """Launch the real KLE window and a separately provisioned native IME driver."""
 
 import argparse
+from contextlib import nullcontext
 import hashlib
 import os
 from pathlib import Path
 import platform
 import secrets
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -38,18 +40,26 @@ def qualified_identity(environment, system, checkout_sha):
                 attempt=str(decimal(environment.get("GITHUB_RUN_ATTEMPT"))))
 
 
-def snapshot_driver(source, expected_digest, destination):
-    require(source.is_absolute() and source == source.resolve(strict=True) and source.is_file(),
-            "native IME driver must be an absolute regular file")
+def validate_driver(source, expected_digest, *, destination=None):
+    require(source.is_absolute() and source == source.resolve(strict=True),
+            "native IME driver must be a canonical absolute path")
+    require(stat.S_ISREG(source.stat().st_mode), "native IME driver must be an absolute regular file")
     sha(expected_digest, 64)
     digest, size = hashlib.sha256(), 0
-    with source.open("rb") as stream, destination.open("xb") as snapshot:
+    target = destination.open("xb") if destination is not None else nullcontext()
+    with target as snapshot, source.open("rb") as stream:
+        require(stat.S_ISREG(os.fstat(stream.fileno()).st_mode), "native IME driver must be a regular file")
         while chunk := stream.read(1024 * 1024):
             size += len(chunk)
             require(size <= DRIVER_LIMIT, "native IME driver exceeds the size limit")
             digest.update(chunk)
-            snapshot.write(chunk)
+            if snapshot is not None:
+                snapshot.write(chunk)
     require(size > 0 and digest.hexdigest() == expected_digest, "native IME driver digest mismatch")
+
+
+def snapshot_driver(source, expected_digest, destination):
+    validate_driver(source, expected_digest, destination=destination)
     destination.chmod(0o700)
     return destination
 
@@ -127,18 +137,32 @@ def capture(app, output, environment):
         _capture(app, driver, temporary, output, identity, environment)
 
 
+def check_driver(environment):
+    qualified_identity(environment, platform.system(), head(ROOT))
+    validate_driver(Path(environment["KLE_NATIVE_IME_DRIVER"]),
+                    environment["KLE_NATIVE_IME_DRIVER_SHA256"])
+
+
 def _interrupted(_number, _frame):
     raise KeyboardInterrupt
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--app", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--app", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--check-driver", action="store_true")
     args = parser.parse_args()
+    if args.check_driver and (args.app is not None or args.output is not None):
+        parser.error("--check-driver is incompatible with --app and --output")
+    if not args.check_driver and (args.app is None or args.output is None):
+        parser.error("--app and --output are required unless --check-driver is used")
     signal.signal(signal.SIGTERM, _interrupted)
     try:
-        capture(args.app, args.output, os.environ)
+        if args.check_driver:
+            check_driver(os.environ)
+        else:
+            capture(args.app, args.output, os.environ)
     except (OSError, subprocess.SubprocessError, KeyError, ValueError, KeyboardInterrupt) as error:
         print(f"native IME capture failed: {error}", file=sys.stderr)
         return 1

@@ -13,6 +13,8 @@ SHA = "a" * 40
 PLATFORMS = ("macos", "windows", "linux")
 STEP_NAMES = (
     "Checkout KLE",
+    "Require provisioned IME driver",
+    "Build KLE Storybook",
     "Capture native IME",
     "Verify native IME evidence",
     "Upload native IME evidence",
@@ -25,7 +27,7 @@ RUN = {
     "head_repository": {"full_name": "HiroyukiFuruno/katana-language-editor"},
 }
 def steps(*, numbers=None, names=STEP_NAMES):
-    numbers = numbers or (1, 2, 3, 4)
+    numbers = numbers or (1, 2, 4, 5, 6, 7)
     return [
         {"name": name, "number": number, "status": "completed", "conclusion": "success"}
         for name, number in zip(names, numbers)
@@ -111,13 +113,18 @@ class NativeImeJobAdmissionTests(unittest.TestCase):
                 admit_jobs([page(entries, 3)], trigger_sha=SHA, run_id=9001, attempt=2)
 
     def test_requires_unique_successful_steps_in_api_and_list_order(self):
+        failed_capture = steps()
+        failed_capture[3]["conclusion"] = "failure"
+        skipped_driver = steps()
+        skipped_driver[1]["conclusion"] = "skipped"
         for change in (
             {"steps": steps(names=STEP_NAMES[:-1])},
-            {"steps": steps(names=(STEP_NAMES[0], STEP_NAMES[1], STEP_NAMES[1], STEP_NAMES[3]))},
-            {"steps": steps(numbers=(1, 3, 2, 4))},
+            {"steps": steps(names=STEP_NAMES[:1] + STEP_NAMES[2:])},
+            {"steps": steps(names=STEP_NAMES[:2] + STEP_NAMES[1:2] + STEP_NAMES[3:])},
+            {"steps": steps(numbers=(1, 4, 2, 5, 6, 7))},
             {"steps": steps(names=STEP_NAMES[::-1])},
-            {"steps": [*steps()[:2], {"name": STEP_NAMES[2], "number": 3,
-                                      "status": "completed", "conclusion": "failure"}, steps()[3]]},
+            {"steps": failed_capture},
+            {"steps": skipped_driver},
         ):
             entries = [job(platform, **change) for platform in PLATFORMS]
             with self.subTest(change=change), self.assertRaises(ValueError):

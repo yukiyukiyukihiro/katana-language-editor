@@ -15,6 +15,8 @@ WORKFLOWS = {".github/workflows/release.yml", ".github/workflows/release-preflig
 MAX_API_BYTES = 4 * 1024 * 1024
 STEPS = (
     "Checkout KLE",
+    "Require provisioned IME driver",
+    "Build KLE Storybook",
     "Capture native IME",
     "Verify native IME evidence",
     "Upload native IME evidence",

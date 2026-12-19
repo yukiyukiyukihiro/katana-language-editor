@@ -81,8 +81,7 @@ jobs:
           KLE_NATIVE_IME_DRIVER_SHA256: ${{ vars[matrix.driver_digest] }}
         run: |
           set -euo pipefail
-          test -n "$KLE_NATIVE_IME_DRIVER_SHA256"
-          test -f "${KLE_NATIVE_IME_DRIVER:?missing station IME driver}"
+          "$PYTHON" -B scripts/testing/native_ime_capture.py --check-driver
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master

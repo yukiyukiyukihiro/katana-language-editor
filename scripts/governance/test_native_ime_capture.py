@@ -1,6 +1,7 @@
 """Unit checks for runner admission, driver pinning, and direct process reaping."""
 
 import hashlib
+import os
 import subprocess
 import sys
 import tempfile
@@ -10,7 +11,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "testing"))
 
-from native_ime_capture import _reap, _wait_success, qualified_identity, snapshot_driver
+from native_ime_capture import (_reap, _wait_success, qualified_identity,
+                                snapshot_driver, validate_driver)
 
 
 CHECKOUT = "a" * 40
@@ -41,6 +43,41 @@ class NativeImeCaptureTests(unittest.TestCase):
             self.assertEqual(snapshot.read_bytes(), b"approved bytes")
             with self.assertRaisesRegex(ValueError, "driver digest mismatch"):
                 snapshot_driver(original, expected, root / "mismatched")
+
+    def test_check_driver_accepts_only_the_canonical_deployed_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            driver = root / "driver"
+            driver.write_bytes(b"approved bytes")
+            digest = hashlib.sha256(driver.read_bytes()).hexdigest()
+            validate_driver(driver, digest)
+            self.assertEqual(list(root.iterdir()), [driver])
+            replacement = root / "replacement"
+            replacement.write_bytes(b"replacement bytes")
+            driver.unlink()
+            driver.symlink_to(replacement)
+            with self.assertRaisesRegex(ValueError, "canonical absolute path"):
+                validate_driver(driver, digest)
+
+    def test_check_driver_rejects_a_replaced_deployed_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            driver = Path(directory).resolve() / "driver"
+            driver.write_bytes(b"approved bytes")
+            digest = hashlib.sha256(driver.read_bytes()).hexdigest()
+            driver.write_bytes(b"replacement bytes")
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                validate_driver(driver, digest)
+
+    def test_check_only_cli_rejects_local_identity_and_conflicting_options(self):
+        script = Path(__file__).resolve().parents[1] / "testing/native_ime_capture.py"
+        command = [sys.executable, "-B", str(script), "--check-driver"]
+        for arguments, expected in (([], "requires the dedicated GitHub host"),
+                                    (["--app", "unused"], "incompatible")):
+            with self.subTest(arguments=arguments):
+                result = subprocess.run(command + arguments, env={**os.environ, "GITHUB_ACTIONS": "false"},
+                                        capture_output=True, text=True, timeout=10)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(expected, result.stderr)
 
     def test_failed_or_timed_out_direct_children_are_waited(self):
         failed = subprocess.Popen([sys.executable, "-c", "raise SystemExit(3)"])

@@ -102,6 +102,13 @@ def verify_capture(source):
                     "          ref: ${{ github.sha }}\n"
                     "          persist-credentials: false"):
         raise AssertionError("checkout must use the immutable SHA without credentials")
+    driver = named_step(capture, "Require provisioned IME driver")
+    if (capture.index(checkout) > capture.index(driver) or
+            capture.index(driver) > capture.index(named_step(capture, "Build KLE Storybook")) or
+            'KLE_NATIVE_IME_DRIVER_SHA256: ${{ vars[matrix.driver_digest] }}' not in driver or
+            '"$PYTHON" -B scripts/testing/native_ime_capture.py --check-driver' not in driver or
+            "        if:" in driver):
+        raise AssertionError("the provisioned driver must match its digest before building")
     selected = [named_step(source, name) for name in CAPTURE_NAMES]
     positions = [source.index(block) for block in selected]
     if positions != sorted(positions):
@@ -173,6 +180,7 @@ class NativeImeCaptureWorkflowTests(unittest.TestCase):
             (verify_capture, capture.replace("persist-credentials: false", "persist-credentials: true", 1)),
             (verify_capture, capture.replace("${{ github.run_attempt }}", "latest", 1)),
             (verify_capture, capture.replace("if-no-files-found: error", "if-no-files-found: ignore", 1)),
+            (verify_capture, capture.replace("--check-driver", "--app other", 1)),
             (verify_capture, capture.replace("needs: station-config", "needs: missing-job", 1)),
             (verify_capture, capture.replace("needs: station-config", "needs: station-config\n    if: ${{ always() }}", 1)),
             (verify_capture, capture.replace("KLE_NATIVE_IME_DRIVER_SHA256_LINUX: ${{ vars.KLE_NATIVE_IME_DRIVER_SHA256_LINUX }}", "KLE_NATIVE_IME_DRIVER_SHA256_LINUX: ${{ vars.OTHER }}", 1)),
