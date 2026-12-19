@@ -1,5 +1,7 @@
 use super::{WorkspaceAppOwner, WorkspaceCloseRequest, WorkspaceOperation, WorkspaceOwnerFault};
-use crate::{DocumentAdmissionError, WorkspaceSaveReport};
+use crate::{
+    DocumentAdmissionError, DocumentSelectionReport, SelectionIntent, WorkspaceSaveReport,
+};
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,6 +36,7 @@ pub struct WorkspaceCloseReport {
     pub outcome: WorkspaceCloseOutcome,
     pub persistence: Option<Result<WorkspaceSaveReport, DocumentAdmissionError>>,
     pub unavailable: Vec<WorkspaceOwnerUnavailable>,
+    pub reselected_active: Option<Box<DocumentSelectionReport>>,
 }
 
 impl WorkspaceCloseReport {
@@ -42,6 +45,7 @@ impl WorkspaceCloseReport {
             outcome,
             persistence: None,
             unavailable: Vec::new(),
+            reselected_active: None,
         }
     }
 }
@@ -92,6 +96,7 @@ impl WorkspaceAppOwner {
             outcome: WorkspaceCloseOutcome::PendingConfirmation { index },
             persistence: None,
             unavailable: vec![WorkspaceOwnerUnavailable::DirtyConfirmationUi],
+            reselected_active: None,
         }
     }
 
@@ -118,6 +123,7 @@ impl WorkspaceAppOwner {
             outcome: WorkspaceCloseOutcome::Closed { path },
             persistence: Some(self.save_owner()),
             unavailable,
+            reselected_active: None,
         }
     }
 
@@ -126,6 +132,31 @@ impl WorkspaceAppOwner {
         action: WorkspaceBulkClose,
     ) -> Result<WorkspaceOperation<WorkspaceCloseReport>, WorkspaceOwnerFault> {
         self.run(|owner| owner.bulk_close_model(action))
+    }
+
+    pub(super) fn close_bulk_from_tab(
+        &mut self,
+        action: WorkspaceBulkClose,
+    ) -> Result<WorkspaceOperation<WorkspaceCloseReport>, WorkspaceOwnerFault> {
+        self.run(|owner| {
+            let mut report = owner.bulk_close_model(action);
+            if matches!(&report.outcome, WorkspaceCloseOutcome::BulkProcessed) {
+                let unloaded_active = owner
+                    .coordinator
+                    .registry_for_owner()
+                    .owner_active_record()
+                    .and_then(|(path, host)| host.is_none().then(|| path.to_owned()));
+                if let Some(path) = unloaded_active {
+                    let selection = owner.coordinator.select_document(
+                        &path,
+                        SelectionIntent::Foreground,
+                        owner.context.selection(),
+                    );
+                    report.reselected_active = Some(Box::new(selection));
+                }
+            }
+            report
+        })
     }
 
     fn bulk_close_model(&mut self, action: WorkspaceBulkClose) -> WorkspaceCloseReport {
@@ -147,6 +178,7 @@ impl WorkspaceAppOwner {
             outcome: WorkspaceCloseOutcome::BulkProcessed,
             persistence: Some(self.save_owner()),
             unavailable,
+            reselected_active: None,
         }
     }
 

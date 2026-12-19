@@ -35,6 +35,7 @@ fn close_outcome(outcome: WorkspaceCloseOutcome) -> WorkspaceTabOutcome {
             outcome,
             persistence: None,
             unavailable: Vec::new(),
+            reselected_active: None,
         },
         binding_epoch: Ok(0),
     })

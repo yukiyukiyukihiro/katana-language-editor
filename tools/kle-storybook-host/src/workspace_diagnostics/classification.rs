@@ -29,7 +29,7 @@ pub(super) fn classify(outcome: &WorkspaceTabOutcome) -> WorkspaceReportSeverity
         | WorkspaceTabOutcome::ReorderQueued => WorkspaceReportSeverity::Observed,
         WorkspaceTabOutcome::ReorderReport(op) => with_epoch(op, reorder_disposition),
         WorkspaceTabOutcome::Selection(op) => selection_severity(op),
-        WorkspaceTabOutcome::Close(op) => with_epoch(op, close_disposition),
+        WorkspaceTabOutcome::Close(op) => with_epoch(op, close_with_reselection),
         WorkspaceTabOutcome::Pin(op) => with_epoch(op, pin_disposition),
         WorkspaceTabOutcome::Group(op) => with_epoch(op, group_disposition),
         WorkspaceTabOutcome::Restore(op) => with_epoch(op, optional_restore_disposition),
@@ -53,6 +53,19 @@ fn selection_severity(
     operation: &WorkspaceOperation<DocumentSelectionReport>,
 ) -> WorkspaceReportSeverity {
     with_epoch(operation, WorkspaceReportSeverity::from_selection)
+}
+
+fn close_with_reselection(report: &crate::WorkspaceCloseReport) -> WorkspaceReportSeverity {
+    match report
+        .reselected_active
+        .as_deref()
+        .map(WorkspaceReportSeverity::from_selection)
+    {
+        Some(
+            severity @ (WorkspaceReportSeverity::Fatal | WorkspaceReportSeverity::KnownFailure),
+        ) => severity,
+        _ => close_disposition(report),
+    }
 }
 
 fn group_disposition(

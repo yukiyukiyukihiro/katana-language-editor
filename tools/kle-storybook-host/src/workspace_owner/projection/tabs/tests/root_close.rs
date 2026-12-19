@@ -9,6 +9,8 @@ use katana_language_editor::HostProjectionProvider;
 mod accessibility;
 #[path = "root_close/pinned.rs"]
 mod pinned;
+#[path = "root_close/reselect.rs"]
+mod reselect;
 #[path = "root_close/trailing.rs"]
 mod trailing;
 
@@ -59,12 +61,12 @@ fn record_identity(scenario: &Scenario, bulk: Option<Bulk>) -> TestResult<uuid::
 }
 
 fn choose(scenario: &mut Scenario, label: &str, tab_label: &str) -> TestResult {
-    let initial = drive(&scenario.context, &mut scenario.root, Vec::new())?;
-    let anchor_role = if tab_label == "b.md" {
-        egui::accesskit::Role::Button
-    } else {
+    let anchor_role = if tab_label == "a.md" {
         egui::accesskit::Role::Label
+    } else {
+        egui::accesskit::Role::Button
     };
+    let initial = drive(&scenario.context, &mut scenario.root, Vec::new())?;
     let tab = unique_center(&initial, tab_label, anchor_role)?;
     let menu = click(
         &scenario.context,

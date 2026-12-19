@@ -5,6 +5,7 @@ use crate::WorkspaceBulkClose as Bulk;
 mod competition;
 mod failure;
 mod lifetime;
+mod reselect;
 
 fn operation(case: &Case, action: Bulk) -> TabStripProposalOperation {
     match action {

@@ -91,6 +91,7 @@ fn execute(f: &mut Fixture, action: Action) -> TestResult<Observed> {
         outcome,
         persistence,
         unavailable,
+        reselected_active: _,
     } = op.outcome;
     let save: Result<Option<WorkspaceSaveReport>, DocumentAdmissionError> = persistence.transpose();
     Ok(Observed {

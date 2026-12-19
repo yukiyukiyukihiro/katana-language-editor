@@ -31,6 +31,7 @@ fn applied_bulk_close_is_distinct_from_single_and_rejected_close() -> TestResult
                     outcome,
                     persistence: None,
                     unavailable: Vec::new(),
+                    reselected_active: None,
                 },
                 binding_epoch: Ok(GROUP_BINDING_EPOCH),
             }));
@@ -41,6 +42,27 @@ fn applied_bulk_close_is_distinct_from_single_and_rejected_close() -> TestResult
         );
     }
     Ok(())
+}
+
+#[test]
+fn bulk_close_reports_an_internal_reselection_failure_as_fatal() {
+    let receipt =
+        WorkspaceReportReceipt::from_outcome(WorkspaceTabOutcome::Close(WorkspaceOperation {
+            outcome: WorkspaceCloseReport {
+                outcome: WorkspaceCloseOutcome::BulkProcessed,
+                persistence: None,
+                unavailable: vec![crate::WorkspaceOwnerUnavailable::ClosedTabPreviews],
+                reselected_active: Some(Box::new(DocumentSelectionReport {
+                    outcome: DocumentSelectionOutcome::InternalFailure(
+                        crate::DocumentSelectionError::InvalidSlot { slot: 1, len: 1 },
+                    ),
+                    append_save: None,
+                    unavailable: Vec::new(),
+                })),
+            },
+            binding_epoch: Ok(GROUP_BINDING_EPOCH),
+        }));
+    assert_eq!(receipt.severity(), WorkspaceReportSeverity::Fatal);
 }
 
 #[test]

@@ -2,6 +2,18 @@
 
 use super::super::{TestResult, ax_diagnostic};
 
+pub(super) fn verify_editor_text(output: &egui::FullOutput, expected: &str) -> TestResult {
+    let tree: &egui::accesskit::TreeUpdate = output
+        .platform_output
+        .accesskit_update
+        .as_ref()
+        .ok_or("AX tree missing")?;
+    assert!(tree.nodes.iter().any(|(_, node)| {
+        node.role() == egui::accesskit::Role::MultilineTextInput && node.value() == Some(expected)
+    }));
+    Ok(())
+}
+
 pub(super) fn verify_tab_roles(output: &egui::FullOutput, names: &[&str]) -> TestResult {
     let tree: &egui::accesskit::TreeUpdate = output
         .platform_output
