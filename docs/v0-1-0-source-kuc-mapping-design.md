@@ -161,6 +161,30 @@ remain bound to a particular run and source-closure snapshot. Reusing a
 reviewed mapping for unchanged source facts does not authorize reuse of its
 plans, receipts, or media from an earlier run.
 
+### Direct Diagnostics Scope Transitions
+
+`diagnostic.problems-scope-open-tabs` and
+`diagnostic.problems-scope-active-tab` do not dispatch a KatanA `AppAction`.
+At the fixed revision, `views/panels/problems/scope.rs:19-31` assigns the
+scope only when the control changes, and `:49-54` selects one of the two
+values. `app_state.rs:110-123` resolves the corresponding document paths;
+an absent active document yields no paths. The status count uses the
+selected scope only while the panel is open (`app_state.rs:125-133`) and
+counts only diagnostics with official metadata (`state/diagnostics.rs:105-116`).
+The count is a read of the selected paths, not a second input route.
+
+The action-based V2 mapping must not use `ToggleProblemsPanel` to represent
+either scope choice. A future canonical direct-transition representation
+must authenticate the input guard, exact selected-value branch, state write,
+and visible-path read against the fixed source. Keep the two choices distinct;
+the same source identity must bind the KUC `ScopeSelected` event, selected
+scope, drawn rows, status count, and AccessKit frame on the same root and run.
+Require negative checks for cross-scope evidence substitution, an unchanged
+control with no scope write, and a closed panel retaining the open-tabs
+count. Verify that scope switches do not mutate the document or its undo
+history. The existing source ranges and AccessKit scope test are partial
+evidence; they do not make either scope a canonical V2 candidate.
+
 The current consumer-only join rejects any mapping that declares a host effect,
 even when the mapping is otherwise total. A tab-group action that persists a
 workspace must not be relabeled as a retained UI effect to pass this gate.
