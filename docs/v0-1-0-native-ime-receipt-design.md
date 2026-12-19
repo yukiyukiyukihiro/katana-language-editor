@@ -37,6 +37,11 @@ OS原本、KLEウィンドウ観測、KUC native artifactとその期待値、KU
 `external_index` はこのディレクトリの外に置き、SHA-256は実行元の認証済み経路から取得する。
 検証器はPNGをデコードし、寸法と画素のSHA-256もKUCの同一描画に照合する。
 checkout SHA・run ID・attempt は公開候補を選んだ呼び出し元から別に渡す。
+ドライバーはKUC原本と期待値の `runner_id` に、採取ジョブの `RUNNER_NAME` を記録する。
+公開側はこの値をZIP内の自己申告同士で比較するだけでなく、認証済みジョブAPIの `runner_name`
+と完全一致させる。三OSのrunner分離はAPIの数値 `runner_id` で引き続き照合する。
+参照: [GitHub Actionsの変数](https://docs.github.com/en/actions/reference/workflows-and-actions/variables)、
+[Workflow jobs API](https://docs.github.com/en/rest/actions/workflow-jobs)。
 検証器はindexの出所とは別に選んだ対象と照合し、一式として整合する過去runも拒否する。
 indexからこの3値を読み戻して引数に使ってはいけない。引数照合自体は出所の認証ではない。
 

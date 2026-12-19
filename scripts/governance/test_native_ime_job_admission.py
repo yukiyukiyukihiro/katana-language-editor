@@ -43,6 +43,7 @@ def job(platform, *, job_id=None, runner_id=None, **changes):
         "status": "completed",
         "conclusion": "success",
         "runner_id": 700 + index if runner_id is None else runner_id,
+        "runner_name": f"KLE Native IME {platform}",
         "runner_group_name": "kle-native-ime",
         "labels": ["self-hosted", platform, "kle-native-ime"],
         "steps": steps(),
@@ -61,7 +62,8 @@ class NativeImeJobAdmissionTests(unittest.TestCase):
             trigger_sha=SHA, run_id=9001, attempt=2,
         )
         self.assertEqual(result, {
-            platform: {"job_id": item["id"], "runner_id": item["runner_id"]}
+            platform: {"job_id": item["id"], "runner_id": item["runner_id"],
+                       "runner_name": item["runner_name"]}
             for platform, item in zip(PLATFORMS, selected)
         })
 
@@ -104,6 +106,8 @@ class NativeImeJobAdmissionTests(unittest.TestCase):
         for change in (
             {"runner_group_name": "GitHub Actions"},
             {"runner_group_name": ""},
+            {"runner_name": None}, {"runner_name": 701}, {"runner_name": ""},
+            {"runner_name": " macos"}, {"runner_name": "mac\nos"},
             {"labels": ["self-hosted", "macos"]},
             {"labels": ["self-hosted", "macos", "kle-native-ime", "extra"]},
             {"labels": ["self-hosted", "windows", "kle-native-ime"]},

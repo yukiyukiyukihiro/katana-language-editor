@@ -87,8 +87,12 @@ def _job_record(job, platform, trigger_sha, run_id, attempt):
             and {label.casefold() for label in labels} == {"self-hosted", platform, KLE_LABEL}
             and type(group) is str and group.strip() and group.strip().casefold() != "github actions",
             "native IME job did not use its dedicated platform runner")
+    runner_name = job.get("runner_name")
+    require(type(runner_name) is str and runner_name and runner_name == runner_name.strip()
+            and runner_name.isprintable(), "invalid native IME runner name in official job")
     _successful_steps(job)
-    return {"job_id": job["id"], "runner_id": positive(job.get("runner_id"))}
+    return {"job_id": job["id"], "runner_id": positive(job.get("runner_id")),
+            "runner_name": runner_name}
 
 
 def admit_jobs(pages, *, trigger_sha, run_id, attempt):

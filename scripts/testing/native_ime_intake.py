@@ -76,7 +76,8 @@ def authenticate(checkout_sha, trigger_sha, run_id, attempt):
         artifact = artifact_for(artifacts, name, artifact_id, run_id, trigger_sha)
         raw_zip = api(f"{API}/artifacts/{artifact_id}/zip", binary=True, max_bytes=ARCHIVE_LIMIT)
         files, hashes = platform_record(raw_zip, artifact, marker, platform=platform,
-                                        checkout_sha=checkout_sha, run_id=run_id, attempt=attempt)
+                                        checkout_sha=checkout_sha, run_id=run_id, attempt=attempt,
+                                        runner_name=jobs[platform]["runner_name"])
         bundles[platform] = files
         index["platforms"][platform] = hashes
     return index, bundles

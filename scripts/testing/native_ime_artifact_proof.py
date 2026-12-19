@@ -1,7 +1,7 @@
 """Bind an authenticated native IME job receipt to its exact ZIP members."""
 
 from d2_native.artifacts import archive_files
-from d2_native.contract import positive, require
+from d2_native.contract import positive, require, strict_json
 from d2_native.shapes import sha
 from d2_native.source import digest, packed
 from native_ime_runner_admission import PLATFORMS
@@ -42,7 +42,26 @@ def artifact_for(artifacts, name, logged_id, run_id, trigger_sha):
     return artifact
 
 
-def platform_record(raw_zip, artifact, marker, *, platform, checkout_sha, run_id, attempt):
+def _runner_name(value):
+    require(type(value) is str and value and value == value.strip() and value.isprintable(),
+            "invalid native IME runner name")
+    return value
+
+
+def _bind_runner(files, runner_name):
+    runner_name = _runner_name(runner_name)
+    artifact = strict_json(files[MEMBERS["kuc_artifact_sha256"]])
+    expectations = strict_json(files[MEMBERS["kuc_expectations_sha256"]])
+    require(type(artifact) is dict and type(artifact.get("run")) is dict
+            and type(expectations) is dict, "malformed native IME KUC JSON")
+    artifact_runner = _runner_name(artifact["run"].get("runner_id"))
+    expected_runner = _runner_name(expectations.get("runner_id"))
+    require(artifact_runner == runner_name and expected_runner == runner_name,
+            "native IME runner name mismatch")
+
+
+def platform_record(raw_zip, artifact, marker, *, platform, checkout_sha, run_id, attempt,
+                    runner_name):
     require(platform in PLATFORMS, "invalid native IME artifact platform")
     require(len(raw_zip) == positive(artifact.get("size_in_bytes")) <= ARCHIVE_LIMIT,
             "native IME ZIP size differs from GitHub metadata")
@@ -55,4 +74,5 @@ def platform_record(raw_zip, artifact, marker, *, platform, checkout_sha, run_id
                            checkout_sha=sha(checkout_sha), run_id=str(positive(run_id)),
                            attempt=str(positive(attempt)), files=digests)).decode("ascii")
     require(marker == expected, "native IME ZIP does not match official job provenance")
+    _bind_runner(files, runner_name)
     return files, digests
