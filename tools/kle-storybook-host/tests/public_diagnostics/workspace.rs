@@ -14,6 +14,9 @@ use std::{
 
 use super::{TestResult, transport::RootDispatch};
 
+#[path = "workspace/live_jump.rs"]
+mod live_jump;
+
 pub(super) struct WorkspaceDiagnosticTarget {
     owner: Rc<RefCell<WorkspaceAppOwner>>,
     file: PathBuf,

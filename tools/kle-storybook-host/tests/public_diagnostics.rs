@@ -1,23 +1,14 @@
-use egui::{Context, Event, Key, Modifiers, Pos2, RawInput, Rect, Vec2, accesskit};
-use katana_language_editor_egui::KucRootBinding;
+use egui::{Event, Key, Modifiers, accesskit};
 use katana_markdown_linter::{LintOptions, MarkdownLinter};
-use katana_ui_core::{
-    atom::TextArea,
-    egui::text_command_surface::{
-        EguiTextCommandSurfaceHostProjectionEncoder, EguiTextCommandSurfaceHostProjectionLease,
-        EguiTextCommandSurfacePresentation, KucRootEventBatchContext,
-        StatusDiagnosticsProjectionLease, TextCommandSurfaceStyle,
-    },
-    molecule::{
-        DiagnosticId, DiagnosticItem, DiagnosticLocation, DiagnosticSeverity, DiagnosticsList,
-        DiagnosticsListEvent,
-    },
-    text_surface::{TextSurface, TextSurfacePresentation, TextSurfaceProps, TextSurfaceViewport},
+use katana_ui_core::molecule::{
+    DiagnosticId, DiagnosticItem, DiagnosticLocation, DiagnosticSeverity, DiagnosticsListEvent,
 };
 use std::{fs, path::Path};
 
 #[path = "public_diagnostics/preview.rs"]
 mod preview;
+#[path = "public_diagnostics/retained.rs"]
+mod retained;
 #[path = "public_diagnostics/scopes.rs"]
 mod scopes;
 #[path = "public_diagnostics/status_toggle.rs"]
@@ -26,18 +17,12 @@ mod status_toggle;
 mod transport;
 #[path = "public_diagnostics/workspace.rs"]
 mod workspace;
-use transport::RootDispatch;
+use retained::RetainedDiagnostics;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 const SOURCE: &str = "# Document\n\nA paragraph without a final newline";
 const RULE_ID: &str = "MD047";
-
-struct RetainedDiagnostics {
-    context: Context,
-    root: KucRootBinding,
-    dispatch: RootDispatch,
-}
 
 #[test]
 fn public_root_forwards_accesskit_selection_for_an_actual_markdown_diagnostic() -> TestResult {
@@ -133,100 +118,4 @@ fn lint_document_rule(path: &Path, rule: &str) -> TestResult<DiagnosticItem> {
             u32::try_from(diagnostic.column)?,
         ),
     ))
-}
-
-impl RetainedDiagnostics {
-    fn new(item: DiagnosticItem) -> TestResult<Self> {
-        Self::with_list(DiagnosticsList::new("Problems").item(item))
-    }
-
-    fn with_list(list: DiagnosticsList) -> TestResult<Self> {
-        Self::with_status_diagnostics(
-            StatusDiagnosticsProjectionLease::new().with_diagnostics_list(list),
-        )
-    }
-
-    fn with_status_diagnostics(projection: StatusDiagnosticsProjectionLease) -> TestResult<Self> {
-        let context = Context::default();
-        context.enable_accesskit();
-        let lease = EguiTextCommandSurfaceHostProjectionLease::new(
-            presentation_token()?,
-            |_: KucRootEventBatchContext| Ok(None),
-        )
-        .with_status_diagnostics(projection);
-        Ok(Self {
-            context,
-            root: KucRootBinding::new(lease)
-                .map_err(|error| format!("diagnostics root: {error:?}"))?,
-            dispatch: RootDispatch::default(),
-        })
-    }
-
-    fn frame(&mut self, events: Vec<Event>) -> TestResult<Option<accesskit::TreeUpdate>> {
-        let input = RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1280.0, 720.0))),
-            events,
-            ..RawInput::default()
-        };
-        let mut rendered = None;
-        let mut output = self.context.run_ui(input, |ui| {
-            rendered = Some(
-                egui::CentralPanel::default()
-                    .show(ui, |ui| self.root.show_current_unforwarded(ui))
-                    .inner,
-            );
-        });
-        let tree = output.platform_output.accesskit_update.take();
-        output.drop_without_applying_deltas();
-        let pending = rendered
-            .ok_or("diagnostics root did not render")?
-            .map_err(|error| format!("diagnostics render: {error:?}"))?;
-        let (_, receipt) = self
-            .root
-            .forward_unforwarded(pending, &mut self.dispatch)
-            .map_err(|error| format!("diagnostics forward: {error:?}"))?;
-        assert!(receipt.consumed_once());
-        Ok(tree)
-    }
-
-    fn target(&mut self, label: &str) -> TestResult<accesskit::NodeId> {
-        let tree = self
-            .frame(Vec::new())?
-            .ok_or("missing diagnostics AccessKit tree")?;
-        let matches = tree
-            .nodes
-            .iter()
-            .filter(|(_, node)| node.label() == Some(label))
-            .collect::<Vec<_>>();
-        let [(id, node)] = matches.as_slice() else {
-            return Err(format!("expected one {label} node, found {}", matches.len()).into());
-        };
-        assert!(!node.is_hidden());
-        assert!(node.supports_action(accesskit::Action::Click));
-        Ok(*id)
-    }
-}
-
-fn presentation_token()
--> TestResult<katana_ui_core::egui::text_command_surface::EguiTextCommandSurfacePresentationToken> {
-    let text = TextSurface::new(TextSurfaceProps::new(
-        TextArea::new("public-diagnostics-document")
-            .value(SOURCE)
-            .readonly(true),
-        Vec::new(),
-        TextSurfaceViewport::new(0, 0, 1200, 120),
-    ));
-    Ok(EguiTextCommandSurfaceHostProjectionEncoder::token(
-        1,
-        b"public-diagnostics-root",
-        EguiTextCommandSurfacePresentation {
-            text_state_id: None,
-            text: TextSurfacePresentation::from_props(text.props()),
-            toolbar: None,
-            floating: None,
-            search: None,
-            context_menu: None,
-        },
-        TextCommandSurfaceStyle::standard()?,
-    )?)
 }

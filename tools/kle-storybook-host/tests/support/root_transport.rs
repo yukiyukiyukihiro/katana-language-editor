@@ -11,13 +11,14 @@ use katana_ui_core::{
         },
         selection::ContextMenuEvent,
     },
-    text_surface::TextSurfaceEvent,
+    text_surface::{TextSurfaceEvent, TextSurfaceScrollRequestAcknowledgement},
 };
 type DiagnosticsHandler = Box<dyn FnMut(&DiagnosticsListEvent) -> Result<(), String>>;
 
 pub(super) struct RootDispatch {
     pub(super) diagnostics: Vec<DiagnosticsListEvent>,
     pub(super) status_bar: Vec<StatusBarEvent>,
+    pub(super) scroll_acks: Vec<TextSurfaceScrollRequestAcknowledgement>,
     handle_diagnostic: DiagnosticsHandler,
 }
 
@@ -34,6 +35,7 @@ impl RootDispatch {
         Self {
             diagnostics: Vec::new(),
             status_bar: Vec::new(),
+            scroll_acks: Vec::new(),
             handle_diagnostic: Box::new(handler),
         }
     }
@@ -72,7 +74,12 @@ impl KucRootEventBatchDispatcher for RootDispatch {
         Ok(())
     }
 
-    fn dispatch_text_events(&mut self, _: Vec<TextSurfaceEvent>) -> Result<(), Self::Error> {
+    fn dispatch_text_events(&mut self, events: Vec<TextSurfaceEvent>) -> Result<(), Self::Error> {
+        self.scroll_acks
+            .extend(events.into_iter().filter_map(|event| match event {
+                TextSurfaceEvent::ScrollRequestAcknowledged(ack) => Some(ack),
+                _ => None,
+            }));
         Ok(())
     }
 
