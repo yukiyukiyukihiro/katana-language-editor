@@ -58,9 +58,10 @@ fn d2_quality_rejects_stale_or_moving_katana_ui_core_refs() -> Result<(), String
         "ref: v0.5.1",
         "ref: v0.6.0",
         "ref: v0.7.8",
+        "ref: v0.8.3",
         "ref: master",
     ] {
-        let preflight = mutate(PREFLIGHT, "ref: v0.8.3", stale_ref)?;
+        let preflight = mutate(PREFLIGHT, "ref: v0.8.4", stale_ref)?;
         rejected(TEST_AND_BUILD_WORKFLOW, &preflight);
     }
     Ok(())

@@ -6,6 +6,20 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
 
 ## 2026-12-19 依存更新
 
+### 公開 KUC 0.8.4 への更新
+
+- [KUC #240](https://github.com/HiroyukiFuruno/katana-ui-core/issues/240) の修正を含む
+  [公開 KUC 0.8.4](https://crates.io/crates/katana-ui-core/0.8.4) と Markdown linter 0.20.4 へ更新。
+  Cargo・CI のタグ・公開検査の期待値を揃えた。0.8.3 の結果は以下に履歴として残す。
+- `KATANA_REPO` を設定せず `just update` が成功。互換制約内で他の lockfile 更新はなかった。
+  固定 KatanA 比較の egui と Floem の固定リビジョンは変更していない。
+- 公開版で KUC root の `tab_rename_start_contract` 3件と KLE Storybook host の
+  `root_membership::retained_rename` 4件が成功。等価な再投影後の通知1件、日本語・
+  VS16付きの星、空名からの再入力、再起動後の保存状態を再検証した。合成入力の回帰であり、
+  公開用の実IME証跡には使用しない。
+
+### 0.8.3 での確認履歴
+
 - 公開 KUC `0.8.3`、egui/eframe `0.38.1`、chrono `0.4.46`、tracing `0.1.45`、
   tracing-subscriber `0.3.24`、tar `0.4.47` を採用。workspace の推移依存を
   現行制約内で更新した。KUC registry pin、参照する CI タグ、公開時の検証を同じ版に揃えた。

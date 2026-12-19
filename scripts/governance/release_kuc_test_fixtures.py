@@ -1,6 +1,6 @@
 """Synthetic manifests and metadata used by KUC governance tests."""
 
-EXPECTED_VERSION = "0.8.3"
+EXPECTED_VERSION = "0.8.4"
 CHECKSUM = "a" * 64
 
 

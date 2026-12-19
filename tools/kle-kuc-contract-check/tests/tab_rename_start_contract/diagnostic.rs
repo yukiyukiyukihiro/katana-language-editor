@@ -4,7 +4,7 @@ use super::support;
 use katana_ui_core::egui::text_command_surface::TabStripGroupTarget;
 
 #[test]
-fn diagnostic_text_append_compares_re_lease_after_same_pass_edit() -> Result<(), String> {
+fn rename_text_and_one_notification_survive_equivalent_re_lease() -> Result<(), String> {
     let mut no_re_lease = run_case()?;
     assert_same_pass_ax_change(&no_re_lease.ax_value, "Group!")?;
     assert_zero_after_raw_edit(&no_re_lease.renames)?;
@@ -20,8 +20,10 @@ fn diagnostic_text_append_compares_re_lease_after_same_pass_edit() -> Result<(),
         .synchronize_with_lease(support::lease(2, re_lease.port)?)
         .map_err(|error| format!("diagnostic re-lease after edit: {error:?}"))?;
     let rebound = support::frame(&re_lease.context, &mut re_lease.root, Vec::new())?;
-    assert_same_pass_ax_change(&support::editor_value(&rebound), "Group")?;
-    assert_rename_proposals(&re_lease.renames, 0, None)
+    assert_same_pass_ax_change(&support::editor_value(&rebound), "Group!")?;
+    assert_rename_proposals(&re_lease.renames, 1, Some("Group!"))?;
+    support::frame(&re_lease.context, &mut re_lease.root, Vec::new())?;
+    assert_rename_proposals(&re_lease.renames, 1, Some("Group!"))
 }
 
 struct Case {
