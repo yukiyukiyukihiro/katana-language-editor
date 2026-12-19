@@ -7,7 +7,7 @@ pub(crate) mod render;
 pub(crate) mod transport;
 
 use crate::host::FunctionalEditorHost;
-use host::{HostFixture, next_lease, pending, pending_optional, terminal_ack};
+use host::{HostFixture, next_lease, pending, pending_optional};
 use katana_ui_core::{
     egui::text_command_surface::{
         EguiTextCommandSurfaceHostRoot, EguiTextCommandSurfaceRootFactory,
@@ -124,7 +124,7 @@ impl RootCase {
         let (frame, output) = render(&self.context, &mut self.root, Vec::new())?;
         let tree = access_tree(output)?;
         self.dispatch.forward(frame)?;
-        Ok((terminal_ack(&self.host, &request.token)?, tree))
+        Ok((self.host.terminal_scroll_ack(&request.token)?, tree))
     }
 
     fn assert_ack_visible(

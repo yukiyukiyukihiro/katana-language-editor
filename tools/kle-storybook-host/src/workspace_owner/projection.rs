@@ -169,3 +169,6 @@ mod tests;
 
 #[cfg(test)]
 mod document_search_tests;
+
+#[cfg(test)]
+mod markdown_jump_tests;

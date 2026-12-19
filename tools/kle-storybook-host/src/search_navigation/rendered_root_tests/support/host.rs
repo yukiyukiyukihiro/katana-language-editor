@@ -82,22 +82,24 @@ pub(super) fn pending_optional(
     Ok(host.shared().borrow().search_navigation.pending())
 }
 
-pub(super) fn terminal_ack(
-    host: &FunctionalEditorHost,
-    token: &TextSurfaceScrollRequestToken,
-) -> TestResult<TextSurfaceScrollRequestAcknowledgement> {
-    match host
-        .shared()
-        .borrow()
-        .search_navigation
-        .terminal
-        .as_ref()
-        .ok_or("host has no terminal scroll result")?
-    {
-        TextSurfaceScrollRequestResult::Acknowledged(ack) => {
-            assert_eq!(&ack.token, token);
-            Ok(ack.clone())
+impl FunctionalEditorHost {
+    pub(crate) fn terminal_scroll_ack(
+        &self,
+        token: &TextSurfaceScrollRequestToken,
+    ) -> TestResult<TextSurfaceScrollRequestAcknowledgement> {
+        match self
+            .shared()
+            .borrow()
+            .search_navigation
+            .terminal
+            .as_ref()
+            .ok_or("host has no terminal scroll result")?
+        {
+            TextSurfaceScrollRequestResult::Acknowledged(ack) => {
+                assert_eq!(&ack.token, token);
+                Ok(ack.clone())
+            }
+            result => Err(format!("KUC returned non-ack terminal result: {result:?}").into()),
         }
-        result => Err(format!("KUC returned non-ack terminal result: {result:?}").into()),
     }
 }

@@ -14,7 +14,7 @@ pub(crate) use binding::ScrollBinding;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ScrollSource {
     Search,
-    Gutter,
+    LogicalRow,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

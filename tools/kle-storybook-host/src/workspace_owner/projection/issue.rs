@@ -1,7 +1,7 @@
 use super::staging::Queue;
 use super::{
-    EguiTextCommandSurfaceHostProjectionLease, WorkspaceAppOwner, WorkspaceEffectScope,
-    WorkspaceLeaseProvider, WorkspaceProjectionError, empty, tabs,
+    EguiTextCommandSurfaceHostProjectionLease, WorkspaceAppOwner, WorkspaceBindingStamp,
+    WorkspaceEffectScope, WorkspaceLeaseProvider, WorkspaceProjectionError, empty, tabs,
 };
 use crate::projection::LeaseFactory;
 use std::rc::Rc;
@@ -28,7 +28,7 @@ impl WorkspaceLeaseProvider {
             .effect_scope(&owner, &stamp, revision)
             .with_staging(staging)
             .with_sealed_staging(sealed);
-        let lease = Self::document_lease(&owner, revision, scope)?;
+        let lease = Self::document_lease(&mut owner, &stamp, revision, scope)?;
         let tabs = tabs::RetainedTabSession::prepare(
             &self.owner,
             &mut owner,
@@ -42,13 +42,15 @@ impl WorkspaceLeaseProvider {
     }
 
     fn document_lease(
-        owner: &WorkspaceAppOwner,
+        owner: &mut WorkspaceAppOwner,
+        stamp: &WorkspaceBindingStamp,
         revision: u64,
         scope: WorkspaceEffectScope,
     ) -> Result<EguiTextCommandSurfaceHostProjectionLease, WorkspaceProjectionError> {
         if owner.coordinator.active_host().is_some() {
             scope.prepare_current(owner)?;
         }
+        owner.stage_markdown_jump(stamp, revision)?;
         match owner.coordinator.active_host() {
             Some(host) => LeaseFactory::new(host)
                 .issue_scoped(revision, Some(scope))
