@@ -33,14 +33,14 @@ impl WorkspaceLeaseProvider {
             &self.owner,
             &mut owner,
             self.tab_root,
-            stamp,
+            stamp.clone(),
             revision,
             catalog,
         )?;
         let lease = tabs
             .with_activity(Rc::clone(&self.activity))
             .compose(lease, revision, false)?;
-        owner.projection.diagnostic_root = Some((self.tab_root, revision));
+        owner.bind_diagnostics(self.tab_root, revision, stamp);
         Ok(lease)
     }
 

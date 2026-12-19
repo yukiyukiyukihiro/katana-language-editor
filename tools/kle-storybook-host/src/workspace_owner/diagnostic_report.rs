@@ -61,8 +61,8 @@ impl WorkspaceAppOwner {
     pub fn open_tab_diagnostics(&self) -> impl Iterator<Item = &MarkdownDiagnostic> {
         self.coordinator
             .registry_for_owner()
-            .owner_open_records()
-            .flat_map(move |(path, _)| self.diagnostics.for_path(path))
+            .owner_diagnostic_records()
+            .flat_map(move |(_, path, _)| self.diagnostics.for_path(path))
     }
 }
 

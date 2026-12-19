@@ -10,21 +10,35 @@ impl WorkspaceAppOwner {
         path: &Path,
         line: usize,
     ) -> Result<WorkspaceOperation<DocumentSelectionReport>, WorkspaceOwnerFault> {
-        let operation = self.run(|owner| {
-            let report = owner.coordinator.select_document(
-                path,
-                SelectionIntent::Foreground,
-                owner.context.selection(),
-            );
-            owner.coordinator.finish_markdown_jump(line);
-            report
-        })?;
-        self.markdown_jump_binding = if operation.binding_epoch.is_ok() {
+        let operation = self.run(|owner| owner.markdown_jump_model(path, line))?;
+        self.bind_markdown_jump(operation.binding_epoch.is_ok())?;
+        Ok(operation)
+    }
+
+    pub(super) fn markdown_jump_model(
+        &mut self,
+        path: &Path,
+        line: usize,
+    ) -> DocumentSelectionReport {
+        let report = self.coordinator.select_document(
+            path,
+            SelectionIntent::Foreground,
+            self.context.selection(),
+        );
+        self.coordinator.finish_markdown_jump(line);
+        report
+    }
+
+    pub(super) fn bind_markdown_jump(
+        &mut self,
+        valid_epoch: bool,
+    ) -> Result<(), WorkspaceOwnerFault> {
+        self.markdown_jump_binding = if valid_epoch {
             Some(self.binding_stamp()?)
         } else {
             None
         };
-        Ok(operation)
+        Ok(())
     }
 
     pub(super) fn stage_markdown_jump(

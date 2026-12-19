@@ -130,7 +130,7 @@ impl HostProjectionProvider for WorkspaceLeaseProvider {
 #[derive(Default)]
 pub(super) struct WorkspaceProjectionState {
     pub(super) revision: u64,
-    diagnostic_root: Option<(uuid::Uuid, u64)>,
+    diagnostic_projection: Option<diagnostics::DiagnosticProjectionStamp>,
     outcome: WorkspaceEffectLog,
     tabs: WorkspaceTabLog,
     pub(super) retained_tabs: Option<Rc<tabs::RetainedTabSession>>,
@@ -145,6 +145,12 @@ impl WorkspaceProjectionState {
 }
 
 impl WorkspaceAppOwner {
+    fn bind_diagnostics(&mut self, root: uuid::Uuid, revision: u64, stamp: WorkspaceBindingStamp) {
+        self.projection.diagnostic_projection = Some(diagnostics::DiagnosticProjectionStamp::new(
+            root, revision, stamp,
+        ));
+    }
+
     fn allocate_workspace_projection(&mut self) -> Result<u64, WorkspaceProjectionError> {
         let host_state = self.coordinator.active_host().map(|host| host.shared());
         let mut state = host_state

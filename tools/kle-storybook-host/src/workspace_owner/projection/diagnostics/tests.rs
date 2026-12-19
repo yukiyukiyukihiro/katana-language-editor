@@ -61,6 +61,34 @@ fn diagnostic_navigation_rejects_a_reserved_but_unissued_revision() -> TestResul
 }
 
 #[test]
+fn diagnostic_navigation_requires_reissue_after_a_tab_switch() -> TestResult {
+    let mut case = Case::new()?;
+    let (old, id) = case.issue()?;
+    case.owner
+        .borrow_mut()
+        .select_document(&case.path, SelectionIntent::Foreground)?
+        .binding_epoch?;
+    assert!(matches!(
+        case.provider.diagnostic_navigation(),
+        Err(WorkspaceDiagnosticNavigationError::StaleProjection)
+    ));
+    assert!(matches!(
+        case.provider.activate_diagnostic(old, &id),
+        Err(WorkspaceDiagnosticNavigationError::StaleProjection)
+    ));
+    assert_eq!(case.owner.borrow().view().scroll_to_line, None);
+
+    case.provider.synchronize_lease().map_err(debug)?;
+    let (new, new_id) = case.issue()?;
+    assert_eq!(id, new_id);
+    case.provider
+        .activate_diagnostic(new, &new_id)?
+        .binding_epoch?;
+    assert!(case.owner.borrow().view().scroll_to_line.is_some());
+    Ok(())
+}
+
+#[test]
 fn diagnostic_navigation_rejects_outdated_text_before_the_next_refresh() -> TestResult {
     let case = Case::new()?;
     let (navigation, id) = case.issue()?;
@@ -72,6 +100,9 @@ fn diagnostic_navigation_rejects_outdated_text_before_the_next_refresh() -> Test
     case.assert_not_jumped();
     Ok(())
 }
+
+mod presentation;
+mod snapshot;
 
 #[test]
 fn diagnostic_navigation_rejects_a_reopened_record_with_its_old_cache() -> TestResult {
@@ -140,7 +171,7 @@ fn md047_id(navigation: &WorkspaceDiagnosticNavigation, path: &Path) -> TestResu
     navigation
         .rows()
         .iter()
-        .find(|row| row.diagnostic().file == path && row.diagnostic().rule_id == "MD047")
+        .find(|row| row.diagnostic.file == path && row.diagnostic.rule_id == "MD047")
         .map(|row| row.id().clone())
         .ok_or_else(|| "MD047 missing from diagnostic navigation".into())
 }

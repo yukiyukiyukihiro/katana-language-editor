@@ -3,12 +3,35 @@ use crate::{DocumentSelectionReport, HostError, WorkspaceOperation, WorkspaceOwn
 use katana_markdown_linter::rules::markdown::MarkdownDiagnostic;
 use katana_ui_core::molecule::DiagnosticId;
 use uuid::Uuid;
+mod prepared;
+mod presentation;
 
 pub struct WorkspaceDiagnosticNavigation {
+    projection: DiagnosticProjectionStamp,
+    rows: Vec<WorkspaceDiagnosticRow>,
+}
+
+#[derive(Clone)]
+pub(super) struct DiagnosticProjectionStamp {
     root: Uuid,
     binding: WorkspaceBindingStamp,
     revision: u64,
-    rows: Vec<WorkspaceDiagnosticRow>,
+}
+
+impl DiagnosticProjectionStamp {
+    pub(super) fn new(root: Uuid, revision: u64, binding: WorkspaceBindingStamp) -> Self {
+        Self {
+            root,
+            revision,
+            binding,
+        }
+    }
+
+    fn same_as(&self, other: &Self) -> bool {
+        self.root == other.root
+            && self.revision == other.revision
+            && self.binding.same_navigation_binding(&other.binding)
+    }
 }
 
 pub struct WorkspaceDiagnosticRow {
@@ -29,6 +52,8 @@ pub enum WorkspaceDiagnosticNavigationError {
     UnknownTarget,
     #[error("diagnostic target is no longer current")]
     StaleDiagnostic,
+    #[error("diagnostic location cannot be represented by the UI")]
+    InvalidDisplayLocation,
     #[error(transparent)]
     Owner(#[from] WorkspaceOwnerFault),
     #[error(transparent)]
@@ -45,10 +70,6 @@ impl WorkspaceDiagnosticRow {
     pub fn id(&self) -> &DiagnosticId {
         &self.id
     }
-
-    pub fn diagnostic(&self) -> &MarkdownDiagnostic {
-        &self.diagnostic
-    }
 }
 
 impl WorkspaceLeaseProvider {
@@ -59,13 +80,8 @@ impl WorkspaceLeaseProvider {
             .owner
             .try_borrow()
             .map_err(|_| WorkspaceDiagnosticNavigationError::OwnerBorrow)?;
-        if owner.projection.diagnostic_root != Some((self.tab_root, owner.projection.revision)) {
-            return Err(WorkspaceDiagnosticNavigationError::StaleProjection);
-        }
         Ok(WorkspaceDiagnosticNavigation {
-            root: self.tab_root,
-            binding: owner.binding_stamp()?,
-            revision: owner.projection.revision,
+            projection: self.current_diagnostic_projection(&owner)?.clone(),
             rows: diagnostic_rows(&owner),
         })
     }
@@ -80,12 +96,9 @@ impl WorkspaceLeaseProvider {
             .owner
             .try_borrow_mut()
             .map_err(|_| WorkspaceDiagnosticNavigationError::OwnerBorrow)?;
-        if navigation.root != self.tab_root
-            || owner.projection.diagnostic_root != Some((self.tab_root, navigation.revision))
-            || navigation.revision != owner.projection.revision
-            || !navigation
-                .binding
-                .same_navigation_binding(&owner.binding_stamp()?)
+        if !navigation
+            .projection
+            .same_as(self.current_diagnostic_projection(&owner)?)
         {
             return Err(WorkspaceDiagnosticNavigationError::StaleProjection);
         }
@@ -94,52 +107,32 @@ impl WorkspaceLeaseProvider {
             .into_iter()
             .find(|row| &row.id == id)
             .ok_or(WorkspaceDiagnosticNavigationError::UnknownTarget)?;
-        row.validate(&owner)?;
-        owner
-            .select_document_and_jump(&row.diagnostic.file, row.diagnostic.range.start_line)
-            .map_err(Into::into)
+        row.prepare_jump(&owner)?.commit(&mut owner)
     }
-}
 
-impl WorkspaceDiagnosticRow {
-    fn validate(
+    fn current_diagnostic_projection<'a>(
         &self,
-        owner: &WorkspaceAppOwner,
-    ) -> Result<(), WorkspaceDiagnosticNavigationError> {
-        let path = &self.diagnostic.file;
-        let registry = owner.coordinator.registry_for_owner();
-        let found = registry
-            .owner_open_records()
-            .enumerate()
-            .find(|(slot, (candidate, _))| {
-                *candidate == path
-                    && registry
-                        .owner_tab_record(*slot)
-                        .is_some_and(|(id, _, _)| id == self.record)
-            });
-        let Some((_, (_, host))) = found else {
-            return Err(WorkspaceDiagnosticNavigationError::StaleDiagnostic);
-        };
-        if owner.diagnostics.row_id(path, self.index) != Some(self.cache_id) {
-            return Err(WorkspaceDiagnosticNavigationError::StaleDiagnostic);
-        }
-        let text = super::super::diagnostic_sources::source_text(path, host)?;
-        if !text
-            .as_deref()
-            .is_some_and(|text| owner.diagnostics.matches_text(path, text))
-        {
-            return Err(WorkspaceDiagnosticNavigationError::StaleDiagnostic);
-        }
-        Ok(())
+        owner: &'a WorkspaceAppOwner,
+    ) -> Result<&'a DiagnosticProjectionStamp, WorkspaceDiagnosticNavigationError> {
+        let current = DiagnosticProjectionStamp::new(
+            self.tab_root,
+            owner.projection.revision,
+            owner.binding_stamp()?,
+        );
+        owner
+            .projection
+            .diagnostic_projection
+            .as_ref()
+            .filter(|issued| issued.same_as(&current))
+            .ok_or(WorkspaceDiagnosticNavigationError::StaleProjection)
     }
 }
 
 fn diagnostic_rows(owner: &WorkspaceAppOwner) -> Vec<WorkspaceDiagnosticRow> {
     let registry = owner.coordinator.registry_for_owner();
     registry
-        .owner_open_records()
-        .enumerate()
-        .flat_map(|(slot, (path, _))| {
+        .owner_diagnostic_records()
+        .flat_map(|(slot, path, _)| {
             registry
                 .owner_tab_record(slot)
                 .into_iter()

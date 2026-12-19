@@ -57,10 +57,8 @@ impl DiagnosticCache {
         self.documents.get(path)?.row_ids.get(index).copied()
     }
 
-    pub(in crate::workspace_owner) fn matches_text(&self, path: &Path, text: &str) -> bool {
-        self.documents
-            .get(path)
-            .is_some_and(|entry| entry.text == text)
+    pub(in crate::workspace_owner) fn text_for_path(&self, path: &Path) -> Option<&str> {
+        self.documents.get(path).map(|entry| entry.text.as_str())
     }
 
     pub(super) fn refresh(

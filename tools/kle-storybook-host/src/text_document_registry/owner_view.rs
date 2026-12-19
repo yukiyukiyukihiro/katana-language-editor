@@ -1,6 +1,7 @@
 use super::{Record, RecordContent, TextDocumentRegistry};
 use crate::FunctionalEditorHost;
 use crate::workspace_owner::WorkspaceDocumentView;
+use std::collections::HashSet;
 use std::path::Path;
 
 impl TextDocumentRegistry {
@@ -12,10 +13,25 @@ impl TextDocumentRegistry {
         self.records.get(self.active?).map(owner_text_record)
     }
 
-    pub(crate) fn owner_open_records(
+    pub(crate) fn owner_diagnostic_records(
         &self,
-    ) -> impl Iterator<Item = (&Path, Option<&FunctionalEditorHost>)> {
-        self.records.iter().map(owner_text_record)
+    ) -> impl Iterator<Item = (usize, &Path, Option<&FunctionalEditorHost>)> {
+        let mut paths = HashSet::new();
+        self.records
+            .iter()
+            .enumerate()
+            .filter_map(move |(slot, record)| {
+                let (path, host) = owner_text_record(record);
+                /* WHY: 診断からのジャンプも通常の文書選択と同じ最初の登録先へ結び付ける。 */
+                paths.insert(path).then_some((slot, path, host))
+            })
+    }
+
+    pub(crate) fn owner_text_record_at(
+        &self,
+        slot: usize,
+    ) -> Option<(&Path, Option<&FunctionalEditorHost>)> {
+        self.records.get(slot).map(owner_text_record)
     }
 
     pub(crate) fn owner_active_identity(&self) -> Option<uuid::Uuid> {

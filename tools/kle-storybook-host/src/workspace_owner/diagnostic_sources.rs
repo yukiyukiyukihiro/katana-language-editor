@@ -11,9 +11,12 @@ pub struct WorkspaceDiagnosticSource {
 impl WorkspaceAppOwner {
     /// タブの選択や保存をせず、診断対象の本文をタブ順に集める。
     pub fn diagnostic_sources(&self) -> Result<Vec<WorkspaceDiagnosticSource>, HostError> {
-        let records = self.coordinator.registry_for_owner().owner_open_records();
+        let records = self
+            .coordinator
+            .registry_for_owner()
+            .owner_diagnostic_records();
         let mut sources = Vec::new();
-        for (path, host) in records.filter(|(path, _)| is_lintable_markdown(path)) {
+        for (_, path, host) in records.filter(|(_, path, _)| is_lintable_markdown(path)) {
             if let Some(text) = source_text(path, host)? {
                 sources.push(WorkspaceDiagnosticSource {
                     path: path.to_owned(),
@@ -35,7 +38,7 @@ fn is_lintable_markdown(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown"))
 }
 
-pub(super) fn source_text(
+fn source_text(
     path: &Path,
     host: Option<&FunctionalEditorHost>,
 ) -> Result<Option<String>, HostError> {

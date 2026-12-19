@@ -4,8 +4,8 @@ use katana_language_editor::HostProjectionProvider;
 use katana_ui_core::{
     egui::text_command_surface::StatusDiagnosticsProjectionLease,
     molecule::{
-        DiagnosticId, DiagnosticItem, DiagnosticLocation, DiagnosticSeverity, DiagnosticsList,
-        DiagnosticsListEvent, DiagnosticsListOptions,
+        DiagnosticId, DiagnosticItem, DiagnosticSeverity, DiagnosticsList, DiagnosticsListEvent,
+        DiagnosticsListOptions,
     },
     text_surface::TextSurfaceScrollRequestToken,
 };
@@ -83,27 +83,23 @@ fn diagnostic_item(
     navigation: &WorkspaceDiagnosticNavigation,
     target: &WorkspaceDiagnosticTarget,
 ) -> TestResult<DiagnosticItem> {
-    let mut matching = navigation
+    let items = navigation
         .rows()
         .iter()
-        .filter(|row| row.diagnostic().file == target.file && row.diagnostic().rule_id == RULE);
-    let row = matching.next().ok_or("workspace did not project MD001")?;
+        .map(|row| row.presentation("en"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut matching = items.into_iter().filter(|item| {
+        item.location.file == "diagnostic.md"
+            && item.source.split_ascii_whitespace().next() == Some(RULE)
+    });
+    let item = matching.next().ok_or("workspace did not project MD001")?;
     assert!(
         matching.next().is_none(),
         "fixture has multiple MD001 diagnostics"
     );
-    let diagnostic = row.diagnostic();
-    assert_eq!(diagnostic.range.start_line, target.line);
-    Ok(DiagnosticItem::new(
-        row.id().as_str(),
-        DiagnosticSeverity::Warning,
-        &diagnostic.message,
-        DiagnosticLocation::new(
-            "diagnostic.md",
-            u32::try_from(target.line)?,
-            u32::try_from(diagnostic.range.start_column)?,
-        ),
-    ))
+    assert_eq!(item.location.line, u32::try_from(target.line)?);
+    assert_eq!(item.severity, DiagnosticSeverity::Warning);
+    Ok(item)
 }
 
 fn workspace_root(

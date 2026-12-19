@@ -1,4 +1,5 @@
 use super::{Record, RecordContent, TextDocumentRegistry};
+use crate::{FunctionalEditorHost, HostError};
 use std::path::Path;
 
 #[path = "direct_selection/types.rs"]
@@ -8,6 +9,31 @@ pub(crate) use types::{
 };
 
 impl TextDocumentRegistry {
+    pub(crate) fn load_registered_candidate(
+        &self,
+        requested: &Path,
+        read_only: bool,
+    ) -> Result<FunctionalEditorHost, HostError> {
+        self.host_factory.load(requested, read_only)
+    }
+
+    pub(crate) fn install_registered_candidate(
+        &mut self,
+        slot: usize,
+        requested: &Path,
+        identity: uuid::Uuid,
+        host: FunctionalEditorHost,
+    ) -> bool {
+        let Ok(record) = self.requested_record(slot, requested) else {
+            return false;
+        };
+        if record.identity != identity || !matches!(record.content, RecordContent::Unloaded) {
+            return false;
+        }
+        record.set_content(RecordContent::Text(host));
+        true
+    }
+
     pub(crate) fn first_registered(&self, path: &Path) -> Option<RegisteredDocument> {
         let (slot, record) = self
             .records
