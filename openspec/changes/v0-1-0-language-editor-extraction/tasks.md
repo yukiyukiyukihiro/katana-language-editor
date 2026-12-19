@@ -56,7 +56,9 @@
 - [ ] タブメニューの一括クローズ4種を独立した証跡にする。固定 `tab_context_menu.rs:47-62` の生成と `dispatch_secondary.rs:29-32` の分岐、既存 `public_menu_close_scopes_wait_for_advance_then_update_the_same_root` の入力・適用を結び付ける。各操作の保持タブ・active・閉じた履歴・保存を区別する。固定 `process_tabs.rs:5-95` の一括操作はピン留めを保持し、単独クローズのdirty確認は通らない。KUCの既存メニューとKLEのopaque転送はそのまま使い、KatanA実ホストは公開後の別件とする。
   - [x] 4種のローカルStorybookポインター入力・適用・安定後のPNGとforwardingを採取した。型付き予約・適用通知を同じフレームに照合し、適用前は保存原本不変、適用時にV2保存1回、安定後は再適用なしを確認した。4ケースの保存順・active・原本ハッシュは独立照合でも一致。ピン留め・履歴は既存のホスト回帰9件を別に回収した。
   - [x] 4種のローカル媒体を、それぞれ固定原本のメニュー生成・dispatch・処理・保存の4範囲へ照合した。12フレームと保存原本を操作ごとに16ファイルのハッシュへ固定し、別ケースのフレーム、保存順と診断申告の同時改変、ソース範囲の改変を拒否した。最終再照合・Rust 4件・AST 8件・fmtが成功（`bulk-close-fixed-binding-*-final.log`）。通常のfunctional intakeはこの診断を拒否する。
-  - [ ] 既存の `document.tab-operation-family` のレビュー済みメニュー経路から正規候補IDを一意に決め、4種の証跡を正式な実行記録へ結合して三OSで検証する。ローカル診断はclosed preview処理や実IMEを証明しない。
+  - [x] `document.tab-operation-family` のレビュー済みメニュー経路から4操作分の正規候補IDを決め、固定SDKの分岐・候補・ローカル採取物を照合した。別操作の候補との結合12通りはすべて拒否した（`canonical-binding-final.log`、最終版終了0）。
+  - [ ] 4種の証跡を正式な実行記録へ結合して三OSで検証する。ローカル診断はclosed preview処理や実IMEを証明しない。
+- [ ] 継続改名を固定KatanAどおり変更時に反映し、同じ投影を更新しても選択と確定済み変更を保持する。KUC 0.8.3では開始通知は到達するが、入力後の同一対象の再投影で表示と通知が消えることをKUC単体の対照で再現した。[KUC #240](https://github.com/HiroyukiFuruno/katana-ui-core/issues/240) の修正版公開後、KLEの連続改名と古い通知を拒否する回帰を同じ入口で再実行する。
 
 ## 2026-11-28 再開後の回収
 

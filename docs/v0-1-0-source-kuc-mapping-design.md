@@ -229,6 +229,16 @@ does not gate KLE publication.
 canonical leaf ID、三OS実IMEまたは正式な実行記録ではない。通常のfunctional intakeは
 この診断を受け付けない。閉じたプレビューの処理をローカルのタブ結果から推定しない。
 
+`bind-bulk-close-candidate` は、上記診断に加えて検証済みの leaf manifest・
+source closure・branch catalog を必要とする。正規候補は固定原本のメニュー分岐、
+構築と dispatch の三つの位置で一意に選び、採取物のソースハッシュに照合する。
+出力の候補IDは診断用であり、同一実行の認証に代わるものではない。
+ローカル結合検査 `bulk_close_fixed_candidates_bind_captured_storybook` は
+`KLE_BULK_CLOSE_CAPTURE_ROOT` に4操作の採取ディレクトリを持つ絶対パスを指定し、
+`katana-parity-check` の Rust テストとして `--ignored --nocapture` で明示実行する。
+採取物がなければ失敗する。固定 SDK に基づいて一度だけ入力を検証し、
+各操作の別々の候補と、他操作の候補を使った負例を照合する。
+
 ## Consumer Release Bundle
 
 The new `kle.consumer-release-evidence.v1` bundle stores the run ID, the exact

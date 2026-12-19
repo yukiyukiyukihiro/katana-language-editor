@@ -15,6 +15,10 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
 - workspace の型検査、KUC の対象回帰 7 件、KUC 公開用機能検査、公開設定の Rust 契約検査
   168 件をローカルで回収。KUC の単体診断は KLE の実入力・三OS の正式証跡を意味しない。
   正規実行記録への結合、三OS 実IME、D2、正式な公開検証は別に残る。
+- 再確認の `just update` は `KATANA_REPO` を設定せずに終了0。直接依存の互換・非互換の
+  更新候補と推移依存を確認し、manifest と lockfile に追加差分なし。公開 KUC の最新は
+  `0.8.3`、Floem の既定ブランチ先端は採用済み固定と一致。比較用の egui ファミリー 5 crate と、
+  Floem の依存経路で `crypto-common 0.1.7` が厳密固定する `generic-array 0.14.7` は維持した。
 
 ### タブ改名の再検証
 
@@ -34,10 +38,13 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
   既存の開始通知テスト 2 件も成功。この診断は既知の通知欠落を再現するもので、KLE の受入合格ではない。
   上流の修正条件は、同一対象・同一投影の更新で編集中の選択と確定済み変更を保持し、
   実際に変更・無効化された投影の古い通知は引き続き拒否すること。
+  開始通知の #209 とは別に [KUC #240](https://github.com/HiroyukiFuruno/katana-ui-core/issues/240)
+  で追跡し、修正版の公開後に同じ KLE 連続改名テストを再実行する。
 - 一括クローズ4種は KUC `0.8.3` の Storybook で新規採取した。
   `tmp/acceptance/resume-20261120/kle-bulk-close-kuc083-buvppW/` の
   `capture.log` は4種のローカル実行が終了0、`binding.log` は各4ソース範囲・16ファイルの
-  固定原本照合が終了0。正規leaf IDとの結合は未検証。閉じたプレビュー機能の未提供は残り、
+  固定原本照合が終了0。`canonical-binding-final.log` は固定SDKの正規leaf IDへの結合が4操作とも
+  成功し、別操作との誤結合12通りを拒否した。閉じたプレビュー機能の未提供は残り、
   ローカル合成入力は三OSの実IMEや正式な実行証跡に数えない。
 - 公開側では `origin/master=f791bdc3` との試験マージが release-preflight、release、
   test-and-build、lefthook の 4 ファイルで競合した。作業ブランチは未マージ。
