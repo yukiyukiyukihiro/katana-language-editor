@@ -10,30 +10,36 @@ const PUBLISH_RESULT_LOOP: &[&str] = &[
     "[[ -n \"${package}\" && -n \"${registry_version}\" ]] || {",
     "done <<< \"${kuc_release_set}\"",
 ];
-const HELPER_POLICY_EVIDENCE: &[&str] = &[
+const POLICY_EVIDENCE: &[&str] = &[
     "DEPENDENCY = \"katana-ui-core\"",
     "APPROVED_VERSION = \"",
     "REQUIRED_FEATURES = frozenset({\"egui\", \"text-raster\"})",
     "CRATES_IO_SOURCES = frozenset({",
+];
+const ENTRY_EVIDENCE: &[&str] = &[
+    "from kuc_release_metadata import validate_metadata",
+    "from kuc_release_policy import (",
     "version != f\"={APPROVED_VERSION}\"",
     "REQUIRED_FEATURES.difference(features)",
     "for key in (\"path\", \"git\"):",
     "if \"registry\" in declaration:",
+    "[\"cargo\", \"metadata\", \"--format-version\", \"1\", \"--locked\",",
+    "\"--manifest-path\", str(manifest_path)",
+    "validate_metadata(metadata, lockfile)",
+    "package, version = validate_manifest(read_manifest(args.manifest))",
+    "read_workspace_metadata(args.manifest)",
+    "print(f\"{package}\\t{version}\")",
+];
+const METADATA_EVIDENCE: &[&str] = &[
     "def validate_metadata(metadata: object, lockfile: object)",
     "dependency.get(\"req\") != f\"={APPROVED_VERSION}\"",
     "dependency.get(\"source\")",
     "source not in CRATES_IO_SOURCES",
-    "[\"cargo\", \"metadata\", \"--format-version\", \"1\", \"--locked\",",
-    "\"--manifest-path\", str(manifest_path)",
     "metadata.get(\"workspace_members\")",
     "resolve.get(\"nodes\") if isinstance(resolve, dict) else None",
     "node_by_id.get(package[\"id\"])",
     "Cargo.lock does not contain the canonical",
     "CHECKSUM_PATTERN.fullmatch(checksum)",
-    "validate_metadata(metadata, lockfile)",
-    "package, version = validate_manifest(read_manifest(args.manifest))",
-    "read_workspace_metadata(args.manifest)",
-    "print(f\"{package}\\t{version}\")",
 ];
 
 impl ReleaseGateAudit {
@@ -44,8 +50,7 @@ impl ReleaseGateAudit {
     ) -> Result<(), String> {
         validate_publish_wiring(publish_lines)?;
         validate_blocker_wiring(blocker_lines)?;
-        validate_helper_policy(helper)?;
-        validate_approved_pin(helper)
+        validate_helper_policy(helper)
     }
 }
 
@@ -76,8 +81,19 @@ fn validate_blocker_wiring(lines: &[&str]) -> Result<(), String> {
 }
 
 fn validate_helper_policy(helper: &str) -> Result<(), String> {
-    for required in HELPER_POLICY_EVIDENCE {
-        if !helper.lines().any(|line| line.contains(required)) {
+    let parts = helper.split("\n\0\n").collect::<Vec<_>>();
+    let [entry, metadata, policy] = parts.as_slice() else {
+        return Err("KUC release helper requires CLI, metadata and policy sources".into());
+    };
+    require_helper_evidence(entry, ENTRY_EVIDENCE)?;
+    require_helper_evidence(metadata, METADATA_EVIDENCE)?;
+    require_helper_evidence(policy, POLICY_EVIDENCE)?;
+    validate_approved_pin(policy)
+}
+
+fn require_helper_evidence(source: &str, expected: &[&str]) -> Result<(), String> {
+    for required in expected {
+        if !source.lines().any(|line| line.contains(required)) {
             return Err(format!(
                 "KUC release helper is missing policy wiring: {required}"
             ));

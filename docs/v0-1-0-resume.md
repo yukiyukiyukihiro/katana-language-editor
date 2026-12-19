@@ -4,6 +4,18 @@
 v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](../openspec/changes/v0-1-0-language-editor-extraction/tasks.md) と
 [公開準備状況](v0-1-0-release-readiness.md) を参照。古い記録の KatanA 実ホスト E2E は、最新指示に従い公開後の #336 とする。
 
+## 2026-12-19 依存更新
+
+- 公開 KUC `0.8.3`、egui/eframe `0.38.1`、chrono `0.4.46`、tracing `0.1.45`、
+  tracing-subscriber `0.3.24`、tar `0.4.47` を採用。workspace の推移依存を
+  現行制約内で更新した。KUC registry pin、参照する CI タグ、公開時の検証を同じ版に揃えた。
+- 固定 KatanA の比較検証に使う egui ファミリー `0.36.1` と、独立した参照用 lockfile は変更しない。
+  Floem の Git 固定は `b6a1d586e05706021fdc3cf774dc9fb3b8eee9d0` に更新した。
+  macOS では引き続き Floem から wgpu/metal 経由で `block 0.1.6` が解決される。
+- workspace の型検査、KUC の対象回帰 7 件、KUC 公開用機能検査、公開設定の Rust 契約検査
+  168 件をローカルで回収。KUC の単体診断は KLE の実入力・三OS の正式証跡を意味しない。
+  正規実行記録への結合、三OS 実IME、D2、正式な公開検証は別に残る。
+
 ## 2026-12-07 再開
 
 - ユーザーの中断指示で、一括クローズ4種の正規候補照合を追加した地点で作業を止める。

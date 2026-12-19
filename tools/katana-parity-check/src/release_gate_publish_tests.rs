@@ -90,11 +90,6 @@ fn assert_kuc_publish_mutation_rejected() -> Result<(), String> {
 }
 
 #[test]
-fn publish_crates_waits_for_egui_visibility() -> Result<(), String> {
-    ReleaseGateAudit::validate_publish_crate_visibility_ordering()
-}
-
-#[test]
 fn publish_crates_requires_kuc_release_set_before_kle_publish() -> Result<(), String> {
     ReleaseGateAudit::validate_kuc_release_set_gate_from_lines(
         &crate::release_gate_sources::PUBLISH_CRATES
@@ -119,6 +114,11 @@ fn publish_crates_requires_kuc_release_set_before_kle_publish() -> Result<(), St
 
 fn reject_weak_metadata_checks() -> Result<(), String> {
     for (needle, replacement, expected) in [
+        (
+            "from kuc_release_metadata import validate_metadata",
+            "from kuc_release_placeholder import validate_metadata",
+            "from kuc_release_metadata import validate_metadata",
+        ),
         (
             "[\"cargo\", \"metadata\", \"--format-version\", \"1\", \"--locked\",",
             "[\"cargo\", \"metadata\", \"--format-version\", \"1\",",
@@ -176,7 +176,7 @@ fn publish_crates_rejects_omitted_kuc_version() -> Result<(), String> {
 
     for version in ["0.4.2", "0.4.5", "0.5.0", "0.5.1", "0.5.2"] {
         let helper = crate::release_gate_sources::KUC_RELEASE_SET_HELPER.replace(
-            "APPROVED_VERSION = \"0.7.8\"",
+            "APPROVED_VERSION = \"0.8.3\"",
             &format!("APPROVED_VERSION = \"{version}\""),
         );
         assert_helper_mutation_rejected(&helper, "does not match workspace pin")?;
@@ -192,13 +192,4 @@ fn publish_crates_rejects_kuc_gate_after_publish() -> Result<(), String> {
     assert_kuc_publish_mutation_rejected()
 }
 
-#[test]
-fn publish_crates_ordering_fails_without_egui_visibility_wait() -> Result<(), String> {
-    let original = crate::release_gate_sources::PUBLISH_CRATES;
-    let source = original.replace("\nwait_for_crate katana-language-editor-egui\n", "\n");
-    assert_ne!(source, original);
-    let result = ReleaseGateAudit::validate_publish_crate_visibility_from_lines(
-        &source.lines().collect::<Vec<_>>(),
-    );
-    assert_error_contains(result, "katana-language-editor-egui")
-}
+mod visibility;

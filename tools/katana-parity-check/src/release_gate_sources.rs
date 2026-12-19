@@ -15,8 +15,13 @@ pub(crate) const SOURCE_CLOSURE_GENERATION_WORKFLOW: &str =
 pub(crate) const KLE_HOST_EFFECT_WORKFLOW: &str =
     include_str!("../../../.github/workflows/kle-host-effect.yml");
 pub(crate) const PUBLISH_CRATES: &str = include_str!("../../../scripts/release/publish-crates.sh");
-pub(crate) const KUC_RELEASE_SET_HELPER: &str =
-    include_str!("../../../scripts/release/kuc_release_set.py");
+pub(crate) const KUC_RELEASE_SET_HELPER: &str = concat!(
+    include_str!("../../../scripts/release/kuc_release_set.py"),
+    "\n\0\n",
+    include_str!("../../../scripts/release/kuc_release_metadata.py"),
+    "\n\0\n",
+    include_str!("../../../scripts/release/kuc_release_policy.py"),
+);
 pub(crate) const RELEASE_COMPLETION: &str =
     include_str!("../../../scripts/release/verify-release-completion.sh");
 pub(crate) const RELEASE_BLOCKERS: &str =

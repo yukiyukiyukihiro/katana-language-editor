@@ -26,7 +26,7 @@ pub(super) const PREFLIGHT_QUALITY: &str = r#"  quality:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: HiroyukiFuruno/katana-ui-core
-          ref: v0.7.8
+          ref: v0.8.3
           path: katana-ui-core
 
       - name: Install Linux native dependencies

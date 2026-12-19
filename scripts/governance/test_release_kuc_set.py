@@ -1,5 +1,4 @@
 import importlib.util
-import os
 import pathlib
 import subprocess
 import sys
@@ -9,48 +8,47 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HELPER = ROOT / "scripts/release/kuc_release_set.py"
-EXPECTED_VERSION = "0.7.8"
+MAX_SOURCE_LINES = 200
+sys.path.insert(0, str(HELPER.parent))
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+from release_kuc_cli_cases import (  # noqa: E402
+    assert_invalid_manifest_rejected,
+    assert_offline_path_patch_rejected,
+)
+from release_kuc_test_fixtures import (  # noqa: E402
+    EXPECTED_VERSION,
+    lockfile,
+    manifest,
+    metadata,
+)
+
 SPEC = importlib.util.spec_from_file_location("kuc_release_set", HELPER)
 assert SPEC is not None and SPEC.loader is not None
 kuc_release_set = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(kuc_release_set)
 
 
-def manifest(version=f"={EXPECTED_VERSION}", **overrides):
-    declaration = {"version": version, "features": ["egui", "text-raster"]}
-    declaration.update(overrides)
-    return {"workspace": {"dependencies": {"katana-ui-core": declaration}}}
-
-
-CHECKSUM = "a" * 64
-
-
-def metadata(source="registry+https://github.com/rust-lang/crates.io-index", req=f"={EXPECTED_VERSION}", resolved_source=None):
-    consumer_id = "kle-consumer 1.0.0 (path+file:///workspace)"
-    kuc_source = resolved_source or source
-    kuc_id = f"katana-ui-core {EXPECTED_VERSION} ({kuc_source})"
-    return {
-        "packages": [
-            {
-                "name": "kle-consumer",
-                "id": consumer_id,
-                "dependencies": [{"name": "katana-ui-core", "source": source, "req": req}],
-            },
-            {"name": "katana-ui-core", "id": kuc_id, "version": EXPECTED_VERSION, "source": kuc_source, "dependencies": []},
-        ],
-        "workspace_members": [consumer_id],
-        "resolve": {"nodes": [
-            {"id": consumer_id, "deps": [{"name": "katana-ui-core", "pkg": kuc_id}]},
-            {"id": kuc_id, "deps": []},
-        ]},
-    }
-
-
-def lockfile(source="registry+https://github.com/rust-lang/crates.io-index", checksum=CHECKSUM):
-    return {"package": [{"name": "katana-ui-core", "version": EXPECTED_VERSION, "source": source, "checksum": checksum}]}
+def require_source_line_limit(source, path):
+    lines = len(source.splitlines())
+    if lines > MAX_SOURCE_LINES:
+        raise ValueError(f"{path}: {lines} lines exceeds {MAX_SOURCE_LINES}")
 
 
 class KucReleaseSetTests(unittest.TestCase):
+    def test_kuc_release_python_modules_respect_source_line_limit(self):
+        paths = [
+            *HELPER.parent.glob("kuc_release_*.py"),
+            *pathlib.Path(__file__).parent.glob("release_kuc_*.py"),
+            pathlib.Path(__file__),
+        ]
+        for path in sorted(paths):
+            require_source_line_limit(path.read_text(encoding="utf-8"), path)
+
+    def test_kuc_release_line_limit_rejects_first_extra_line(self):
+        require_source_line_limit("x\n" * MAX_SOURCE_LINES, HELPER)
+        with self.assertRaisesRegex(ValueError, "201 lines exceeds 200"):
+            require_source_line_limit("x\n" * (MAX_SOURCE_LINES + 1), HELPER)
+
     def test_reads_temporary_toml_and_accepts_only_approved_release_set(self):
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / "Cargo.toml"
@@ -64,7 +62,7 @@ class KucReleaseSetTests(unittest.TestCase):
             )
 
     def test_rejects_old_and_unapproved_exact_versions(self):
-        for version in ("=0.4.2", "=0.4.4", "=0.4.5", "=0.5.0", "=0.5.1", "0.4.4", "0.5.1", "=0.6.0", "=0.6.1", "0.6.1", "0.7.8"):
+        for version in ("=0.4.2", "=0.4.4", "=0.4.5", "=0.5.0", "=0.5.1", "0.4.4", "0.5.1", "=0.6.0", "=0.6.1", "0.6.1", "=0.7.8", "0.7.8", "=0.8.2", "0.8.2"):
             with self.subTest(version=version), self.assertRaises(kuc_release_set.PolicyError):
                 kuc_release_set.validate_manifest(manifest(version))
 
@@ -178,83 +176,10 @@ class KucReleaseSetTests(unittest.TestCase):
                 kuc_release_set.read_manifest(path)
 
     def test_invalid_cli_manifest_rejects_before_cargo_or_publication(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = pathlib.Path(directory) / "Cargo.toml"
-            path.write_text(
-                '[workspace.dependencies]\nkatana-ui-core = { version = "=0.4.2", features = ["egui", "text-raster"] }\n',
-                encoding="utf-8",
-            )
-            result = subprocess.run(
-                [sys.executable, "-B", str(HELPER), "--manifest", str(path)],
-                env={**os.environ, "PATH": "", "PYTHONDONTWRITEBYTECODE": "1"},
-                capture_output=True, text=True, timeout=10, check=False,
-            )
-            self.assertEqual(result.returncode, 1)
-            self.assertEqual(result.stdout, "")
-            self.assertIn(f"approved exact pin ={EXPECTED_VERSION}", result.stderr)
+        assert_invalid_manifest_rejected(self, HELPER, EXPECTED_VERSION)
 
     def test_real_offline_path_patch_resolution_is_rejected_by_cli(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = pathlib.Path(directory)
-            consumer = root / "consumer"
-            kuc = root / "patched-kuc"
-            cargo_home = root / "cargo-home"
-            (consumer / "src").mkdir(parents=True)
-            (kuc / "src").mkdir(parents=True)
-            (consumer / "src/lib.rs").write_text("", encoding="utf-8")
-            manifest_path = consumer / "Cargo.toml"
-            manifest_path.write_text(
-                '[package]\nname = "kle-consumer"\nversion = "1.0.0"\nedition = "2024"\n\n'
-                '[workspace]\n\n'
-                '[workspace.dependencies]\n'
-                f'katana-ui-core = {{ version = "={EXPECTED_VERSION}", features = ["egui", "text-raster"] }}\n\n'
-                '[dependencies]\nkatana-ui-core.workspace = true\n\n'
-                '[patch.crates-io]\nkatana-ui-core = { path = "../patched-kuc" }\n',
-                encoding="utf-8",
-            )
-            (kuc / "Cargo.toml").write_text(
-                f'[package]\nname = "katana-ui-core"\nversion = "{EXPECTED_VERSION}"\nedition = "2024"\n'
-                ' [features]\ndefault = []\negui = []\ntext-raster = []\n',
-                encoding="utf-8",
-            )
-            (kuc / "src/lib.rs").write_text("", encoding="utf-8")
-            environment = {
-                **os.environ,
-                "CARGO_HOME": str(cargo_home),
-                "CARGO_NET_OFFLINE": "true",
-                "CARGO_TARGET_DIR": str(root / "target"),
-            }
-            generated = subprocess.run(
-                ["cargo", "generate-lockfile", "--offline", "--manifest-path", str(manifest_path)],
-                cwd=consumer,
-                env=environment,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
-            )
-            self.assertEqual(generated.returncode, 0, generated.stderr)
-            lock = kuc_release_set.tomllib.loads((consumer / "Cargo.lock").read_text(encoding="utf-8"))
-            kuc_entries = [entry for entry in lock["package"] if entry["name"] == "katana-ui-core"]
-            self.assertEqual(len(kuc_entries), 1)
-            self.assertNotIn("source", kuc_entries[0])
-            self.assertNotIn("checksum", kuc_entries[0])
-
-            result = subprocess.run(
-                [sys.executable, "-B", str(HELPER), "--manifest", str(manifest_path)],
-                cwd=consumer,
-                env={**environment, "PYTHONDONTWRITEBYTECODE": "1"},
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
-            )
-            self.assertEqual(result.returncode, 1)
-            self.assertEqual(result.stdout, "")
-            self.assertIn(
-                f"Cargo.lock does not contain the canonical katana-ui-core {EXPECTED_VERSION} package and valid checksum.",
-                result.stderr,
-            )
+        assert_offline_path_patch_rejected(self, HELPER, EXPECTED_VERSION)
 
     def test_release_shell_scripts_parse_without_execution(self):
         for name in ("publish-crates.sh", "verify-release-blockers.sh"):
