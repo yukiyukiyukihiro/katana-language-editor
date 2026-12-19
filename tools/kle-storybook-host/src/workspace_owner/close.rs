@@ -114,6 +114,7 @@ impl WorkspaceAppOwner {
         let path = self.coordinator.force_close_for_owner(index);
         if let Some(path) = &path {
             self.context.groups.remove_member(path);
+            self.diagnostics.remove(path);
         }
         let mut unavailable = vec![WorkspaceOwnerUnavailable::ClosedTabPreviews];
         if path.is_some() {

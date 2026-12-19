@@ -9,6 +9,8 @@ mod binding;
 mod bootstrap;
 mod close;
 mod close_request;
+mod diagnostic_report;
+mod diagnostic_sources;
 pub(crate) mod document_search;
 mod filename_selection;
 mod inline_rename_request;
@@ -37,6 +39,8 @@ pub use close::{
     WorkspaceBulkClose, WorkspaceCloseOutcome, WorkspaceCloseReport, WorkspaceOwnerUnavailable,
 };
 pub use close_request::{WorkspaceCloseRequest, WorkspaceCloseRequestError};
+pub use diagnostic_report::{WorkspaceDiagnosticError, WorkspaceDiagnosticReport};
+pub use diagnostic_sources::WorkspaceDiagnosticSource;
 pub use filename_selection::{WorkspaceFilenameSelectionError, WorkspaceFilenameSelectionResult};
 pub use operations::WorkspaceOperation;
 pub use pin::WorkspacePinReport;
@@ -73,6 +77,7 @@ pub struct WorkspaceAppOwner {
     pending_tab_action: pending_tab_action::PendingTabActionSlot,
     projection: projection::WorkspaceProjectionState,
     document_search: document_search::DocumentSearchSession,
+    diagnostics: diagnostic_report::DiagnosticCache,
     search_binding: Option<WorkspaceBindingStamp>,
     tab_model_generation: uuid::Uuid,
     group_model_generation: uuid::Uuid,
@@ -111,6 +116,7 @@ impl WorkspaceAppOwner {
             pending_tab_action: pending_tab_action::PendingTabActionSlot::default(),
             projection: projection::WorkspaceProjectionState::default(),
             document_search: document_search::DocumentSearchSession::default(),
+            diagnostics: diagnostic_report::DiagnosticCache::default(),
             search_binding: None,
             tab_model_generation: uuid::Uuid::new_v4(),
             group_model_generation: uuid::Uuid::new_v4(),

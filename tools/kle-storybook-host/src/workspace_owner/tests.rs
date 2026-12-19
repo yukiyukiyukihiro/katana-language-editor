@@ -9,6 +9,8 @@ mod close_cases;
 mod close_matrix;
 mod close_pin;
 mod close_requests;
+mod diagnostic_lifecycle;
+mod diagnostic_sources;
 mod expected;
 mod filename_selection;
 pub(super) mod fixture;

@@ -1,4 +1,4 @@
-use super::{RecordContent, TextDocumentRegistry};
+use super::{Record, RecordContent, TextDocumentRegistry};
 use crate::FunctionalEditorHost;
 use crate::workspace_owner::WorkspaceDocumentView;
 use std::path::Path;
@@ -9,12 +9,13 @@ impl TextDocumentRegistry {
     }
 
     pub(crate) fn owner_active_record(&self) -> Option<(&Path, Option<&FunctionalEditorHost>)> {
-        let record = self.records.get(self.active?)?;
-        let host = match &record.content {
-            RecordContent::Text(host) => Some(host),
-            RecordContent::Unloaded => None,
-        };
-        Some((&record.raw_path, host))
+        self.records.get(self.active?).map(owner_text_record)
+    }
+
+    pub(crate) fn owner_open_records(
+        &self,
+    ) -> impl Iterator<Item = (&Path, Option<&FunctionalEditorHost>)> {
+        self.records.iter().map(owner_text_record)
     }
 
     pub(crate) fn owner_active_identity(&self) -> Option<uuid::Uuid> {
@@ -61,4 +62,12 @@ impl TextDocumentRegistry {
         };
         Some((record.is_pinned, dirty))
     }
+}
+
+fn owner_text_record(record: &Record) -> (&Path, Option<&FunctionalEditorHost>) {
+    let host = match &record.content {
+        RecordContent::Text(host) => Some(host),
+        RecordContent::Unloaded => None,
+    };
+    (&record.raw_path, host)
 }
