@@ -36,7 +36,7 @@ def collect(context_path, initial, origins):
         module.__file__, module.__package__ = str(script), None
         sys.modules["__main__"] = module
         sys.argv = [str(script), SENTINEL + str(context_path)]
-        exec(compile(script.read_bytes(), str(script), "exec"), module.__dict__)
+        exec(origins.main_code(script), module.__dict__)
     if not state["seen"]:
         raise InventoryError("mandatory collection runner was not reached")
     origins.check_modules()

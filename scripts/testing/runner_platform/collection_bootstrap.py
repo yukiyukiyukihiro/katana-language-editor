@@ -26,8 +26,8 @@ def unique(items):
     return result
 
 
-def read(path):
-    return json.loads(path.read_bytes(), object_pairs_hook=unique,
+def decode(data):
+    return json.loads(data, object_pairs_hook=unique,
                       parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
 
 
@@ -96,6 +96,14 @@ class Origins:
             spec.loader = SourceOnly(fullname, spec.origin, expected)
         return spec
 
+    def main_code(self, script):
+        name = "__main__"
+        origin = str(script)
+        expected = self.check(origin, name, verify_bytes=False)
+        if expected is None:
+            raise ImportError(f"unreviewed main script: {origin}")
+        return SourceOnly(name, origin, expected).get_code(name)
+
     def check_modules(self):
         verify_cache_prefix(self.context_path)
         for name, module in tuple(sys.modules.items()):
@@ -135,20 +143,21 @@ def main():
     context_path = Path(sys.argv[1][len(PREFIX):])
     verify_cache_prefix(context_path)
     preload_collector_stdlib()
-    context = read(context_path)
+    context = decode(context_path.read_bytes())
     root = Path(context["root"])
     if not root.is_absolute() or root != root.resolve(strict=True):
         raise ValueError("noncanonical checkout")
     os.chdir(root)
     admission_path = verified_path(root, "scripts/testing/runner_platform/collection-admission.json")
-    document = read(admission_path)
+    admission_bytes = admission_path.read_bytes()
+    document = decode(admission_bytes)
     files = {}
     for item in document["files"]:
         path = verified_path(root, item["path"])
         if item["path"] in files or sha(path.read_bytes()) != item["sha256"]:
             raise ValueError("admission bytes differ before import")
         files[item["path"]] = item["sha256"]
-    files[admission_path.relative_to(root).as_posix()] = sha(admission_path.read_bytes())
+    files[admission_path.relative_to(root).as_posix()] = sha(admission_bytes)
     origins = Origins(root, files, context_path)
     origins.check(__file__, "__main__")
     origins.check_modules()
