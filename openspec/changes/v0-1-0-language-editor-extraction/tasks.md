@@ -13,6 +13,7 @@
 - [ ] KLE専用の三OS実行で証跡を採取し、認証済み経路から取得した外部indexと候補IDを使って正式な公開前検査へ接続する。D2 Native Copyと公開後のKatanA #336は別条件。
 - [x] IME採取workflowの正規参照を、既存テストID・subTest条件を維持したまま三OS必須1件として登録した。`collector-contract-preflight` をガバナンス検査と正式収集の前に置き、登録ID・設計台帳・D2固定写しの不一致は全件起動前に拒否する。
 - [ ] 現候補の正式収集を同じ0.5秒条件で合格させる。`after-native-policy-rebind-isolated-runner.log` は本体1,630件中8失敗。設計台帳と固定写しの2件は事前検査で修復確認済み。残り6件は収集タイミングで、代表4件はimport記録なし・フレーム読取0回で501〜503ms。限定12件の成功を全件の代用にせず、次の全件起動前に同じ層の再現と修復を確認する。
+- [x] 子のcheckout importを、照合したバイト列をそのままコンパイルする形へ変更した。spec解決後の置換は拒否し、親子の原本台帳、有効な旧bytecodeの拒否、0.5秒の期限、子・pipe・workerの回収を維持する。`verified-loader-paired-comparison.jsonl` の交互16実測と `verified-loader-phase-diagnostic.jsonl` の診断4件は終了0だが、速度の上限改善や正式全件合格を示すものではない。診断の標準ライブラリ事前importは110〜116msで、次は実運用の起動条件に結び付けて調べる。
 
 ## タブグループ証跡の受け渡し
 

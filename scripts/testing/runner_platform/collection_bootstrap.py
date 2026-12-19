@@ -44,8 +44,15 @@ def verified_path(root, relative):
 
 
 class SourceOnly(importlib.machinery.SourceFileLoader):
+    def __init__(self, fullname, path, expected):
+        super().__init__(fullname, path)
+        self.expected = expected
+
     def get_code(self, fullname):
-        return self.source_to_code(self.get_data(self.path), self.path)
+        source = self.get_data(self.path)
+        if self.expected is not None and sha(source) != self.expected:
+            raise ImportError(f"unreviewed import bytes: {fullname}")
+        return self.source_to_code(source, self.path)
 
 
 class Origins:
@@ -53,7 +60,7 @@ class Origins:
         self.root, self.files = root, files
         self.context_path = context_path
 
-    def check(self, origin, name):
+    def check(self, origin, name, *, verify_bytes=True):
         if origin in {"built-in", "frozen"}:
             return
         if not origin:
@@ -67,9 +74,11 @@ class Origins:
         relative = path.relative_to(self.root).as_posix()
         if not relative.startswith("scripts/testing/") or path.suffix != ".py":
             raise ImportError(f"unreviewed import origin: {name}")
-        verified_path(self.root, relative)
-        if sha(path.read_bytes()) != self.files.get(relative):
+        path = verified_path(self.root, relative)
+        expected = self.files.get(relative)
+        if expected is None or (verify_bytes and sha(path.read_bytes()) != expected):
             raise ImportError(f"unreviewed import bytes: {name}")
+        return expected
 
     def find_spec(self, fullname, path=None, target=None):
         spec = (importlib.machinery.BuiltinImporter.find_spec(fullname)
@@ -81,9 +90,10 @@ class Origins:
         spec = importlib.machinery.PathFinder.find_spec(fullname, search)
         if spec is None:
             raise ModuleNotFoundError(f"module unavailable in approved path: {fullname}", name=fullname)
-        self.check(spec.origin, fullname)
+        expected = self.check(spec.origin, fullname, verify_bytes=standard)
         if not standard:
-            spec.loader = SourceOnly(fullname, spec.origin)
+            # 読んだ原本を一度だけ照合し、照合したバイト列をそのままコンパイルする。
+            spec.loader = SourceOnly(fullname, spec.origin, expected)
         return spec
 
     def check_modules(self):
