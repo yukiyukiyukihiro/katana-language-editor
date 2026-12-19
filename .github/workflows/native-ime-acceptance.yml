@@ -7,7 +7,37 @@ permissions:
   contents: read
 
 jobs:
+  station-config:
+    name: Validate native IME station config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      KLE_NATIVE_IME_DRIVER_SHA256_MACOS: ${{ vars.KLE_NATIVE_IME_DRIVER_SHA256_MACOS }}
+      KLE_NATIVE_IME_DRIVER_SHA256_WINDOWS: ${{ vars.KLE_NATIVE_IME_DRIVER_SHA256_WINDOWS }}
+      KLE_NATIVE_IME_DRIVER_SHA256_LINUX: ${{ vars.KLE_NATIVE_IME_DRIVER_SHA256_LINUX }}
+    steps:
+      - name: Validate station config
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=0
+          check_digest() {
+            if [[ -z "$2" ]]; then
+              printf 'missing: %s\n' "$1"
+              status=1
+            elif [[ ! "$2" =~ ^[0-9a-f]{64}$ ]]; then
+              printf 'invalid: %s\n' "$1"
+              status=1
+            fi
+          }
+          check_digest macos "${KLE_NATIVE_IME_DRIVER_SHA256_MACOS-}"
+          check_digest windows "${KLE_NATIVE_IME_DRIVER_SHA256_WINDOWS-}"
+          check_digest linux "${KLE_NATIVE_IME_DRIVER_SHA256_LINUX-}"
+          exit "$status"
+
   capture:
+    needs: station-config
     name: Capture native IME (${{ matrix.platform }})
     runs-on: [self-hosted, '${{ matrix.runner }}', kle-native-ime]
     timeout-minutes: 25

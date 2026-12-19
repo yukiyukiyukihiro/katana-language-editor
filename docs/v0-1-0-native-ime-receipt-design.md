@@ -52,5 +52,8 @@ API失敗や矛盾した登録情報は終了2。専用runnerに別用途のカ�
 KLEリポジトリ所有者の権限で確認した登録済みself-hosted runnerは0台。
 `source-closure` の三OS matrixは実IMEの担当ではなく、既存の保護されたmacOS native jobは
 公開後のKatanA実ホスト用である。共有のmacOSコンソールで入力ソースを変更しない。
+公開runは、専用runnerを予約する前に、GitHub-hostedの設定検査でmacOS・Windows・Linuxの
+ドライバーハッシュ登録を検査する。形式不正・未設定のOSがあれば専用matrixは起動しない。
+この検査は登録値の形式だけを証明し、runnerの有無や各runnerに配置された実体は証明しない。
 実行段階ではKLE専用の各OSセッションを用意し、OSのIMEと対象ウィンドウへの入力を事前確認する。
 公開に使う証跡は同一の公開候補SHAとrun/attemptに固定し、別のPRや過去runから転用しない。

@@ -9,6 +9,7 @@
 - [x] 正式なRelease workflowでD2とは別に実IMEの同一run検証を必須化した。欠落はタグ作成・GitHub Release・crates.io公開の前で拒否する。
 - [x] 非公開Storybookの `--verify-native-ime-platform` は実行OSと独立に指定した候補・run・attemptを照合し、公開側と同じ検証を通った原本のバイト列から公式ログmarkerを組み立てる。自己申告のmarkerを公開証跡として受ける経路は追加しない。
 - [x] 三OS専用の採取workflowをReleaseへ接続した。Storybookを実ウィンドウとして起動し、承認ハッシュに一致する外部IMEドライバーの入力記録とアプリ側の描画をPID・challenge・候補・run/attemptで結合する。OS別検証に成功した原本だけをuploadする。D2は既存正規参照に固定のIME workflowを追加した形だけを許可する。
+- [x] 専用採取matrixを起動する前に、GitHub-hostedのジョブで三OSのドライバーハッシュ設定を検査する。未設定と形式不正をOS別に報告し、ハッシュ値を出力しない。設定の形式チェックをrunnerの稼働や実IME証跡の確認とは区別する。
 - [ ] 三OSの専用ランナーを登録し、独立したOS入力記録・KUC期待値を出力するドライバーを配置する。三OS別のドライバーSHAを保護された設定に固定し、同じ公開候補runで実入力証跡を回収する。ローカルの合成入力を代用しない。
 - [ ] KLE専用の三OS実行で証跡を採取し、認証済み経路から取得した外部indexと候補IDを使って正式な公開前検査へ接続する。D2 Native Copyと公開後のKatanA #336は別条件。
 - [x] IME採取workflowの正規参照を、既存テストID・subTest条件を維持したまま三OS必須1件として登録した。`collector-contract-preflight` をガバナンス検査と正式収集の前に置き、登録ID・設計台帳・D2固定写しの不一致は全件起動前に拒否する。
