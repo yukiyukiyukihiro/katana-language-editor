@@ -8,7 +8,7 @@ from .contract import require
 from .source import digest
 
 
-def archive_files(raw, artifact):
+def archive_files(raw, artifact, *, directories=("raw/", "evidence/")):
     require("sha256:" + digest(raw) == artifact["digest"], "GitHub archive digest mismatch")
     files, seen = {}, set()
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
@@ -21,7 +21,7 @@ def archive_files(raw, artifact):
             require(entry.filename not in seen, "duplicate archive member")
             seen.add(entry.filename)
             if entry.is_dir():
-                require(entry.filename in ("raw/", "evidence/"), "unexpected artifact directory")
+                require(entry.filename in directories, "unexpected artifact directory")
                 continue
             size += entry.file_size
             require(size <= 64 * 1024 * 1024, "oversize artifact")

@@ -14,7 +14,8 @@ def proof_like(body):
     return any(marker in body for marker in PROOF_MARKERS) or RECEIPT.search(body) is not None
 
 
-def records(raw, expected_job):
+def records(raw, expected_job, *, additional_markers=()):
+    markers = (*PROOF_MARKERS, *additional_markers)
     previous_step, seen_steps = None, set()
     for index, row in enumerate(raw.decode("utf-8").removesuffix("\n").split("\n")):
         row = row.removesuffix("\r")
@@ -35,9 +36,11 @@ def records(raw, expected_job):
         stamp = STAMP.fullmatch(body)
         if stamp is None:
             require(not segment_start, "log step segment starts without a timestamp")
-            require(not proof_like(body), "proof in an untimestamped continuation")
+            require(not any(marker in body for marker in markers) and
+                    RECEIPT.search(body) is None,
+                    "proof in an untimestamped continuation")
             continue
-        if proof_like(stamp[1]):
+        if any(marker in stamp[1] for marker in markers) or RECEIPT.search(stamp[1]):
             datetime.fromisoformat(body.split(" ", 1)[0])
         yield index, step, stamp[1]
 

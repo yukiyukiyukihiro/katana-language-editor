@@ -25,6 +25,10 @@ def _same_id(value, expected):
     return type(value) is int and value == expected
 
 
+def job_name(platform):
+    return f"native-ime / Capture native IME ({platform})"
+
+
 def _run(record, trigger_sha, run_id, attempt):
     require(type(record) is dict, "invalid native IME workflow run")
     require(_same_id(record.get("id"), run_id) and _same_id(record.get("run_attempt"), attempt)
@@ -93,7 +97,7 @@ def admit_jobs(pages, *, trigger_sha, run_id, attempt):
     result = {}
     runners = set()
     for platform in PLATFORMS:
-        name = f"native-ime / Capture native IME ({platform})"
+        name = job_name(platform)
         matches = [job for job in jobs if job["name"] == name]
         require(len(matches) == 1, f"expected one dedicated native IME job for {platform}")
         record = _job_record(matches[0], platform, trigger_sha, run_id, attempt)
@@ -107,14 +111,15 @@ def admit_jobs(pages, *, trigger_sha, run_id, attempt):
     return result
 
 
-def authenticated_jobs(trigger_sha, run_id, attempt):
+def authenticated_run(trigger_sha, run_id, attempt):
     sha(trigger_sha)
     positive(run_id)
     positive(attempt)
     endpoint = f"{API}/runs/{run_id}/attempts/{attempt}"
-    _run(api(endpoint, max_bytes=MAX_API_BYTES), trigger_sha, run_id, attempt)
+    run = api(endpoint, max_bytes=MAX_API_BYTES)
+    _run(run, trigger_sha, run_id, attempt)
     pages = api(f"{endpoint}/jobs?per_page=100", pages=True, max_bytes=MAX_API_BYTES)
-    return admit_jobs(pages, trigger_sha=trigger_sha, run_id=run_id, attempt=attempt)
+    return run, admit_jobs(pages, trigger_sha=trigger_sha, run_id=run_id, attempt=attempt)
 
 
 def main():
@@ -124,7 +129,7 @@ def main():
     parser.add_argument("attempt")
     args = parser.parse_args()
     try:
-        report = authenticated_jobs(args.trigger_sha, decimal(args.run_id), decimal(args.attempt))
+        _, report = authenticated_run(args.trigger_sha, decimal(args.run_id), decimal(args.attempt))
     except (OSError, subprocess.SubprocessError, ValueError) as error:
         print(f"native IME job admission failed: {error}", file=sys.stderr)
         return 1
