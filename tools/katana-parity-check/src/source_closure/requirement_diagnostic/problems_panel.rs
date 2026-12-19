@@ -7,7 +7,7 @@ use crate::source_closure::structured_leaf_candidates::StructuredLeafCandidatesR
 mod effects;
 mod pins;
 mod status;
-use pins::{DISPATCH, FRAME, PANEL, RENDERER, SCOPE, STATE, STATUS};
+use pins::{DIAGNOSTICS, DISPATCH, FRAME, PANEL, RENDERER, SCOPE, STATE, STATUS};
 
 #[derive(serde::Serialize)]
 pub(super) struct ProblemsPanelDiagnostic {
@@ -67,11 +67,14 @@ const REQUIREMENTS: &[RequirementSources] = &[
     RequirementSources {
         requirement_id: TOGGLE.requirement,
         spans: &[
+            span(FRAME, 33, 33),
             span(FRAME, 46, 47),
             span(FRAME, 68, 72),
             span(STATUS, 88, 91),
             span(DISPATCH, 105, 105),
             span(PANEL, 21, 25),
+            span(STATE, 110, 132),
+            span(DIAGNOSTICS, 105, 116),
         ],
     },
     RequirementSources {

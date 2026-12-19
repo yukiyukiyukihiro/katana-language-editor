@@ -75,6 +75,11 @@ const SOURCES: &[(&str, &str, &[Span])] = &[
         STATE_SHA,
         &[("scope_path_membership_and_count", 110, 132)],
     ),
+    (
+        "crates/katana-ui/src/state/diagnostics.rs",
+        "sha256:44fd19eb73ccf2bcf9f25dfc0ff608051cd7c7f0479119f746868ced025af0bb",
+        &[("count_official_diagnostics_for_selected_paths", 105, 116)],
+    ),
 ];
 
 #[derive(Serialize)]

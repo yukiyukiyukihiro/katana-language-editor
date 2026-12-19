@@ -6,6 +6,9 @@ pub(super) const DISPATCH: &str = "crates/katana-ui/src/app/action/dispatch_seco
 pub(super) const PANEL: &str = "crates/katana-ui/src/views/panels/problems/ui.rs";
 pub(super) const SCOPE: &str = "crates/katana-ui/src/views/panels/problems/scope.rs";
 pub(super) const STATE: &str = "crates/katana-ui/src/app_state.rs";
+pub(super) const DIAGNOSTICS: &str = "crates/katana-ui/src/state/diagnostics.rs";
+const DIAGNOSTICS_SHA: &str =
+    "sha256:44fd19eb73ccf2bcf9f25dfc0ff608051cd7c7f0479119f746868ced025af0bb";
 pub(super) const RENDERER: &str =
     "crates/katana-ui/src/views/panels/problems/diagnostics_renderer.rs";
 
@@ -14,6 +17,10 @@ pub(super) const SOURCES: &[SourcePin] = &[
         path: FRAME,
         sha256: "sha256:1be493e979d2910485bcbd27aedec6949f451500a1be8b81100555adfe9a8be1",
         lines: &[
+            (
+                33,
+                "let total_problems = app.state.status_bar_problem_count();",
+            ),
             (
                 46,
                 "crate::views::panels::problems::ProblemsPanel::new(&mut app.state, &mut app.pending_action)",
@@ -125,6 +132,20 @@ pub(super) const SOURCES: &[SourcePin] = &[
             (119, ".active_document()"),
             (120, ".map(|doc| vec![doc.path.clone()])"),
             (121, ".unwrap_or_default(),"),
+            (126, "let scope = if self.diagnostics.is_panel_open {"),
+            (127, "self.diagnostics.scope"),
+            (129, "ProblemsScope::OpenTabs"),
+            (131, "let paths = self.paths_for_problem_scope(scope);"),
+            (132, "self.diagnostics.total_problems_for_paths(&paths)"),
+        ],
+    },
+    SourcePin {
+        path: DIAGNOSTICS,
+        sha256: DIAGNOSTICS_SHA,
+        lines: &[
+            (108, ".filter_map(|path| self.problems.get(path))"),
+            (112, ".filter(|item| item.official_meta.is_some())"),
+            (115, ".sum()"),
         ],
     },
     SourcePin {
