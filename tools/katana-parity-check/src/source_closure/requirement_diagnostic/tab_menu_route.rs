@@ -6,6 +6,7 @@ use crate::source_closure::structured_leaf_candidates::{
 
 const REQUIREMENT: &str = "document.tab-operation-family";
 pub(in crate::source_closure) const RESTORE_OFFER_LINES: (usize, usize) = (28, 34);
+mod bulk_close_outer;
 mod sources;
 use sources::{MENU, PRIMARY, SECONDARY, SOURCES, TERTIARY};
 pub(in crate::source_closure) use sources::{TRAILING_CLOSE, TRAILING_UNPIN};
@@ -109,6 +110,7 @@ pub(in crate::source_closure) fn reviewed_bulk_close_candidate<'a>(
 ) -> Result<&'a StructuredLeafCandidate, String> {
     let route = bulk_close_route(action)?;
     super::reviewed_source::inspect_sources(SOURCES, |path| sdk.read(path))?;
+    bulk_close_outer::verify(|path| sdk.read(path))?;
     route.candidate(report)
 }
 

@@ -45,9 +45,20 @@ impl PendingBulkClose {
                 WorkspaceTabRejection::UnknownTarget,
             ));
         };
-        owner
-            .close_documents_bulk(action)
-            .map(WorkspaceTabOutcome::Close)
+        let mut operation = owner.close_documents_bulk(action)?;
+        /* WHY: KatanAはdispatch後に全操作を掃除する。個別handlerだけではOthersの不足を報告できない。 */
+        if matches!(action, WorkspaceBulkClose::Others(_))
+            && matches!(
+                &operation.outcome.outcome,
+                crate::WorkspaceCloseOutcome::BulkProcessed
+            )
+        {
+            operation
+                .outcome
+                .unavailable
+                .push(crate::WorkspaceOwnerUnavailable::ClosedTabPreviews);
+        }
+        Ok(WorkspaceTabOutcome::Close(operation))
     }
 }
 

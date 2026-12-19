@@ -45,7 +45,7 @@ fn all_bulk_kinds_defer_effects_and_preserve_raw_order_history_and_active_fallba
         let mut case = Case::new(Some(1), false)?;
         let before = case.snapshot()?;
         queue_and_apply(&mut case, action)?;
-        assert_bulk_report(&case, action)?;
+        assert_bulk_report(&case)?;
         assert_bulk_state(&case, &before, &kept, &closed)?;
     }
     Ok(())
@@ -97,16 +97,16 @@ fn assert_closed_layout(case: &Case, after: &Snapshot, kept: &[usize], closed: &
     );
 }
 
-fn assert_bulk_report(case: &Case, action: Bulk) -> TestResult {
+fn assert_bulk_report(case: &Case) -> TestResult {
     let records = case.log.drain();
     let [WorkspaceTabOutcome::Close(operation)] = records.as_slice() else {
         return Err("bulk close report missing".into());
     };
     operation.binding_epoch?;
-    assert_bulk_result(&operation.outcome, action)
+    assert_bulk_result(&operation.outcome)
 }
 
-fn assert_bulk_result(report: &crate::WorkspaceCloseReport, action: Bulk) -> TestResult {
+fn assert_bulk_result(report: &crate::WorkspaceCloseReport) -> TestResult {
     assert_eq!(report.outcome, crate::WorkspaceCloseOutcome::BulkProcessed);
     let save = report
         .persistence
@@ -116,11 +116,7 @@ fn assert_bulk_result(report: &crate::WorkspaceCloseReport, action: Bulk) -> Tes
         .map_err(|error| error.to_string())?;
     assert!(!save.has_failed());
     assert!(!save.attempts.is_empty());
-    let expected = if matches!(action, Bulk::Others(_)) {
-        vec![]
-    } else {
-        vec![crate::WorkspaceOwnerUnavailable::ClosedTabPreviews]
-    };
+    let expected = vec![crate::WorkspaceOwnerUnavailable::ClosedTabPreviews];
     assert_eq!(report.unavailable, expected);
     Ok(())
 }
@@ -140,7 +136,7 @@ fn bulk_all_keeps_pinned_records_and_bypasses_dirty_confirmation() -> TestResult
         Ok(())
     })?;
     queue_and_apply(&mut case, Bulk::All)?;
-    assert_bulk_report(&case, Bulk::All)?;
+    assert_bulk_report(&case)?;
     let after = case.snapshot()?;
     assert_eq!(after.documents.len(), 1);
     assert_eq!(after.documents[0].path, case.files[2]);

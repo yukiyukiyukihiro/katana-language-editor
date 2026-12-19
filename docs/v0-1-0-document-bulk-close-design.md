@@ -42,8 +42,17 @@ undo/redo、readonly、raw OsStr、pinを保持する。閉じたhostを外部Rc
 その内容を書き換えない。disk読み書き、存在確認、保存、削除を行わない。
 処理途中のtemporary Vecは文書のmoveだけに使い、閉じた文書を再loadしない。
 
-固定handlerのgroup cleanup・workspace保存は4操作すべて、閉じたpreview cleanupは
-all/right/leftだけにある。これらは外側host結合の未完DoDとして残す。
+固定handlerのgroup cleanup・workspace保存は4操作すべて、handler内のpreview cleanupは
+all/right/leftだけにある。ただし実メニューが通る `app/action/mod.rs:97-112` の
+`process_action` は全操作でdispatch後に同じcleanupを呼ぶ。したがってOthersも対象となる。
+同:82-94は文書タブに残るraw Pathだけを文書プレビューと文書に紐付くURLタブの両方に残す。
+その後、アクティブ文書が未ロードまたはプレビューを持たなければ再選択し、閉じた文書のdiff reviewも確認する。
+
+Storybookのqueued actionでは4操作すべてで未提供のプレビュー効果を明示する。
+将来の実装では非公開hostが文書単位のプレビュー・URL資源のライフサイクルを管理し、
+描画・汎用UIをKLEに持ち込まない。残る文書の既存資源は保持し、削除済みパスへの
+遅延描画を再採用しない。残存アクティブの再選択と実URLプレビューを確認するまでは
+未提供フラグを外さない。新しい空キャッシュを作るだけでは受入としない。
 今回のAPIはそれらを実装したとは主張せず、成功receiptやUI完了証拠を生成しない。
 KUC rootのactivation epoch、late batch、IME/focus、scrollの接続も未完のまま維持する。
 
