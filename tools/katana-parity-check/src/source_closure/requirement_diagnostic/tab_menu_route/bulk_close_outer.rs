@@ -1,7 +1,7 @@
 use super::super::reviewed_source::{SourcePin, inspect_sources};
 
-const ACTION: &str = "crates/katana-ui/src/app/action/mod.rs";
-const OUTER: &[SourcePin] = &[SourcePin {
+pub(super) const ACTION: &str = "crates/katana-ui/src/app/action/mod.rs";
+pub(super) const OUTER: &[SourcePin] = &[SourcePin {
     path: ACTION,
     sha256: "sha256:e69516184484471a5e3fe8c86c3b56e579d48bb8ec0513ea4b39b56172f8dc2a",
     lines: &[

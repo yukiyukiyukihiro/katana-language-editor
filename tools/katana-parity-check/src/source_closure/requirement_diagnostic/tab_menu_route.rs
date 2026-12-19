@@ -1,4 +1,4 @@
-use super::reviewed_source::RoutePin;
+use super::reviewed_source::{RoutePin, verify_available_sources};
 use crate::source_closure::fixed_reference::SdkSourceRoot;
 use crate::source_closure::structured_leaf_candidates::{
     StructuredLeafCandidate, StructuredLeafCandidatesReport,
@@ -99,8 +99,13 @@ pub(in crate::source_closure) fn reviewed_tab_menu_candidates<'a>(
     report: &'a StructuredLeafCandidatesReport,
     sources: &[(&str, &str, &str)],
 ) -> Result<Vec<&'a StructuredLeafCandidate>, String> {
-    super::reviewed_source::verify_available_sources(SOURCES, sources)?;
+    verify_catalog_sources(sources)?;
     ROUTES.iter().map(|route| route.candidate(report)).collect()
+}
+
+fn verify_catalog_sources(sources: &[(&str, &str, &str)]) -> Result<(), String> {
+    verify_available_sources(SOURCES, sources)?;
+    verify_available_sources(bulk_close_outer::OUTER, sources)
 }
 
 pub(in crate::source_closure) fn reviewed_bulk_close_candidate<'a>(
@@ -117,3 +122,6 @@ pub(in crate::source_closure) fn reviewed_bulk_close_candidate<'a>(
 #[cfg(test)]
 #[path = "tab_menu_route/bulk_close_tests.rs"]
 mod bulk_close_tests;
+#[cfg(test)]
+#[path = "tab_menu_route/source_tests.rs"]
+mod source_tests;
