@@ -1,41 +1,31 @@
 use super::checks::{basename, check_events, png_pixels};
-use super::io::{exact_entries, invalid, lowercase_hex, read_verified, read_verified_json};
-use super::schema::{
-    ArtifactManifest, ExpectedPlatform, OsTranscript, TrustedIndex, WindowObservation,
-};
-use super::{
-    INDEX_SCHEMA, KUC_ARTIFACT, KUC_EXPECTATIONS, MANIFEST, PLATFORMS, PNG, TRANSCRIPT, WINDOW,
-    WINDOW_SCHEMA,
-};
+use super::invocation::ExpectedIdentity;
+use super::io::{exact_entries, invalid, lowercase_hex};
+use super::platform_files::PlatformFiles;
+use super::schema::{ArtifactManifest, OsTranscript, TrustedIndex, WindowObservation};
+use super::{INDEX_SCHEMA, MANIFEST, PLATFORMS, PNG, WINDOW_SCHEMA};
 use katana_ui_core::native_ime_evidence::{
     NativeImeEvidenceArtifact, NativeImeVerificationExpectations,
 };
 use std::{error::Error, path::Path};
 
-const PLATFORM_FILES: [&str; 6] = [
-    TRANSCRIPT,
-    WINDOW,
-    KUC_ARTIFACT,
-    KUC_EXPECTATIONS,
-    PNG,
-    MANIFEST,
-];
 const HASH_HEX_LENGTH: usize = 64;
 
 pub(super) fn verify_index(
     path: &Path,
     index: &TrustedIndex,
-    expected: &super::invocation::ExpectedIdentity,
+    expected: &ExpectedIdentity,
 ) -> Result<(), Box<dyn Error>> {
     validate_index_identity(index, expected)?;
     exact_entries(path, &PLATFORMS, true)?;
     let mut challenges = std::collections::BTreeSet::new();
-    for (platform, expected) in [
+    for (platform, hashes) in [
         ("macos", &index.platforms.macos),
         ("windows", &index.platforms.windows),
         ("linux", &index.platforms.linux),
     ] {
-        let challenge = verify_platform(&path.join(platform), platform, index, expected)?;
+        let files = PlatformFiles::read(&path.join(platform), Some(hashes))?;
+        let challenge = verify_platform(&files, platform, expected)?;
         if !challenges.insert(challenge) {
             return Err(invalid("launch challenge was reused across OSes").into());
         }
@@ -45,7 +35,7 @@ pub(super) fn verify_index(
 
 fn validate_index_identity(
     index: &TrustedIndex,
-    expected: &super::invocation::ExpectedIdentity,
+    expected: &ExpectedIdentity,
 ) -> Result<(), Box<dyn Error>> {
     if index.schema != INDEX_SCHEMA
         || !super::invocation::valid_identity(&index.checkout_sha, &index.run_id, &index.attempt)
@@ -61,41 +51,32 @@ fn validate_index_identity(
     Ok(())
 }
 
-fn verify_platform(
-    path: &Path,
+pub(super) fn verify_platform(
+    files: &PlatformFiles,
     platform: &str,
-    index: &TrustedIndex,
-    expected: &ExpectedPlatform,
+    expected: &ExpectedIdentity,
 ) -> Result<String, Box<dyn Error>> {
-    exact_entries(path, &PLATFORM_FILES, false)?;
-    let transcript: OsTranscript =
-        read_verified_json(&path.join(TRANSCRIPT), &expected.os_transcript_sha256)?;
-    let window: WindowObservation =
-        read_verified_json(&path.join(WINDOW), &expected.window_observation_sha256)?;
-    verify_window(index, platform, &transcript, &window)?;
-    let artifact: NativeImeEvidenceArtifact =
-        read_verified_json(&path.join(KUC_ARTIFACT), &expected.kuc_artifact_sha256)?;
-    let expectations: NativeImeVerificationExpectations = read_verified_json(
-        &path.join(KUC_EXPECTATIONS),
-        &expected.kuc_expectations_sha256,
-    )?;
+    let transcript: OsTranscript = files.transcript.json()?;
+    let window: WindowObservation = files.window.json()?;
+    verify_window(expected, platform, &transcript, &window)?;
+    let artifact: NativeImeEvidenceArtifact = files.artifact.json()?;
+    let expectations: NativeImeVerificationExpectations = files.expectations.json()?;
     artifact.verify(&expectations)?;
     verify_kuc(&artifact, &transcript, &window)?;
-    let png = read_verified(&path.join(PNG), &expected.png_sha256)?;
-    let manifest = read_verified_json(&path.join(MANIFEST), &expected.manifest_sha256)?;
-    verify_media(&png, &manifest, &window, &expected.png_sha256)?;
+    let manifest: ArtifactManifest = files.manifest.json()?;
+    verify_media(&files.png.bytes, &manifest, &window, &files.png.digest)?;
     Ok(transcript.launch_challenge)
 }
 
-pub(super) fn verify_window(
-    index: &TrustedIndex,
+fn verify_window(
+    expected: &ExpectedIdentity,
     platform: &str,
     transcript: &OsTranscript,
     window: &WindowObservation,
 ) -> Result<(), Box<dyn Error>> {
-    if transcript.checkout_sha != index.checkout_sha
-        || transcript.run_id != index.run_id
-        || transcript.attempt != index.attempt
+    if transcript.checkout_sha != expected.checkout_sha
+        || transcript.run_id != expected.run_id
+        || transcript.attempt != expected.attempt
         || transcript.platform != platform
         || transcript.observed_app_pid == 0
         || transcript.input_method.trim().is_empty()

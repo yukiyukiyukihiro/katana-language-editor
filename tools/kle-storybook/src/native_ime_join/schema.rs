@@ -1,7 +1,7 @@
 use katana_ui_core::native_ime_evidence::{
     NativeFrameObservations, NativeObservationHashes, RgbaCropObservation,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -19,15 +19,15 @@ pub(super) struct PlatformIndex {
     pub(super) windows: ExpectedPlatform,
     pub(super) linux: ExpectedPlatform,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ExpectedPlatform {
-    pub(super) os_transcript_sha256: String,
-    pub(super) window_observation_sha256: String,
     pub(super) kuc_artifact_sha256: String,
     pub(super) kuc_expectations_sha256: String,
-    pub(super) png_sha256: String,
     pub(super) manifest_sha256: String,
+    pub(super) os_transcript_sha256: String,
+    pub(super) png_sha256: String,
+    pub(super) window_observation_sha256: String,
 }
 #[derive(Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]

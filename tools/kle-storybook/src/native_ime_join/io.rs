@@ -42,17 +42,25 @@ pub(super) fn read_verified_json<T: DeserializeOwned>(
 }
 
 pub(super) fn read_verified(path: &Path, expected: &str) -> io::Result<Vec<u8>> {
-    if !lowercase_hex(expected, SHA256_HEX_LENGTH) {
+    read_and_digest(path, Some(expected)).map(|(bytes, _)| bytes)
+}
+
+pub(super) fn read_and_digest(
+    path: &Path,
+    expected: Option<&str>,
+) -> io::Result<(Vec<u8>, String)> {
+    if expected.is_some_and(|digest| !lowercase_hex(digest, SHA256_HEX_LENGTH)) {
         return Err(invalid("SHA-256 must be lowercase 64hex"));
     }
     let bytes = read_regular(path)?;
-    if sha256(&bytes) != expected {
+    let digest = sha256(&bytes);
+    if expected.is_some_and(|expected| expected != digest) {
         return Err(invalid(format!(
             "external artifact digest mismatch for {}",
             path.display()
         )));
     }
-    Ok(bytes)
+    Ok((bytes, digest))
 }
 
 pub(super) fn sha256(bytes: &[u8]) -> String {

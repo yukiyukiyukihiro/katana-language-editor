@@ -49,7 +49,7 @@ fn take_exact_fields(
 }
 
 impl ExpectedIdentity {
-    fn parse(
+    pub(super) fn parse(
         checkout_sha: OsString,
         run_id: OsString,
         attempt: OsString,

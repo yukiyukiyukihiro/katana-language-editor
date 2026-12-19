@@ -1,6 +1,8 @@
 mod checks;
 mod invocation;
 mod io;
+mod platform_files;
+mod producer;
 mod schema;
 #[cfg(test)]
 mod tests;

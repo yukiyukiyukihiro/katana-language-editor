@@ -48,8 +48,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "native-acceptance")]
     {
         let mut args = std::env::args_os().skip(1);
-        if args.next().as_deref() == Some(std::ffi::OsStr::new("--verify-native-ime")) {
-            return native_ime_join::NativeImeJoin::verify(args);
+        match args.next().as_deref().and_then(std::ffi::OsStr::to_str) {
+            Some("--verify-native-ime") => return native_ime_join::NativeImeJoin::verify(args),
+            Some("--verify-native-ime-platform") => {
+                println!("{}", native_ime_join::NativeImeJoin::verify_platform(args)?);
+                return Ok(());
+            }
+            _ => {}
         }
     }
     let args = StorybookArgs::parse(std::env::args().skip(1))?;
