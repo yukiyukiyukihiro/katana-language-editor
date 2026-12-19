@@ -2,13 +2,12 @@
 
 use super::{
     Fixture, FunctionalRunState, TestResult, assert_media, checked_saved_session_bytes, effect,
-    evidence, tab_receipts,
+    evidence, tab_close_input, tab_receipts,
 };
 use crate::functional_input::ObservedFrame;
 use kle_storybook_host::WorkspaceBulkClose;
 
 mod artifacts;
-mod input;
 mod state;
 
 const INPUT: &str = "input";
@@ -82,7 +81,7 @@ fn run_case(case: &Case) -> TestResult {
     let original_bytes = checked_saved_session_bytes(&fixture)?;
     let before = tab_receipts(&fixture.host);
     let output = evidence::Output::new_with(case.env)?;
-    let queued = input::choose(&mut fixture, case)?;
+    let queued = tab_close_input::choose(&mut fixture, case.anchor, case.label)?;
     assert_eq!(checked_saved_session_bytes(&fixture)?, original_bytes);
     state::queued(&fixture, case)?;
     let queued = capture(&fixture, &output, queued, INPUT)?;

@@ -18,6 +18,8 @@ mod expansion_media;
 mod group_transfer_media;
 mod reorder_effect;
 mod same_slot_ungroup_media;
+mod single_close_media;
+mod tab_close_input;
 
 const FIXTURE_COLOR: &str = "#445566";
 mod outside_active_media;

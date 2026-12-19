@@ -1,12 +1,19 @@
-use super::{Case, Fixture, FunctionalRunState, ObservedFrame, TestResult};
+#![cfg(test)]
+
+use super::{Fixture, FunctionalRunState, TestResult};
+use crate::functional_input::ObservedFrame;
 use egui::accesskit::{Role, TreeUpdate};
 
-pub(super) fn choose(fixture: &mut Fixture, case: &Case) -> TestResult<ObservedFrame<()>> {
+pub(super) fn choose(
+    fixture: &mut Fixture,
+    anchor_label: &str,
+    menu_label: &str,
+) -> TestResult<ObservedFrame<()>> {
     let initial = fixture
         .host
         .input_observed_frame(FunctionalRunState::input(), |_| Ok(()))?;
     let tree = initial.accesskit.as_ref().ok_or("missing tab AX tree")?;
-    let anchor = center(tree, case.anchor)?;
+    let anchor = center(tree, anchor_label)?;
     fixture.host.input_frame(
         pointer(anchor, egui::PointerButton::Secondary, true),
         |_| Ok(()),
@@ -16,7 +23,11 @@ pub(super) fn choose(fixture: &mut Fixture, case: &Case) -> TestResult<ObservedF
         |_| Ok(()),
     )?;
     let menu_tree = menu.accesskit.as_ref().ok_or("missing KUC menu AX tree")?;
-    let item = menu_item_center(menu_tree, case.label, tree_bottom(tree, case.anchor)?)?;
+    let item = menu_item_center(menu_tree, menu_label, tree_bottom(tree, anchor_label)?)?;
+    click_primary(fixture, item)
+}
+
+fn click_primary(fixture: &mut Fixture, item: egui::Pos2) -> TestResult<ObservedFrame<()>> {
     fixture.host.input_frame(
         pointer(item, egui::PointerButton::Primary, true),
         |_| Ok(()),
