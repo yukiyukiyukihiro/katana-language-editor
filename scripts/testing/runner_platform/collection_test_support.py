@@ -12,7 +12,7 @@ from workspace_content_oracle_process import LeafCleanupError
 
 from .collection_admission import manifest
 from .collection_contract import ADMISSION, POLICY, exclusive_json, host_os
-from .common import packed
+from .common import InventoryError, packed
 from .inventory import build_inventory, plan_native
 from .native import collect_native, launch_child, _launch_prepared
 from .collection_prepared import _prepare
@@ -49,6 +49,7 @@ class CollectionFixture:
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="kle-collection-")
         self.retained_error = None
+        self.expected_archive_rejection = None
         self.root = Path(self.temp.name).resolve()
         self.testing = self.root / "scripts/testing"
         self.testing.mkdir(parents=True)
@@ -68,7 +69,17 @@ class CollectionFixture:
             return
         target = Path(destination) / self.id()
         target.mkdir(parents=True, exist_ok=False)
-        (target / "fixture-manifest.json").write_bytes(packed(manifest(self.root)))
+        try:
+            snapshot = manifest(self.root)
+        except InventoryError as error:
+            if str(error) != self.expected_archive_rejection:
+                raise
+            exclusive_json(target / "fixture-manifest-rejected.json",
+                           dict(kind="expected_fixture_rejection", detail=str(error)))
+        else:
+            if self.expected_archive_rejection is not None:
+                raise AssertionError("negative fixture no longer rejects manifest collection")
+            (target / "fixture-manifest.json").write_bytes(packed(snapshot))
         transport = self.root / "tmp/acceptance"
         if transport.exists() and not transport.is_symlink():
             shutil.copytree(transport, target / "transport")

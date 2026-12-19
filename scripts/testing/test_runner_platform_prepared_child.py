@@ -92,7 +92,9 @@ class PreparedChildTests(CollectionFixture, unittest.TestCase):
 
     def test_prepared_rejects_source_symlink(self):
         path, _, prepared = self.prepared()
-        (self.testing / "linked.py").symlink_to(self.testing / "test_sample.py")
+        link = self.testing / "linked.py"
+        link.symlink_to(self.testing / "test_sample.py")
+        self.expected_archive_rejection = f"symlink in source scope: {link}"
         self.assert_no_spawn(lambda: self.launch_prepared(prepared, 0.5), InventoryError)
 
     def test_prepared_rejects_existing_output(self):
