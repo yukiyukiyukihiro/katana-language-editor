@@ -185,6 +185,14 @@ count. Verify that scope switches do not mutate the document or its undo
 history. The existing source ranges and AccessKit scope test are partial
 evidence; they do not make either scope a canonical V2 candidate.
 
+The registry KUC 0.8.4 producer uses toolbar command activation for its
+`AccessibilityActivation` stage. That stage cannot supply a diagnostics
+`ScopeSelected` witness, even if a separate root test can send the input.
+[KUC #246](https://github.com/HiroyukiFuruno/katana-ui-core/issues/246) tracks
+the missing generic artifact execution. KLE owns the fixed-source candidate
+and the join to that witness, not the KUC input driver. Keep the mapping
+unresolved until both sides can be verified together.
+
 The current consumer-only join rejects any mapping that declares a host effect,
 even when the mapping is otherwise total. A tab-group action that persists a
 workspace must not be relabeled as a retained UI effect to pass this gate.
