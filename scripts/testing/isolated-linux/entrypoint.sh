@@ -57,4 +57,4 @@ fi
 # tmpfs でホスト側のディレクトリが隠れるため、通常の検査が使う親を作る。
 mkdir -p /workspace/tmp/acceptance
 export CARGO_NET_OFFLINE=true
-exec xvfb-run --auto-servernum --server-args='-screen 0 1280x1024x24 -nolisten tcp' just JOBS=1 "$task"
+exec xvfb-run --auto-servernum --server-args='-screen 0 1280x1024x24 -nolisten tcp' bash /workspace/scripts/testing/isolated-linux/with-dependency-cache.sh just JOBS=1 "$task"
