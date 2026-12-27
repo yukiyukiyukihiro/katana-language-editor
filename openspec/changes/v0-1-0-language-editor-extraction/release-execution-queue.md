@@ -1,7 +1,7 @@
 # KLE v0.1.0 公開作業一覧・再開地点
 
 2026-12-27 JST。ユーザー指示「kleの作業続けて」で再開。既存の `release/v0.1.0` で作業。
-**次はC3のPickOpenWorkspaceのheadless分岐、workspace_finishのpending_file、保存・閉鎖・復元、C4/C5。** B5の比較用lockとB6、三OSの実入力・合流は切り分ける。承認済みの一覧を作り直さない。
+**次はC3の[134箇所](branch-execution-support.md#L103)を現行の認証済みscopeに接続。続いてC4/C5。** B5の比較用lockとB6、三OSの実入力・合流は切り分ける。承認済みの一覧を作り直さない。
 
 ## 分割・収集の再開地点
 
@@ -104,7 +104,7 @@ KRR のプロセス、ジョブ、target、キャッシュは触らない。ビ�
 - [x] B2 パス名共有後の通常・中間リンク・壊れたリンク・未登録・同長改変・親外・別OSパス、前profileの全イベント保存を検査。B1成功後にreadiness/process全18件、実収集と通常実行を同条件で通す。
 - [x] B3 A後の全変更の静的テスト定義、通常/専用main、OS正負割当、subTest、動的観測、コールバック、追加・削除・重複、初期化を独立レビュー。旧1,968件は照合記録であり固定閾値にしない。policy・schema・文書・補助原本を同期し、承認対象のみ `collection-admission.json` に反映。実行時の自動再生成は禁止。
 - [ ] B4 `collector-contract-preflight` → `isolated-runner-test` はmacOSで成功（`governance-351.log`、`perf-351.json`、通常1,954件・skip0、分割前後の7件も照合）。残りは三OSのnativeレポートとunion。必須ID×OS×入力の差分0、欠落・不正skip・別SHA・失敗を拒否。正式ログと実exitを保存。
-- [ ] B5 主workspace直接依存39件の最新安定版を照合（`registry-350.log`）。公開KUC 0.9.1・KML 0.20.6・KAL 0.7.0。比較用のKatanA・egui・KDV・旧KMLを固定。oracle・history・history-lockedの `cargo tree --locked` が101（`oracle-351.log`、`oracle-353.log`）。`oracle-dry-352.log` はKLE側のKML・regex系4依存の解決のみ。変更許可後3 lock・独立manifest・JS・制約内推移依存、MSRV・機能・公開crate集合を再検証。通常更新はKATANA_REPO未設定。
+- [ ] B5 主workspace直接依存39件の最新安定版を照合（`registry-350.log`）。公開KUC 0.9.1・KML 0.20.6・KAL 0.7.0。比較用のKatanA・egui・KDV・旧KMLを固定。oracle・history・history-lockedの `cargo tree --locked` が101（`oracle-351.log`、`oracle-353.log`）。`oracle-dry-352.log` はKLE側のKMLとregex系の計4依存。親oracleのregexは比較元KatanAと共有（`comparison-impact-360.json`）。変更許可後は3 lockと収集対象を再審査し、独立manifest・JS・制約内推移依存、MSRV・機能・公開crate集合を再検証。通常更新はKATANA_REPO未設定。
 - [ ] B6 Floem経由の旧 `block 0.1.6` 将来互換警告を現lockで解消・ゼロ証明。[Floem #1086](https://github.com/lapce/floem/issues/1086) は未解決。旧KLE #15の記録だけで判定しない。他repo変更は要求と受入条件のIssue経由だけ。
 - [ ] B7 9 workflowとローカルactionの全参照が対象。checkout 7.0.1、upload-artifact 7.0.2、download-artifact 8.0.2、setup-python 7.1.0、rust-cache 2.9.3、install-action 2.91.10、rust-toolchainの固定SHAを採用し7種照合、actionlint成功（`actions-345.json`、`actionlint-352.log`）。最終版との対応、権限、複合処理の実体、条件、artifact名/上書き、固定参照、同一run、失敗伝播をactionlint・契約負例・実CIで保証。
 

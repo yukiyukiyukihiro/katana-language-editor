@@ -99,3 +99,37 @@ wire v2/v11、pretty+LF、Registration旧4field、HostEffect v1/NoHostは変更�
   workspace_armsを共有し、dialog_childで対象guard直下の式を限定。byte位置まで両原本で照合。
   `workspace-358.log` で欠落・入替・異なる本文を拒否。既結合の入口12と合計18。
   rawの実行義務23・補助1とは集計を分け、三OSでの実入力済みとはしない。
+
+## 追加の結合対象と同一位置の分岐（12/28）
+
+`sdk-parts-1227/catalog-363.json` は旧run 42821196888の診断。現行T2の分母・受領書ではない。
+固定KatanA 4f6a6287 の470ファイルと旧11,065件で、抜粋および
+`branch_catalog/record.rs` のfile・symbol・span・kind・condition・incoming edgeに基づくIDが一致。
+内側属性 `#![cfg(test)]` も照合。通常の本文とcfg述語を区別する。
+位置だけでは10,634通り。kindとsymbolを加えてもcfgの50組は同じで、辺IDまで含めると重複0。
+`clipboard.rs` のinit_arboard（147〜150行、旧edge:021385と021386）も2件として扱う。
+旧IDをハードコードせず、現行の同じ認証済みscopeから派生した枝と辺を照合する。
+
+`guards-361.json` の12メソッドはCDの本体SHAを照合し、下記の134箇所を特定。
+`reject-364.json` は旧カタログと再照合し、位置、辺、種別、抜粋、分岐IDの改変と別辺への交換を
+各134件拒否した補助診断。現行の正規入口での改変拒否や入力・描画の成功とは扱わない。
+
+|CD program|対象数|照合する経路と結果|
+|---|---:|---|
+|primary|5|10行headlessの条件・予約・native呼出し、50行activeの有無と閉鎖。別のCloseDocument(idx)を混ぜない。|
+|workspace_begin|4|既存workspaceを保存する条件と、旧読込tokenがある場合の中止。|
+|workspace_finish|2|復元・適用後のpendingファイルを一度だけtake。Someだけ選択し、Noneで選択を作らない。|
+|close_workspace|0|分岐なし。保存からworkspace・文書・グループ・検索の初期化までを別に検証する。|
+|save|14|activeなし、未変更、仮想パス、保存失敗の終了を区別。成功時のHTML更新と診断更新を結ぶ。|
+|select_document|32|親展開、既存・新規、画像置換、読込失敗、背景読込とactive、検索・表示・診断を区別。|
+|close_document|9|確認設定・範囲・dirtyの短絡、pin拒否、確認待ちと強制閉鎖。|
+|force_close|10|有効idxだけ除去し、グループ・履歴・診断・activeを更新。範囲外でも保存呼出しを落とさない。|
+|restore|8|空履歴、再選択、pin再適用、並べ替え後のactive再検索、保存。|
+|session_restore|12|復元無効、設定・旧cache移行、同一workspaceの旧タブと別workspaceの空復元。|
+|session_apply|20|メンバー整理、空集合、active読込の成功・失敗と非active、表示更新、設定保存失敗。|
+|persist|18|設定保存、workspaceなし・一時ルート、global保存、JSON変換と永続化失敗を別扱い。|
+
+- close_document:189、restore:157、session_restore:45 は `if` と `logical_and` が同じ位置。
+  片方を落とす、または別種の証明で代用する負例が必要。
+- document.rs:77 の `Ok(d) => d` は行番号と本文検索だけでは変数を識別できない。
+  patternと本文を同じarm直下の異なる位置に束縛する。現行T2とrawの所属は旧runから推定しない。
