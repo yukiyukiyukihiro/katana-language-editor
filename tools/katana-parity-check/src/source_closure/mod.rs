@@ -20,7 +20,7 @@ mod execution_coverage;
 mod execution_record_model;
 mod execution_validation;
 mod external_ui_dependency;
-mod fingerprint;
+use crate::fingerprint;
 mod fixed_locale_sources;
 mod fixed_reference;
 mod functional_frame_intake;
