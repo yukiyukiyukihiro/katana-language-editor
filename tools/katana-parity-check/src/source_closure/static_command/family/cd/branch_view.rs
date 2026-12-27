@@ -9,8 +9,11 @@ use crate::source_closure::{
     requirement_reference_catalog::model::SyntaxEvidence,
 };
 
+mod dialog;
 mod index;
 mod site;
+mod targets;
+mod temporary;
 #[cfg(test)]
 mod tests;
 
@@ -106,4 +109,46 @@ fn chain_links(checked: &ValidatedFamilyCd) -> Result<Vec<&super::model::CallLin
             )
         })
         .collect()
+}
+
+pub(in crate::source_closure) struct FileOpenView<'a> {
+    current: index::FileCurrentView<'a>,
+    dialog: targets::Targets<'a>,
+    temporary: targets::Targets<'a>,
+}
+
+impl ValidatedFamilyCd {
+    pub(in crate::source_closure) fn file_open_view(&self) -> Result<FileOpenView<'_>, String> {
+        let current = self.file_current_matcher()?;
+        Ok(FileOpenView {
+            dialog: self.dialog_sites(&current.chain)?,
+            temporary: self.temporary_sites(&current.chain)?,
+            current,
+        })
+    }
+}
+
+impl FileOpenView<'_> {
+    pub(in crate::source_closure) fn identity(
+        &mut self,
+        branch: &BranchRecord,
+        edge: &ClosureEdge,
+        site: Option<&SyntaxEvidence>,
+        source: &str,
+    ) -> Result<Option<(String, String)>, String> {
+        if let Some(proof) = self.current.identity(branch, edge, site, source)? {
+            return Ok(Some(proof));
+        }
+        for group in [&mut self.dialog, &mut self.temporary] {
+            if let Some(proof) = group.take(branch, edge, site, source)? {
+                return Ok(Some(proof));
+            }
+        }
+        Ok(None)
+    }
+
+    pub(in crate::source_closure) fn finish(self) -> Result<(), String> {
+        self.dialog.finish()?;
+        self.temporary.finish()
+    }
 }

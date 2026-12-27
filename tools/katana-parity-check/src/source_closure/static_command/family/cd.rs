@@ -21,6 +21,8 @@ const SAVE_COMMAND_INDEX: usize = 3;
 
 pub(in crate::source_closure) struct ValidatedFamilyCd {
     evidence: FamilyCdSource,
+    dispatch_sites: Vec<[dispatch::scope::DispatchSite; 2]>,
+    workspace_sites: Vec<[dispatch::scope::DispatchSite; 2]>,
 }
 
 impl ValidatedFamilyCd {
@@ -60,13 +62,12 @@ fn finish(ab: ValidatedFamilyAb) -> Result<ValidatedFamilyCd, String> {
     let sources = source::VerifiedPrograms::new(&ab.evidence().bundle)?;
     let owner_links = owners::derive(&sources)?;
     let programs = handlers::derive(&sources)?;
-    let commands = dispatch::derive(&sources, &programs)?;
+    let (commands, dispatch_sites) = dispatch::derive(&sources, &programs)?;
     let links = links::derive(&programs)?;
-    let continuations = continuations::derive(&programs)?;
-    let save_command = commands
-        .get(SAVE_COMMAND_INDEX)
-        .ok_or("missing Save source program")?;
-    let save = legacy::save_route::derive(&sources.legacy, &save_command.registration)?;
+    dispatch::routes::require(&commands, &programs, &links)?;
+    let continuations = continuations::derive(&programs, &links)?;
+    let save = save_route(&sources, &commands)?;
+    let workspace_sites = dispatch::workspace::capture(&sources, &programs, &links)?;
     drop(sources);
     let mut evidence = FamilyCdSource {
         schema: "kle.file-command-family-cd-source.v1",
@@ -80,7 +81,21 @@ fn finish(ab: ValidatedFamilyAb) -> Result<ValidatedFamilyCd, String> {
         identity: String::new(),
     };
     evidence.identity = digest(&evidence)?;
-    Ok(ValidatedFamilyCd { evidence })
+    Ok(ValidatedFamilyCd {
+        evidence,
+        dispatch_sites,
+        workspace_sites,
+    })
+}
+
+fn save_route(
+    sources: &source::VerifiedPrograms<'_>,
+    commands: &[model::CommandProgram],
+) -> Result<legacy::model::SaveRouteProof, String> {
+    let save = commands
+        .get(SAVE_COMMAND_INDEX)
+        .ok_or("missing Save source program")?;
+    legacy::save_route::derive(&sources.legacy, &save.registration)
 }
 
 fn digest(evidence: &FamilyCdSource) -> Result<String, String> {

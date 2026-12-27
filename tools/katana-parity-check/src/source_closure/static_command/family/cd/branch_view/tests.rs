@@ -3,6 +3,7 @@
 use super::*;
 mod fixture;
 mod mutations;
+mod routes;
 
 #[test]
 fn genuine_checked_view_rejects_missing_call_directly() -> Result<(), String> {

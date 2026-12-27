@@ -11,7 +11,9 @@ use crate::source_closure::{
 
 pub(super) const RAW_UNBOUND: usize = 7659;
 pub(super) const CANDIDATES: usize = 182;
-const EXECUTION_SITES: usize = 6;
+const FILE_CURRENT_SITES: usize = 6;
+const TEMPORARY_SITES: usize = 6;
+const DIALOG_SITES: usize = 11;
 const SUPPORT_SITES: usize = 1;
 const FILE_CURRENT_INVALID_LINE: usize = 45;
 
@@ -38,6 +40,10 @@ pub(super) fn with_positive(
     assert_eq!(
         reference.branch_links.rows,
         embedded.source_reference()?.branch_links.rows
+    );
+    assert_eq!(
+        reference.branch_links.command_sites,
+        embedded.source_reference()?.branch_links.command_sites
     );
     let case = Case {
         fixture: &fixture,
@@ -67,12 +73,18 @@ pub(super) fn baseline(case: &Case<'_>) -> Result<(), String> {
         .require_branch_relations(&case.fixture.binding)?;
     let rows = &case.reference.branch_links.rows;
     assert_eq!(rows.len(), RAW_UNBOUND);
+    const DISPATCH: usize = 12;
+    const WORKSPACE_RESULT: usize = 6;
+    assert_eq!(
+        case.reference.branch_links.command_sites.len(),
+        DISPATCH + WORKSPACE_RESULT
+    );
     assert_eq!(case.fixture.binding.structured.candidates.len(), CANDIDATES);
     assert_eq!(
         rows.iter()
             .filter(|row| matches!(row.qualification, Qualification::ExecutionRequired { .. }))
             .count(),
-        EXECUTION_SITES
+        FILE_CURRENT_SITES + DIALOG_SITES + TEMPORARY_SITES
     );
     assert_eq!(
         rows.iter()

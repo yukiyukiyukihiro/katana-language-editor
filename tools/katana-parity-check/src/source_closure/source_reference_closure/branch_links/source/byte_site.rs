@@ -87,6 +87,21 @@ impl Sites<'_, '_> {
 }
 
 impl<'ast> Visit<'ast> for Sites<'_, '_> {
+    fn visit_local(&mut self, node: &'ast syn::Local) {
+        if let Some(init) = &node.init
+            && let Some((_, body)) = &init.diverge
+        {
+            self.add("let_else", node.pat.span());
+            self.add("let_else_body", body.span());
+        }
+        visit::visit_local(self, node);
+    }
+
+    fn visit_arm(&mut self, node: &'ast syn::Arm) {
+        self.add("match", node.pat.span());
+        self.add("match_body", node.body.span());
+        visit::visit_arm(self, node);
+    }
     fn visit_expr_if(&mut self, node: &'ast syn::ExprIf) {
         self.add("if", node.cond.span());
         self.add("if_then", node.then_branch.span());

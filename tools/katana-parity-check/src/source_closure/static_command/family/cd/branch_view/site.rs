@@ -1,5 +1,5 @@
 use super::{
-    BranchRecord, ClosureEdge, ExpressionKind, NodeKind, ProgramNode, SYMBOL, SourceProgram,
+    BranchRecord, ClosureEdge, ExpressionKind, NodeKind, ProgramNode, SourceProgram,
     SyntaxEvidence, legacy, sha256_hex, tokens,
 };
 
@@ -11,11 +11,8 @@ pub(super) fn verify_site(
     byte_site: &SyntaxEvidence,
     source_sha256: &str,
 ) -> Result<(), String> {
-    if branch.file != node.site.path
-        || branch.symbol != SYMBOL
-        || branch.kind != edge.kind
-        || branch.condition != node.raw.trim()
-        || branch.source_excerpt_sha256 != sha256_hex(branch.condition.as_bytes())
+    verify_record(branch, edge, node)?;
+    if branch.symbol.strip_prefix("impl::") != Some(program.typed_owner.name.as_str())
         || node.site.excerpt_sha256 != sha256_hex(node.raw.as_bytes())
         || node.site.file_sha256 != program.method.file_sha256
         || node.site.file_sha256 != source_sha256
@@ -24,11 +21,30 @@ pub(super) fn verify_site(
         || node.raw != byte_site.raw
         || node.site.excerpt_sha256 != byte_site.sha256
         || node.site.resolved_owner != program.method.resolved_owner
-        || program.typed_owner.name != "open_in_current_workspace"
         || program.typed_owner.kind != "function_declaration"
         || (edge.kind == "return" && node.expression != Some(ExpressionKind::Return))
     {
         return Err("FileCurrent typed owner/kind/raw/hash differs".into());
+    }
+    Ok(())
+}
+
+fn verify_record(
+    branch: &BranchRecord,
+    edge: &ClosureEdge,
+    node: &ProgramNode,
+) -> Result<(), String> {
+    if branch.file != node.site.path
+        || branch.span.start_line != node.site.start_line
+        || branch.span.end_line != node.site.end_line
+        || branch.incoming_edges.as_slice() != std::slice::from_ref(&edge.id)
+        || branch.symbol != edge.from_symbol
+        || edge.from_file != node.site.path
+        || branch.kind != edge.kind
+        || branch.condition != node.raw.trim()
+        || branch.source_excerpt_sha256 != sha256_hex(branch.condition.as_bytes())
+    {
+        return Err("FileCurrent typed owner/kind/raw/hash differs from branch record".into());
     }
     Ok(())
 }

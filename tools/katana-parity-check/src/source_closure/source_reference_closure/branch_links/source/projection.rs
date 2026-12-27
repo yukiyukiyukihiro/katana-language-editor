@@ -59,20 +59,27 @@ impl PreparedProjection {
                     .into(),
             );
         }
-        let matcher = checked.file_current_matcher()?;
-        inputs
+        self.project_verified(inputs, checked, occurrence)
+    }
+
+    fn project_verified(
+        &self,
+        inputs: &[BranchInput],
+        checked: &ValidatedFamilyCd,
+        occurrence: &str,
+    ) -> Result<Vec<Relation>, InvalidEvidence> {
+        let mut matcher = checked.file_open_view()?;
+        let rows = inputs
             .iter()
             .map(|input| {
                 let site = self.sites.get(&input.edge);
-                let execution = matcher.identity(
-                    &input.branch,
-                    &input.edge,
-                    site,
-                    &self.sites.source_sha256,
-                )?;
+                let source = &self.sites.source_sha256;
+                let execution = matcher.identity(&input.branch, &input.edge, site, source)?;
                 let qualification = qualification(input, &self.support, site, execution);
                 relation(input, occurrence, qualification)
             })
-            .collect()
+            .collect::<Result<Vec<_>, _>>()?;
+        matcher.finish()?;
+        Ok(rows)
     }
 }

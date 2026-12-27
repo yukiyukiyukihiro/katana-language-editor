@@ -32,7 +32,6 @@ impl ProgramSpec {
     }
 }
 
-#[cfg(test)]
 pub(super) fn find(id: &str) -> Result<ProgramSpec, String> {
     all()
         .into_iter()

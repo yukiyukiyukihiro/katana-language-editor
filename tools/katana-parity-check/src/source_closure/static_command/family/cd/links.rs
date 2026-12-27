@@ -4,6 +4,7 @@ use super::{
 };
 use crate::source_closure::requirement_diagnostic::file_command_route::shortcut_arbitration::tokens;
 
+pub(super) mod placement;
 mod rules;
 
 pub(super) fn derive(programs: &[SourceProgram]) -> Result<Vec<CallLink>, String> {

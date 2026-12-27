@@ -6,6 +6,7 @@ use crate::source_closure::{
 };
 use std::sync::Arc;
 
+mod dispatch;
 mod parsed;
 mod source;
 mod test_support;
@@ -38,6 +39,8 @@ pub(super) struct BranchRelations {
     inputs: Vec<source::BranchInput>,
     checked: Arc<ValidatedFamilyCd>,
     projection: source::PreparedProjection,
+    dispatch: dispatch::DispatchScope,
+    command_sites: dispatch::CommandSites,
     rows: Vec<Relation>,
 }
 
@@ -46,8 +49,9 @@ pub(super) fn derive(
     checked: &family::ValidatedFamily,
     view: &semantic::ReferenceCatalogView,
 ) -> Result<BranchRelations, InvalidEvidence> {
-    let inputs = source::capture(p)?;
+    let (inputs, dispatch) = source::capture(p, &checked.checked)?;
     let occurrence = hash(&family::key::subject(view)?)?;
+    let command_sites = dispatch.project(&checked.checked, &occurrence)?;
     let projection = source::PreparedProjection::new(&checked.checked)?;
     let rows = projection.project(&inputs, &checked.checked, &occurrence)?;
     Ok(BranchRelations {
@@ -55,6 +59,8 @@ pub(super) fn derive(
         inputs,
         checked: Arc::clone(&checked.checked),
         projection,
+        dispatch,
+        command_sites,
         rows,
     })
 }
@@ -89,6 +95,8 @@ impl BranchRelations {
         source::require_raw(&self.inputs, &binding.t2.unbound_branches)?;
         let subject =
             occurrence(&binding.semantic_memberships).map_err(|error| error.to_string())?;
+        self.dispatch
+            .require(&self.checked, &subject, &self.command_sites)?;
         let expected = self
             .projection
             .project(&self.inputs, &self.checked, &subject)

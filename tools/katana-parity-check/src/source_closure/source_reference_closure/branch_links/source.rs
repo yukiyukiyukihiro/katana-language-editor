@@ -1,6 +1,7 @@
-use super::{InvalidEvidence, Qualification, Relation, SourceParents, hash};
+use super::{InvalidEvidence, Qualification, Relation, SourceParents, dispatch, hash};
 use crate::source_closure::{
     artifact_model::BranchRecord, edge_model::ClosureEdge, requirement_binding::UnboundBranch,
+    static_command::ValidatedFamilyCd,
 };
 use std::collections::BTreeMap;
 pub(super) mod byte_site;
@@ -14,7 +15,10 @@ pub(super) struct BranchInput {
     pub(super) edge: ClosureEdge,
 }
 
-pub(super) fn capture(p: &SourceParents<'_>) -> Result<Vec<BranchInput>, InvalidEvidence> {
+pub(super) fn capture(
+    p: &SourceParents<'_>,
+    checked: &ValidatedFamilyCd,
+) -> Result<(Vec<BranchInput>, dispatch::DispatchScope), InvalidEvidence> {
     p.scope_view
         .require_inputs(p.scopes, p.source, p.source_bytes, p.branches)?;
     let mut index = BTreeMap::new();
@@ -29,11 +33,14 @@ pub(super) fn capture(p: &SourceParents<'_>) -> Result<Vec<BranchInput>, Invalid
         .iter()
         .map(|branch| (branch.branch_id.as_str(), branch))
         .collect::<BTreeMap<_, _>>();
-    p.t2.unbound_branches
-        .iter()
-        .enumerate()
-        .map(|(ordinal, raw)| capture_one(ordinal, raw, &branches, &index))
-        .collect()
+    let dispatch = dispatch::DispatchScope::capture(checked, p, &branches, &index)?;
+    let inputs =
+        p.t2.unbound_branches
+            .iter()
+            .enumerate()
+            .map(|(ordinal, raw)| capture_one(ordinal, raw, &branches, &index))
+            .collect::<Result<_, _>>()?;
+    Ok((inputs, dispatch))
 }
 
 fn capture_one(

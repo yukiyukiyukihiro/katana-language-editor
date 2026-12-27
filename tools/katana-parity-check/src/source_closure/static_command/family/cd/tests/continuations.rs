@@ -1,5 +1,5 @@
 use super::super::{
-    continuations, handlers, model::NodeKind, program, source::VerifiedPrograms, specs,
+    continuations, handlers, links, model::NodeKind, program, source::VerifiedPrograms, specs,
 };
 use super::support::{Texts, bundle};
 
@@ -8,7 +8,7 @@ fn actual_deferred_dialog_worker_and_pending_file_have_six_identity_edges() -> R
     let bundle = bundle()?;
     let sources = VerifiedPrograms::new(&bundle)?;
     let programs = handlers::derive(&sources)?;
-    let edges = continuations::derive(&programs)?;
+    let edges = continuations::derive(&programs, &links::derive(&programs)?)?;
     assert_eq!(edges.len(), 6);
     for edge in edges {
         assert!(!edge.identity_sites.is_empty());
@@ -23,7 +23,8 @@ fn each_continuation_producer_consumer_and_identity_site_is_required() -> Result
     let bundle = bundle()?;
     let sources = VerifiedPrograms::new(&bundle)?;
     let programs = handlers::derive(&sources)?;
-    for edge in continuations::derive(&programs)? {
+    let calls = links::derive(&programs)?;
+    for edge in continuations::derive(&programs, &calls)? {
         let sites = std::iter::once(&edge.producer)
             .chain(std::iter::once(&edge.consumer))
             .chain(&edge.identity_sites);
@@ -32,7 +33,11 @@ fn each_continuation_producer_consumer_and_identity_site_is_required() -> Result
             for program in &mut missing {
                 program.nodes.retain(|node| node.site != *site);
             }
-            assert!(continuations::derive(&missing).is_err(), "{}", edge.kind);
+            assert!(
+                continuations::derive(&missing, &calls).is_err(),
+                "{}",
+                edge.kind
+            );
         }
     }
     Ok(())

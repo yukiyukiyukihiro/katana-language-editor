@@ -9,7 +9,7 @@ type NodeIndex<'a> = BTreeMap<(&'static str, usize, usize), &'a ProgramNode>;
 pub(in crate::source_closure) struct FileCurrentView<'a> {
     program: &'a SourceProgram,
     nodes: NodeIndex<'a>,
-    chain: String,
+    pub(super) chain: String,
     program_identity: String,
 }
 

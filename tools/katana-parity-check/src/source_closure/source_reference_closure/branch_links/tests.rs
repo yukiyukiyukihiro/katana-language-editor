@@ -5,10 +5,13 @@ mod baselines;
 mod boundaries;
 mod bytes;
 mod claims;
+mod dialog;
+mod dispatch;
 mod fixture;
 mod oracle;
 mod parents;
 mod support;
+mod temporary;
 
 #[test]
 fn genuine_file_open_chain_and_same_file_test_support_remain_distinct() -> Result<(), String> {

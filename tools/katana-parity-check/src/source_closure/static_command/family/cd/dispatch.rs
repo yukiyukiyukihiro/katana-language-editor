@@ -6,12 +6,19 @@ use super::{
 use crate::source_closure::requirement_diagnostic::file_command_route::command_dispatch::match_action;
 use syn::spanned::Spanned as _;
 
+pub(super) mod routes;
 mod rules;
+pub(super) mod scope;
+pub(super) mod workspace;
+
+use scope::DispatchSite;
+
+type CapturedCommands = (Vec<CommandProgram>, Vec<[DispatchSite; 2]>);
 
 pub(super) fn derive(
     sources: &VerifiedPrograms<'_>,
     programs: &[SourceProgram],
-) -> Result<Vec<CommandProgram>, String> {
+) -> Result<CapturedCommands, String> {
     let inventory = legacy::registration::derive(&sources.legacy)?;
     let registrations = legacy::registration::file_commands(&inventory)?;
     if registrations.len() != rules::RULES.len() {
@@ -21,7 +28,8 @@ pub(super) fn derive(
         .iter()
         .zip(rules::RULES)
         .map(|(entry, rule)| collect(sources, programs, entry, rule))
-        .collect()
+        .collect::<Result<Vec<_>, _>>()
+        .map(|entries| entries.into_iter().unzip())
 }
 
 fn collect(
@@ -29,7 +37,7 @@ fn collect(
     programs: &[SourceProgram],
     entry: &legacy::model::OrderedRegistration,
     rule: &rules::Rule,
-) -> Result<CommandProgram, String> {
+) -> Result<(CommandProgram, [DispatchSite; 2]), String> {
     if entry.id != rule.id {
         return Err("foreign command route order".into());
     }
@@ -39,24 +47,27 @@ fn collect(
         rule.variant,
         rule.primary,
     )?;
-    verify_arm(sources, &sites.dispatch, rule)?;
+    let branches = verify_arm(sources, &sites.dispatch, rule)?;
     require_programs(programs, rule.programs)?;
-    Ok(CommandProgram {
-        key: rule.key,
-        registration: entry.clone(),
-        definition: sites.definition,
-        dispatch: sites.dispatch,
-        pattern: sites.pattern,
-        fallback: fallback(sources, rule.primary)?,
-        program_ids: rule.programs.to_vec(),
-    })
+    Ok((
+        CommandProgram {
+            key: rule.key,
+            registration: entry.clone(),
+            definition: sites.definition,
+            dispatch: sites.dispatch,
+            pattern: sites.pattern,
+            fallback: fallback(sources, rule.primary)?,
+            program_ids: rule.programs.to_vec(),
+        },
+        branches,
+    ))
 }
 
 fn verify_arm(
     sources: &VerifiedPrograms<'_>,
     site: &legacy::model::FixedAstSite,
     rule: &rules::Rule,
-) -> Result<(), String> {
+) -> Result<[DispatchSite; 2], String> {
     let ast = source::ast(sources, &site.path)?;
     let method = if rule.primary {
         "dispatch_action"
@@ -71,7 +82,8 @@ fn verify_arm(
                 .is_ok_and(|actual| actual.bytes == site.bytes)
         })
         .ok_or("missing exact dispatch arm")?;
-    ast.check(body.span(), rule.arm, rule.id)
+    ast.check(body.span(), rule.arm, rule.id)?;
+    scope::capture(&ast, site, body, method, rule.id)
 }
 
 fn fallback(
