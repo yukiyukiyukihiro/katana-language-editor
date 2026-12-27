@@ -1,0 +1,200 @@
+# KLE v0.1.0 公開作業一覧・再開地点
+
+2026-12-27 JST。ユーザー指示「kleの作業続けて」で再開。既存の `release/v0.1.0` で作業。
+**次はC3のPickOpenWorkspaceのheadless分岐、workspace_finishのpending_file、保存・閉鎖・復元、C4/C5。** B5の比較用lockとB6、三OSの実入力・合流は切り分ける。承認済みの一覧を作り直さない。
+
+## 分割・収集の再開地点
+
+- `3a91befd` で入口・SHA・対応テスト4件をコミット。旧38件と追加検出した配布用原本1件を分割。`governance-351.log` で3,956件・ガバナンス177件成功。`a9c27b19` 時点の全3,957件・ステージ33件も200行超過0。最終候補・公開SHAは別途検査。
+- [分割前の検査記録](release-quality-boundaries.md) と [収集対象のレビュー](release-collection-review.md) を分けて参照。
+- `sdk-parts-1227/collection-approval-350.json` でKUC更新の9入力を再審査。995入力と承認ファイル自身で計996件（`2ae5a527`）、順序・変更差分0。1,974 ID、5,237 OSペア。通常1,955件と専用main19件。`mac-native-351/collection.json` はmacOSの実収集1,959件で前回ID・他OS割当と一致。実行成功数とは別。
+- B1は0.5秒の単独再現、関連18件、パス・実収集等67件が終了0。その後の正式な通常実行でwrong PID、限定検査でsilent peerと主例外の2件が失敗。再承認後、既知3件・関連18件、macOS実収集、正式な通常実行1,954件が成功。
+- B3の後、旧原本と分割済み入口を誤って直接比較した失敗を修正。旧44件の集合・原本SHAを保持し、旧候補でmacOS実Git44件成功。更新後の候補はGit個別期限で2件の失敗を切り分け、同一実行で44件成功。
+- C2 8参照はテスト補助6・TabDrag経路候補1・FileCommands::get起点1、共有辺4を含む12辺。旧候補の両入口・各辺欠落・異物・重複拒否は `sdk-parts-1227/profile-exact/source_reference_roundtrip_passes_both_upper_entries_before_tampering.log`。正規T2全件完了ではない。
+- `sdk-parts-1227/rust-release-272.log` で公開対象・同梱LICENSE・D2方針4件・consumer20件成功。監査失敗のうち、重複したテスト補助の分離とinstall-action固定SHAの一致を修正し、`recheck-282.log` でファイル読込2件とD2配線等19件成功。続いて履歴テストの補助2件も専用ディレクトリに移設し、`verify-295.log` で履歴2件と全ターゲットのコンパイルが成功。`audit-313.log` でコンパイル・D2固定参照の失敗なし。正規source closure原本の欠落、B6、未公開のタグ・GitHub Release・2クレートで監査終了1。
+- `audit-313.log` のClippy6件と `lint-dialog-330.log` の1件を修正。`lint-dialog-334.log` でfmt・KAL 7+1・全target全featureのClippyが終了0。Floem未使用警告は残る。原本1＋関連37＋検索17件成功、失敗・無視0。`perf-334.json` で従前25 IDを照合、`checksha338.log` で34ファイル不変。
+- `kuc-350.log` 10工程が終了0。KUC 0.9.1（`kucset-358.log`）の機能13・Storybook関連41・D2方針4・consumer20件、配布対象・ライセンス・内部依存、両crateのpackage検証、coreのpublish dry-run成功。未コミットを含む事前検証であり、公開前検査・公開ではない。
+- E1 `just native-ime-runner-admission`（`sdk-parts-1227/runners-358.log`）登録0、3 OSともready 0、終了1。専用runnerと3種のdriver SHAの[手配を依頼済み](https://github.com/yukiyukiyukihiro/katana-language-editor/issues/11#issuecomment-8121634524)。実入力・同一run結合は未実施。
+- B6 現lockのFloem b6a1d586 → wgpu 27.0.1 → wgpu-hal 27.0.4 → block 0.1.6（直接、metal 0.32.0経由の両方）。eframe 0.38.1のwgpu 30.0.2系とは異なる。12/27の公開HEAD [b560a8b2](https://github.com/lapce/floem/blob/b560a8b2ef615164c003e7ad892862b740efb1be/Cargo.toml)もwgpu 27.0指定（`b6-head-343.log`）。警告ゼロの根拠にはならない。
+KRR のプロセス、ジョブ、target、キャッシュは触らない。ビルドは親の `rust-verify`、nice 19、1ジョブ、KLE専用領域。重い検査は既知失敗の同層・同条件での限定成功後だけ。
+
+## 作業の基準
+
+- 実装基準 `a9c27b19222e119742dc5b741176161d51bd0b2a` ＋未コミットの作業ツリーが実体。HEAD単体は候補ではない。stash 0。masterは未使用・追跡先より8コミット後方。旧文書worktreeの管理情報2件はprunable。新規worktreeは禁止。
+- この一覧の追加前は変更285・削除19・未追跡229ファイル。既存の `.agents` / `.codex` の変更6・削除19を勝手に戻さず、今回のコミットにも混ぜない。未採用の診断用文書、別ブランチ、tmpのパッチを公開物にしない。
+- [KLE #41](https://github.com/yukiyukiyukihiro/katana-language-editor/issues/41) と既存 [Draft #16](https://github.com/yukiyukiyukihiro/katana-language-editor/pull/16) を使用。先行コミットあり。公開、merge、pushは未実施。上流KUC待ちを理由にA〜Eを止めない。
+- [境界と設計](release-quality-boundaries.md)を維持。KLE本体はUI非依存の編集・検索・置換・履歴、アダプターは変換、独立hostは文書・I/O・永続化。共通UI、入力、文字計測、絵文字、AccessKit、合成は公開KUC。別repoの実装は行わない。
+- 全件の元指示は [tasks.md](tasks.md)。過去の判定ではなく、下記の実行順と最新ユーザー指示を優先。合格は対象source・lock・実行体・OS・run・attemptに限る。
+
+- KLE #41、12/27。既知失敗2件は修正後に両方再現成功。計測の前後で1,385 ID・判定・lockが一致。 `profile.test.package.katana-parity-check` だけ最適化。ビルド込み2,769.02→2,161.50秒。 詳細は `sdk-parts-1227/report259.log` と `opt256.log`。全件実行や後続の収集変更の証明には流用しない。
+- 実行元ID 1228390732 の現行名をIME・D2・host・公開処理で統一。旧名の固定による現行名の拒否は `red252.log` で再現。 現行名のみ受理し旧名と別repoを拒否（`green260.log`）。実IME・D2受領書の代替ではない。
+
+## 回収済みの結果
+
+基点は `tmp/acceptance/resume-20261120/`。以下は再開時に調査し直す必要のない限定結果。最終候補の合格証跡とは別。
+
+|対象|最終回収結果|証跡（.log）|
+|---|---|---|
+|KAL 0.7.0|初回136診断（長さ79、エラー破棄52、深さ5）を修正、AST成功、linter 300件成功。後続変更あり|kal070-full-1226-replay2 / kal070-linter-unit-replay|
+|KatanA原本照合|元78件＋改変拒否等1件成功。973.41秒→228.58秒。全PCではない|kal070-route-replay5 / kal070-route-replay6|
+|公開経路|旧64失敗を修正し188件成功。シェル、オフライン実行、ヘルパー両方の改変拒否を含む|release-contracts-1226-replay2|
+|Storybook host|診断ジャンプのE0282修正後、lib全1,503件成功、失敗・無視・除外0。実窓ではない|kal070-storybook-host-full1226-replay|
+|SDK|差替え・消費・復元、原本、アダプター等225件成功。cfg分離後153件成功、16関数のASTと2入口一致|msrv-module-order1226-replay / generation-partition1226 / generation-both-entry-1226|
+|観測元|42件中13件の同一補助ハッシュだけを更新。16件・288サブテスト・6動的グループ一致、改変拒否4件成功|join-layout-final1226 / join-support-rejection1226|
+|CI|Actionlint、タグと行数の負例8件、D2契約163件合格。GitHub上の本実行とは別|actionlint-1226-replay / release-tags-size1226 / d2-contract-1226-replay3|
+|旧結果（12/26）|全言語3,776件中38件が200行超、起動時間の限定再現は3件中1件失敗。各終了1|source-size-1226-pause / deadline-names3-1226|
+|外部環境|GitHub APIの専用runner検査は登録0、三OSともready 0、終了1。KUCの不具合を意味しない|native-ime-pool-1226-recheck|
+
+## A. 200行超の解消
+
+基点は `scripts/testing/git_object_sdk/`。A1→A2→A3→A4→A5→A6→A7。目安150行、上限は物理200行。下記は分割開始時の全38件。
+
+- [x] A1（1件）原本、依存元、出力、結合。
+  - [x] `msrv_join.py`（452行）
+- [x] A2（3件）受付と段階判定、Git対象範囲、フレーム構築。再開・封印・期限とパス同一性を保つ。
+  - [x] `_resolver_git_scope.py`（448行）
+  - [x] `acceptance.py`（452行）
+  - [x] `resolver_frame_builder.py`（388行）
+- [x] A3（6件）所有権、計測、起動、期限、回収、判定を区別。SDK10＋resolver5の厳密な構成、原本SHA、実行順、プロセス・資源上限を維持。
+  - [x] `controller/frame_guard.py`（598行）
+  - [x] `controller/measure.py`（593行）
+  - [x] `controller/owned_control.py`（353行）
+  - [x] `controller/resolver_guard.py`（1221行）
+  - [x] `controller/resolver_run.sh`（421行）
+  - [x] `controller/run.sh`（404行）
+- [x] A4（1件）実ディレクトリの所有と借用・後始末を分離。authenticated_guardのAST参照と原本の同一バイト実行を壊さない。
+  - [x] `prefixedsupport/normal_entry_fixtures.py`（241行）
+- [x] A5（8件）入力作成・計測・改変の補助を分離。テスト本体、識別子、subTest、実際に差し替える関数と全負例を維持。
+  - [x] `test_acceptance_adapter.py`（686行）
+  - [x] `test_collector_adapter.py`（331行）
+  - [x] `test_collector_raw_binding.py`（428行）
+  - [x] `test_msrv_capture.py`（306行）
+  - [x] `test_msrv_capture_v2.py`（522行）
+  - [x] `test_msrv_repairs.py`（560行）
+  - [x] `test_msrv_running_records.py`（215行）
+  - [x] `test_msrv_verifier.py`（712行）
+- [x] A6（13件）シナリオ別の原本・入力準備と照合を分ける。動的なテスト生成、無検証のID変更、件数合わせ禁止。
+  - [x] `test_audit.py`（516行）全複製と監査入力の一致を検査し、関連147件が同じ期限内に成功。
+  - [x] `test_dual_graph.py`（249行）
+  - [x] `test_frame_builder.py`（337行）
+  - [x] `test_frame_builder_repair.py`（296行）
+  - [x] `test_git_alias_proof.py`（901行）分割済み。25件と、承認済み実checkoutが必要な最後の1件が成功。
+  - [x] `test_git_v2.py`（505行）
+  - [x] `test_git_v3.py`（412行）
+  - [x] `test_relevant_git_scope.py`（441行）
+  - [x] `test_resolver_capture_io.py`（279行）
+  - [x] `test_resolver_guard.py`（1234行）
+  - [x] `test_resolver_zexpiry.py`（230行）
+  - [x] `test_tracked_links.py`（451行）
+  - [x] `test_v2_repairs.py`（343行）
+- [x] A7（6件）過去原本・対照。実行コードと同じ扱いで検出中。固定ハッシュ・バイト復元・欠落改変拒否が成立する設計を先に定める。拡張子変更や除外で解消しない。原本変更や例外は無断で行わない。
+  - [x] `prefixedsupport/resources/normal-entry-v4/original-run.sh.data`（333行）
+  - [x] `prefixedsupport/resources/relevant-git-v1/candidate/frame_builder.py.data`（322行）
+  - [x] `prefixedsupport/resources/relevant-git-v1/candidate/resolver_guard.py.data`（1221行）
+  - [x] `prefixedsupport/resources/relevant-git-v1/preimage/frame_builder.py.data`（322行）
+  - [x] `prefixedsupport/resources/relevant-git-v1/preimage/resolver_guard.py.data`（1222行）
+  - [x] `test_resources/v2-negative-control/generation.py`（229行）
+
+- [x] A8 `sdk-parts-1227/split-evidence.json`。過去の承認済み遷移を保持。39件中36原本がバイト一致、残りは2ファイル41関数のAST（引数展開込み）とGit別名26件の移譲先・実行を照合。対象864件の論理ID・定義・引数・正負OS・入力を前後対応。SDK・収集・原本・候補の別検査は収集レビュー参照。
+- [ ] A9 `source_size.py` の作業ツリーと `--staged`、コミット、PR、merge対象、公開SHAで違反0。200/201行、末尾改行なし、隠しパス、別言語、部分stage、読込不能の負例。後続の追加コードも同条件。
+
+## B. 収集・依存・CI
+
+- [x] B1 下の単独再現。cold起動から0.5秒内のnonce拒否、主例外TimeoutErrorと2つのnote、子の実回収と全pipe閉鎖を確認。起動前・Popen・import・接続・frame/EOF・終了を区別。予熱・期限変更・成功するまでの再試行は禁止。
+- [x] B2 パス名共有後の通常・中間リンク・壊れたリンク・未登録・同長改変・親外・別OSパス、前profileの全イベント保存を検査。B1成功後にreadiness/process全18件、実収集と通常実行を同条件で通す。
+- [x] B3 A後の全変更の静的テスト定義、通常/専用main、OS正負割当、subTest、動的観測、コールバック、追加・削除・重複、初期化を独立レビュー。旧1,968件は照合記録であり固定閾値にしない。policy・schema・文書・補助原本を同期し、承認対象のみ `collection-admission.json` に反映。実行時の自動再生成は禁止。
+- [ ] B4 `collector-contract-preflight` → `isolated-runner-test` はmacOSで成功（`governance-351.log`、`perf-351.json`、通常1,954件・skip0、分割前後の7件も照合）。残りは三OSのnativeレポートとunion。必須ID×OS×入力の差分0、欠落・不正skip・別SHA・失敗を拒否。正式ログと実exitを保存。
+- [ ] B5 主workspace直接依存39件の最新安定版を照合（`registry-350.log`）。公開KUC 0.9.1・KML 0.20.6・KAL 0.7.0。比較用のKatanA・egui・KDV・旧KMLを固定。oracle・history・history-lockedの `cargo tree --locked` が101（`oracle-351.log`、`oracle-353.log`）。`oracle-dry-352.log` はKLE側のKML・regex系4依存の解決のみ。変更許可後3 lock・独立manifest・JS・制約内推移依存、MSRV・機能・公開crate集合を再検証。通常更新はKATANA_REPO未設定。
+- [ ] B6 Floem経由の旧 `block 0.1.6` 将来互換警告を現lockで解消・ゼロ証明。[Floem #1086](https://github.com/lapce/floem/issues/1086) は未解決。旧KLE #15の記録だけで判定しない。他repo変更は要求と受入条件のIssue経由だけ。
+- [ ] B7 9 workflowとローカルactionの全参照が対象。checkout 7.0.1、upload-artifact 7.0.2、download-artifact 8.0.2、setup-python 7.1.0、rust-cache 2.9.3、install-action 2.91.10、rust-toolchainの固定SHAを採用し7種照合、actionlint成功（`actions-345.json`、`actionlint-352.log`）。最終版との対応、権限、複合処理の実体、条件、artifact名/上書き、固定参照、同一run、失敗伝播をactionlint・契約負例・実CIで保証。
+
+```sh
+rtk proxy env PYTHONPATH=scripts/testing python3 -B -m unittest test_runner_platform_collection_readiness.CollectionReadinessTests.test_readiness_failure_keeps_exact_primary_evidence_notes
+rtk proxy env PYTHONPATH=scripts/testing python3 -B -m unittest test_runner_platform_collection_readiness test_runner_platform_collection_process
+```
+
+12/27 の対象はworkspaceの11 manifest。直接依存40名中、registry 39名を照合。proc-macro2の差分は1.0.112に更新した。
+更新候補は `cargo update --dry-run` でも確認した。Floemはバージョン文字列とgitリビジョンを区別する。
+Actionは公開側の6つの安定版タグとrust-toolchain masterを照合した。差分と結果は収集対象のレビューへ記録。
+
+## C. 要件とソースの完全性
+
+A/Bの全体検査待ちにも実装可能。固定参照は KatanA `4f6a6287c650a38633c7baeb544a92e739c68567`。KatanAには書き込まない。
+
+- [ ] C1 固定ソースからUI入口、入力、コマンド、guard、dispatch、handler、保存・失敗・無変更、外部依存、cfg/OSを再導出。逆に全要件から入口まで戻す。仕様の漏れ・実装欠落・補助根拠・未解決を分け、仕様に載っていない機能も追加する。既存表だけを正解にしない。
+- [ ] C2 [8参照と12辺](../../../docs/v0-1-0-source-kuc-mapping-design.md#L378)を正式T2に保持。タブdragとテスト、task、置換2種、shortcut、layout、履歴検索について、補助6・経路候補2・共有transport4を別型で照合。宣言やテストを実行済みにしない。固定SDK/embeddedの同一性・SHA・span・欠落/入替拒否を正式入口でも証明。
+- [ ] C3 [実行と補助の設計](branch-execution-support.md)。rawのFileCurrent 6（補助1は別）、ファイル選択11、一時workspace 6を両原本で照合。別集合のT2はFileCommands 6件のdispatch 12箇所とworkspace_result 6箇所の計18。`workspace-358.log` で分岐関連38・公開ゲート関連177件成功、`checksha358.log` で78入力不変。残りは各handler、guard、None/取消、terminalと認証済み原本の結合。
+- [ ] C4 未結合の旧raw 7,659分岐を個別に扱う。実行必要、補助、未解決を理由付きで保存。構造候補182、既存タブ選択22、残り160は別集合。差分・欠落・重複・未評価を残したまま合格させない。数を達成率にしない。
+- [ ] C5 正規の `docs/v0-1-0-generic-interaction-mapping.json` を全件分作成。source leafごとに要求profile、KUC stage、入力、期待状態、host effectまたはNoHostの根拠、execution ID、画像/動画を束縛。診断だけのcollapse、概算件数、自己申告IDを流用しない。
+- [ ] C6 固定profileを三OSで採取し、provenance → assemble → validate → materialize。anchor/annotation/route/coverageを再生成し、元リビジョン、lock、外部APIと呼出辺、branch、親digestを独立照合。固定KatanAの挙動差とユーザー追加要件を別管理。
+
+## D. エディターとStorybook
+
+各項目で既存実装が条件を満たす場合は作り直さない。未結合の実入力・状態・媒体を追加し、不一致だけを修正。入口、正常・境界・無効・古い操作、次の無入力フレーム、永続状態まで同じ文書で検証する。
+
+- [ ] D1 行番号、空行、折返し、現在行、水平・垂直スクロール、選択、語/行移動、複数行、Tab、改行、削除、読み取り専用、構文強調、通常/IME描画。入力ごとの基線・カーソル座標・行幅のずれを自動比較。
+- [ ] D2 編集履歴：IME確定/取消、Text→Undo→Text、末尾Undo、Redo、書式変更後の履歴、idle選択、再入と失敗時rollback。任意callback偽成功・別root・テスト専用経路の旧P1を本番経路で否定。下記の「D2受領書」とは別。
+- [ ] D3 Markdown浮動ツールバー：添付例と固定原本どおりの表示条件・順序・アイコン・アンカー・画面端・閉じ方。inline 4、structure 8、reference 2とコードブロック17種を選択有無、入力中、貼付け、Undo、再フォーカスで検証。
+- [ ] D4 文書検索の範囲、表示文字/コード、大小文字、再検索、方向、巻戻り、0件、閉じる、フォーカスとショートカット。現在一致置換・全件置換は追加要件として別々に件数・選択・Undo・無効時不変を証明。ワークスペース検索と履歴は別経路。
+- [ ] D5 コンテキストメニュー、外部クリック、古い通知、キーボード、コピー/切取/貼付け、画像選択・生画像・ファイルリスト・file URL・取消/拒否。実クリップボード、ファイル、副作用、相関ID、重複通知なしを検証。
+- [ ] D6 文書の新規/開く/保存/別名保存/変更/破棄/再読込/復元、dirty closeの確認待ちと継続を区別。ツリー、状態欄、診断ジャンプ、パンくず、URLバー、コマンドの可用性・既定キー・失敗を含む。
+- [ ] D7 タブの選択・閉鎖・復元・pin・並替え・drag、グループ作成/連続改名/空名/色/折畳み/移動/解除。再投影中の入力・選択、同位置移動、二重保存と古いメニュー拒否。3フレーム、文書原本、revision、保存回数、再起動を照合。
+- [ ] D8 一括クローズ4種を独立記録化。維持/移動/閉鎖/確認待ちを区別し、閉じた文書のプレビューとURL資源のみ実所有者から解放。グループ間・位置変更・折畳みと合わせ、候補SHAの三OSアーカイブを取得し、正式記録へ結合。
+- [ ] D9 CodeOnly/PreviewOnly/Splitの軸・順序・サイズ・復元・同期、目次・サイドツール・タスク・プレビュー・ブラウザ・更新・fullscreen/slideshow。KDV/KRRの境界、失敗、stale/missing、閉じる、Escapeを個別検証。
+- [ ] D10 テーマ、i18n、フォント/余白、設定、アクセシビリティ、縮尺・resize。KUCの部品、プラットフォームフォント、アイコン、テキスト計測、hit test、最終合成へ統一。KLE/KDVの重複、egui代替描画、ローカル描画、fixture成功経路を公開判定から排除。
+- [ ] D11 単一のfull-editorシナリオから操作可能なStorybook、実窓、非対話検証を駆動。`storybook-window-smoke`、`storybook-interaction-check`、`storybook-contract-check`、`storybook-emoji-evidence-check`、`storybook-motion-artifact-gate`。一続きの動画、フレーム番号付き画像、差分・checksum・入力ログ・失敗箇所を提出。静止画だけ、目視だけでは不可。
+
+## E. 三OSの実行環境と証跡
+
+E1はA〜Dと独立。未登録時もKLE側の作業は継続する。E2以降は候補が変われば無効な証跡を更新する。
+
+- [ ] E1 実デスクトップを使えるKLE専用macOS・Windows・Linuxを確保。専用ラベル `self-hosted`＋OS＋`kle-native-ime`、日本語IME、カラーフォント、ローカル入力ドライバー、独立期待値、隔離された保存先を揃える。各実体のSHAを保護変数 `KLE_NATIVE_IME_DRIVER_SHA256_{MACOS,WINDOWS,LINUX}` に固定。`just native-ime-runner-admission` で3/3 ready。共有KRRやユーザーの作業画面は使用しない。
+- [ ] E2 三OSで実際のKLE Storybookウィンドウを起動し、独立ドライバーから日本語の変換前・変換中・確定・取消と `⭐️`（U+2B50 U+FE0F）を入力。初期対照 `☆`、VS16欠落、単色、豆腐、文字化けを拒否。各OSで色付きglyph、幅、選択、カーソル、hit test、AccessKit、無入力時の保持を照合。
+- [ ] E3 checkout SHA、workflow SHA、run/attempt、OS、profile、PID/窓、challenge、イベント順、root、確定frame、元入力、描画・動画のdigestを結合。認証済みAPIのjob/stepログ、artifact ID、ZIP digestから独立indexを作成。別run混入、改変、欠落、再利用、自己署名のみ、合成入力を拒否。
+- [ ] E4 同じ認証済みsourceからKUCとKLE host-effect双方を生成。KUCの複数stage計画、各leafの実行前/適用後/安定後、文書・副作用、実行記録と媒体を一対一照合。全profileの積と欠落・重複・無関係な追加を検査。host入力を後段の結合成功に依存させない。
+- [ ] E5 D2 Native Copyの起動・原本・実クリップボード・OS別結果を収集し、正規検証器で同一候補のD2受領書を発行。実IME、source closure、D2はそれぞれ独立に必須。ローカルの診断ZIP、別attemptの受領書では代用しない。
+
+## F. 公開前検査・レビュー
+
+- [ ] F1 A〜Dの既知失敗を同一層で解消後、変更前後のsource/lockを固定。`fmt-check`、`check-types`、`lint`、`ast-lint`、`governance-test`。KAL標準＋KLE境界・色・エラー伝播・深さ・長さ、Rust警告と将来互換性、OpenSpec・文書・ライセンスを全域で検査。例外や閾値緩和なし。
+- [ ] F2 `rtk proxy just parity-verify-local` でPC全targetを打切りなしで実行し、実列挙IDと結果・source SHA・失敗原本を `tmp/verification/parity/` に保持。対象限定の188件や79件を全PC合格にしない。全workspace、oracle、KUC functional/contract、interface、downstream、Storybook、`unit-test`、`check`、`coverage`（既定64%以上）を通す。
+- [ ] F3 登録済み依存関係のIssue、バージョン、CHANGELOG、README/API、移行手順、公開内容、差分の自己レビュー。作業由来の変更のみ関心事ごとにstageし、indexそのものを検査。承認範囲内で `git commit -m`、依存変更は `Issue: #41` と `Downstream-Issue: #41` を付ける。hook迂回なし。無関係な差分は所有者と分離し、clean条件を偽らない。
+- [ ] F4 `packages-315.log` で内部版照合・両crateのpackage検証（本体90、egui版39ファイル）・本体の公開dry-run・未公開確認は個別成功。`pre-push-check`、`release-preflight-check` で対象版・両crateのLICENSE/同梱物・内部依存・package・dry-run・未公開状態を照合。候補をrelease枝へ通常push。再検証対象は変更によって無効化された結果と必須の全体ゲート。RCは公開判定ではない。
+- [ ] F5 既存Draftへ反映し `@codex review` と自己レビュー、指摘取得、修正、各threadへのreply/resolve、P0/P1ゼロ再確認。P2/P3採否根拠を残す。最新SHAの必要CI・三OS正例・証跡を揃え、Ready化、required checks・レビュー再照合後に通常merge。未完の実行、skip、旧SHA緑を採用しない。
+
+## G. 公開・完了・公開後
+
+- [ ] G1 Release workflowの同じrunでsource-closure、D2、native-imeを検証し、`release-check` 内の `d2-native-receipt-check`、`release-verify`、`kle-release-parity-check`、公開状態検査を通す。一つでも失敗したらタグ作成前に停止して原因を修正。重複タグ・部分公開の安易な再実行禁止。
+- [ ] G2 既存workflowで `v0.1.0` タグとGitHub Release、crates.ioの `katana-language-editor` → `katana-language-editor-egui` を公開。公開APIでタグSHA、Release URL、両版、非yank、checksumと依存を再取得し、新規利用側のregistry解決を確認。`release-completion-audit` の成功ログと公開URLを保存。
+- [ ] G3 レビュー結果、証跡、動画とスクリーンショット、残差ゼロの対応表、公開URLをIssueと引継ぎへ付ける。対象Issueの完了条件を照合。失効したログ・再生成可能な専用生成物のみ整理。
+- [ ] G4 branch-hygieneで公開物への包含と他作業の利用有無を照合。不要なlocal/remote release枝、無効なworktree管理情報を対象限定で整理。既定ブランチへswitchしff-only pull。stash 0、clean、追跡差分0と残ブランチの理由を記録。
+- [ ] G5 **公開後の別件**：[KatanA #336](https://github.com/HiroyukiFuruno/KatanA/issues/336) へ公開版と対応表、移行資料を渡す。採用後に実ホストE2Eと `full-parity-check`（downstream-full）。KDV preset不足も必要なら別Issue。KLE公開条件に追加しない。
+
+## 元タスクとの対応
+
+[tasks.md](tasks.md) の中断時点の未チェック404行を、下記21節に重複なく収録。数字は元ファイルの行番号。旧版・過去の失敗・重複・公開後作業も含むので、404を残機能数や進捗率の分母にしない。
+各節の範囲は作業の参照先。完了時は個々の元行ごとに実装・実行証跡または後継項目と根拠を記録し、節単位で一括完了にしない。
+
+|元の節|行数|対応先|未チェック行|
+|---|---:|---|---|
+|[実IME証跡の公開候補への固定](tasks.md#L3)|3|B1–B4 / E|18、19、21|
+|[タブグループ証跡の受け渡し](tasks.md#L25)|7|C5 / D7–D8 / E|44、71、75、78、87、88、89|
+|[2026-11-28 再開後の回収](tasks.md#L91)|1|F1|107|
+|[2026-11-20再開バッチ](tasks.md#L109)|18|B–F|111、125、142、151、162、179、192、210、216、229、252、269、273、278、280、284、286、288|
+|[2026-10-26 KUC v0.5.0の採用と接続](tasks.md#L318)|93|A–F|320、389、432、445、454、465、484、492、498、514、517、523、536、539、573、656、662、670、675、696、731、738、791、812、815、817、819、821、824、826、828、830、1021、1033、1036、1038、1051、1053、1056、1058、1065、1067、1071、1076、1081、1087、1091、1097、1133、1141、1146、1152、1163、1173、1183、1194、1204、1212、1218、1226、1239、1248、1258、1273、1280、1285、1294、1299、1307、1314、1317、1326、1329、1333、1339、1348、1352、1356、1363、1371、1377、1380、1385、1390、1393、1402、1409、1413、1418、1425、1432、1437、1445|
+|[2026-10-25 順序付きowner viewの接続](tasks.md#L1448)|2|D2 / D5–D8|1480、1493|
+|[2026-10-25 依存関係の更新候補](tasks.md#L1549)|2|B5–B7|1553、1557|
+|[2026-10-25 静的検査先行への是正](tasks.md#L1562)|3|A / F1|1574、1577、1580|
+|[2026-10-25 実行結果（旧cutの履歴）](tasks.md#L1584)|3|A / B / F|1589、1595、1605|
+|[2026-10-24 現行契約と検証閉包](tasks.md#L1610)|4|B–F|1626、1630、1635、1642|
+|[2026-10-21 継続](tasks.md#L1647)|88|A–F|1653、1681、1682、1684、1685、1686、1689、1711、1756、1757、1758、1759、1760、1761、1762、1800、1801、1822、1860、1880、1894、1937、1938、1940、1941、1963、1983、1998、2005、2037、2190、2238、2243、2246、2252、2258、2262、2267、2275、2284、2290、2301、2312、2325、2339、2365、2489、2496、2517、2522、2527、2569、2613、2614、2615、2616、2623、2626、2627、2638、2649、2651、2654、2678、2685、2686、2687、2689、2691、2692、2695、2697、2698、2699、2700、2701、2705、2706、2707、2708、2709、2722、2726、2737、2749、2768、2769、2770|
+|[2026-10-20 実装再開](tasks.md#L2777)|23|C–F|2780、2781、2785、2796、2811、2813、2814、2815、2816、2817、2819、2827、2828、2829、2833、2836、2842、2846、2847、2861、2862、2866、2867|
+|[2026-10-03 KUC v0.4.1 再開](tasks.md#L2869)|3|B5 / D / E|2880、2881、2883|
+|[2026-09-05 再開時の入口](tasks.md#L2885)|3|C–F|2937、2941、2957|
+|[7. ast-lint 拡張: 色リテラル禁止ルール](tasks.md#L3050)|1|F1|3056|
+|[9. KatanA editor 実装を移管する（KatanA full editor parity）](tasks.md#L3069)|5|D3–D10|3080、3081、3097、3098、3101|
+|[10. KDV 型 Storybook live harness を実装する](tasks.md#L3105)|11|D / E|3112、3114、3117、3118、3119、3120、3121、3124、3130、3131、3132|
+|[11. KUC 汎用 UI contract への寄せ込みを評価・実装する](tasks.md#L3178)|53|C–E|3181、3182、3183、3185、3186、3187、3189、3190、3191、3192、3193、3194、3195、3196、3197、3198、3199、3200、3201、3202、3204、3205、3209、3210、3211、3213、3215、3216、3219、3231、3232、3233、3234、3235、3236、3237、3238、3241、3244、3245、3246、3248、3249、3250、3251、3252、3253、3255、3256、3262、3264、3266、3267|
+|[User Review Phase: boundary corrections](tasks.md#L3269)|6|D / E|3273、3274、3275、3278、3279、3284|
+|[12. KatanA full editor parity audit / integration](tasks.md#L3289)|70|C–F / G|3291、3292、3293、3294、3295、3296、3297、3298、3299、3300、3301、3302、3303、3312、3313、3315、3316、3317、3318、3319、3320、3321、3323、3324、3325、3326、3333、3334、3335、3336、3337、3338、3339、3340、3341、3342、3343、3344、3345、3346、3347、3348、3349、3350、3351、3352、3353、3354、3355、3356、3357、3358、3359、3360、3361、3362、3363、3364、3369、3370、3371、3372、3373、3379、3381、3382、3383、3385、3386、3387|
+|[13. v0.1.0 release](tasks.md#L3391)|5|A / F / G|3556、3557、3570、3572、3573|

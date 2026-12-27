@@ -59,3 +59,43 @@ wire v2/v11、pretty+LF、Registration旧4field、HostEffect v1/NoHostは変更�
 
 全7659のsource assessment、参照、mapping、input/effect/profile/nativeの残差は別々に保持する。
 この限定cutで全source閉包やrelease成功とはしない。KatanA #336は公開後の別件のままとする。
+
+## FileCommands の dispatch 投影（12/27）
+
+- 6つの登録と各呼出先・二次dispatchへのfallback・継続を検査した同じCDから、
+  検証済みmatch armのパターン全体と本体を取得する。識別子の位置で代用しない。
+  共有armに含まれる別アクションの入力・効果まで成立したとは扱わない。
+- 一次4組と二次2組のdispatchは、別要件のファイル単位の参照で全てT2に既結合。
+  例は `preview.slideshow-hover-highlight` と `view.command-toggle-split`。
+  認証済みscope全体へ12箇所を照合し、未結合への混入・T2の欠落・位置と抜粋の相違を拒否する。
+  元のraw件数・順序・内容を変えず、別の非公開表でFileCommandsの出現とExecutionRequiredを結ぶ。
+  `verify-295.log` では一次8件をrawと予想し、実測6件に対して14件を要求して失敗。
+  6件と12件の独立照合に加え、各siteの欠落、別の出現、位置と本文の改変、同じ関数を呼ぶ別armを検査する。
+- FileCurrentの旧6箇所、テスト補助1箇所は独立に維持する。
+  入口の照合と、handler内のguard・terminal・host effectの全件検証を区別する。
+
+- `sdk-parts-1227/retry-311.log`：固定SDK・埋め込みの両入力で6コマンドの
+  パターンと本体12箇所が一致。欠落・別の出現・位置と本文の改変・別armを拒否。
+  KAL 7+1件、関連25件（D2等を含む）が成功。対象21ファイルは
+  `sha311.log` と再照合済み。方法変更による時間短縮の主張はしない。
+
+## 現ワークスペースのファイル選択（12/27）
+
+- `file_open.rs` の検証済み `pick_file` と `file_result` を使う。
+  CDの呼出し連鎖、継続、原本、型付き所有者、親arm、byte位置を同じ判定に渡す。
+  `raw318.log` の旧診断は対象位置を調べるためだけに使用。分母は現行T2と異なる。
+- 条件・then・returnの3箇所（157〜161行）、Picked・現在の操作・Cancelled・Unavailableの
+  各パターンと本体8箇所（174〜187行）。利用不可だけが代替ダイアログを予約し、取消は空のまま。
+  新規workspaceと既定処理の4箇所（175・181行）は現workspaceの実行義務に含めない。
+- `sdk-parts-1227/lint-dialog-334.log` の `current_file_dialog_only_binds_guard_and_current_outcomes`
+  で固定SDKと埋め込みの行が一致。取消本体の欠落・重複・本文改変を拒否した。
+  raw全7,659件の順序・内容を変えず、実入力が必要な6+11箇所とテスト補助1箇所を区別。
+  上記dispatch 12箇所は既結合の別集合。実入力の完了数や正規mappingの完了数ではない。
+- `file_current` 経由の `file_temporary`（57〜64行）は無効ファイルと親ディレクトリなしの
+  同一本文のreturnをif/let-elseの親・呼出元で分離。新規workspace直接呼出しやdropは代用不可。
+  `temporary-342.log` で両原本の6箇所と欠落・重複・改変拒否を照合。実行義務23、補助1、入口12。
+- `a9c27b19` でworkspace_resultの各patternと本文の6箇所をT2に結合。181行Pickedは
+  handle_open_explorer、182行Cancelledは無操作、183行Unavailableはpending設定後pick_directory。
+  workspace_armsを共有し、dialog_childで対象guard直下の式を限定。byte位置まで両原本で照合。
+  `workspace-358.log` で欠落・入替・異なる本文を拒否。既結合の入口12と合計18。
+  rawの実行義務23・補助1とは集計を分け、三OSでの実入力済みとはしない。
