@@ -7,7 +7,7 @@ use crate::{
 
 use super::{
     leaf_inventory_f2_harness::validate_f2_scenario_raw_input_path,
-    leaf_inventory_syntax::{ExactLeafAssertionCalls, LeafCaseRequirements, find_test_function},
+    leaf_inventory_syntax::{ExactLeafAssertionCalls, LeafCaseRequirements},
     leaf_inventory_types::LeafCapability,
 };
 
@@ -110,6 +110,13 @@ fn validate_leaf_public_show_raw_input_contract(
 }
 
 fn validate_leaf_case_assertions(leaf_root: &Path, leaf: &LeafCapability) -> Result<(), String> {
+    let test = select_leaf_case_test(leaf_root, leaf)?;
+    let requirements = LeafCaseRequirements::for_parent(leaf.parent_group)?;
+    let calls = ExactLeafAssertionCalls::collect(&test.block);
+    validate_leaf_assertion_calls(leaf, requirements, &calls)
+}
+
+fn select_leaf_case_test(leaf_root: &Path, leaf: &LeafCapability) -> Result<syn::ItemFn, String> {
     let source =
         SourceInventoryRepo::read_file(&leaf_root.join(leaf.kle.source_path)).map_err(|_| {
             format!(
@@ -117,14 +124,24 @@ fn validate_leaf_case_assertions(leaf_root: &Path, leaf: &LeafCapability) -> Res
                 leaf.kle.source_path
             )
         })?;
-    let test = find_test_function(&source, leaf.kle.selector).ok_or_else(|| {
-        format!(
-            "missing KLE leaf actual-input test selector: {}::{}",
-            leaf.kle.source_path, leaf.kle.selector
-        )
-    })?;
-    let requirements = LeafCaseRequirements::for_parent(leaf.parent_group)?;
-    let calls = ExactLeafAssertionCalls::collect(&test.block);
+    use crate::capability_manifest::input_syntax::Kind;
+    let test = Kind::Test
+        .select(&source, leaf.kle.selector)
+        .map_err(|error| format!("invalid KLE leaf source {}: {error}", leaf.kle.source_path))?
+        .ok_or_else(|| {
+            format!(
+                "missing KLE leaf actual-input test selector: {}::{}",
+                leaf.kle.source_path, leaf.kle.selector
+            )
+        })?;
+    Ok(test)
+}
+
+fn validate_leaf_assertion_calls(
+    leaf: &LeafCapability,
+    requirements: LeafCaseRequirements,
+    calls: &ExactLeafAssertionCalls,
+) -> Result<(), String> {
     for assertion in [
         requirements.leaf_assertion,
         requirements.artifact_assertion,

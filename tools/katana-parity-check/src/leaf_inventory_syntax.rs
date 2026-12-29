@@ -4,24 +4,6 @@ use syn::visit::Visit;
 
 use super::leaf_inventory_entries::{CONTEXT, TOOLBAR};
 
-pub(super) fn find_test_function(source: &str, expected: &str) -> Option<syn::ItemFn> {
-    syn::parse_file(source)
-        .ok()?
-        .items
-        .into_iter()
-        .find_map(|item| {
-            let syn::Item::Fn(function) = item else {
-                return None;
-            };
-            (function.sig.ident == expected
-                && function
-                    .attrs
-                    .iter()
-                    .any(|attribute| attribute.path().is_ident("test")))
-            .then_some(function)
-        })
-}
-
 pub(super) struct LeafCaseRequirements {
     pub(super) leaf_assertion: &'static str,
     pub(super) artifact_assertion: &'static str,
