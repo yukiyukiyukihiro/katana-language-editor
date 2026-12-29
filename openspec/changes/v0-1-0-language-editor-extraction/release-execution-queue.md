@@ -1,7 +1,7 @@
 # KLE v0.1.0 公開作業一覧・再開地点
 
 2026-12-29 JST。ユーザー指示「kleの作業続けて」で再開。既存の `release/v0.1.0` で作業。
-**C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。B4のmacOS再現は成功。次はD2の同一入力内UndoとC4・C5の認証済み経路への結合。** B5の比較用lock、B6、三OS実入力は別ゲート。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
+**C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。B4のmacOS再現は成功。D2の同一入力内Undoを修正し、公開KUC 0.9.2の固定回帰24件成功。次はC4・C5の認証済み経路への結合。** B5の比較用lock、B6、三OS実入力は別ゲート。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
 
 ## 分割・収集の再開地点
 
@@ -14,8 +14,14 @@
 - `sdk-parts-1227/rust-release-272.log` で公開対象・同梱LICENSE・D2方針4件・consumer20件成功。監査失敗のうち、重複したテスト補助の分離とinstall-action固定SHAの一致を修正し、`recheck-282.log` でファイル読込2件とD2配線等19件成功。続いて履歴テストの補助2件も専用ディレクトリに移設し、`verify-295.log` で履歴2件と全ターゲットのコンパイルが成功。`audit-313.log` でコンパイル・D2固定参照の失敗なし。正規source closure原本の欠落、B6、未公開のタグ・GitHub Release・2クレートで監査終了1。
 - `audit-313.log` のClippy6件と `lint-dialog-330.log` の1件を修正。`lint-dialog-334.log` でfmt・KAL 7+1・全target全featureのClippyが終了0。Floem未使用警告は残る。原本1＋関連37＋検索17件成功、失敗・無視0。`perf-334.json` で従前25 IDを照合、`checksha338.log` で34ファイル不変。 現候補は `case2.log`、`case3.log`、`hash3.log`。fmt・KAL・Clippy成功、core 165・parity選択187件成功（1,156件は選択外）。
 - 旧 `kuc-350.log` はKUC 0.9.1の10工程終了0。12/29の0.9.2で `case4.log` は最初の回帰24件中22件成功、2件失敗で終了1。`upgrade/result.json` のsource、lock、実行体は前後一致。`upgrade/test-19.stdout` と `test-21.stdout` は両方 `MixedEditAndHistory`（実exit 101）。後続工程の結果と分離。
+- `ordered-upgrade/result.json` では23/24。19・21は成功、16の日本語置換で再描画中の `Stage(Mismatch)` を検出。時刻未指定時は推定時刻がpassごとに進むため、同じContext・viewport・frame・明示時刻で最初の選択と時刻を保持する。別のContextと別frameは同時刻でも拒否する。
+- `frameRun.log` で16のexact 1/1、再描画・履歴の関連40/40、`frame-upgrade/result.json` で24/24（host 10、app 14）を順に確認。各工程終了0。`frameCompare.log` で3回のID・順序とlockが一致し、各回の前後でsourceと両実行体のSHAも一致。全Storybook・実IME・D2受領書の合格ではない。
+- `f2832b2`: `verifyOrigin.log` でfmt・KAL（1,774件、5+2+1）・全target Clippy・egui 36+1+18件・分岐とprofile 19件・公開版・LICENSE・内部依存・package両方（90/39ファイル）の7工程終了0。Floem未使用・block将来互換性警告は残る。`case6.log` の境界契約は2/2。
+- `originRun.log` の最終形でも同じ1+40件と固定24件が成功。`originCompare.log` は4回とも同一ID・順序・lock、各回のsource・実行体の前後一致。`originIndex.log` で修正26件と収集996件も照合。`parityStatusFinal.log` は旧2件の登録状態で、現候補の全PC・公開前検査は未合格。
+- `f8651a8`: `admissionProof.log` のmacOS実収集前後と同じ995入力＋承認ファイル。旧HEADから不足309・内容差139と承認を収録し、`admissionCommitted.log` でGitオブジェクトの欠落・差分0。`governanceOrigin.log` は収集前検査2件、ガバナンス177件、3,968ファイルの行数検査成功。
+- `pr16Esc.log` のGit・lock・KDV 15件と `workflowRun.log` のタグ・200行・KUC・IME・host・D2契約44件成功。Draft #16の未反映・未解決指摘とは分けて扱う。
 - E1 `just native-ime-runner-admission`（`admissionNow.log`）登録0、3 OSともready 0、終了1。専用runnerと3種のdriver SHAの[手配を依頼済み](https://github.com/yukiyukiyukihiro/katana-language-editor/issues/11#issuecomment-8121634524)。実入力・同一run結合は未実施。
-- B6 現lockのFloem b6a1d586 → wgpu 27.0.1 → wgpu-hal 27.0.4 → block 0.1.6（直接、metal 0.32.0経由の両方）。eframe 0.38.1のwgpu 30.0.2系とは異なる。12/27の公開HEAD [b560a8b2](https://github.com/lapce/floem/blob/b560a8b2ef615164c003e7ad892862b740efb1be/Cargo.toml)もwgpu 27.0指定（`b6-head-343.log`）。警告ゼロの根拠にはならない。
+- B6 現lockのFloem b6a1d586 → wgpu 27.0.1 → wgpu-hal 27.0.4 → block 0.1.6（直接、metal 0.32.0経由の両方）。eframe 0.38.1のwgpu 30.0.2系とは異なる。12/27の公開HEAD [b560a8b2](https://github.com/lapce/floem/blob/b560a8b2ef615164c003e7ad892862b740efb1be/Cargo.toml)もwgpu 27.0指定（`b6-head-343.log`）。12/29の `floemReview.log` でも75118205は同じ指定、#1086はOPEN。警告ゼロの根拠にはならない。
 KRR のプロセス、ジョブ、target、キャッシュは触らない。ビルドは親の `rust-verify`、nice 19、1ジョブ、KLE専用領域。重い検査は既知失敗の同層・同条件での限定成功後だけ。
 
 ## 作業の基準
@@ -133,7 +139,7 @@ A/Bの全体検査待ちにも実装可能。固定参照は KatanA `4f6a6287c65
 各項目で既存実装が条件を満たす場合は作り直さない。未結合の実入力・状態・媒体を追加し、不一致だけを修正。入口、正常・境界・無効・古い操作、次の無入力フレーム、永続状態まで同じ文書で検証する。
 
 - [ ] D1 行番号、空行、折返し、現在行、水平・垂直スクロール、選択、語/行移動、複数行、Tab、改行、削除、読み取り専用、構文強調、通常/IME描画。入力ごとの基線・カーソル座標・行幅のずれを自動比較。
-- [ ] D2 編集履歴：IME確定/取消、Text→Undo→Text、末尾Undo、Redo、書式変更後の履歴、idle選択、再入と失敗時rollback。任意callback偽成功・別root・テスト専用経路の旧P1を本番経路で否定。下記の「D2受領書」とは別。 `cargo test --locked -p kle-storybook --bin kle-storybook same_frame_text_undo_text -- --test-threads=1` で該当2件を再現。`functional_run_tests/timed_history.rs` の同じ入力は成功時c・選択1、拒否時a・選択1・後続Undoでseed。旧入力面のabcと復元後のc、未認証時の拒否を混同しない。KUC #132/#207は公開済み。`projection/lease.rs` は未接続。
+- [ ] D2 編集履歴：IME確定/取消、Text→Undo→Text、末尾Undo、Redo、書式変更後の履歴、idle選択、再入と失敗時rollback。任意callback偽成功・別root・テスト専用経路の旧P1を本番経路で否定。下記の「D2受領書」とは別。 `cargo test --locked -p kle-storybook --bin kle-storybook same_frame_text_undo_text -- --test-threads=1` で該当2件を再現。`functional_run_tests/timed_history.rs` の同じ入力は成功時c・選択1、拒否時a・選択1・後続Undoでseed。KUC #132/#207の境界ポートをworkspace・standaloneの本番経路へ接続。通知の前置部分を照合し候補に一度だけ適用、同じrootの配送・復元を検証後に確定。ポートなしのabc・拒否・後続Undoと、ポートありのc・Undo→Redo→追加入力を別々に検証。
 - [ ] D3 Markdown浮動ツールバー：添付例と固定原本どおりの表示条件・順序・アイコン・アンカー・画面端・閉じ方。inline 4、structure 8、reference 2とコードブロック17種を選択有無、入力中、貼付け、Undo、再フォーカスで検証。
 - [ ] D4 文書検索の範囲、表示文字/コード、大小文字、再検索、方向、巻戻り、0件、閉じる、フォーカスとショートカット。現在一致置換・全件置換は追加要件として別々に件数・選択・Undo・無効時不変を証明。ワークスペース検索と履歴は別経路。
 - [ ] D5 コンテキストメニュー、外部クリック、古い通知、キーボード、コピー/切取/貼付け、画像選択・生画像・ファイルリスト・file URL・取消/拒否。実クリップボード、ファイル、副作用、相関ID、重複通知なしを検証。
