@@ -36,6 +36,7 @@ pub(super) fn capture_tree(
             "Cargo.toml",
             "Cargo.lock",
             "Justfile",
+            "scripts/recipes/*.just",
             "clippy.toml",
         ],
     )?;

@@ -51,6 +51,9 @@ pub(super) fn reject(fixture: Fixture) -> TestResult {
     cleanup_dir(&fixture.root)?;
     match result {
         Ok(_) => Err(test_error("invalid operational input was accepted")),
-        Err(_) => Ok(()),
+        Err(error) if !error.to_string().is_empty() => Ok(()),
+        Err(_) => Err(test_error(
+            "invalid operational input returned an empty error",
+        )),
     }
 }

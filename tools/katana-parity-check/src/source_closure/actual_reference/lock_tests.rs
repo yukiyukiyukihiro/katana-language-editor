@@ -8,7 +8,6 @@ use crate::capability_manifest::capability_manifest_test_fixtures::{
 };
 use crate::source_closure::{
     actual_reference::ActualReferenceVerifier,
-    external_ui_dependency::ARCHIVE_EVIDENCE_PATH,
     fingerprint::sha256_hex,
     fixed_reference::create_test_fixed_reference_checkout,
     operational_input::{EvidenceRef, SourceClosureInput},
@@ -16,6 +15,9 @@ use crate::source_closure::{
 };
 
 const LOCK_EVIDENCE_PATH: &str = "provenance/external-ui/KatanA-Cargo.lock";
+
+#[path = "lock_tests/archive_binding.rs"]
+mod archive_binding;
 
 fn bind_owned_clone(
     fixture: &super::operational_fixture::Fixture,
@@ -151,55 +153,5 @@ fn assert_duplicate_lock_evidence_fails_loader() -> Result<(), Box<dyn std::erro
         .ok_or("duplicate evidence path unexpectedly passed the Loader")?;
     assert!(error.contains("evidence path reused"), "{error}");
     cleanup_dir(fixture.root)?;
-    Ok(())
-}
-
-#[test]
-fn coherently_forged_archive_evidence_fails_fixed_lock_binding()
--> Result<(), Box<dyn std::error::Error>> {
-    let fixture = fixture("external-ui-archive-forged")?;
-    let (owned_root, _) = bind_owned_clone(&fixture)?;
-    let evidence_root = fixture.input_json.parent().ok_or("input has no parent")?;
-    let forged = b"egui archive with a matching evidence digest and the wrong lock checksum";
-    let verified = update_external_evidence(&fixture.input_json, |input| {
-        add_forged_archive(input, evidence_root, forged)
-    })?;
-    let checkout = owned_root.path().join("katana");
-    let binding = string_result(ActualReferenceVerifier::bind(&verified, &checkout))?;
-    let error = binding
-        .read_external_ui_lock()
-        .err()
-        .ok_or("archive with a matching evidence digest passed fixed lock comparison")?;
-    assert!(
-        error.contains("differs from fixed Cargo.lock checksum"),
-        "{error}"
-    );
-    cleanup_dir(fixture.root)?;
-    Ok(())
-}
-
-fn add_forged_archive(
-    input: &mut SourceClosureInput,
-    evidence_root: &std::path::Path,
-    forged: &[u8],
-) -> Result<(), Box<dyn std::error::Error>> {
-    let mut entry = input
-        .root
-        .evidence
-        .katana_external_ui
-        .iter()
-        .find(|entry| entry.path == LOCK_EVIDENCE_PATH)
-        .ok_or("fixture contains no lock evidence")?
-        .clone();
-    entry.path = ARCHIVE_EVIDENCE_PATH.into();
-    entry.capture_id.push_str("::egui-archive");
-    entry.sha256 = sha256_hex(forged);
-    fs::write(evidence_root.join(ARCHIVE_EVIDENCE_PATH), forged)?;
-    input.root.evidence.katana_external_ui.push(entry);
-    input
-        .root
-        .evidence
-        .katana_external_ui
-        .sort_by(|a, b| a.path.cmp(&b.path));
     Ok(())
 }

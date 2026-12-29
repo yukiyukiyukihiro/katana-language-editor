@@ -42,7 +42,10 @@ fn validate_profile_cfg(id: &str, cfg: &[u8]) -> Result<(), String> {
 
 fn validate_runner_os(id: &str) -> Result<(), String> {
     let runner_os = match env::var("RUNNER_OS") {
-        Err(_) => return Ok(()),
+        Err(env::VarError::NotPresent) => return Ok(()),
+        Err(env::VarError::NotUnicode(value)) => {
+            return Err(format!("GitHub RUNNER_OS is not valid UTF-8: {value:?}"));
+        }
         Ok(value) => value,
     };
     let expected = match id {

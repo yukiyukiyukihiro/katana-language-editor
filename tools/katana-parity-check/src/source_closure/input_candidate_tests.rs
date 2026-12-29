@@ -1,5 +1,8 @@
+#[path = "input_candidate_tests_support.rs"]
+mod support;
 use super::*;
 use crate::source_closure::action_origins::materialize_action_origins;
+use support::*;
 
 const PRIMARY_CANDIDATE_EXPECTATIONS: &[(&str, &str)] = &[
     (
@@ -74,30 +77,6 @@ fn input_origin_candidate_index_records_primary_candidate_kinds_unclassified() -
     Ok(())
 }
 
-fn assert_candidate_kind(
-    artifact: &crate::source_closure::model::ActionOriginsArtifact,
-    action_id: &str,
-    expected: &str,
-) -> TestResult {
-    let action = artifact
-        .actions
-        .iter()
-        .find(|action| action.action_id == action_id)
-        .ok_or("action")?;
-    assert_eq!(action.origin_classification, "unresolved");
-    assert!(
-        action
-            .forward_route
-            .iter()
-            .any(|route| route.contains("input_origin_candidate")
-                && route.contains(expected)
-                && route.contains("unresolved=")),
-        "missing {expected} for {action_id}: {:?}",
-        action.forward_route
-    );
-    Ok(())
-}
-
 #[test]
 fn input_origin_candidate_index_keeps_multiple_absent_macro_and_unknown_unresolved() -> TestResult {
     let source = r#"
@@ -130,24 +109,6 @@ fn input_origin_candidate_index_keeps_multiple_absent_macro_and_unknown_unresolv
     Ok(())
 }
 
-fn assert_unresolved_entries(
-    artifact: &crate::source_closure::model::ActionOriginsArtifact,
-    expected_entries: &[&str],
-    description: &str,
-) -> TestResult {
-    for expected in expected_entries {
-        assert!(
-            artifact
-                .unresolved_action_origins
-                .iter()
-                .any(|entry| entry.contains(expected)),
-            "{description} {expected}: {:?}",
-            artifact.unresolved_action_origins
-        );
-    }
-    Ok(())
-}
-
 #[test]
 fn unresolved_constructions_retain_input_origin_candidates() -> TestResult {
     let source = r#"
@@ -177,15 +138,6 @@ fn unresolved_constructions_retain_input_origin_candidates() -> TestResult {
     assert_all_actions_unresolved(&artifact);
     cleanup_dir(root)?;
     Ok(())
-}
-
-fn assert_all_actions_unresolved(artifact: &crate::source_closure::model::ActionOriginsArtifact) {
-    assert!(
-        artifact
-            .actions
-            .iter()
-            .all(|action| action.origin_classification == "unresolved")
-    );
 }
 
 #[test]

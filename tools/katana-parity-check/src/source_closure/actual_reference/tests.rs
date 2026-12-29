@@ -1,15 +1,16 @@
-use super::actual_reference_test_support::{
-    forge_captured_source, forge_captured_sources, rewrite_input,
-};
+use super::actual_reference_test_support::{forge_captured_source, forge_captured_sources};
 use super::operational_fixture::fixture;
 use super::operational_test_support::{cleanup_dir, string_result, test_error};
 use crate::capability_manifest::capability_manifest_test_fixtures::FixtureBuilder;
 use crate::source_closure::{
     actual_reference::ActualReferenceVerifier,
-    fixed_reference::create_test_fixed_reference_checkout, operational_input::KatanaTreeEvidence,
+    fixed_reference::create_test_fixed_reference_checkout,
     operational_loader::SourceClosureInputLoaderVerifier,
 };
 use std::fs;
+
+#[path = "tests/capture_validation.rs"]
+mod capture_validation;
 
 #[test]
 fn sdk_bytes_drive_binding_and_reads_remain_fixed() -> Result<(), Box<dyn std::error::Error>> {
@@ -143,84 +144,5 @@ fn assert_seed_capture_preserved(
         .ok_or("forged input lost its original seed capture")?;
     assert_eq!(retained_seed.evidence.sha256, expected_hash);
     assert_ne!(selected, seed);
-    Ok(())
-}
-
-#[test]
-fn loader_rejects_duplicate_and_missing_seed_tree_capture() -> Result<(), Box<dyn std::error::Error>>
-{
-    assert_duplicate_tree_capture_rejected()?;
-    assert_missing_seed_capture_rejected()
-}
-
-fn assert_duplicate_tree_capture_rejected() -> Result<(), Box<dyn std::error::Error>> {
-    let fixture = fixture("sdk-capture-duplicate")?;
-    let mut input = string_result(SourceClosureInputLoaderVerifier::load(&fixture.input_json))?
-        .input()
-        .clone();
-    input
-        .root
-        .evidence
-        .katana_tree
-        .push(input.root.evidence.katana_tree[0].clone());
-    input.root.katana_tree_fingerprint =
-        KatanaTreeEvidence::set_fingerprint(&input.root.evidence.katana_tree);
-    rewrite_input(&fixture.input_json, &input)?;
-    let error = SourceClosureInputLoaderVerifier::load(&fixture.input_json)
-        .err()
-        .ok_or("loader accepted duplicate tree paths")?;
-    assert!(
-        error.contains("duplicate KatanA tree source path"),
-        "{error}"
-    );
-    cleanup_dir(fixture.root)?;
-    Ok(())
-}
-
-fn assert_missing_seed_capture_rejected() -> Result<(), Box<dyn std::error::Error>> {
-    let fixture = fixture("sdk-capture-missing-seed")?;
-    let mut input = string_result(SourceClosureInputLoaderVerifier::load(&fixture.input_json))?
-        .input()
-        .clone();
-    let seed = input.katana_seed_paths[0].clone();
-    input
-        .root
-        .evidence
-        .katana_tree
-        .retain(|entry| entry.source_path != seed);
-    input.root.katana_tree_fingerprint =
-        KatanaTreeEvidence::set_fingerprint(&input.root.evidence.katana_tree);
-    rewrite_input(&fixture.input_json, &input)?;
-    let error = SourceClosureInputLoaderVerifier::load(&fixture.input_json)
-        .err()
-        .ok_or("loader accepted a seed absent from the captured tree")?;
-    assert!(
-        error.contains("source tree does not match the assembled KatanA provenance"),
-        "{error}"
-    );
-    cleanup_dir(fixture.root)?;
-    Ok(())
-}
-
-#[test]
-fn bind_propagates_missing_sdk_object_failure() -> Result<(), Box<dyn std::error::Error>> {
-    let fixture = fixture("sdk-missing-objects")?;
-    let verified = string_result(SourceClosureInputLoaderVerifier::load(&fixture.input_json))?;
-    let owned_root = FixtureBuilder::root().map_err(test_error)?;
-    let checkout = owned_root.path().join("katana");
-    create_test_fixed_reference_checkout(&checkout).map_err(test_error)?;
-    string_result(ActualReferenceVerifier::bind(&verified, &checkout))?;
-
-    let pack_dir = checkout.join(".git/objects/pack");
-    let backup = owned_root.path().join("objects-pack-backup");
-    fs::rename(&pack_dir, &backup)?;
-    fs::create_dir(&pack_dir)?;
-    let result = ActualReferenceVerifier::bind(&verified, &checkout);
-    cleanup_dir(fixture.root)?;
-    let error = result
-        .err()
-        .ok_or("bind accepted a checkout with missing packed objects")?;
-    assert!(error.contains("read object header"), "{error}");
-
     Ok(())
 }
