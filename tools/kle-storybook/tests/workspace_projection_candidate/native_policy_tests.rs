@@ -8,7 +8,10 @@ pub(crate) const RUN_ATTEMPT: u64 = 2;
 pub(super) fn environment() -> BTreeMap<String, String> {
     [
         ("GITHUB_ACTIONS", "true"),
-        ("GITHUB_REPOSITORY", "HiroyukiFuruno/katana-language-editor"),
+        (
+            "GITHUB_REPOSITORY",
+            "yukiyukiyukihiro/katana-language-editor",
+        ),
         ("GITHUB_RUN_ID", "123"),
         ("GITHUB_RUN_ATTEMPT", "2"),
         ("RUNNER_OS", "macOS"),
@@ -83,6 +86,12 @@ fn d2_native_policy_rejects_wrong_markers_platform_and_checkout() {
         env.insert(key.into(), "wrong".into());
         assert!(validate(&env, SHA, "macos").is_err());
     }
+    let mut renamed = environment();
+    renamed.insert(
+        "GITHUB_REPOSITORY".into(),
+        "HiroyukiFuruno/katana-language-editor".into(),
+    );
+    assert!(validate(&renamed, SHA, "macos").is_err());
     assert!(validate(&environment(), SHA, "linux").is_err());
     assert!(validate(&environment(), "different checkout", "macos").is_err());
 }

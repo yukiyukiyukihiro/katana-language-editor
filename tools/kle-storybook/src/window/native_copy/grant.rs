@@ -5,7 +5,6 @@ use std::{env, fs::Metadata, path::PathBuf, process::Command};
 const LOCK_SCHEMA: &str = "kle.d3.app-native-copy.lock.v1";
 const LOCK_LEAF: &str = "kle-d2-native-clipboard.lock";
 const RECEIPT_LEAF: &str = "frames.json";
-const REPOSITORY: &str = "HiroyukiFuruno/katana-language-editor";
 const SHA_LENGTH: usize = 40;
 
 #[derive(Deserialize)]
@@ -111,10 +110,13 @@ fn positive(key: &str) -> TestResult<u64> {
 }
 
 fn validate_environment() -> TestResult {
+    let repository = env!("CARGO_PKG_REPOSITORY")
+        .strip_prefix("https://github.com/")
+        .ok_or("expected a GitHub repository URL")?;
     assert_eq!(std::env::consts::OS, "macos");
     for (key, expected) in [
         ("GITHUB_ACTIONS", "true"),
-        ("GITHUB_REPOSITORY", REPOSITORY),
+        ("GITHUB_REPOSITORY", repository),
         ("RUNNER_OS", "macOS"),
         ("RUNNER_ENVIRONMENT", "github-hosted"),
         ("KLE_D2_NATIVE_ISOLATED", "1"),

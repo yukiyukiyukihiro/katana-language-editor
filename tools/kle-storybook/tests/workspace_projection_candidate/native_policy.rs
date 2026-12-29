@@ -6,7 +6,6 @@ pub(super) const LOCK_SCHEMA: &str = "kle.d2.native-copy.lock.v1";
 pub(super) const FRAME_SCHEMA: &str = "kle.d2.native-copy.frames.v1";
 pub(super) const LOCK_LEAF: &str = "kle-d2-native-clipboard.lock";
 pub(super) const RECEIPT_LEAF: &str = "frames.json";
-const REPOSITORY: &str = "HiroyukiFuruno/katana-language-editor";
 const SHA_LENGTH: usize = 40;
 pub(super) const ENV_KEYS: [&str; 15] = [
     "GITHUB_ACTIONS",
@@ -69,9 +68,12 @@ pub(super) fn validate(
 }
 
 fn validate_markers(env: &Environment) -> Result<(), String> {
+    let repository = env!("CARGO_PKG_REPOSITORY")
+        .strip_prefix("https://github.com/")
+        .ok_or("expected a GitHub repository URL")?;
     for (key, expected) in [
         ("GITHUB_ACTIONS", "true"),
-        ("GITHUB_REPOSITORY", REPOSITORY),
+        ("GITHUB_REPOSITORY", repository),
         ("RUNNER_OS", "macOS"),
         ("RUNNER_ENVIRONMENT", "github-hosted"),
         ("KLE_D2_NATIVE_ISOLATED", "1"),
@@ -98,10 +100,11 @@ fn positive(env: &Environment, key: &str) -> Result<u64, String> {
     if !text.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(format!("invalid {key}"));
     }
-    text.parse::<u64>()
-        .ok()
-        .filter(|value| *value > 0)
-        .ok_or_else(|| format!("invalid {key}"))
+    match text.parse::<u64>() {
+        Ok(value) if value > 0 => Ok(value),
+        Ok(_) => Err(format!("invalid {key}")),
+        Err(error) => Err(format!("invalid {key}: {error}")),
+    }
 }
 
 fn validate_paths(c: &NativeCredentials) -> Result<(), String> {
