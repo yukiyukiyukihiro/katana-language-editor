@@ -9,7 +9,7 @@ fn diagnostic_rejects_unknown_fields() {
 }
 
 #[test]
-fn path_matching_is_full_identity_after_slash_normalization() {
+fn path_matching_is_full_identity_after_slash_normalization() -> Result<(), String> {
     let value = serde_json::json!({
         "version": 2,
         "tabs": [{"path": r"C:\temp\second.md", "pinned": false}],
@@ -17,9 +17,10 @@ fn path_matching_is_full_identity_after_slash_normalization() {
         "expanded_directories": [],
         "groups": []
     });
-    let workspace: Workspace = serde_json::from_value(value).unwrap();
-    assert_eq!(workspace.path("second.md").unwrap(), r"C:\temp\second.md");
+    let workspace: Workspace = serde_json::from_value(value).map_err(|err| err.to_string())?;
+    assert_eq!(workspace.path("second.md")?, r"C:\temp\second.md");
     assert!(workspace.path("other.md").is_err());
+    Ok(())
 }
 
 #[test]
