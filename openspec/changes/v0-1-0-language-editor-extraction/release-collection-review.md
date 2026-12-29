@@ -1,8 +1,8 @@
 # v0.1.0 収集入力の審査と実行結果
 
-2026-12-27 JST、KLE #41。対象は `release/v0.1.0` の作業ツリー。実行条件の承認と公開の承認は別。
+2026-12-29 JST、KLE #41。対象は `release/v0.1.0` の作業ツリー。実行条件の承認と公開の承認は別。
 実測ログの基点は `tmp/acceptance/resume-20261120/sdk-parts-1227/`。
-最新 `collection-approval-350.json`：9件変更、995入力＋承認1、SHA256 `2ae5a5273484bc6a8b2d3d062ba01b824bb30a1e3f0b6a344db277eb93f411a1`。順序付き一覧 `5d7d02d036a17e6b2f8ab5637b96769aa078887320682c315244a953c4f5218d`。再照合差分0。
+12/29: `../kle-1229/review2.log`。KUC方針と回帰3、CIの4 workflow・2 action、Cargo.toml/lock、診断README・recipeの計13変更。追加・削除・順序差0。995入力＋承認1、承認SHA256 `4676b72c65df5968462e7e4ebe287ae7ab0e7d2a8ff7dc9bfa029c4bed6dce7b`。レビュー用の順序付き一覧 `078d5ef01f6f6cd5683015adcac1786e5cd239c577c8eb2092d8ca6055afed46`。実行用 `packed` のSHA256 `d74699f5f43a5703df474a180e250afee240250b3d18dbc3cd4ebcde7d175aab` は `../kle-1229/mac-native/collection.json` の収集前後に一致。対象承認は実行合格を意味しない。
 ## 実行用の原本
 
 - 収集・封印・fixture は同一バイトを使用する。controller 配下の入口と各部品を別々に照合し、

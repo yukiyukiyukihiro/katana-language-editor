@@ -1,26 +1,26 @@
 # KLE v0.1.0 公開作業一覧・再開地点
 
-2026-12-27 JST。ユーザー指示「kleの作業続けて」で再開。既存の `release/v0.1.0` で作業。
-**次はC3の[134箇所](branch-execution-support.md#L103)を現行の認証済みscopeに接続。続いてC4/C5。** B5の比較用lockとB6、三OSの実入力・合流は切り分ける。承認済みの一覧を作り直さない。
+2026-12-29 JST。ユーザー指示「kleの作業続けて」で再開。既存の `release/v0.1.0` で作業。
+**C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。B4のmacOS再現は成功。次はD2の同一入力内UndoとC4・C5の認証済み経路への結合。** B5の比較用lock、B6、三OS実入力は別ゲート。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
 
 ## 分割・収集の再開地点
 
-- `3a91befd` で入口・SHA・対応テスト4件をコミット。旧38件と追加検出した配布用原本1件を分割。`governance-351.log` で3,956件・ガバナンス177件成功。`a9c27b19` 時点の全3,957件・ステージ33件も200行超過0。最終候補・公開SHAは別途検査。
+- `3a91befd` で入口・SHA・対応テスト4件をコミット。旧38件と追加検出した配布用原本1件を分割。`governance-351.log` で3,956件・ガバナンス177件成功。`a9c27b19` 時点の全3,957件・ステージ33件も200行超過0。最終候補・公開SHAは別途検査。 `sizeFinal.log` は3,962件・`indexSize.log` はC3の14件で超過0。
 - [分割前の検査記録](release-quality-boundaries.md) と [収集対象のレビュー](release-collection-review.md) を分けて参照。
-- `sdk-parts-1227/collection-approval-350.json` でKUC更新の9入力を再審査。995入力と承認ファイル自身で計996件（`2ae5a527`）、順序・変更差分0。1,974 ID、5,237 OSペア。通常1,955件と専用main19件。`mac-native-351/collection.json` はmacOSの実収集1,959件で前回ID・他OS割当と一致。実行成功数とは別。
-- B1は0.5秒の単独再現、関連18件、パス・実収集等67件が終了0。その後の正式な通常実行でwrong PID、限定検査でsilent peerと主例外の2件が失敗。再承認後、既知3件・関連18件、macOS実収集、正式な通常実行1,954件が成功。
+- `review2.log` で13入力を再審査。995入力＋承認1、追加・削除・順序差0。`macCollect.log` と `mac-native/collection.json` で現候補1,974 ID、5,237 OSペアのうちmacOSの1,959件・他OSの割当3,278件を照合。実行成功数ではない。
+- `unitsFailure.log` の期限8件とGit読取1件を単独・同一層で再検証。`cold.log` ではimport中に期限超過、別診断 `cost.log` は子全体wall 0.671s、CPU 0.350s。Rustとの同時実行を避けてcold起動と0.5秒の条件を維持し `recheck.log` で成功。
 - B3の後、旧原本と分割済み入口を誤って直接比較した失敗を修正。旧44件の集合・原本SHAを保持し、旧候補でmacOS実Git44件成功。更新後の候補はGit個別期限で2件の失敗を切り分け、同一実行で44件成功。
 - C2 8参照はテスト補助6・TabDrag経路候補1・FileCommands::get起点1、共有辺4を含む12辺。旧候補の両入口・各辺欠落・異物・重複拒否は `sdk-parts-1227/profile-exact/source_reference_roundtrip_passes_both_upper_entries_before_tampering.log`。正規T2全件完了ではない。
 - `sdk-parts-1227/rust-release-272.log` で公開対象・同梱LICENSE・D2方針4件・consumer20件成功。監査失敗のうち、重複したテスト補助の分離とinstall-action固定SHAの一致を修正し、`recheck-282.log` でファイル読込2件とD2配線等19件成功。続いて履歴テストの補助2件も専用ディレクトリに移設し、`verify-295.log` で履歴2件と全ターゲットのコンパイルが成功。`audit-313.log` でコンパイル・D2固定参照の失敗なし。正規source closure原本の欠落、B6、未公開のタグ・GitHub Release・2クレートで監査終了1。
-- `audit-313.log` のClippy6件と `lint-dialog-330.log` の1件を修正。`lint-dialog-334.log` でfmt・KAL 7+1・全target全featureのClippyが終了0。Floem未使用警告は残る。原本1＋関連37＋検索17件成功、失敗・無視0。`perf-334.json` で従前25 IDを照合、`checksha338.log` で34ファイル不変。
-- `kuc-350.log` 10工程が終了0。KUC 0.9.1（`kucset-358.log`）の機能13・Storybook関連41・D2方針4・consumer20件、配布対象・ライセンス・内部依存、両crateのpackage検証、coreのpublish dry-run成功。未コミットを含む事前検証であり、公開前検査・公開ではない。
-- E1 `just native-ime-runner-admission`（`sdk-parts-1227/runners-358.log`）登録0、3 OSともready 0、終了1。専用runnerと3種のdriver SHAの[手配を依頼済み](https://github.com/yukiyukiyukihiro/katana-language-editor/issues/11#issuecomment-8121634524)。実入力・同一run結合は未実施。
+- `audit-313.log` のClippy6件と `lint-dialog-330.log` の1件を修正。`lint-dialog-334.log` でfmt・KAL 7+1・全target全featureのClippyが終了0。Floem未使用警告は残る。原本1＋関連37＋検索17件成功、失敗・無視0。`perf-334.json` で従前25 IDを照合、`checksha338.log` で34ファイル不変。 現候補は `case2.log`、`case3.log`、`hash3.log`。fmt・KAL・Clippy成功、core 165・parity選択187件成功（1,156件は選択外）。
+- 旧 `kuc-350.log` はKUC 0.9.1の10工程終了0。12/29の0.9.2で `case4.log` は最初の回帰24件中22件成功、2件失敗で終了1。`upgrade/result.json` のsource、lock、実行体は前後一致。`upgrade/test-19.stdout` と `test-21.stdout` は両方 `MixedEditAndHistory`（実exit 101）。後続工程の結果と分離。
+- E1 `just native-ime-runner-admission`（`admissionNow.log`）登録0、3 OSともready 0、終了1。専用runnerと3種のdriver SHAの[手配を依頼済み](https://github.com/yukiyukiyukihiro/katana-language-editor/issues/11#issuecomment-8121634524)。実入力・同一run結合は未実施。
 - B6 現lockのFloem b6a1d586 → wgpu 27.0.1 → wgpu-hal 27.0.4 → block 0.1.6（直接、metal 0.32.0経由の両方）。eframe 0.38.1のwgpu 30.0.2系とは異なる。12/27の公開HEAD [b560a8b2](https://github.com/lapce/floem/blob/b560a8b2ef615164c003e7ad892862b740efb1be/Cargo.toml)もwgpu 27.0指定（`b6-head-343.log`）。警告ゼロの根拠にはならない。
 KRR のプロセス、ジョブ、target、キャッシュは触らない。ビルドは親の `rust-verify`、nice 19、1ジョブ、KLE専用領域。重い検査は既知失敗の同層・同条件での限定成功後だけ。
 
 ## 作業の基準
 
-- 実装基準 `a9c27b19222e119742dc5b741176161d51bd0b2a` ＋未コミットの作業ツリーが実体。HEAD単体は候補ではない。stash 0。masterは未使用・追跡先より8コミット後方。旧文書worktreeの管理情報2件はprunable。新規worktreeは禁止。
+- 実装基準 `4639920dfd53947fa6832179f40d63e9631a9863` ＋未コミットの作業ツリーが実体。HEAD単体は候補ではない。stash 0。masterは未使用・追跡先より8コミット後方。旧文書worktreeの管理情報2件はprunable。新規worktreeは禁止。
 - この一覧の追加前は変更285・削除19・未追跡229ファイル。既存の `.agents` / `.codex` の変更6・削除19を勝手に戻さず、今回のコミットにも混ぜない。未採用の診断用文書、別ブランチ、tmpのパッチを公開物にしない。
 - [KLE #41](https://github.com/yukiyukiyukihiro/katana-language-editor/issues/41) と既存 [Draft #16](https://github.com/yukiyukiyukihiro/katana-language-editor/pull/16) を使用。先行コミットあり。公開、merge、pushは未実施。上流KUC待ちを理由にA〜Eを止めない。
 - [境界と設計](release-quality-boundaries.md)を維持。KLE本体はUI非依存の編集・検索・置換・履歴、アダプターは変換、独立hostは文書・I/O・永続化。共通UI、入力、文字計測、絵文字、AccessKit、合成は公開KUC。別repoの実装は行わない。
@@ -96,24 +96,24 @@ KRR のプロセス、ジョブ、target、キャッシュは触らない。ビ�
   - [x] `test_resources/v2-negative-control/generation.py`（229行）
 
 - [x] A8 `sdk-parts-1227/split-evidence.json`。過去の承認済み遷移を保持。39件中36原本がバイト一致、残りは2ファイル41関数のAST（引数展開込み）とGit別名26件の移譲先・実行を照合。対象864件の論理ID・定義・引数・正負OS・入力を前後対応。SDK・収集・原本・候補の別検査は収集レビュー参照。
-- [ ] A9 `source_size.py` の作業ツリーと `--staged`、コミット、PR、merge対象、公開SHAで違反0。200/201行、末尾改行なし、隠しパス、別言語、部分stage、読込不能の負例。後続の追加コードも同条件。
+- [ ] A9 `source_size.py` の作業ツリーと `--staged`、コミット、PR、merge対象、公開SHAで違反0。200/201行、末尾改行なし、隠しパス、別言語、部分stage、読込不能の負例。後続の追加コードも同条件。 `4639920` はステージ検査と配線、4回帰（`guardReplay.log`・`guardLines.log`・`hooksConfig.log`）成功。
 
 ## B. 収集・依存・CI
 
 - [x] B1 下の単独再現。cold起動から0.5秒内のnonce拒否、主例外TimeoutErrorと2つのnote、子の実回収と全pipe閉鎖を確認。起動前・Popen・import・接続・frame/EOF・終了を区別。予熱・期限変更・成功するまでの再試行は禁止。
 - [x] B2 パス名共有後の通常・中間リンク・壊れたリンク・未登録・同長改変・親外・別OSパス、前profileの全イベント保存を検査。B1成功後にreadiness/process全18件、実収集と通常実行を同条件で通す。
 - [x] B3 A後の全変更の静的テスト定義、通常/専用main、OS正負割当、subTest、動的観測、コールバック、追加・削除・重複、初期化を独立レビュー。旧1,968件は照合記録であり固定閾値にしない。policy・schema・文書・補助原本を同期し、承認対象のみ `collection-admission.json` に反映。実行時の自動再生成は禁止。
-- [ ] B4 `collector-contract-preflight` → `isolated-runner-test` はmacOSで成功（`governance-351.log`、`perf-351.json`、通常1,954件・skip0、分割前後の7件も照合）。残りは三OSのnativeレポートとunion。必須ID×OS×入力の差分0、欠落・不正skip・別SHA・失敗を拒否。正式ログと実exitを保存。
-- [ ] B5 主workspace直接依存39件の最新安定版を照合（`registry-350.log`）。公開KUC 0.9.1・KML 0.20.6・KAL 0.7.0。比較用のKatanA・egui・KDV・旧KMLを固定。oracle・history・history-lockedの `cargo tree --locked` が101（`oracle-351.log`、`oracle-353.log`）。`oracle-dry-352.log` はKLE側のKMLとregex系の計4依存。親oracleのregexは比較元KatanAと共有（`comparison-impact-360.json`）。変更許可後は3 lockと収集対象を再審査し、独立manifest・JS・制約内推移依存、MSRV・機能・公開crate集合を再検証。通常更新はKATANA_REPO未設定。
+- [ ] B4 `collector-contract-preflight` → `isolated-runner-test` はmacOSで成功（旧 `governance-351.log`、更新後 `recheck.log` 終了0・711.168秒、実Git44件成功）。残りは三OSのnativeレポートとunion。必須ID×OS×入力の差分0、欠落・不正skip・別SHA・失敗を拒否。正式ログと実exitを保存。
+- [ ] B5 主workspace直接依存39件の最新安定版を照合（`afterDeps.log`）。公開KUC 0.9.2・KML 0.21.1・KAL 0.7.0。比較用のKatanA・egui・KDV・旧KMLを固定。oracle・history・history-lockedの `cargo tree --locked` が101（`oracle-351.log`、`oracle-353.log`）。`dryMainComp.log`、`dryComp.log`、`dryLocked.log` でKML、regex系3件、履歴用2件で各27追加を確認。親oracleのregexは比較元KatanAと共有（`comparison-impact-360.json`）。変更許可後は3 lockと収集対象を再審査し、独立manifest・JS・制約内推移依存、MSRV・機能・公開crate集合を再検証。通常更新はKATANA_REPO未設定。
 - [ ] B6 Floem経由の旧 `block 0.1.6` 将来互換警告を現lockで解消・ゼロ証明。[Floem #1086](https://github.com/lapce/floem/issues/1086) は未解決。旧KLE #15の記録だけで判定しない。他repo変更は要求と受入条件のIssue経由だけ。
-- [ ] B7 9 workflowとローカルactionの全参照が対象。checkout 7.0.1、upload-artifact 7.0.2、download-artifact 8.0.2、setup-python 7.1.0、rust-cache 2.9.3、install-action 2.91.10、rust-toolchainの固定SHAを採用し7種照合、actionlint成功（`actions-345.json`、`actionlint-352.log`）。最終版との対応、権限、複合処理の実体、条件、artifact名/上書き、固定参照、同一run、失敗伝播をactionlint・契約負例・実CIで保証。
+- [ ] B7 9 workflowとローカルactionの全参照が対象。checkout 7.0.1、upload-artifact 7.0.2、download-artifact 8.0.2、setup-python 7.1.0、rust-cache 2.9.3、install-action 2.91.12、rust-toolchainの固定SHAを採用し7種照合、actionlint成功（`actNew.log`、`actionlint.log`）。最終版との対応、権限、複合処理の実体、条件、artifact名/上書き、固定参照、同一run、失敗伝播をactionlint・契約負例・実CIで保証。
 
 ```sh
 rtk proxy env PYTHONPATH=scripts/testing python3 -B -m unittest test_runner_platform_collection_readiness.CollectionReadinessTests.test_readiness_failure_keeps_exact_primary_evidence_notes
 rtk proxy env PYTHONPATH=scripts/testing python3 -B -m unittest test_runner_platform_collection_readiness test_runner_platform_collection_process
 ```
 
-12/27 の対象はworkspaceの11 manifest。直接依存40名中、registry 39名を照合。proc-macro2の差分は1.0.112に更新した。
+12/29 の対象はworkspaceの11 manifest。registry 39名の照合差分6→0。`rootUpdate.log`、`rootFinal.log`、`afterDeps.log`。
 更新候補は `cargo update --dry-run` でも確認した。Floemはバージョン文字列とgitリビジョンを区別する。
 Actionは公開側の6つの安定版タグとrust-toolchain masterを照合した。差分と結果は収集対象のレビューへ記録。
 
@@ -123,8 +123,8 @@ A/Bの全体検査待ちにも実装可能。固定参照は KatanA `4f6a6287c65
 
 - [ ] C1 固定ソースからUI入口、入力、コマンド、guard、dispatch、handler、保存・失敗・無変更、外部依存、cfg/OSを再導出。逆に全要件から入口まで戻す。仕様の漏れ・実装欠落・補助根拠・未解決を分け、仕様に載っていない機能も追加する。既存表だけを正解にしない。
 - [ ] C2 [8参照と12辺](../../../docs/v0-1-0-source-kuc-mapping-design.md#L378)を正式T2に保持。タブdragとテスト、task、置換2種、shortcut、layout、履歴検索について、補助6・経路候補2・共有transport4を別型で照合。宣言やテストを実行済みにしない。固定SDK/embeddedの同一性・SHA・span・欠落/入替拒否を正式入口でも証明。
-- [ ] C3 [実行と補助の設計](branch-execution-support.md)。rawのFileCurrent 6（補助1は別）、ファイル選択11、一時workspace 6を両原本で照合。別集合のT2はFileCommands 6件のdispatch 12箇所とworkspace_result 6箇所の計18。`workspace-358.log` で分岐関連38・公開ゲート関連177件成功、`checksha358.log` で78入力不変。残りは各handler、guard、None/取消、terminalと認証済み原本の結合。
-- [ ] C4 未結合の旧raw 7,659分岐を個別に扱う。実行必要、補助、未解決を理由付きで保存。構造候補182、既存タブ選択22、残り160は別集合。差分・欠落・重複・未評価を残したまま合格させない。数を達成率にしない。
+- [ ] C3 [実行と補助の設計](branch-execution-support.md)。rawのFileCurrent 6（補助1は別）、ファイル選択11、一時workspace 6を両原本で照合。別集合のT2はFileCommands 6件のdispatch 12箇所とworkspace_result 6箇所の計18。`workspace-358.log` で分岐関連38・公開ゲート関連177件成功、`checksha358.log` で78入力不変。`proof2.log` と `case3.log` で追加134箇所を認証済み原本のhandler実行義務へ接続。実入力での各結果・保存・失敗検証は別。
+- [ ] C4 `origins.log` で未結合の旧raw 7,659分岐のIDを再現。旧診断のprofileは空で現行の実行要否を決められない。実行必要、補助、未解決を理由付きで保存。構造候補182、既存タブ選択22、残り160は別集合。差分・欠落・重複・未評価を残したまま合格させない。数を達成率にしない。
 - [ ] C5 正規の `docs/v0-1-0-generic-interaction-mapping.json` を全件分作成。source leafごとに要求profile、KUC stage、入力、期待状態、host effectまたはNoHostの根拠、execution ID、画像/動画を束縛。診断だけのcollapse、概算件数、自己申告IDを流用しない。
 - [ ] C6 固定profileを三OSで採取し、provenance → assemble → validate → materialize。anchor/annotation/route/coverageを再生成し、元リビジョン、lock、外部APIと呼出辺、branch、親digestを独立照合。固定KatanAの挙動差とユーザー追加要件を別管理。
 
@@ -133,7 +133,7 @@ A/Bの全体検査待ちにも実装可能。固定参照は KatanA `4f6a6287c65
 各項目で既存実装が条件を満たす場合は作り直さない。未結合の実入力・状態・媒体を追加し、不一致だけを修正。入口、正常・境界・無効・古い操作、次の無入力フレーム、永続状態まで同じ文書で検証する。
 
 - [ ] D1 行番号、空行、折返し、現在行、水平・垂直スクロール、選択、語/行移動、複数行、Tab、改行、削除、読み取り専用、構文強調、通常/IME描画。入力ごとの基線・カーソル座標・行幅のずれを自動比較。
-- [ ] D2 編集履歴：IME確定/取消、Text→Undo→Text、末尾Undo、Redo、書式変更後の履歴、idle選択、再入と失敗時rollback。任意callback偽成功・別root・テスト専用経路の旧P1を本番経路で否定。下記の「D2受領書」とは別。
+- [ ] D2 編集履歴：IME確定/取消、Text→Undo→Text、末尾Undo、Redo、書式変更後の履歴、idle選択、再入と失敗時rollback。任意callback偽成功・別root・テスト専用経路の旧P1を本番経路で否定。下記の「D2受領書」とは別。 `cargo test --locked -p kle-storybook --bin kle-storybook same_frame_text_undo_text -- --test-threads=1` で該当2件を再現。`functional_run_tests/timed_history.rs` の同じ入力は成功時c・選択1、拒否時a・選択1・後続Undoでseed。旧入力面のabcと復元後のc、未認証時の拒否を混同しない。KUC #132/#207は公開済み。`projection/lease.rs` は未接続。
 - [ ] D3 Markdown浮動ツールバー：添付例と固定原本どおりの表示条件・順序・アイコン・アンカー・画面端・閉じ方。inline 4、structure 8、reference 2とコードブロック17種を選択有無、入力中、貼付け、Undo、再フォーカスで検証。
 - [ ] D4 文書検索の範囲、表示文字/コード、大小文字、再検索、方向、巻戻り、0件、閉じる、フォーカスとショートカット。現在一致置換・全件置換は追加要件として別々に件数・選択・Undo・無効時不変を証明。ワークスペース検索と履歴は別経路。
 - [ ] D5 コンテキストメニュー、外部クリック、古い通知、キーボード、コピー/切取/貼付け、画像選択・生画像・ファイルリスト・file URL・取消/拒否。実クリップボード、ファイル、副作用、相関ID、重複通知なしを検証。
@@ -158,9 +158,9 @@ E1はA〜Dと独立。未登録時もKLE側の作業は継続する。E2以降�
 
 - [ ] F1 A〜Dの既知失敗を同一層で解消後、変更前後のsource/lockを固定。`fmt-check`、`check-types`、`lint`、`ast-lint`、`governance-test`。KAL標準＋KLE境界・色・エラー伝播・深さ・長さ、Rust警告と将来互換性、OpenSpec・文書・ライセンスを全域で検査。例外や閾値緩和なし。
 - [ ] F2 `rtk proxy just parity-verify-local` でPC全targetを打切りなしで実行し、実列挙IDと結果・source SHA・失敗原本を `tmp/verification/parity/` に保持。対象限定の188件や79件を全PC合格にしない。全workspace、oracle、KUC functional/contract、interface、downstream、Storybook、`unit-test`、`check`、`coverage`（既定64%以上）を通す。
-- [ ] F3 登録済み依存関係のIssue、バージョン、CHANGELOG、README/API、移行手順、公開内容、差分の自己レビュー。作業由来の変更のみ関心事ごとにstageし、indexそのものを検査。承認範囲内で `git commit -m`、依存変更は `Issue: #41` と `Downstream-Issue: #41` を付ける。hook迂回なし。無関係な差分は所有者と分離し、clean条件を偽らない。
-- [ ] F4 `packages-315.log` で内部版照合・両crateのpackage検証（本体90、egui版39ファイル）・本体の公開dry-run・未公開確認は個別成功。`pre-push-check`、`release-preflight-check` で対象版・両crateのLICENSE/同梱物・内部依存・package・dry-run・未公開状態を照合。候補をrelease枝へ通常push。再検証対象は変更によって無効化された結果と必須の全体ゲート。RCは公開判定ではない。
-- [ ] F5 既存Draftへ反映し `@codex review` と自己レビュー、指摘取得、修正、各threadへのreply/resolve、P0/P1ゼロ再確認。P2/P3採否根拠を残す。最新SHAの必要CI・三OS正例・証跡を揃え、Ready化、required checks・レビュー再照合後に通常merge。未完の実行、skip、旧SHA緑を採用しない。
+- [ ] F3 登録済み依存関係のIssue、バージョン、[CHANGELOG](../../../CHANGELOG.md)、README/API、移行手順、公開内容、差分の自己レビュー。作業由来の変更のみ関心事ごとにstageし、indexそのものを検査。承認範囲内で `git commit -m`、依存変更は `Issue: #41` と `Downstream-Issue: #41` を付ける。hook迂回なし。無関係な差分は所有者と分離し、clean条件を偽らない。
+- [ ] F4 旧 `packages-315.log` と `case5.log` の配布工程 で内部版照合・両crateのpackage検証（本体90、egui版39ファイル）・本体の公開dry-run・未公開確認は個別成功。`pre-push-check`、`release-preflight-check` で対象版・両crateのLICENSE/同梱物・内部依存・package・dry-run・未公開状態を照合。候補をrelease枝へ通常push。再検証対象は変更によって無効化された結果と必須の全体ゲート。RCは公開判定ではない。`releaseEndpoints.log` はタグ指定GitHub Release・両crateのHTTP 404。
+- [ ] F5 既存Draftへ反映し `@codex review` と自己レビュー、指摘取得、修正、各threadへのreply/resolve、P0/P1ゼロ再確認。P2/P3採否根拠を残す。最新SHAの必要CI・三OS正例・証跡を揃え、Ready化、required checks・レビュー再照合後に通常merge。未完の実行、skip、旧SHA緑を採用しない。 `remoteCandidate.log` の競合は旧3af8d350。ローカルは `baseAncestry.log` でorigin/masterを包含。
 
 ## G. 公開・完了・公開後
 
