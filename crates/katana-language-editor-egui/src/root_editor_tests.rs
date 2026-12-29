@@ -40,12 +40,12 @@ fn boundary_body(source: &str) -> String {
     body
 }
 
-fn named_struct_fields(source: &str, name: &str) -> Option<syn::Fields> {
-    let file = syn::parse_file(source).ok()?;
-    file.items.into_iter().find_map(|item| match item {
+fn named_struct_fields(source: &str, name: &str) -> Result<Option<syn::Fields>, &'static str> {
+    let file = syn::parse_file(source).map_err(|_| "source is not valid Rust")?;
+    Ok(file.items.into_iter().find_map(|item| match item {
         syn::Item::Struct(item) if item.ident == name => Some(item.fields),
         _ => None,
-    })
+    }))
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn failed_provider_is_typed_and_fail_closed() {
 #[test]
 fn source_contract_has_only_the_binding_field() -> Result<(), &'static str> {
     let source = production_source();
-    let fields = named_struct_fields(&source, "EguiTextCommandSurfaceEditor")
+    let fields = named_struct_fields(&source, "EguiTextCommandSurfaceEditor")?
         .ok_or("editor definition was not found")?;
     let syn::Fields::Named(fields) = fields else {
         return Err("editor definition does not have named fields");
@@ -98,7 +98,7 @@ fn source_contract_has_only_the_binding_field() -> Result<(), &'static str> {
         matches!(arguments.args.first(), Some(syn::GenericArgument::Type(syn::Type::Path(provider))) if provider.path.is_ident("Provider"))
     );
     assert_eq!(arguments.args.len(), 1);
-    assert!(named_struct_fields(&source, "EguiTextCommandSurfaceEditorTypo").is_none());
+    assert!(named_struct_fields(&source, "EguiTextCommandSurfaceEditorTypo")?.is_none());
     Ok(())
 }
 
