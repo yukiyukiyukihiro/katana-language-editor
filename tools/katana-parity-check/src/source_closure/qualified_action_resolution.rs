@@ -11,14 +11,14 @@ use scope::{Scope, clean_path, unconditional};
 const MAX_PATH_DEPTH: usize = 128;
 
 struct Resolver<'a> {
-    sources: &'a BTreeMap<String, String>,
+    sources: &'a BTreeMap<String, syn::File>,
     root: String,
     visiting: BTreeSet<(String, String)>,
 }
 
 /// Returns the authenticated file containing the resolved enum variant.
 pub(super) fn resolve(
-    sources: &BTreeMap<String, String>,
+    sources: &BTreeMap<String, syn::File>,
     root: &str,
     syntax_path: &str,
 ) -> Option<String> {

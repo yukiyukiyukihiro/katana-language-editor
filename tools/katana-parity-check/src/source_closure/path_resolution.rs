@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 mod fixed_ui_source;
 mod icon_reexport;
 mod identity;
+mod module_path;
+use module_path::{crate_roots, current_module_segments, module_segments};
 mod widget_reexport;
 
 use identity::{ProbeResult, SourcePathIdentity};
@@ -33,30 +35,54 @@ pub(super) fn resolve_rust_name_path_candidates(
     root: &Path,
     current: &Path,
     segments: &[String],
-) -> Vec<PathBuf> {
+) -> Result<Vec<PathBuf>, String> {
     let Some(first) = segments.first().map(String::as_str) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let Some((_, crate_src)) = crate_roots(root, current) else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let local_depth = current_module_segments(current, &crate_src).len();
     if first == "Self" || (first == "super" && local_depth == 0) {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    if first == "crate"
-        && let Some(target) = icon_reexport::resolve(root, &crate_src, &segments[1..])
-            .or_else(|| widget_reexport::resolve(root, &crate_src, &segments[1..]))
-    {
-        return vec![target];
+    if first == "crate" {
+        let path = resolve_crate_reexport(root, &crate_src, &segments[1..])?;
+        if let Some(path) = path {
+            return Ok(vec![path]);
+        }
     }
-    let module_segments = module_segments(first, segments, current, &crate_src);
+    Ok(resolve_module_candidates(
+        root, &crate_src, first, segments, current,
+    ))
+}
+
+fn resolve_crate_reexport(
+    root: &Path,
+    crate_src: &Path,
+    segments: &[String],
+) -> Result<Option<PathBuf>, String> {
+    match icon_reexport::resolve(root, crate_src, segments)? {
+        Some(path) => Ok(Some(path)),
+        None => widget_reexport::resolve(root, crate_src, segments),
+    }
+}
+
+fn resolve_module_candidates(
+    root: &Path,
+    crate_src: &Path,
+    first: &str,
+    segments: &[String],
+    current: &Path,
+) -> Vec<PathBuf> {
+    let local_depth = current_module_segments(current, crate_src).len();
+    let module_segments = module_segments(first, segments, current, crate_src);
     let base_len = match first {
         "crate" => 0,
         "super" => local_depth.saturating_sub(1),
         _ => local_depth,
     };
-    deepest_source_candidates(root, &crate_src, &module_segments, base_len)
+    deepest_source_candidates(root, crate_src, &module_segments, base_len)
 }
 
 pub(super) fn verified_reexport_path(
@@ -111,77 +137,6 @@ fn path_candidates(base: &Path, segments: &[String]) -> Vec<PathBuf> {
     let mut module = joined;
     module.push("mod.rs");
     vec![direct, module]
-}
-
-fn module_segments(
-    first: &str,
-    segments: &[String],
-    current: &Path,
-    crate_src: &Path,
-) -> Vec<String> {
-    if first == "crate" {
-        return segments.iter().skip(1).cloned().collect();
-    }
-    let mut base = current_module_segments(current, crate_src);
-    match first {
-        "self" => base.extend(segments.iter().skip(1).cloned()),
-        "super" => {
-            if !base.is_empty() {
-                base.pop();
-            }
-            base.extend(segments.iter().skip(1).cloned());
-        }
-        _ => base.extend(segments.iter().cloned()),
-    }
-    base
-}
-
-fn current_module_segments(current: &Path, crate_src: &Path) -> Vec<String> {
-    let relative = current.strip_prefix(crate_src).unwrap_or(current);
-    let mut segments = relative
-        .components()
-        .filter_map(|component| {
-            component
-                .as_os_str()
-                .to_str()
-                .map(|value| value.to_string())
-        })
-        .collect::<Vec<_>>();
-    if segments.last().map(String::as_str) == Some("mod.rs") {
-        let _ = segments.pop();
-        return segments;
-    }
-    normalize_file_module(segments, current)
-}
-
-fn normalize_file_module(mut segments: Vec<String>, current: &Path) -> Vec<String> {
-    let Some(stem) = current.file_stem().and_then(|name| name.to_str()) else {
-        return segments;
-    };
-    if matches!(stem, "lib" | "main") {
-        let _ = segments.pop();
-    } else if stem != "mod"
-        && let Some(last) = segments.last_mut()
-    {
-        *last = stem.to_string();
-    }
-    segments
-}
-
-fn crate_roots(root: &Path, current: &Path) -> Option<(PathBuf, PathBuf)> {
-    let mut cursor = current.parent();
-    while let Some(dir) = cursor {
-        if dir.file_name().is_some_and(|name| name == "src") {
-            let crate_root = dir.parent()?.to_path_buf();
-            return Some((crate_root, dir.to_path_buf()));
-        }
-        cursor = dir.parent();
-    }
-    let fallback = root.join("src");
-    if fallback.exists() {
-        return Some((root.to_path_buf(), fallback));
-    }
-    None
 }
 
 pub(super) fn relative_path(root: &Path, target: &Path) -> String {

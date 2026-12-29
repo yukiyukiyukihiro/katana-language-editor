@@ -8,22 +8,10 @@ fn resolution(
     type_name: Option<&str>,
     member: &str,
     inherent: bool,
-) -> Option<LexicalResolution> {
-    let file = syn::parse_file(source).ok()?;
+) -> Result<LexicalResolution, String> {
+    let file = syn::parse_file(source).map_err(|error| error.to_string())?;
     let mut resolver = LexicalPathResolver::from_file(&file);
-    let mut pushed_scopes = 0;
-    if let Some(name) = scope {
-        let mut items = file.items.as_slice();
-        for component in name.split("::") {
-            let module = items.iter().find_map(|item| match item {
-                syn::Item::Mod(module) if module.ident == component => module.content.as_ref(),
-                _ => None,
-            })?;
-            items = &module.1;
-            resolver.push_inline_module(items);
-            pushed_scopes += 1;
-        }
-    }
+    let pushed_scopes = push_scope(&mut resolver, &file, scope)?;
     let segments = vec!["Self".to_string(), member.to_string()];
     let resolved = resolver.resolve_with_impl(
         Path::new("/fixture"),
@@ -36,7 +24,32 @@ fn resolution(
     for _ in 0..pushed_scopes {
         resolver.pop_inline_module();
     }
-    Some(resolved)
+    Ok(resolved)
+}
+
+fn push_scope(
+    resolver: &mut LexicalPathResolver,
+    file: &syn::File,
+    scope: Option<&str>,
+) -> Result<usize, String> {
+    let Some(name) = scope else {
+        return Ok(0);
+    };
+    let mut items = file.items.as_slice();
+    let mut pushed_scopes = 0;
+    for component in name.split("::") {
+        let module = items
+            .iter()
+            .find_map(|item| match item {
+                syn::Item::Mod(module) if module.ident == component => module.content.as_ref(),
+                _ => None,
+            })
+            .ok_or_else(|| format!("fixture module not found: {component}"))?;
+        items = &module.1;
+        resolver.push_inline_module(items);
+        pushed_scopes += 1;
+    }
+    Ok(pushed_scopes)
 }
 
 #[test]
@@ -46,7 +59,7 @@ fn inline_module_indexes_cross_impl_methods_consts_and_enum_variants() {
         assert!(
             matches!(
                 resolution(source, Some("feature"), Some("Mode"), member, true),
-                Some(LexicalResolution::Local(_))
+                Ok(LexicalResolution::Local(_))
             ),
             "{member} should resolve within its inline module"
         );
@@ -58,19 +71,19 @@ fn nested_and_sibling_same_name_types_remain_scope_isolated() {
     let source = "mod left { mod nested { enum Mode { Inner } impl Mode { fn apply() {} } } enum Mode { Left } impl Mode { fn left() {} } } mod right { enum Mode { Right } impl Mode { fn right() {} } }";
     assert!(matches!(
         resolution(source, Some("left"), Some("Mode"), "left", true),
-        Some(LexicalResolution::Local(_))
+        Ok(LexicalResolution::Local(_))
     ));
     assert!(matches!(
         resolution(source, Some("right"), Some("Mode"), "left", true),
-        Some(LexicalResolution::Unresolved { .. })
+        Ok(LexicalResolution::Unresolved { .. })
     ));
     assert!(matches!(
         resolution(source, Some("left"), Some("Mode"), "Inner", true),
-        Some(LexicalResolution::Unresolved { .. })
+        Ok(LexicalResolution::Unresolved { .. })
     ));
     assert!(matches!(
         resolution(source, Some("left::nested"), Some("Mode"), "Inner", true),
-        Some(LexicalResolution::Local(_))
+        Ok(LexicalResolution::Local(_))
     ));
 }
 
@@ -79,7 +92,7 @@ fn trait_impl_keeps_existing_unique_inherent_member_resolution() {
     let source = "mod feature { struct Editor; impl Editor { fn apply() {} } }";
     assert!(matches!(
         resolution(source, Some("feature"), Some("Editor"), "apply", false),
-        Some(LexicalResolution::Local(_))
+        Ok(LexicalResolution::Local(_))
     ));
 }
 
@@ -98,7 +111,7 @@ fn trait_generic_macro_ambiguous_and_unknown_targets_stay_unresolved() {
         assert!(
             matches!(
                 resolution(source, Some("feature"), type_name, member, inherent),
-                Some(LexicalResolution::Unresolved { .. })
+                Ok(LexicalResolution::Unresolved { .. })
             ),
             "{type_name:?}::{member} must remain unresolved"
         );

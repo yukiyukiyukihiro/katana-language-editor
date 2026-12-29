@@ -39,7 +39,7 @@ fn external_and_missing_paths_do_not_resolve_to_current_or_parent_module() -> Re
         (&crate_root, names(&["super", "existing"])),
     ] {
         assert!(
-            resolve_rust_name_path_candidates(fixture.path(), path, &query).is_empty(),
+            resolve_rust_name_path_candidates(fixture.path(), path, &query)?.is_empty(),
             "query {:?} from {} must remain unresolved",
             query,
             path.display()
@@ -63,7 +63,7 @@ fn crate_self_and_super_paths_resolve_actual_child_modules() -> Result<(), Strin
         (names(&["super", "sibling"]), sibling),
     ] {
         assert_eq!(
-            resolve_rust_name_path_candidates(fixture.path(), &current, &query),
+            resolve_rust_name_path_candidates(fixture.path(), &current, &query)?,
             vec![canonical(expected)?]
         );
     }
@@ -78,7 +78,7 @@ fn same_level_file_and_directory_module_candidates_remain_ambiguous() -> Result<
     let module = write_source(fixture.path(), "src/about_info/child/mod.rs")?;
 
     assert_eq!(
-        resolve_rust_name_path_candidates(fixture.path(), &current, &names(&["self", "child"])),
+        resolve_rust_name_path_candidates(fixture.path(), &current, &names(&["self", "child"]))?,
         vec![canonical(file)?, canonical(module)?]
     );
     Ok(())
@@ -99,7 +99,7 @@ fn module_and_qualified_resolution_do_not_accept_a_symlink_to_another_captured_f
 
     assert!(resolve_module_path(fixture.path(), &current, "a").is_none());
     assert!(
-        resolve_rust_name_path_candidates(fixture.path(), &current, &names(&["self", "a"]))
+        resolve_rust_name_path_candidates(fixture.path(), &current, &names(&["self", "a"]))?
             .is_empty()
     );
     Ok(())
@@ -121,7 +121,7 @@ fn dangling_terminal_and_intermediate_symlinks_do_not_fall_back() -> Result<(), 
             fixture.path(),
             &current,
             &names(&["self", "alias", "child"])
-        ),
+        )?,
         vec![canonical(shorter)?]
     );
     symlink("missing-directory", &intermediate).map_err(|error| error.to_string())?;
@@ -131,7 +131,7 @@ fn dangling_terminal_and_intermediate_symlinks_do_not_fall_back() -> Result<(), 
             fixture.path(),
             &current,
             &names(&["self", "alias", "child"])
-        )
+        )?
         .is_empty()
     );
     Ok(())
@@ -146,7 +146,7 @@ fn assert_dangling_terminal_does_not_resolve(root: &Path, current: &Path) -> Res
     write_source(root, "src/parent/a/mod.rs")?;
 
     assert!(resolve_module_path(root, current, "a").is_none());
-    assert!(resolve_rust_name_path_candidates(root, current, &names(&["self", "a"])).is_empty());
+    assert!(resolve_rust_name_path_candidates(root, current, &names(&["self", "a"]))?.is_empty());
 
     Ok(())
 }

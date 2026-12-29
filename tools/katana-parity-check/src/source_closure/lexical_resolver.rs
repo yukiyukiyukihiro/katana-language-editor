@@ -101,7 +101,18 @@ impl LexicalPathResolver {
         if let Some(alias) = alias_ambiguous {
             return LexicalResolution::AmbiguousAlias { alias };
         }
-        let candidates = resolve_rust_name_path_candidates(root, current, &expanded);
+        let candidates = match resolve_rust_name_path_candidates(root, current, &expanded) {
+            Ok(paths) => paths,
+            Err(reason) => return LexicalResolution::Unresolved { reason },
+        };
+        Self::resolve_candidates(segments, alias_span, candidates)
+    }
+
+    fn resolve_candidates(
+        segments: &[String],
+        alias_span: Option<Span>,
+        candidates: Vec<PathBuf>,
+    ) -> LexicalResolution {
         match candidates.as_slice() {
             [candidate] => LexicalResolution::Local(candidate.clone()),
             [] => LexicalResolution::Unresolved {
@@ -116,9 +127,7 @@ impl LexicalPathResolver {
                     ),
                 },
             },
-            _ => LexicalResolution::Ambiguous {
-                candidates: candidates.to_vec(),
-            },
+            _ => LexicalResolution::Ambiguous { candidates },
         }
     }
 

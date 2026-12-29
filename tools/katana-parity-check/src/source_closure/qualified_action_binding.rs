@@ -34,7 +34,7 @@ pub(super) fn resolve(
 fn authenticated_top_level_sources(
     state: &ScanState,
     authenticated_bytes: &mut impl FnMut(&str) -> Result<Vec<u8>, String>,
-) -> Result<BTreeMap<String, String>, String> {
+) -> Result<BTreeMap<String, syn::File>, String> {
     let mut sources = BTreeMap::new();
     let root_bytes = authenticated_bytes(UI_ROOT)?;
     if state
@@ -94,9 +94,11 @@ fn matches_indexed_definition(
         && matches.next().is_none()
 }
 
-fn decode(path: &str, bytes: Vec<u8>) -> Result<String, String> {
-    String::from_utf8(bytes)
-        .map_err(|error| format!("qualified action source is not UTF-8 ({path}): {error}"))
+fn decode(path: &str, bytes: Vec<u8>) -> Result<syn::File, String> {
+    let text = String::from_utf8(bytes)
+        .map_err(|error| format!("qualified action source is not UTF-8 ({path}): {error}"))?;
+    syn::parse_file(&text)
+        .map_err(|error| format!("invalid qualified action source ({path}): {error}"))
 }
 
 #[cfg(test)]

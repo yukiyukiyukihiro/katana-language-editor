@@ -43,15 +43,21 @@ const CONSTRUCTORS: &[WidgetConstructor] = &[
     },
 ];
 
-pub(super) fn resolve(root: &Path, crate_src: &Path, segments: &[String]) -> Option<PathBuf> {
+pub(super) fn resolve(
+    root: &Path,
+    crate_src: &Path,
+    segments: &[String],
+) -> Result<Option<PathBuf>, String> {
     let [module, name, member] = segments else {
-        return None;
+        return Ok(None);
     };
     if module != "widgets" || member != "new" || !is_ui_source(root, crate_src) {
-        return None;
+        return Ok(None);
     }
 
-    let spec = CONSTRUCTORS.iter().find(|spec| spec.name == name)?;
+    let Some(spec) = CONSTRUCTORS.iter().find(|spec| spec.name == name) else {
+        return Ok(None);
+    };
     let (_, widgets) = fixed_source(root, crate_src, "widgets/mod.rs", WIDGETS_SHA)?;
     let (_, module) = fixed_source(root, crate_src, spec.module.0, spec.module.1)?;
     let (path, source) = fixed_source(
@@ -65,9 +71,11 @@ pub(super) fn resolve(root: &Path, crate_src: &Path, segments: &[String]) -> Opt
         || !module.contains("pub use types::*;")
         || !source.contains("use super::types::*;")
     {
-        return None;
+        return Ok(None);
     }
-    has_constructor(&source, spec.name).then_some(path)
+    let syntax =
+        syn::parse_file(&source).map_err(|error| format!("parse {}: {error}", path.display()))?;
+    Ok(has_constructor(&syntax, spec.name).then_some(path))
 }
 
 pub(super) fn previous_module(
@@ -84,10 +92,7 @@ pub(super) fn previous_module(
     .then_some(spec.module.0)
 }
 
-fn has_constructor(source: &str, name: &str) -> bool {
-    let Ok(syntax) = syn::parse_file(source) else {
-        return false;
-    };
+fn has_constructor(syntax: &syn::File, name: &str) -> bool {
     syntax
         .items
         .iter()
@@ -132,10 +137,10 @@ mod tests {
         ] {
             let query = |method: &str| ["widgets".into(), name.into(), method.into()];
             assert_eq!(
-                resolve(root, &source, &query("new")),
+                resolve(root, &source, &query("new"))?,
                 Some(source.join(expected))
             );
-            assert_eq!(resolve(root, &source, &query("no_such_method")), None);
+            assert_eq!(resolve(root, &source, &query("no_such_method"))?, None);
         }
         Ok(())
     }

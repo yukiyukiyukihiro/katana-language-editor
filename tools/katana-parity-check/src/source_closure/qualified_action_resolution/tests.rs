@@ -1,5 +1,16 @@
-use super::resolve;
 use std::collections::BTreeMap;
+
+fn resolve(
+    sources: &BTreeMap<String, String>,
+    root: &str,
+    path: &str,
+) -> syn::Result<Option<String>> {
+    let mut files = BTreeMap::new();
+    for (name, text) in sources {
+        files.insert(name.clone(), syn::parse_file(text)?);
+    }
+    Ok(super::resolve(&files, root, path))
+}
 
 fn graph() -> BTreeMap<String, String> {
     [
@@ -20,65 +31,71 @@ fn graph() -> BTreeMap<String, String> {
 }
 
 #[test]
-fn resolves_definition_file_through_reexports_and_include() {
+fn resolves_definition_file_through_reexports_and_include() -> syn::Result<()> {
     assert_eq!(
-        resolve(&graph(), "src/lib.rs", "crate::state::Action::Stop"),
+        resolve(&graph(), "src/lib.rs", "crate::state::Action::Stop")?,
         Some("src/types.rs".into())
     );
     assert_eq!(
-        resolve(&graph(), "src/lib.rs", "state::Action::Start"),
+        resolve(&graph(), "src/lib.rs", "state::Action::Start")?,
         Some("src/types.rs".into())
     );
     assert_eq!(
-        resolve(&graph(), "src/lib.rs", "state::Action::Missing"),
+        resolve(&graph(), "src/lib.rs", "state::Action::Missing")?,
         None
     );
+    Ok(())
 }
 
 #[test]
-fn rejects_missing_ambiguous_and_conditional_definitions() {
+fn rejects_missing_ambiguous_and_conditional_definitions() -> syn::Result<()> {
     let mut sources = graph();
     sources.remove("src/types.rs");
-    assert_action_unresolved(&sources);
+    assert_action_unresolved(&sources)?;
     sources = graph();
     sources.insert("src/action/mod.rs".into(), "".into());
-    assert_action_unresolved(&sources);
+    assert_action_unresolved(&sources)?;
     sources = graph();
     sources.insert(
         "src/types.rs".into(),
         "#[cfg(foo)] pub enum Action { Start }".into(),
     );
-    assert_action_unresolved(&sources);
+    assert_action_unresolved(&sources)?;
     sources.insert(
         "src/types.rs".into(),
         "pub enum Action { #[cfg(foo)] Start }".into(),
     );
-    assert_action_unresolved(&sources);
+    assert_action_unresolved(&sources)?;
     sources.insert(
         "src/types.rs".into(),
         "pub enum Action { Start } pub enum Action { Start }".into(),
     );
-    assert_action_unresolved(&sources);
+    assert_action_unresolved(&sources)?;
+    Ok(())
 }
 
-fn assert_action_unresolved(sources: &BTreeMap<String, String>) {
-    assert_eq!(resolve(sources, "src/lib.rs", "state::Action::Start"), None);
+fn assert_action_unresolved(sources: &BTreeMap<String, String>) -> syn::Result<()> {
+    assert_eq!(
+        resolve(sources, "src/lib.rs", "state::Action::Start")?,
+        None
+    );
+    Ok(())
 }
 
 #[test]
-fn rejects_cycles_and_nonliteral_or_escaping_includes() {
+fn rejects_cycles_and_nonliteral_or_escaping_includes() -> syn::Result<()> {
     let mut sources = graph();
     sources.insert(
         "src/state.rs".into(),
         "pub use crate::state::Action;".into(),
     );
     assert_eq!(
-        resolve(&sources, "src/lib.rs", "state::Action::Start"),
+        resolve(&sources, "src/lib.rs", "state::Action::Start")?,
         None
     );
     sources.insert("src/state.rs".into(), "include!(\"state.rs\");".into());
     assert_eq!(
-        resolve(&sources, "src/lib.rs", "state::Action::Start"),
+        resolve(&sources, "src/lib.rs", "state::Action::Start")?,
         None
     );
     sources.insert(
@@ -86,25 +103,26 @@ fn rejects_cycles_and_nonliteral_or_escaping_includes() {
         "include!(concat!(\"types\", \".rs\"));".into(),
     );
     assert_eq!(
-        resolve(&sources, "src/lib.rs", "state::Action::Start"),
+        resolve(&sources, "src/lib.rs", "state::Action::Start")?,
         None
     );
     sources.insert("src/state.rs".into(), "include!(\"../types.rs\");".into());
     assert_eq!(
-        resolve(&sources, "src/lib.rs", "state::Action::Start"),
+        resolve(&sources, "src/lib.rs", "state::Action::Start")?,
         None
     );
+    Ok(())
 }
 
 #[test]
-fn rejects_macro_attributes_and_shadowed_include() {
+fn rejects_macro_attributes_and_shadowed_include() -> syn::Result<()> {
     let mut sources = graph();
     sources.insert(
         "src/types.rs".into(),
         "#[rewrite] pub enum Action { Start }".into(),
     );
     assert_eq!(
-        resolve(&sources, "src/lib.rs", "state::Action::Start"),
+        resolve(&sources, "src/lib.rs", "state::Action::Start")?,
         None
     );
     sources = graph();
@@ -113,20 +131,21 @@ fn rejects_macro_attributes_and_shadowed_include() {
         "mod types { use macros::shadow as include; include!(\"types.rs\"); } pub use types::Action;".into(),
     );
     assert_eq!(
-        resolve(&sources, "src/lib.rs", "state::Action::Start"),
+        resolve(&sources, "src/lib.rs", "state::Action::Start")?,
         None
     );
+    Ok(())
 }
 
 #[test]
-fn rejects_growing_alias_and_backslash_include() {
+fn rejects_growing_alias_and_backslash_include() -> syn::Result<()> {
     let mut sources = graph();
     sources.insert(
         "src/state.rs".into(),
         "pub use crate::state::Action::Nested as Action;".into(),
     );
     assert_eq!(
-        resolve(&sources, "src/lib.rs", "state::Action::Start"),
+        resolve(&sources, "src/lib.rs", "state::Action::Start")?,
         None
     );
     sources.insert(
@@ -134,7 +153,8 @@ fn rejects_growing_alias_and_backslash_include() {
         r#"include!("sub\\types.rs");"#.into(),
     );
     assert_eq!(
-        resolve(&sources, "src/lib.rs", "state::Action::Start"),
+        resolve(&sources, "src/lib.rs", "state::Action::Start")?,
         None
     );
+    Ok(())
 }

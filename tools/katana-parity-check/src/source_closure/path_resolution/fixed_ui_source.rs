@@ -17,11 +17,14 @@ pub(super) fn fixed_source(
     crate_src: &Path,
     file: &str,
     sha: &str,
-) -> Option<(PathBuf, String)> {
-    let file = SourcePathIdentity::new(root, &crate_src.join(file)).ok()?;
-    let bytes = std::fs::read(file.path()).ok()?;
+) -> Result<(PathBuf, String), String> {
+    let file = SourcePathIdentity::new(root, &crate_src.join(file))?;
+    let path = file.path();
+    let bytes = std::fs::read(path).map_err(|error| format!("read {}: {error}", path.display()))?;
     if sha256_hex(&bytes) != sha {
-        return None;
+        return Err(format!("fixed source digest mismatch: {}", path.display()));
     }
-    Some((file.path().to_path_buf(), String::from_utf8(bytes).ok()?))
+    let source =
+        String::from_utf8(bytes).map_err(|error| format!("decode {}: {error}", path.display()))?;
+    Ok((path.to_path_buf(), source))
 }

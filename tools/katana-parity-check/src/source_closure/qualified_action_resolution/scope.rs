@@ -44,14 +44,14 @@ pub(super) fn unconditional(attrs: &[syn::Attribute]) -> bool {
 
 impl Resolver<'_> {
     pub(super) fn file_scope(&self, file: &str, directory: PathBuf) -> Option<Scope> {
-        let parsed = syn::parse_file(self.sources.get(file)?).ok()?;
+        let parsed = self.sources.get(file)?;
         if !unconditional(&parsed.attrs) {
             return None;
         }
         Some(Scope {
             file: file.to_owned(),
             directory,
-            items: parsed.items,
+            items: parsed.items.clone(),
         })
     }
 }
