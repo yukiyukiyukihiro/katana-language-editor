@@ -3297,9 +3297,9 @@ dependencies = [
 
 [[package]]
 name = "katana-markdown-linter"
-version = "0.21.1"
+version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b4c52edb2e79d23c34d11e2c3d540322d2e6843529de436ab43e03fa2761ae9"
+checksum = "491a94492bceb1e876f118e52d4c7292ae39ed093943f634a3fdf3c8fd6b77c2"
 dependencies = [
  "glob",
  "ignore",
