@@ -86,6 +86,22 @@ class NativeProofTests(unittest.TestCase):
         embedded = golden.split('const NATIVE_WORKFLOW: &str = r#"', 1)[1].split('"#;', 1)[0]
         self.assertEqual(embedded.encode(), workflow.rstrip())
         archived = (Path(__file__).parent / "d2_native/c-release-contract.txt").read_text()
+        # 公開済みの契約原本から更新を許すのは照合済みの Action 参照だけ。
+        pins = {
+            "actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2":
+                "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
+            "actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 tag snapshot; read-only API verified":
+                "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0",
+            "dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master":
+                "dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master",
+            "actions/upload-artifact@v4":
+                "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
+            "actions/download-artifact@v4":
+                "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2",
+        }
+        for previous, current in pins.items():
+            self.assertEqual(archived.count(f"uses: {previous}\n"), 1)
+            archived = archived.replace(f"uses: {previous}\n", f"uses: {current}\n")
         self.assertEqual(golden.splitlines()[1:], archived.splitlines()[1:])
         for literal in (b"--all-targets", b"--all-features", b"--locked", b"--no-run", b"--in-job",
                         b"evidence/evidence/", b"workflow_call:"):

@@ -18,13 +18,13 @@ jobs:
         working-directory: katana-language-editor
     steps:
       - name: Checkout KLE
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: katana-language-editor
           ref: ${{ github.sha }}
 
       - name: Install Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 tag snapshot; read-only API verified
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
 
@@ -33,7 +33,7 @@ jobs:
         run: python3 scripts/testing/d2_checkout_provenance.py
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: stable
 
@@ -60,7 +60,7 @@ jobs:
           python3 scripts/testing/d2_native_acceptance.py verify-receipt --receipt "${{ runner.temp }}/kle-d2-native-evidence/receipt.json" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --expected-sha "$(git rev-parse HEAD)" --in-job
 
       - name: Upload verified native evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kle-d2-native-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -173,7 +173,7 @@ pub(super) const RELEASE_RESULTS: &str = r#"      - name: Require source closure
           test "$IME_RESULT" = success"#;
 
 pub(super) const RELEASE_DOWNLOAD: &str = r#"      - name: Download D2 native evidence
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: kle-d2-native-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/kle-d2-native-artifact"#;

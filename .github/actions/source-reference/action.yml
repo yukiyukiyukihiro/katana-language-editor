@@ -1,0 +1,23 @@
+name: Prepare fixed reference and KUC
+description: Prepare fixed reference and KUC for the current KLE run and attempt
+runs:
+  using: composite
+  steps:
+      - name: Checkout fixed KatanA reference
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: HiroyukiFuruno/KatanA
+          ref: 4f6a6287c650a38633c7baeb544a92e739c68567
+          path: katana
+
+      - name: Checkout KUC dependency source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: yukiyukiyukihiro/katana-ui-core
+          ref: v0.9.2
+          path: katana-ui-core
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable

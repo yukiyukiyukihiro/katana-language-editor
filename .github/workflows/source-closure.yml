@@ -9,34 +9,21 @@ on:
         type: boolean
   push:
     branches: [master]
-    paths:
+    paths: &source_paths
       - '**.rs'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'Justfile'
       - 'docs/v0-1-0-**'
-      - 'docs/v0-1-0-parity-manifest-schema.md'
-      - 'docs/v0-1-0-user-mandated-leaves.json'
       - 'openspec/changes/v0-1-0-language-editor-extraction/tasks.md'
       - '.github/workflows/source-closure.yml'
       - '.github/workflows/source-closure-generation.yml'
       - 'scripts/testing/kle_host_workflow_*.py'
-      - '.github/actions/source-closure-consumer-profile/**'
+      - '.github/actions/**'
+      - 'scripts/recipes/**'
   pull_request:
     branches: [master]
-    paths:
-      - '**.rs'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'Justfile'
-      - 'docs/v0-1-0-**'
-      - 'docs/v0-1-0-parity-manifest-schema.md'
-      - 'docs/v0-1-0-user-mandated-leaves.json'
-      - 'openspec/changes/v0-1-0-language-editor-extraction/tasks.md'
-      - '.github/workflows/source-closure.yml'
-      - '.github/workflows/source-closure-generation.yml'
-      - 'scripts/testing/kle_host_workflow_*.py'
-      - '.github/actions/source-closure-consumer-profile/**'
+    paths: *source_paths
   workflow_dispatch:
     inputs:
       run_native_host_e2e:
@@ -74,32 +61,15 @@ jobs:
         run: git config --global core.autocrlf false
 
       - name: Checkout KLE
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: katana-language-editor
           ref: ${{ github.sha }}
 
-      - name: Checkout fixed KatanA reference
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: HiroyukiFuruno/KatanA
-          ref: 4f6a6287c650a38633c7baeb544a92e739c68567
-          path: katana
-
-      - name: Checkout KUC dependency source
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: HiroyukiFuruno/katana-ui-core
-          ref: v0.8.4
-          path: katana-ui-core
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
-        with:
-          toolchain: stable
-
+      - name: Prepare fixed reference and KUC
+        uses: ./katana-language-editor/.github/actions/source-reference
       - name: Download mapping review inputs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: source-closure-reviewed-mapping-${{ github.run_id }}-${{ github.run_attempt }}
           path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/source
@@ -133,7 +103,7 @@ jobs:
           working-directory: katana-language-editor
 
       - name: Upload validated consumer profile
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: source-closure-consumer-${{ matrix.profile }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/consumer/${{ matrix.profile }}/artifact
@@ -150,54 +120,21 @@ jobs:
       KUC_REPO: ../katana-ui-core
     steps:
       - name: Checkout KLE
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: katana-language-editor
           ref: ${{ github.sha }}
 
-      - name: Checkout fixed KatanA reference
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: HiroyukiFuruno/KatanA
-          ref: 4f6a6287c650a38633c7baeb544a92e739c68567
-          path: katana
-
-      - name: Checkout KUC dependency source
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: HiroyukiFuruno/katana-ui-core
-          ref: v0.8.4
-          path: katana-ui-core
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
-        with:
-          toolchain: stable
-
+      - name: Prepare fixed reference and KUC
+        uses: ./katana-language-editor/.github/actions/source-reference
       - name: Download mapping review inputs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: source-closure-reviewed-mapping-${{ github.run_id }}-${{ github.run_attempt }}
           path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/source
 
-      - name: Download macOS consumer profile
-        uses: actions/download-artifact@v4
-        with:
-          name: source-closure-consumer-macos-latest-${{ github.run_id }}-${{ github.run_attempt }}
-          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/consumer/macos-latest
-
-      - name: Download Windows consumer profile
-        uses: actions/download-artifact@v4
-        with:
-          name: source-closure-consumer-windows-latest-${{ github.run_id }}-${{ github.run_attempt }}
-          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/consumer/windows-latest
-
-      - name: Download Linux consumer profile
-        uses: actions/download-artifact@v4
-        with:
-          name: source-closure-consumer-ubuntu-latest-${{ github.run_id }}-${{ github.run_attempt }}
-          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/staging/consumer/ubuntu-latest
-
+      - name: Download all consumer profiles
+        uses: ./katana-language-editor/.github/actions/consumer-profiles
       - name: Prepare consumer join destination
         working-directory: katana-language-editor
         shell: bash
@@ -224,7 +161,7 @@ jobs:
         run: cargo run --locked -p katana-parity-check -- --mode kle-release
 
       - name: Upload assembled source-closure evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -241,42 +178,15 @@ jobs:
     runs-on: [self-hosted, macOS, katana-native-e2e]
     steps:
       - name: Checkout KLE
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: katana-language-editor
           ref: ${{ github.sha }}
 
-      - name: Checkout fixed KatanA reference
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: HiroyukiFuruno/KatanA
-          ref: 4f6a6287c650a38633c7baeb544a92e739c68567
-          path: katana
-
-      - name: Checkout KUC dependency source
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: HiroyukiFuruno/katana-ui-core
-          ref: v0.8.4
-          path: katana-ui-core
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
-        with:
-          toolchain: stable
-
-      - name: Download assembled source-closure evidence
-        uses: actions/download-artifact@v4
-        with:
-          name: source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}
-          path: katana-language-editor
-
-      - name: Download native host E2E layout
-        uses: actions/download-artifact@v4
-        with:
-          name: source-closure-native-host-e2e-${{ github.run_id }}-${{ github.run_attempt }}
-          path: katana-language-editor/target/source-closure
-
+      - name: Prepare fixed reference and KUC
+        uses: ./katana-language-editor/.github/actions/source-reference
+      - name: Download native host inputs
+        uses: ./katana-language-editor/.github/actions/native-inputs
       - name: Run physical native host E2E
         working-directory: katana-language-editor
         run: >-

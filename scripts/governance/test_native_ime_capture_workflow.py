@@ -97,7 +97,7 @@ def verify_capture(source):
         raise AssertionError("native IME matrix must contain exactly macos, windows, linux")
     checkout = named_step(source, "Checkout KLE")
     if checkout != ("      - name: Checkout KLE\n"
-                    "        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2\n"
+                    "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"
                     "        with:\n"
                     "          ref: ${{ github.sha }}\n"
                     "          persist-credentials: false"):

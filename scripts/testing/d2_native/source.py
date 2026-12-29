@@ -9,7 +9,8 @@ import tomllib
 
 from .contract import require, strict_json
 
-PREFIXES = ("crates", "tools", "scripts", ".github/workflows", "openspec")
+PREFIXES = ("crates", "tools", "scripts", ".github/workflows", ".github/actions",
+            ".github/scripts", "openspec")
 FILES = ("Cargo.toml", "Cargo.lock", "Justfile", "rust-toolchain.toml", ".gitignore")
 EXCLUDED = {"target", "tmp", ".git", "__pycache__", ".pytest_cache", ".ruff_cache"}
 

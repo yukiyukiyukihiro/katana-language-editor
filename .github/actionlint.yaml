@@ -1,0 +1,4 @@
+self-hosted-runner:
+  labels:
+    - kle-native-ime
+    - katana-native-e2e
