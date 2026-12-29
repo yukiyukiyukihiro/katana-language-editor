@@ -23,6 +23,7 @@ mod tests;
 mod validated;
 mod validation;
 
+pub(in crate::source_closure) use branch_links::BranchInspection;
 pub(in crate::source_closure) use final_bytes::ValidatedSourceBytes;
 use model::{ParentIdentity, ReferenceClosureV2};
 pub(in crate::source_closure) use model::{ReferenceClosureCapture, ValidatedReferenceClosure};

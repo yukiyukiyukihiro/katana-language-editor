@@ -8,20 +8,29 @@ use std::sync::Arc;
 
 mod dispatch;
 mod handlers;
+mod inspection;
+pub(in crate::source_closure) use inspection::BranchInspection;
 mod parsed;
 mod source;
 mod test_support;
 #[cfg(test)]
 mod tests;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
 enum Qualification {
+    #[serde(rename = "unresolved_no_reviewed_relation")]
     Open,
-    ExecutionRequired { proof: String, outcome: String },
-    TestSourceSupportOpen { proof: String },
+    ExecutionRequired {
+        proof: String,
+        outcome: String,
+    },
+    TestSourceSupportOpen {
+        proof: String,
+    },
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 struct Relation {
     ordinal: usize,
     raw_identity: String,

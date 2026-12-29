@@ -471,6 +471,14 @@ Markdown検索履歴の要件では、固定 `Workspace` 型と `search_workspac
 
 `source-closure inspect-source-candidates --input <input> --katana-repo <repo>` は、採取済みの同一実行と固定Gitの検証結果から、要件・分岐・アクション候補および未結合の根拠を標準出力に記録する。公開可否や実行結果は判定せず、公開用のファイルは生成しない。
 
+`kle.source-candidate-inspection.v4` の `branch_relations.parents` は固定SDKで再検証した同一のsource・branch・T2・T3・構造候補・意味参照を指す。`unbound` の各行は `source_candidates.unbound_branches` の同じordinal・branch_idに対応する。profile・条件はその原行、枝と流入辺の指紋は判定行に保持する。
+
+- `execution_required`: 出現箇所、proof、期待するoutcomeに基づく実行義務。実行成功ではない。
+- `test_source_support_open`: 対象箇所のproofがあるテスト補助。要件の完了や本番分岐の除外を意味しない。
+- `unresolved_no_reviewed_relation`: 証明済みの関係がないため未解決。profileが空でも実行不要にはしない。
+
+既結合の `bound_commands` と `bound_handlers` は未結合行とは別にbranch_idで保持する。診断を正式な入力、実行証明、または別runのprofileの補完には使わない。
+
 TabとShift+Tabの出典説明は、固定の入力欄、呼び出し、依存ソースの既定値を照合できた行だけを説明句として認識する。対象キーの動作は別途実行して確認する。
 
 旧分岐の記録は、固定ファイルのSHA、シンボル、範囲、分岐の種類と条件、抜粋のSHAが一意に一致する場合、現在の分岐位置へ結び直す。旧記録と未解決理由を保持し、実行や到達性の確認が必要な状態を維持する。

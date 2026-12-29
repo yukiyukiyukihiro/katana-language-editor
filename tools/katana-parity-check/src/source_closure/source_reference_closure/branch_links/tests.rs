@@ -9,6 +9,7 @@ mod dialog;
 mod dispatch;
 mod fixture;
 mod handlers;
+mod inspection;
 mod oracle;
 mod parents;
 mod support;

@@ -109,9 +109,10 @@ impl SourceClosureMaterializer {
         let context = semantic::ValidationContext::new()?;
         let prepared =
             preparation::prepare(verified, katana_root, EvidenceCapture::FixedGit, &context)?;
-        prepared.validate_memberships(&context)?;
+        let validated = family_authority::for_write(&prepared, katana_root, &context)?;
         SourceCandidateInspection::new(
-            prepared.leaf.canonical_binding.structured,
+            prepared.leaf.canonical_binding,
+            validated.source_reference()?,
             &prepared.branches.branches,
             &prepared.source,
             &context,

@@ -6,7 +6,7 @@ pub(super) struct DispatchScope {
     sites: BTreeMap<String, (BranchRecord, ClosureEdge)>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
 pub(super) struct CommandSite {
     pub(super) occurrence: String,
     pub(super) qualification: Qualification,
