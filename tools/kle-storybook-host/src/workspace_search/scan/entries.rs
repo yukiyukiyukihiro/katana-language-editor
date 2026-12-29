@@ -37,10 +37,30 @@ fn scan_directory(
     let entries = match fs::read_dir(directory) {
         Ok(entries) => entries,
         Err(error) if is_root => return Err(error),
-        Err(_) => return Ok(Vec::new()),
+        /* WHY: 原本の process_dir と同じく、子の読取失敗では他の検索結果を残す。 */
+        Err(error) => {
+            tracing::warn!(?directory, %error, "unreadable workspace subdirectory");
+            return Ok(Vec::new());
+        }
     };
+    scan_readable_entries(directory, options, depth, entries)
+}
+
+fn scan_readable_entries(
+    directory: &Path,
+    options: &WorkspaceScanOptions,
+    depth: usize,
+    entries: fs::ReadDir,
+) -> io::Result<Vec<ScannedEntry>> {
     let mut result: Vec<ScannedEntry> = Vec::new();
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                tracing::warn!(?directory, %error, "unreadable directory entry");
+                continue;
+            }
+        };
         if let Some(item) = scan_entry(entry, options, depth)? {
             result.push(item);
         }
@@ -118,6 +138,21 @@ fn cancelled(options: &WorkspaceScanOptions) -> bool {
 #[cfg(test)]
 mod name_tests {
     use super::accepted_name;
+
+    #[test]
+    fn only_the_root_read_failure_aborts_search() -> std::io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let missing = directory.path().join("gone");
+        let mut options = super::WorkspaceScanOptions::default();
+        assert!(super::WorkspaceSearchScanner::scan(&missing, &options).is_err());
+        assert!(super::scan_subdirectory(missing.clone(), &options, 0)?.is_none());
+        options.in_memory_dirs.insert(missing.clone());
+        assert!(matches!(
+            super::scan_subdirectory(missing, &options, 0)?,
+            Some(super::ScannedEntry::Directory { children, .. }) if children.is_empty()
+        ));
+        Ok(())
+    }
 
     #[cfg(unix)]
     #[test]

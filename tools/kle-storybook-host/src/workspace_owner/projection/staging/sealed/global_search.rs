@@ -18,7 +18,7 @@ impl GlobalSearch {
         let Some(shortcut) = shortcut else {
             return Ok((lease, Self(None)));
         };
-        if close_confirmation_pending(provider)? {
+        if !can_register_search(provider)? {
             return Ok((lease, Self(None)));
         }
         let effect =
@@ -56,6 +56,18 @@ impl GlobalSearch {
     fn target() -> KucGlobalActionTarget {
         KucGlobalActionTarget::from_opaque_bytes(b"workspace-toggle-document-search")
     }
+}
+
+fn can_register_search(
+    provider: &WorkspaceLeaseProvider,
+) -> Result<bool, WorkspaceProjectionError> {
+    let owner = provider
+        .owner
+        .try_borrow()
+        .map_err(|_| WorkspaceProjectionError::OwnerBorrow)?;
+    /* WHY: 未読込の選択自体は有効。直接操作のエラー契約とは別に、入力経路だけを閉じる。 */
+    let record = owner.coordinator.registry_for_owner().owner_active_record();
+    Ok(owner.pending_close_request().is_none() && !matches!(record, Some((_, None))))
 }
 
 fn close_confirmation_pending(

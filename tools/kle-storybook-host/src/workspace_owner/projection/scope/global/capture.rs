@@ -26,10 +26,6 @@ impl CapturedOperation {
         let Some(request) = GlobalOperationRequest::for_document(operation, path) else {
             return Ok(None);
         };
-        /* WHY: 未読込・非対応文書は有効な選択状態だが、本文内検索は実行できない。 */
-        if host.is_none() && operation == WorkspaceGlobalOperation::ToggleDocSearch {
-            return Ok(None);
-        }
         let revision = edit_revision(host.ok_or(WorkspaceProjectionError::MissingActiveHost)?)?;
         let stamp = owner.binding_stamp()?;
         Ok(Some(Self {

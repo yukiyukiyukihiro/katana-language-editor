@@ -52,9 +52,20 @@ impl LineLimits {
     }
 }
 
-fn property<T: std::str::FromStr>(rule: &RuleConfig, name: &str, default: T) -> T {
-    rule.properties
-        .get(name)
-        .and_then(|value| value.parse().ok())
-        .unwrap_or(default)
+fn property<T>(rule: &RuleConfig, name: &str, default: T) -> T
+where
+    T: std::str::FromStr,
+    T::Err: std::fmt::Display,
+{
+    let Some(raw) = rule.properties.get(name) else {
+        return default;
+    };
+    /* WHY: KatanA の linter_options_bridge は設定値ごとに既定値を適用する。 */
+    match raw.parse() {
+        Ok(value) => value,
+        Err(error) => {
+            tracing::warn!(name, %error, "invalid MD013 property; using configured default");
+            default
+        }
+    }
 }

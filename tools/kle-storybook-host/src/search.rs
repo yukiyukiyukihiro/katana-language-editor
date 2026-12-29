@@ -11,7 +11,7 @@ use katana_ui_core::{
     text_surface::{TextSurfaceFocusRequest, TextSurfaceFocusRequestToken},
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SearchState {
     pub query: String,
     pub replacement: String,
@@ -19,10 +19,9 @@ pub struct SearchState {
     pub whole_word: bool,
     pub regex: bool,
     pub(crate) validation_error: Option<String>,
-    pub(crate) query_focus_generation: u64,
 }
 
-impl SearchState {
+impl State {
     pub(crate) fn request_query_focus(&mut self) -> Result<(), HostError> {
         self.query_focus_generation = self
             .query_focus_generation
@@ -31,7 +30,7 @@ impl SearchState {
         Ok(())
     }
 
-    fn query_focus_request(&self) -> Option<TextSurfaceFocusRequest> {
+    pub(crate) fn query_focus_request(&self) -> Option<TextSurfaceFocusRequest> {
         (self.query_focus_generation != 0).then(|| {
             TextSurfaceFocusRequest::new(
                 TextSurfaceFocusRequestToken::new(format!(
@@ -42,7 +41,9 @@ impl SearchState {
             )
         })
     }
+}
 
+impl SearchState {
     pub(crate) fn options(&self) -> katana_language_editor::search::SearchOptions {
         katana_language_editor::search::SearchOptions::new(
             katana_language_editor::search::SearchScope::MarkdownText,
@@ -57,12 +58,13 @@ impl SearchState {
         result_count: Option<usize>,
         active_index: Option<usize>,
         read_only: bool,
+        query_focus_request: Option<TextSurfaceFocusRequest>,
     ) -> EguiTextCommandSurfaceSearchPresentation {
         EguiTextCommandSurfaceSearchPresentation {
             state_id: "kle.search".into(),
             label: "Search and replace".into(),
             navigation_focus_scope: SearchNavigationFocusScope::AnyTextInputFocused,
-            query_focus_request: self.query_focus_request(),
+            query_focus_request,
             value: CommandChromeSearchPresentation {
                 query: self.query.clone(),
                 options: SearchOptions {

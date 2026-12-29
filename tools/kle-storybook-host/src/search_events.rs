@@ -14,8 +14,8 @@ pub(crate) struct SearchEventHandler;
 
 impl SearchEventHandler {
     pub(crate) fn open(state: &mut State) -> Result<(), HostError> {
-        let search = state.search.get_or_insert_with(Default::default);
-        search.request_query_focus()?;
+        state.request_query_focus()?;
+        state.search.get_or_insert_with(Default::default);
         state.search_visible = true;
         state.refresh_search()
     }

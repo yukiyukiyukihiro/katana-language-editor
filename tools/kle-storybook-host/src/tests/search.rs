@@ -26,7 +26,7 @@ fn initial_empty_query_has_an_explicit_zero_result_count() -> Result<(), String>
         .ok_or("initial results absent")?;
     assert!(results.matches().is_empty());
     let search = state.search.as_ref().ok_or("initial search absent")?;
-    let presentation = search.presentation(Some(results.matches().len()), None, false);
+    let presentation = search.presentation(Some(results.matches().len()), None, false, None);
     assert_eq!(presentation.value.result_count, Some(0));
     assert!(
         !presentation
@@ -74,7 +74,7 @@ fn assert_invalid_search_state(state: &crate::host::State) -> Result<(), String>
         .validation_error
         .as_ref()
         .ok_or("validation error absent")?;
-    let presentation = search.presentation(None, None, false);
+    let presentation = search.presentation(None, None, false, None);
     assert_eq!(presentation.value.result_count, None);
     assert_eq!(
         presentation.value.strings.result_summary.empty,

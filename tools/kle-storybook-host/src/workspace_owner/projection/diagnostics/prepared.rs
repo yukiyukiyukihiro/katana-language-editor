@@ -3,6 +3,7 @@ use super::{
     WorkspaceDiagnosticNavigationError, WorkspaceDiagnosticRow, WorkspaceOperation,
 };
 use crate::FunctionalEditorHost;
+use crate::text_document_registry::direct_selection::RequestedMaterializeError;
 use std::path::{Path, PathBuf};
 
 pub(super) struct PreparedDiagnosticJump {
@@ -48,26 +49,15 @@ impl WorkspaceDiagnosticRow {
 
 impl PreparedDiagnosticJump {
     pub(super) fn commit(
-        self,
+        mut self,
         owner: &mut WorkspaceAppOwner,
     ) -> Result<WorkspaceOperation<DocumentSelectionReport>, WorkspaceDiagnosticNavigationError>
     {
         if registered_slot(owner, &self.path, self.identity)? != self.slot {
             return Err(WorkspaceDiagnosticNavigationError::StaleDiagnostic);
         }
-        let operation = owner.run(|owner| {
-            if let Some(loaded) = self.loaded
-                && !owner.coordinator.owner_registry_step(|registry| {
-                    registry.install_registered_candidate(
-                        self.slot,
-                        &self.path,
-                        self.identity,
-                        loaded,
-                    )
-                })
-            {
-                return Err(WorkspaceDiagnosticNavigationError::StaleDiagnostic);
-            }
+        let operation = owner.run(|owner| -> Result<_, WorkspaceDiagnosticNavigationError> {
+            self.install_if_unloaded(owner)?;
             Ok(owner.markdown_jump_model(&self.path, self.line))
         })?;
         let outcome = operation.outcome?;
@@ -76,6 +66,32 @@ impl PreparedDiagnosticJump {
             outcome,
             binding_epoch: operation.binding_epoch,
         })
+    }
+    fn install_if_unloaded(
+        &mut self,
+        owner: &mut WorkspaceAppOwner,
+    ) -> Result<(), WorkspaceDiagnosticNavigationError> {
+        let Some(loaded) = self.loaded.take() else {
+            return Ok(());
+        };
+        let installed = owner
+            .coordinator
+            .owner_registry_step(|registry| {
+                registry.install_registered_candidate(self.slot, &self.path, self.identity, loaded)
+            })
+            .map_err(|error| match error {
+                RequestedMaterializeError::Host(error) => {
+                    WorkspaceDiagnosticNavigationError::Source(error)
+                }
+                RequestedMaterializeError::InvalidSlot(_)
+                | RequestedMaterializeError::PathMismatch { .. } => {
+                    WorkspaceDiagnosticNavigationError::StaleDiagnostic
+                }
+            })?;
+        if !installed {
+            return Err(WorkspaceDiagnosticNavigationError::StaleDiagnostic);
+        }
+        Ok(())
     }
 }
 

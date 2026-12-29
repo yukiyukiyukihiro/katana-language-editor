@@ -18,7 +18,7 @@ fn zero_unknown_and_invalid_active_results_disable_replace_metadata() {
         (Some(1), None, "No active search match"),
         (Some(1), Some(1), "No active search match"),
     ] {
-        let presentation = state.presentation(count, active, false);
+        let presentation = state.presentation(count, active, false, None);
         assert!(!presentation.value.capabilities.replace.is_available());
         assert_eq!(
             presentation.value.capabilities.replace.disabled_reason(),
@@ -27,7 +27,7 @@ fn zero_unknown_and_invalid_active_results_disable_replace_metadata() {
     }
     assert!(
         state
-            .presentation(Some(1), Some(0), false)
+            .presentation(Some(1), Some(0), false, None)
             .value
             .capabilities
             .replace
@@ -40,7 +40,7 @@ fn readonly_and_regex_reasons_keep_their_existing_priority() {
     let mut state = SearchState::default();
     assert_eq!(
         state
-            .presentation(Some(0), None, true)
+            .presentation(Some(0), None, true, None)
             .value
             .capabilities
             .replace
@@ -48,7 +48,7 @@ fn readonly_and_regex_reasons_keep_their_existing_priority() {
         Some("Read-only document")
     );
     state.validation_error = Some("invalid".into());
-    let presentation = state.presentation(None, None, true);
+    let presentation = state.presentation(None, None, true, None);
     assert_eq!(
         presentation.value.capabilities.replace.disabled_reason(),
         Some("Invalid search expression")

@@ -72,6 +72,15 @@ fn assert_line_kind(text: &str, property: &str, limit: &str, scope: Option<&str>
 }
 
 #[test]
+fn invalid_property_does_not_disable_md013_for_the_document() {
+    let options = options_for_limit("line_length", "invalid");
+    let path = Path::new("fallback.md");
+    assert!(!md013::has_unsafe_boundary(&options, path, &"a".repeat(81)));
+    let crossing = format!("{}あ", "a".repeat(79));
+    assert!(md013::has_unsafe_boundary(&options, path, &crossing));
+}
+
+#[test]
 fn md013_does_not_suppress_a_limit_at_a_valid_boundary() {
     let boundary = options_for_limit("line_length", "3");
     assert!(!md013::has_unsafe_boundary(

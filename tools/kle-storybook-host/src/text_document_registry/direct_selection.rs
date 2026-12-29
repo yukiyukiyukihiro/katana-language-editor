@@ -23,15 +23,13 @@ impl TextDocumentRegistry {
         requested: &Path,
         identity: uuid::Uuid,
         host: FunctionalEditorHost,
-    ) -> bool {
-        let Ok(record) = self.requested_record(slot, requested) else {
-            return false;
-        };
+    ) -> Result<bool, RequestedMaterializeError> {
+        let record = self.requested_record(slot, requested)?;
         if record.identity != identity || !matches!(record.content, RecordContent::Unloaded) {
-            return false;
+            return Ok(false);
         }
         record.set_content(RecordContent::Text(host));
-        true
+        Ok(true)
     }
 
     pub(crate) fn first_registered(&self, path: &Path) -> Option<RegisteredDocument> {

@@ -44,7 +44,13 @@ fn source_text(
 ) -> Result<Option<String>, HostError> {
     let Some(host) = host else {
         /* WHY: 固定版KatanAは読めない未読込タブを診断対象から外す。 */
-        return Ok(std::fs::read_to_string(path).ok());
+        return match std::fs::read_to_string(path) {
+            Ok(text) => Ok(Some(text)),
+            Err(error) => {
+                tracing::warn!(?path, %error, "skipping unreadable diagnostic source");
+                Ok(None)
+            }
+        };
     };
     let shared = host.shared();
     let state = shared
@@ -56,6 +62,18 @@ fn source_text(
 #[cfg(test)]
 mod tests {
     use super::{Path, is_lintable_markdown};
+
+    #[test]
+    fn missing_or_invalid_unloaded_text_is_not_an_empty_document() -> std::io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let file = directory.path().join("unloaded.md");
+        assert!(matches!(super::source_text(&file, None), Ok(None)));
+        std::fs::write(&file, [0xff])?;
+        assert!(matches!(super::source_text(&file, None), Ok(None)));
+        std::fs::write(&file, "")?;
+        assert!(matches!(super::source_text(&file, None), Ok(Some(value)) if value.is_empty()));
+        Ok(())
+    }
 
     #[test]
     fn admits_only_markdown_paths_and_the_fixed_lint_demos() {

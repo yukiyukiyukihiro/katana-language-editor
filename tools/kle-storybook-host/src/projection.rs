@@ -170,10 +170,14 @@ impl<'a> LeaseFactory<'a> {
             .as_ref()
             .map(|results| results.matches().len());
         let search = if state.search_visible {
-            state
-                .search
-                .as_ref()
-                .map(|item| item.presentation(count, state.active_match, snapshot.is_read_only()))
+            state.search.as_ref().map(|item| {
+                item.presentation(
+                    count,
+                    state.active_match,
+                    snapshot.is_read_only(),
+                    state.query_focus_request(),
+                )
+            })
         } else {
             None
         };

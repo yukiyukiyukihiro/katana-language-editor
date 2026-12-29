@@ -33,7 +33,7 @@ fn open(state: &mut State) -> TestResult<EguiTextCommandSurfaceSearchPresentatio
 
 fn presentation(state: &State) -> TestResult<EguiTextCommandSurfaceSearchPresentation> {
     let search = state.search.as_ref().ok_or("search absent")?;
-    Ok(search.presentation(Some(1), Some(0), false))
+    Ok(search.presentation(Some(1), Some(0), false, state.query_focus_request()))
 }
 
 fn assert_first_focus_request(
@@ -54,5 +54,22 @@ fn assert_first_focus_request(
         .ok_or("focus request absent")?;
     assert_eq!(request.token.as_str(), "kle.search.open-focus.1");
     assert!(request.focused);
+    Ok(())
+}
+
+#[test]
+fn exhausted_focus_tokens_do_not_open_or_change_search() -> TestResult {
+    let host = FunctionalEditorHost::with_document("needle", false)?;
+    let shared = host.shared();
+    let mut state = shared.borrow_mut();
+    state.search = None;
+    state.query_focus_generation = u64::MAX;
+    assert!(matches!(
+        SearchEventHandler::open(&mut state),
+        Err(crate::HostError::RevisionOverflow)
+    ));
+    assert!(!state.search_visible);
+    assert!(state.search.is_none());
+    assert_eq!(state.query_focus_generation, u64::MAX);
     Ok(())
 }

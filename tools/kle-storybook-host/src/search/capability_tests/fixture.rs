@@ -50,8 +50,12 @@ impl SearchFile {
             .search_results
             .as_ref()
             .map(|results| results.matches().len());
-        let presentation =
-            search.presentation(count, state.active_match, state.snapshot.is_read_only());
+        let presentation = search.presentation(
+            count,
+            state.active_match,
+            state.snapshot.is_read_only(),
+            state.query_focus_request(),
+        );
         let mut strip = CommandChromeSearchStrip::new(
             SearchControlStrip::new("search"),
             presentation.value.strings.clone(),

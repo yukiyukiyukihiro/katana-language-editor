@@ -131,7 +131,12 @@ fn capabilities(
     state
         .search
         .as_ref()
-        .map(|search| search.presentation(None, None, false).value.capabilities)
+        .map(|search| {
+            search
+                .presentation(None, None, false, None)
+                .value
+                .capabilities
+        })
         .ok_or_else(|| "search state absent".to_owned())
 }
 

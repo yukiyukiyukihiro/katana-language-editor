@@ -55,7 +55,13 @@ pub(super) fn last_visible_gutter_button(
                 return None;
             }
             let label = node.label()?.to_string();
-            let row = label.parse::<usize>().ok()?;
+            let row = match label.parse::<usize>() {
+                Ok(row) => row,
+                Err(error) => {
+                    let _ = error;
+                    return None;
+                }
+            };
             Some(GutterTarget {
                 row,
                 label,
@@ -99,7 +105,13 @@ pub(super) fn button_by_label(update: &TreeUpdate, label: &str) -> TestResult<Gu
             (node.role() == Role::Button && node.label() == Some(label))
                 .then(|| {
                     Some(GutterTarget {
-                        row: label.parse().ok()?,
+                        row: match label.parse() {
+                            Ok(row) => row,
+                            Err(error) => {
+                                let _ = error;
+                                return None;
+                            }
+                        },
                         label: label.into(),
                         bounds: node_rect(node)?,
                     })
