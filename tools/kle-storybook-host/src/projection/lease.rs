@@ -14,6 +14,21 @@ use std::{cell::RefCell, rc::Rc};
 mod restore;
 
 impl<'a> LeaseFactory<'a> {
+    pub(crate) fn history_text(
+        &self,
+        candidate: &State,
+    ) -> Result<katana_ui_core::text_surface::TextSurfacePresentation, HostError> {
+        let preview = self
+            .host
+            .isolated_history_preview(candidate, candidate.latest_projection_revision)?;
+        let decorations = crate::search_decorations::SearchDecorations::for_state(candidate)?;
+        self.text(
+            &preview.shared(),
+            candidate.snapshot(),
+            decorations.annotations,
+        )
+    }
+
     pub(super) fn lease(
         &self,
         state: Rc<RefCell<State>>,

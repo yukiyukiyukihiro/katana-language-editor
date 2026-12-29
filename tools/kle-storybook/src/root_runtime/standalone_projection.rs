@@ -40,7 +40,7 @@ impl StorybookProjection for StandaloneProjection {
             .map_err(AppDomainError::stage::<HostError>)?;
         let (scope, projection) = self
             .host
-            .begin_standalone_input(key)
+            .begin_ordered_input(key)
             .map_err(AppDomainError::FunctionalStartup)?;
         self.session
             .synchronize_stage(projection)

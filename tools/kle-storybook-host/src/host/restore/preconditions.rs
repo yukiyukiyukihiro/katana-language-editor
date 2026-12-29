@@ -40,6 +40,9 @@ pub(super) fn validate_input(
     input: &crate::history_input::HistoryRestoreInput,
 ) -> Result<(), HostError> {
     match input {
+        crate::history_input::HistoryRestoreInput::Ordered(_) => {
+            Err(HostError::InvalidHistoryObservation)
+        }
         crate::history_input::HistoryRestoreInput::Isolated { .. } => {
             validate_restore_source(document, state, binding)
         }

@@ -5,6 +5,8 @@ use super::{
 };
 use katana_language_editor_egui::{BoundInputSession, EguiTextCommandSurfaceEditor};
 use katana_ui_core::egui::text_command_surface::KucGlobalShortcut;
+#[cfg(test)]
+mod deferred;
 use kle_storybook_host::{
     WorkspaceDialogLabels, WorkspaceInputScope, WorkspaceLeaseProvider, WorkspaceProjectionError,
 };
@@ -42,7 +44,7 @@ impl StorybookProjection for WorkspaceProjection {
             .map_err(AppDomainError::stage::<WorkspaceProjectionError>)?;
         let (scope, projection) = self
             .provider
-            .begin_workspace_input_with_search_shortcut(
+            .begin_ordered_input(
                 key,
                 &self.labels,
                 Some(KucGlobalShortcut::new(

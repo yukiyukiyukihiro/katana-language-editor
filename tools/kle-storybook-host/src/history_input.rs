@@ -6,6 +6,7 @@ use std::sync::Arc;
 mod frame_observation;
 mod host;
 mod observed_owner;
+pub(crate) mod ordered;
 mod preview;
 mod scheduling;
 pub(crate) mod standalone;

@@ -35,6 +35,19 @@ pub(super) struct Scenario {
 }
 
 impl Scenario {
+    pub(super) fn deferred(seed: &str) -> TestResult<Self> {
+        let mut scenario = Self::new(seed)?;
+        let workspace = scenario
+            .host
+            .workspace
+            .as_ref()
+            .ok_or("workspace missing")?;
+        scenario.host.projection =
+            crate::root_runtime::WorkspaceProjection::deferred(workspace.provider())
+                .map_err(|error| std::io::Error::other(format!("{error:?}")))?;
+        Ok(scenario)
+    }
+
     pub(super) fn new(seed: &str) -> TestResult<Self> {
         let directory = tempfile::tempdir()?;
         let document = directory.path().join("document.md");

@@ -7,6 +7,7 @@ use crate::{
 use katana_ui_core::egui::text_command_surface::KucUiSelectionSnapshot;
 
 pub(crate) enum HistoryRestoreInput {
+    Ordered(Box<PreparedHistoryCandidate>),
     Isolated {
         redo: bool,
     },
@@ -49,6 +50,22 @@ pub(crate) struct PreparedHistoryCandidate {
 }
 
 impl PreparedHistoryCandidate {
+    pub(crate) fn seal(
+        mut candidate: State,
+        target: KucUiSelectionSnapshot,
+        journal: crate::search_navigation::delivery::JournalFork,
+    ) -> Result<Self, HostError> {
+        let journal_commit = candidate
+            .search_navigation
+            .prepare_journal_commit(journal)
+            .map_err(|_| HostError::NavigationJournalMismatch)?;
+        Ok(Self {
+            candidate,
+            target,
+            journal_commit,
+        })
+    }
+
     pub(crate) fn prepare_restore(
         live: &State,
         input: HistoryRestoreInput,
@@ -57,7 +74,10 @@ impl PreparedHistoryCandidate {
         if live.history_input_document.is_some() {
             return Err(HostError::PendingHistoryInput);
         }
-        Self::prepare_with(live.clone(), |candidate| input.apply(live, candidate))
+        match input {
+            HistoryRestoreInput::Ordered(prepared) => Ok(*prepared),
+            other => Self::prepare_with(live.clone(), |candidate| other.apply(live, candidate)),
+        }
     }
 
     pub(super) fn prepare(candidate: State, redo: bool) -> Result<Self, HostError> {
@@ -68,6 +88,7 @@ impl PreparedHistoryCandidate {
 impl HistoryRestoreInput {
     fn apply(self, live: &State, candidate: &mut State) -> Result<bool, HostError> {
         match self {
+            Self::Ordered(_) => Err(HostError::InvalidHistoryObservation),
             Self::Isolated { redo } => Ok(redo),
             Self::BoundIsolated { redo, observation } => {
                 Self::observe_bound_before(candidate, &observation)?;
@@ -116,15 +137,7 @@ impl PreparedHistoryCandidate {
         let redo = apply_input(&mut candidate)?;
         let target = Self::candidate_target(&mut candidate, redo)?;
         candidate.refresh_search()?;
-        let journal_commit = candidate
-            .search_navigation
-            .prepare_journal_commit(journal)
-            .map_err(|_| HostError::NavigationJournalMismatch)?;
-        Ok(Self {
-            candidate,
-            target,
-            journal_commit,
-        })
+        Self::seal(candidate, target, journal)
     }
 
     pub(crate) fn target_snapshot(&self) -> &KucUiSelectionSnapshot {

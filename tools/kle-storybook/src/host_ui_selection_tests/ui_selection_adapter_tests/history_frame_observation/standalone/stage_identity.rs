@@ -35,6 +35,9 @@ pub(super) fn debug_error(error: impl std::fmt::Debug) -> std::io::Error {
 
 const TIME: f64 = 100.0;
 
+#[path = "stage_identity/origin.rs"]
+mod origin;
+
 fn draw(
     session: &mut Session,
     context: &egui::Context,

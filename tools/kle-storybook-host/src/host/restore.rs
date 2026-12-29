@@ -54,6 +54,9 @@ impl FunctionalEditorHost {
             .map_err(|_| HostError::StateBorrowConflict)?;
         validate_input(self.document_identity, &state, binding, &input)?;
         let before = match &input {
+            HistoryRestoreInput::Ordered(_) => {
+                return Err(HostError::InvalidHistoryObservation.into());
+            }
             HistoryRestoreInput::Isolated { .. } => genuine_before(editor)?,
             HistoryRestoreInput::BoundIsolated { observation, .. } => {
                 observation.isolated_before()?

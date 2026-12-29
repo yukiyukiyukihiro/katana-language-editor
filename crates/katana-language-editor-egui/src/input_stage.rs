@@ -22,7 +22,31 @@ pub trait InputStageProvider: HostProjectionProvider<Lease = Lease> + Clone {
     fn open_grant(grant: Self::Grant) -> StageAttachments;
 }
 
-struct Association;
+#[derive(Default)]
+struct Association {
+    origin: std::cell::OnceCell<FirstPass>,
+}
+
+struct FirstPass {
+    context: egui::Context,
+    viewport: egui::ViewportId,
+    frame: u64,
+    time: f64,
+    raw_time: Option<u64>,
+    before: KucUiSelectionObservation,
+}
+
+/// 同じ同期キーを持つ実ルートの描画開始時にだけ確定する、読み取り専用の入力起点。
+pub struct StageOrigin(Rc<Association>);
+
+impl StageOrigin {
+    pub fn first_pass(&self) -> Option<(u64, f64, &KucUiSelectionObservation)> {
+        self.0
+            .origin
+            .get()
+            .map(|first| (first.frame, first.time, &first.before))
+    }
+}
 type Tag<P> = PhantomData<fn(P) -> P>;
 
 /// 同期前に実エディターが一度だけ発行するキー。
@@ -54,6 +78,10 @@ pub struct StageAuthority<P> {
 }
 
 impl<P: InputStageProvider> InputStageKey<P> {
+    pub fn origin(&self) -> StageOrigin {
+        StageOrigin(Rc::clone(&self.id))
+    }
+
     pub fn provider(&self) -> &P {
         &self.provider
     }
@@ -84,6 +112,7 @@ pub struct StageUnforwardedInput<P> {
     id: Rc<Association>,
     raw: UnforwardedKucFrame,
     time: f64,
+    first_before: Option<KucUiSelectionObservation>,
     tag: Tag<P>,
 }
 pub struct BoundStageInput<'r, 'd, P, F> {
@@ -128,7 +157,12 @@ impl<P: InputStageProvider> StageAuthority<P> {
             .retained_root()
             .forward_observed_unforwarded(pending.raw, dispatch)
             .map_err(StageForwardError::Root)?;
-        Ok(ForwardedInput::new(editor, observed, pending.time))
+        Ok(ForwardedInput::new(
+            editor,
+            observed,
+            pending.time,
+            pending.first_before,
+        ))
     }
 }
 

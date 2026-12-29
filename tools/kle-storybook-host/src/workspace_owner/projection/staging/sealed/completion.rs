@@ -23,7 +23,12 @@ impl BoundObservedRuntime<'_> {
             return Err(CompleteRuntimeError::InvalidObservation);
         }
         let global_effect = self.global_search.claim(&self.source.provider, events)?;
-        if let Some(effect) = self.effect.take() {
+        if let Some(plan) = self.ordered.take().map_err(super::ordered::failure)? {
+            if global_effect.is_some() {
+                return Err(CompleteRuntimeError::GlobalActionMismatch);
+            }
+            self.complete_ordered(plan)?;
+        } else if let Some(effect) = self.effect.take() {
             self.complete_effect(effect)?;
         } else {
             self.complete_idle()?;
@@ -105,7 +110,7 @@ impl BoundObservedRuntime<'_> {
         effect.consume().map_err(|_| CompleteRuntimeError::Effect)
     }
 
-    fn observation(&self, binding: crate::HistoryBinding) -> HistoryObservation {
+    pub(super) fn observation(&self, binding: crate::HistoryBinding) -> HistoryObservation {
         HistoryObservation::new(
             self.port.time(),
             binding,

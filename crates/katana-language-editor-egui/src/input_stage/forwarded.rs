@@ -12,6 +12,7 @@ pub struct ForwardedInput<'r, P> {
     editor: &'r mut Editor<P>,
     observed: ForwardedObservedKucFrame,
     time: f64,
+    first_before: Option<KucUiSelectionObservation>,
 }
 
 pub struct RestoredInputBefore<'s> {
@@ -31,19 +32,24 @@ impl<'r, P: InputStageProvider> ForwardedInput<'r, P> {
         editor: &'r mut Editor<P>,
         observed: ForwardedObservedKucFrame,
         time: f64,
+        first_before: Option<KucUiSelectionObservation>,
     ) -> Self {
         Self {
             editor,
             observed,
             time,
+            first_before,
         }
     }
 
     pub fn time(&self) -> f64 {
         self.time
     }
+    /// 複数passを通じた入力直前の観測。最終passの生の観測はfinishで返す。
     pub fn before(&self) -> &KucUiSelectionObservation {
-        self.observed.before()
+        self.first_before
+            .as_ref()
+            .unwrap_or_else(|| self.observed.before())
     }
     pub fn after(&self) -> &KucUiSelectionObservation {
         self.observed.after()

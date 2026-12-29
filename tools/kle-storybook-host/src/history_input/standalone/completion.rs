@@ -20,6 +20,7 @@ use katana_language_editor_egui::{
 /// fn bypass(input: ForwardedStandaloneInput<'_>) { let _ = input.complete(|_| Ok(())); }
 /// ```
 pub struct ForwardedStandaloneInput<'r> {
+    ordered: std::rc::Rc<super::OrderedStage>,
     host: FunctionalEditorHost,
     binding: HistoryBinding,
     revision: u64,
@@ -33,17 +34,18 @@ impl<'r> ForwardedStandaloneInput<'r> {
     pub(super) fn new(
         host: FunctionalEditorHost,
         binding: HistoryBinding,
-        revision: u64,
-        projection: u64,
+        revisions: (u64, u64),
         port: ForwardedInput<'r, LeaseProvider>,
         pending: Disposition,
         queue: std::rc::Rc<Queue>,
+        ordered: std::rc::Rc<super::OrderedStage>,
     ) -> Self {
         Self {
             host,
             binding,
-            revision,
-            projection,
+            revision: revisions.0,
+            projection: revisions.1,
+            ordered,
             port,
             pending,
             _queue: queue,
@@ -85,7 +87,12 @@ impl<'r> ForwardedStandaloneInput<'r> {
         let writable = !state.snapshot.is_read_only();
         let clears_error = batch.clears_error(&state);
         drop(state);
-        self.complete_batch(batch, direct, writable, clears_error)?;
+        if let Some(plan) = self.ordered.take()? {
+            let candidate = plan.finish(batch, self.observation())?;
+            self.restore(HistoryRestoreInput::Ordered(Box::new(candidate)), true)?;
+        } else {
+            self.complete_batch(batch, direct, writable, clears_error)?;
+        }
         Ok(raw)
     }
 

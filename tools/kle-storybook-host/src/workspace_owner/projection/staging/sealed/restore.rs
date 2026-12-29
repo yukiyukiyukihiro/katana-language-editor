@@ -32,7 +32,7 @@ impl PendingDocumentEffect {
     }
 }
 
-fn restore_with_owner(
+pub(super) fn restore_with_owner(
     provider: &WorkspaceLeaseProvider,
     binding: HistoryBinding,
     input: HistoryRestoreInput,
@@ -61,7 +61,7 @@ fn restore_input(
     }
 }
 
-fn record_rejection(
+pub(super) fn record_rejection(
     scope: &WorkspaceEffectScope,
     error: HistoryRestoreExecutionError,
 ) -> CompleteRuntimeError {

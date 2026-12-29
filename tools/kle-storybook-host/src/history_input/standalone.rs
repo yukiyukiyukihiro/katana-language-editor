@@ -1,3 +1,4 @@
+use super::ordered::OrderedStage;
 use crate::{
     FunctionalEditorHost, HistoryBinding, HostError, LeaseProvider, projection::LeaseFactory,
 };
@@ -65,6 +66,7 @@ pub enum StandaloneForwardError<E> {
 /// }
 /// ```
 pub struct StandaloneInputScope {
+    ordered: Rc<OrderedStage>,
     host: FunctionalEditorHost,
     queue: Rc<Queue>,
     authority: StageAuthority<LeaseProvider>,
@@ -78,6 +80,21 @@ impl FunctionalEditorHost {
         &self,
         key: InputStageKey<LeaseProvider>,
     ) -> Result<(StandaloneInputScope, StageProjection<LeaseProvider>), HostError> {
+        self.stage_input(key, false)
+    }
+
+    pub fn begin_ordered_input(
+        &self,
+        key: InputStageKey<LeaseProvider>,
+    ) -> Result<(StandaloneInputScope, StageProjection<LeaseProvider>), HostError> {
+        self.stage_input(key, true)
+    }
+
+    fn stage_input(
+        &self,
+        key: InputStageKey<LeaseProvider>,
+        ordered_input: bool,
+    ) -> Result<(StandaloneInputScope, StageProjection<LeaseProvider>), HostError> {
         if !Rc::ptr_eq(&self.shared(), &key.provider().host().shared()) {
             return Err(HostError::WrongProvider);
         }
@@ -87,9 +104,12 @@ impl FunctionalEditorHost {
             LeaseFactory::new(self).issue_standalone_stage(projection, Rc::downgrade(&queue))?;
         let revision = self.state().revision;
         let binding = self.history_binding(self.document_identity);
+        let ordered = OrderedStage::new(ordered_input.then(|| key.origin()));
+        let lease = ordered.attach(lease, self, binding, projection)?;
         let (sealed, authority) = key.seal(StandaloneGrant(lease));
         Ok((
             StandaloneInputScope {
+                ordered,
                 host: self.clone(),
                 queue,
                 authority,
@@ -121,11 +141,11 @@ impl StandaloneInputScope {
         Ok(ForwardedStandaloneInput::new(
             self.host,
             self.binding,
-            self.revision,
-            self.projection,
+            (self.revision, self.projection),
             port,
             pending,
             self.queue,
+            self.ordered,
         ))
     }
 

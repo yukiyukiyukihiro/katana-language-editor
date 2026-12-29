@@ -90,3 +90,33 @@ fn genuine_idle(
     assert_eq!(raw.text(), SEED);
     Ok(())
 }
+
+#[test]
+fn deferred_text_undo_text_keeps_raw_input_and_rejects_commit() -> TestResult {
+    use super::super::super::{ByteSelection, FIRST_TIME, NEXT_TIME, ordering::same_frame_events};
+    let (host, mut session, context) = fixture()?;
+    for (time, events, text) in [
+        (FIRST_TIME, vec![egui::Event::Text("a".into())], "a"),
+        (NEXT_TIME, same_frame_events(true), "abc"),
+    ] {
+        let key = session.begin_session().map_err(debug_error)?;
+        let (scope, projection) = host.begin_standalone_input(key)?;
+        session.synchronize_stage(projection).map_err(debug_error)?;
+        let frame = super::draw_at(&mut session, &context, time, events)?;
+        let mut dispatch = StorybookGenericRootForwarder::default();
+        let input = session.bind(frame, &mut dispatch).map_err(debug_error)?;
+        let bound = scope.forward(input).map_err(debug_error)?;
+        assert!(bound.receipt().consumed_once());
+        dispatch.into_evidence().map_err(debug_error)?;
+        let (raw, _) = bound.complete()?;
+        assert_eq!(raw.text(), text);
+        assert_eq!(raw.selection(), ByteSelection::new(text.len(), text.len()));
+        assert_eq!(host.state().text, "a");
+        assert_eq!(host.state().selection, ByteSelection::new(1, 1));
+    }
+    assert_eq!(
+        host.last_effect_error(),
+        Some(HostError::MixedEditAndHistory.to_string())
+    );
+    Ok(())
+}

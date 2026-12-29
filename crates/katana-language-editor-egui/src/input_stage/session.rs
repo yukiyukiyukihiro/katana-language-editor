@@ -1,5 +1,5 @@
 use super::{
-    Association, BoundStageInput, Editor, InputStageKey, InputStageProvider, StageError,
+    Association, BoundStageInput, Editor, FirstPass, InputStageKey, InputStageProvider, StageError,
     StageProjection, StageUnforwardedInput,
 };
 use katana_ui_core::egui::text_command_surface::{
@@ -11,6 +11,44 @@ enum Phase {
     Idle,
     Issued(Rc<Association>),
     Synced(Rc<Association>),
+}
+
+impl FirstPass {
+    fn matches(&self, context: &egui::Context, raw_time: Option<u64>) -> bool {
+        context == &self.context
+            && context.viewport_id() == self.viewport
+            && context.cumulative_frame_nr() == self.frame
+            && raw_time == self.raw_time
+    }
+}
+
+impl Association {
+    fn observe<P: InputStageProvider>(
+        &self,
+        editor: &Editor<P>,
+        context: &egui::Context,
+    ) -> Result<(f64, Option<KucUiSelectionObservation>), StageError> {
+        let (time, raw_time) =
+            context.input(|input| (input.time, input.raw.time.map(f64::to_bits)));
+        /* WHY: 時刻未指定のときeguiは再描画でも推定時刻を進める。履歴の起点は最初のpassに固定する。 */
+        if let Some(first) = self.origin.get() {
+            if !first.matches(context, raw_time) {
+                return Err(StageError::Mismatch);
+            }
+            return Ok((first.time, Some(first.before.clone())));
+        }
+        self.origin
+            .set(FirstPass {
+                context: context.clone(),
+                viewport: context.viewport_id(),
+                frame: context.cumulative_frame_nr(),
+                time,
+                raw_time,
+                before: editor.ui_selection_before_input(),
+            })
+            .map_err(|_| StageError::Phase)?;
+        Ok((time, None))
+    }
 }
 
 pub struct BoundInputSession<P> {
@@ -29,7 +67,7 @@ impl<P: InputStageProvider> BoundInputSession<P> {
         if !matches!(self.phase, Phase::Idle) {
             return Err(StageError::Phase);
         }
-        let id = Rc::new(Association);
+        let id = Rc::new(Association::default());
         self.phase = Phase::Issued(Rc::clone(&id));
         Ok(InputStageKey {
             id,
@@ -67,7 +105,7 @@ impl<P: InputStageProvider> BoundInputSession<P> {
         let Phase::Synced(id) = &self.phase else {
             return Err(StageError::Phase);
         };
-        let time = ui.input(|input| input.time);
+        let (time, first_before) = id.observe(&self.editor, ui.ctx())?;
         let raw = self
             .editor
             .binding
@@ -78,6 +116,7 @@ impl<P: InputStageProvider> BoundInputSession<P> {
             id: Rc::clone(id),
             raw,
             time,
+            first_before,
             tag: PhantomData,
         })
     }

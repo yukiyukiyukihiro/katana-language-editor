@@ -10,8 +10,10 @@ mod completion;
 mod global_search;
 mod restore;
 mod source;
+use crate::history_input::ordered::OrderedStage;
 use global_search::GlobalSearch;
 use source::Source;
+mod ordered;
 
 pub struct WorkspaceGrant(StageAttachments);
 
@@ -23,6 +25,7 @@ impl InputStageProvider for WorkspaceLeaseProvider {
 }
 
 pub struct WorkspaceInputScope {
+    ordered: Rc<OrderedStage>,
     source: Source,
     staging: StagedDocumentFrame,
     authority: StageAuthority<WorkspaceLeaseProvider>,
@@ -30,6 +33,7 @@ pub struct WorkspaceInputScope {
 }
 
 pub struct BoundObservedRuntime<'r> {
+    ordered: Rc<OrderedStage>,
     source: Source,
     effect: Option<PendingDocumentEffect>,
     port: ForwardedInput<'r, WorkspaceLeaseProvider>,
@@ -52,20 +56,37 @@ impl WorkspaceLeaseProvider {
         labels: &WorkspaceDialogLabels,
         shortcut: Option<KucGlobalShortcut>,
     ) -> Result<(WorkspaceInputScope, StageProjection<Self>), WorkspaceProjectionError> {
-        let provider = key.provider().clone();
-        if !Rc::ptr_eq(&self.owner, &provider.owner)
-            || !self.staging.same_registration(&provider.staging)
-        {
-            return Err(WorkspaceProjectionError::WrongProvider);
-        }
+        self.stage_input(key, labels, shortcut, false)
+    }
+
+    pub fn begin_ordered_input(
+        &self,
+        key: InputStageKey<Self>,
+        labels: &WorkspaceDialogLabels,
+        shortcut: Option<KucGlobalShortcut>,
+    ) -> Result<(WorkspaceInputScope, StageProjection<Self>), WorkspaceProjectionError> {
+        self.stage_input(key, labels, shortcut, true)
+    }
+
+    fn stage_input(
+        &self,
+        key: InputStageKey<Self>,
+        labels: &WorkspaceDialogLabels,
+        shortcut: Option<KucGlobalShortcut>,
+        ordered_input: bool,
+    ) -> Result<(WorkspaceInputScope, StageProjection<Self>), WorkspaceProjectionError> {
+        let provider = self.checked_provider(&key)?;
         let staging = provider.staging.begin_sealed()?;
         let dialog = provider.project_search_dialog(labels)?;
         let lease = provider.issue_with_queue(None, Some(Rc::downgrade(&staging.queue)))?;
         let (lease, global_search) = GlobalSearch::prepare(&provider, lease, shortcut)?;
         let source = Source::capture(provider)?;
+        let ordered = OrderedStage::new(ordered_input.then(|| key.origin()));
+        let lease = source.attach_ordered(lease, &ordered)?;
         let (projection, authority) = key.seal(WorkspaceGrant((dialog, lease)));
         Ok((
             WorkspaceInputScope {
+                ordered,
                 source,
                 staging,
                 authority,
@@ -73,6 +94,19 @@ impl WorkspaceLeaseProvider {
             },
             projection,
         ))
+    }
+
+    fn checked_provider(
+        &self,
+        key: &InputStageKey<Self>,
+    ) -> Result<Self, WorkspaceProjectionError> {
+        let provider = key.provider();
+        if !Rc::ptr_eq(&self.owner, &provider.owner)
+            || !self.staging.same_registration(&provider.staging)
+        {
+            return Err(WorkspaceProjectionError::WrongProvider);
+        }
+        Ok(provider.clone())
     }
 }
 
@@ -99,6 +133,7 @@ impl WorkspaceInputScope {
             .map_err(StagedForwardError::Stage)?;
         let effect = claim(&self.staging, phase.replace(SealedPhase::Poisoned))?;
         Ok(BoundObservedRuntime {
+            ordered: self.ordered,
             source: self.source,
             effect,
             port,

@@ -19,7 +19,10 @@ const FIRST_DOWN_DELAY: f64 = 0.9;
 const PREFERRED_COLUMN_DOCUMENT: &str = "abcdef\nx\nabcdef";
 
 fn setup() -> TestResult<Scenario> {
-    let mut scenario = Scenario::new(SEED)?;
+    seeded(Scenario::new(SEED)?)
+}
+
+fn seeded(mut scenario: Scenario) -> TestResult<Scenario> {
     scenario.focus_and_select()?;
     scenario.check(SEED, 0..SEED.len())?;
     scenario.frame(FIRST_TIME, vec![egui::Event::Text("a".into())])?;
@@ -119,7 +122,7 @@ fn same_frame(trailing: bool, expected: &str) -> TestResult {
         events.push(egui::Event::Text("c".into()));
     }
     scenario.frame(NEXT_TIME, events)?;
-    scenario.check_input_text(if trailing { "abc" } else { "ab" });
+    scenario.check_input_text(expected);
     let selection = if trailing { 1..1 } else { 0..SEED.len() };
     scenario.check(expected, selection)
 }
@@ -154,8 +157,16 @@ fn terminal_undo(
 ) -> TestResult {
     let mut events = vec![egui::Event::Text("b".into())];
     events.extend(undo());
+    let mut deferred = seeded(Scenario::deferred(SEED)?)?;
+    if time == STABLE_TEXT_TIME {
+        deferred.frame(IDLE_TIME, Vec::new())?;
+        deferred.check("a", 1..1)?;
+    }
+    deferred.frame(time, events.clone())?;
+    deferred.check_input_text("ab");
+    deferred.check(expected, selection.clone())?;
     scenario.frame(time, events)?;
-    scenario.check_input_text("ab");
+    scenario.check_input_text(expected);
     scenario.check(expected, selection)
 }
 
@@ -166,11 +177,12 @@ fn same_frame_text_undo_text_ends_in_c() -> TestResult {
 
 #[test]
 fn rejected_mixed_history_frame_preserves_document_and_allows_later_undo() -> TestResult {
-    let mut scenario = setup()?;
+    let mut scenario = seeded(Scenario::deferred(SEED)?)?;
     let mut events = vec![egui::Event::Text("b".into())];
     events.extend(undo());
     events.push(egui::Event::Text("c".into()));
     scenario.frame(NEXT_TIME, events)?;
+    scenario.check_input_text("abc");
     scenario.check_document("a", 1..1, false)?;
     scenario.frame(UNDO_TIME, undo())?;
     scenario.check(SEED, 0..SEED.len())

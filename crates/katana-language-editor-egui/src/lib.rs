@@ -18,7 +18,7 @@ pub mod root_editor;
 pub use root_editor::input_stage::{
     BoundInputSession, BoundStageInput, ForwardedInput, InputStageKey, InputStageProvider,
     RestoredInputBefore, StageAttachments, StageAuthority, StageError, StageForwardError,
-    StageProjection, StageRestoreError, StageUnforwardedInput,
+    StageOrigin, StageProjection, StageRestoreError, StageUnforwardedInput,
 };
 
 #[cfg(feature = "storybook-artifacts")]
