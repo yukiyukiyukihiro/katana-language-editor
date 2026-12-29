@@ -1,5 +1,6 @@
 use super::super::projection::MembershipState;
 use super::*;
+use crate::source_closure::requirement_reference_catalog::model::{Occurrence, RequirementRow};
 
 #[test]
 fn pure_view_preserves_every_row_occurrence_branchless_open_and_candidate_order()
@@ -53,24 +54,34 @@ fn assert_projection_occurrences(c: &super::super::model::CanonicalMembershipCat
         assert_eq!(row.occurrences.len(), view.occurrences.len());
         for (o, m) in row.occurrences.iter().zip(&view.occurrences) {
             assert_eq!(o.candidates.len(), m.candidate_identities.len());
-            if matches!(m.membership_state, MembershipState::ReferenceSeparator) {
-                assert!(m.targets.is_empty() && m.open_obligations.is_empty());
-                assert!(matches!(o.raw.as_str(), "," | ";"));
-                assert!(!o.unresolved.is_empty());
-                separators += 1;
-            } else if matches!(m.membership_state, MembershipState::ReferenceQualifier) {
-                assert_eq!(
-                    row.requirement_id,
-                    "workspace-search.markdown-history-family"
-                );
-                assert!(m.targets.is_empty() && m.open_obligations.is_empty());
-                assert!(!o.unresolved.is_empty());
-            } else {
-                assert!(!m.open_obligations.is_empty());
-            }
+            separators += assert_occurrence_membership(row, o, m);
         }
     }
     assert!(separators > 0);
+}
+
+fn assert_occurrence_membership(
+    row: &RequirementRow,
+    occurrence: &Occurrence,
+    view: &super::super::projection::MemberOccurrence,
+) -> usize {
+    if matches!(view.membership_state, MembershipState::ReferenceSeparator) {
+        assert!(view.targets.is_empty() && view.open_obligations.is_empty());
+        assert!(matches!(occurrence.raw.as_str(), "," | ";"));
+        assert!(!occurrence.unresolved.is_empty());
+        return 1;
+    }
+    if matches!(view.membership_state, MembershipState::ReferenceQualifier) {
+        assert_eq!(
+            row.requirement_id,
+            "workspace-search.markdown-history-family"
+        );
+        assert!(view.targets.is_empty() && view.open_obligations.is_empty());
+        assert!(!occurrence.unresolved.is_empty());
+        return 0;
+    }
+    assert!(!view.open_obligations.is_empty());
+    0
 }
 
 fn assert_uncaptured_dependency_qualifiers_are_open(

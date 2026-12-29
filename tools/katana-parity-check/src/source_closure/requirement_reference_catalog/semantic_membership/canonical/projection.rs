@@ -20,7 +20,6 @@ use target_validation::validate_target;
 pub(super) struct MemberView {
     pub(super) rows: Vec<MemberRow>,
 }
-
 impl MemberView {
     pub(super) fn has_unreviewed_occurrences(&self) -> bool {
         self.rows
@@ -126,6 +125,10 @@ mod target_tests {
     use crate::source_closure::requirement_reference_catalog::semantic_membership::canonical::{
         CanonicalMembershipEvidence, ValidationContext, tests::OpenFixture,
     };
+
+    #[path = "target_support.rs"]
+    mod target_support;
+
     #[test]
     fn actual_replace_candidates_reject_role_inversion_or_full_identity_drift_without_eligible_ledger()
     -> Result<(), String> {
@@ -158,45 +161,15 @@ mod target_tests {
         for occurrence in occurrences {
             assert_eq!(occurrence.candidates.len(), 2);
             for (candidate_index, candidate) in occurrence.candidates.iter().enumerate() {
-                assert_candidate(catalog, row, occurrence, candidate_index, candidate)?;
+                target_support::assert_candidate(
+                    catalog,
+                    row,
+                    occurrence,
+                    candidate_index,
+                    candidate,
+                )?;
             }
         }
-        Ok(())
-    }
-
-    fn assert_candidate(
-        catalog: &CanonicalMembershipCatalog,
-        row: &RequirementRow,
-        occurrence: &Occurrence,
-        candidate_index: usize,
-        candidate: &Candidate,
-    ) -> Result<(), String> {
-        let role = super::super::super::identity::role(candidate);
-        let mut target = Target::Local {
-            role,
-            candidate_index,
-            identity: Box::new(candidate.clone()),
-            identity_sha256: identity::digest("kle.stage-b.local-full-identity.v1", candidate)?,
-        };
-        validate_target(&target, row, occurrence, &catalog.typed_facts)?;
-        if let Target::Local { role: changed, .. } = &mut target {
-            *changed = if role == Role::Signature {
-                Role::Implementation
-            } else {
-                Role::Signature
-            };
-        }
-        assert!(validate_target(&target, row, occurrence, &catalog.typed_facts).is_err());
-        if let Target::Local {
-            role: changed,
-            identity: changed_identity,
-            ..
-        } = &mut target
-        {
-            *changed = role;
-            changed_identity.owner_paths.clear();
-        }
-        assert!(validate_target(&target, row, occurrence, &catalog.typed_facts).is_err());
         Ok(())
     }
 }
