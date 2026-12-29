@@ -2,49 +2,13 @@ use super::{
     ISOLATED_LINUX_ENTRYPOINT, JUSTFILE, LOCKED_HISTORY_MANIFEST, assert_error_contains, mutate,
     sources, validate,
 };
-
-const PREPARE_MUTATIONS: &[(&str, &str, &str)] = &[
-    (
-        "if [[ \"$stage\" == prepare ]]; then",
-        "if [[ \"$stage\" == test ]]; then",
-        "canonical locked-history fetch block",
-    ),
-    (
-        "if [[ \"$stage\" == prepare ]]; then",
-        "if [[ \"$stage\" == prepare && \"$task\" == unit-test ]]; then",
-        "canonical locked-history fetch block",
-    ),
-    (
-        "if [[ \"$task\" == pre-push-check ]]; then",
-        "if [[ \"$task\" == unit-test ]]; then",
-        "canonical locked-history fetch block",
-    ),
-    (
-        "if [[ \"$stage\" == prepare ]]; then",
-        "if false; then\nif [[ \"$stage\" == prepare ]]; then",
-        "canonical preparation prefix",
-    ),
-    (
-        "[[ -d /workspace && -r /workspace/.git ]]",
-        "exit 0\n[[ -d /workspace && -r /workspace/.git ]]",
-        "canonical preparation prefix",
-    ),
-    (
-        sources::FETCH_COMMAND,
-        "cargo fetch --locked --manifest-path /workspace/tools/katana-authoring-oracle/history-locked/Cargo.toml || true",
-        "canonical locked-history fetch block",
-    ),
-    (
-        "export CARGO_NET_OFFLINE=true",
-        "export CARGO_NET_OFFLINE=false",
-        "followed only by",
-    ),
-    (
-        "exec xvfb-run --auto-servernum",
-        "exec just",
-        "followed only by",
-    ),
-];
+#[path = "release_gate_locked_history_entrypoint_support.rs"]
+mod support;
+use support::{
+    PREPARE_MUTATIONS, reject_duplicate_fetch as assert_duplicate_fetch_is_rejected,
+    reject_fetch_outside_block as assert_fetch_outside_block_is_rejected,
+    reject_reordered_execution as assert_reordered_execution_is_rejected,
+};
 
 #[test]
 fn locked_history_rejects_omitted_preparation_fetch() -> Result<(), String> {
@@ -133,58 +97,6 @@ fn locked_history_rejects_duplicate_fetch_and_bad_execution_order() -> Result<()
     assert_duplicate_fetch_is_rejected()?;
     assert_fetch_outside_block_is_rejected()?;
     assert_reordered_execution_is_rejected()
-}
-
-fn assert_duplicate_fetch_is_rejected() -> Result<(), String> {
-    let fetch_end = format!("    {}\n    fi", sources::FETCH_COMMAND);
-    let duplicate = mutate(
-        ISOLATED_LINUX_ENTRYPOINT,
-        &fetch_end,
-        &format!(
-            "    {}\n    {}\n    fi",
-            sources::FETCH_COMMAND,
-            sources::FETCH_COMMAND
-        ),
-    );
-    assert_error_contains(
-        validate(JUSTFILE, LOCKED_HISTORY_MANIFEST, &duplicate),
-        "canonical locked-history fetch block",
-    )?;
-
-    assert_error_contains(
-        validate(JUSTFILE, LOCKED_HISTORY_MANIFEST, &duplicate),
-        "canonical locked-history fetch block",
-    )
-}
-
-fn assert_fetch_outside_block_is_rejected() -> Result<(), String> {
-    let outside_copy = mutate(
-        ISOLATED_LINUX_ENTRYPOINT,
-        "export CARGO_NET_OFFLINE=true",
-        &format!("{}\nexport CARGO_NET_OFFLINE=true", sources::FETCH_COMMAND),
-    );
-    assert_error_contains(
-        validate(JUSTFILE, LOCKED_HISTORY_MANIFEST, &outside_copy),
-        "canonical locked-history fetch block",
-    )?;
-
-    assert_error_contains(
-        validate(JUSTFILE, LOCKED_HISTORY_MANIFEST, &outside_copy),
-        "canonical locked-history fetch block",
-    )
-}
-
-fn assert_reordered_execution_is_rejected() -> Result<(), String> {
-    let exec = "exec xvfb-run --auto-servernum --server-args='-screen 0 1280x1024x24 -nolisten tcp' just JOBS=1 \"$task\"";
-    let after_exec = mutate(
-        ISOLATED_LINUX_ENTRYPOINT,
-        &format!("export CARGO_NET_OFFLINE=true\n{exec}"),
-        &format!("{exec}\nexport CARGO_NET_OFFLINE=true"),
-    );
-    assert_error_contains(
-        validate(JUSTFILE, LOCKED_HISTORY_MANIFEST, &after_exec),
-        "followed only by",
-    )
 }
 
 #[test]

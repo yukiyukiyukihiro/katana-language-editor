@@ -1,9 +1,26 @@
 use super::super::{NATIVE, PREFLIGHT, STORYBOOK};
-use super::{mutate, validate};
+use super::{mutate, mutate_nth, validate};
 use crate::release_gate_sources::{JUSTFILE, RELEASE_WORKFLOW, TEST_AND_BUILD_WORKFLOW};
 
 fn rejected(ci: &str, preflight: &str) {
     assert!(validate(NATIVE, ci, preflight, RELEASE_WORKFLOW, STORYBOOK, JUSTFILE).is_err());
+}
+
+#[test]
+fn d2_quality_rejects_each_install_action_pin_change() -> Result<(), String> {
+    let action = "uses: taiki-e/install-action@";
+    let count = TEST_AND_BUILD_WORKFLOW.matches(action).count();
+    assert_eq!(count, 2);
+    for index in 0..count {
+        let ci = mutate_nth(
+            TEST_AND_BUILD_WORKFLOW,
+            action,
+            &format!("{action}v2 # "),
+            index,
+        )?;
+        rejected(&ci, PREFLIGHT);
+    }
+    Ok(())
 }
 
 #[test]

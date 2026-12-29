@@ -56,6 +56,7 @@ fn validate_source_anchor_emit_step(emit: &[&str]) -> Result<(), String> {
         &[
             "- name: Emit source anchor catalog",
             "working-directory: katana-language-editor",
+            "shell: bash",
             "run: >-",
             "cargo run --locked -p katana-parity-check -- source-closure emit-source-anchors",
             &staged,
@@ -76,6 +77,7 @@ fn validate_source_anchor_validation_step(validate: &[&str]) -> Result<(), Strin
         &[
             "- name: Validate source anchor catalog",
             "working-directory: katana-language-editor",
+            "shell: bash",
             "run: >-",
             "cargo run --locked -p katana-parity-check -- source-closure validate-source-anchors",
             &staged,
@@ -91,7 +93,7 @@ fn validate_source_anchor_upload_step(upload: &[&str]) -> Result<(), String> {
         upload,
         &[
             "- name: Upload source anchor catalog",
-            "uses: actions/upload-artifact@v4",
+            "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
             "with:",
             "name: source-closure-source-anchors-${{ github.run_id }}",
             "path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-anchor-catalog.json",

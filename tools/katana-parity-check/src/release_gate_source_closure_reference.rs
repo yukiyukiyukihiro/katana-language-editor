@@ -8,7 +8,7 @@ impl ReleaseGateAudit {
     ) -> Result<(), String> {
         let step = Self::step_section(lines, "Checkout fixed KatanA reference")?;
         for expected in [
-            "uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd",
+            "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
             "repository: HiroyukiFuruno/KatanA",
         ] {
             if !step.iter().any(|line| line.trim().starts_with(expected)) {

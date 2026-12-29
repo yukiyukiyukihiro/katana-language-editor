@@ -2,16 +2,12 @@ use crate::release_gate::ReleaseGateAudit;
 use crate::release_gate_source_closure_test_graph::{
     WorkflowFixtureDocument, WorkflowGraphFixture,
 };
-
-const CONSUMER_KUC_CHECKOUT_MUTATION_COUNT: usize = 3;
-
-fn assert_error_contains(result: Result<(), String>, expected: &str) -> Result<(), String> {
-    match result {
-        Ok(()) => Err(format!("expected error containing {expected}, got Ok")),
-        Err(error) if error.contains(expected) => Ok(()),
-        Err(error) => Err(format!("expected error containing {expected}, got {error}")),
-    }
-}
+#[path = "release_gate_source_closure_kuc_support.rs"]
+mod support;
+use support::{
+    assert_error_contains, expected_kuc_ref, replace_existing_kuc_checkouts, validate,
+    workflow_fixture,
+};
 
 #[test]
 fn source_closure_contract_rejects_missing_kuc_dependency_checkout() -> Result<(), String> {
@@ -177,44 +173,4 @@ fn source_closure_contract_rejects_missing_requirement_source_aliases() -> Resul
         1,
     )?;
     assert_error_contains(validate(&fixture), "--requirement-source-aliases")
-}
-
-fn workflow_fixture() -> Result<WorkflowGraphFixture, String> {
-    let fixture = WorkflowGraphFixture::active();
-    fixture.assert_valid()?;
-    Ok(fixture)
-}
-
-fn validate(fixture: &WorkflowGraphFixture) -> Result<(), String> {
-    ReleaseGateAudit::validate_source_closure_workflow_graph(&fixture.graph())
-}
-
-fn replace_existing_kuc_checkouts(
-    fixture: &mut WorkflowGraphFixture,
-    needle: &str,
-    replacement: &str,
-) -> Result<(), String> {
-    fixture.replace_expected(WorkflowFixtureDocument::Generation, needle, replacement, 2)?;
-    fixture.replace_expected(
-        WorkflowFixtureDocument::Consumer,
-        needle,
-        replacement,
-        CONSUMER_KUC_CHECKOUT_MUTATION_COUNT,
-    )
-}
-
-fn expected_kuc_ref() -> Result<String, String> {
-    let manifest: toml::Value = toml::from_str(crate::release_gate_sources::WORKSPACE_MANIFEST)
-        .map_err(|error| error.to_string())?;
-    let version = manifest
-        .get("workspace")
-        .and_then(|value| value.get("dependencies"))
-        .and_then(|value| value.get("katana-ui-core"))
-        .and_then(|value| value.get("version"))
-        .and_then(toml::Value::as_str)
-        .ok_or("fixture requires a KUC version")?;
-    let exact_version = version
-        .strip_prefix('=')
-        .ok_or("KUC must be exact-pinned")?;
-    Ok(format!("ref: v{exact_version}"))
 }

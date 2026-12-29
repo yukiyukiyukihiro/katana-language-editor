@@ -1,4 +1,11 @@
-pub(crate) const JUSTFILE: &str = include_str!("../../../Justfile");
+pub(crate) const ROOT_RECIPES: &str = include_str!("../../../Justfile");
+pub(crate) const JUSTFILE: &str = concat!(
+    include_str!("../../../Justfile"),
+    include_str!("../../../scripts/recipes/storybook.just"),
+    include_str!("../../../scripts/recipes/reference.just"),
+    include_str!("../../../scripts/recipes/release.just"),
+    include_str!("../../../scripts/recipes/maintenance.just"),
+);
 pub(crate) const LEFTHOOK: &str = include_str!("../../../lefthook.yml");
 pub(crate) const PRE_PUSH_STRICT_HOOK: &str =
     include_str!("../../../.lefthook/pre-push/check-strict.sh");
@@ -8,10 +15,11 @@ pub(crate) const WORKSPACE_MANIFEST: &str = include_str!("../../../Cargo.toml");
 pub(crate) const RELEASE_WORKFLOW: &str = include_str!("../../../.github/workflows/release.yml");
 pub(crate) const TEST_AND_BUILD_WORKFLOW: &str =
     include_str!("../../../.github/workflows/test-and-build.yml");
-pub(crate) const SOURCE_CLOSURE_CONSUMER_WORKFLOW: &str =
-    include_str!("../../../.github/workflows/source-closure.yml");
-pub(crate) const SOURCE_CLOSURE_GENERATION_WORKFLOW: &str =
-    include_str!("../../../.github/workflows/source-closure-generation.yml");
+#[path = "release_gate_composite.rs"]
+mod composite;
+pub(crate) use composite::{
+    Composite, SOURCE_CLOSURE_CONSUMER_WORKFLOW, SOURCE_CLOSURE_GENERATION_WORKFLOW,
+};
 pub(crate) const KLE_HOST_EFFECT_WORKFLOW: &str =
     include_str!("../../../.github/workflows/kle-host-effect.yml");
 pub(crate) const PUBLISH_CRATES: &str = include_str!("../../../scripts/release/publish-crates.sh");
@@ -53,13 +61,21 @@ pub(crate) const RELEASE_WORKFLOW_EVIDENCE: &[&str] = &[
     "- name: Reject partial manual release",
     "if: github.event_name == 'workflow_dispatch' && inputs.publish_crates != true",
     "workflow_dispatch releases must publish crates and run completion audits.",
-    "tag_commit=\"$(git rev-list -n 1 \"refs/tags/${TAG}\")\"",
-    "head_commit=\"$(git rev-parse HEAD)\"",
-    "Tag ${TAG} already exists but does not point to current HEAD.",
+    "uses: ./katana-language-editor/.github/actions/release-toolchain",
+    "run: bash scripts/release/create-tag.sh",
     "- name: Create GitHub Release",
     "- name: Publish crates.io",
     "- name: Verify public release completion",
     "run: just VERSION=\"${{ steps.version.outputs.version }}\" release-completion-audit",
+];
+
+pub(crate) const TAG_SCRIPT: &str = include_str!("../../../scripts/release/create-tag.sh");
+pub(crate) const TAG_SCRIPT_EVIDENCE: &[&str] = &[
+    "git ls-remote --refs origin",
+    "tag_commit=\"$(git rev-list -n 1 \"refs/tags/${TAG}\")\"",
+    "head_commit=\"$(git rev-parse HEAD)\"",
+    "Tag ${TAG} already exists but does not point to current HEAD.",
+    "git push origin \"refs/tags/${TAG}\"",
 ];
 
 pub(crate) const PUBLISH_CRATES_EVIDENCE: &[&str] = &[

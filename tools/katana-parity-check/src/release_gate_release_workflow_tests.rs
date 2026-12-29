@@ -102,7 +102,7 @@ fn release_workflow_rejects_source_closure_artifact_without_attempt() -> Result<
 
 #[test]
 fn release_workflow_rejects_release_check_before_source_closure_download() -> Result<(), String> {
-    let download = "      - name: Download validated source-closure evidence\n        uses: actions/download-artifact@v4\n        with:\n          name: source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}\n          path: katana-language-editor\n\n";
+    let download = "      - name: Download validated source-closure evidence\n        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2\n        with:\n          name: source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}\n          path: katana-language-editor\n\n";
     let without_download = RELEASE_WORKFLOW.replace(download, "");
     let reordered = without_download.replace(
         "      - name: Create release tag\n",
@@ -111,4 +111,37 @@ fn release_workflow_rejects_release_check_before_source_closure_download() -> Re
     let lines = reordered.lines().collect::<Vec<_>>();
     let result = ReleaseGateAudit::validate_release_source_closure_handoff_from_lines(&lines);
     assert_error_contains(result, "before release-check")
+}
+
+#[test]
+fn release_kuc_checkout_matches_the_workspace_before_publication() -> Result<(), String> {
+    let heading = "      - name: Checkout katana-ui-core";
+    let tag = format!("ref: v{}", ReleaseGateAudit::workspace_kuc_version()?);
+    let source = "repository: yukiyukiyukihiro/katana-ui-core";
+    check_kuc(RELEASE_WORKFLOW)?;
+    for (from, to) in [
+        (tag.as_str(), "ref: v0.9.0".to_owned()),
+        (tag.as_str(), "ref: master".into()),
+        (source, "repository: HiroyukiFuruno/katana-ui-core".into()),
+        (heading, format!("{heading}\n        if: false")),
+        (heading, format!("{heading}\n{heading}")),
+        (heading, "      - name: Missing KUC".into()),
+    ] {
+        let changed = RELEASE_WORKFLOW.replacen(from, &to, 1);
+        assert_ne!(changed, RELEASE_WORKFLOW);
+        assert!(check_kuc(&changed).is_err(), "{to}");
+    }
+    let late = RELEASE_WORKFLOW.replacen(
+        heading,
+        &format!("      - name: Release check\n{heading}"),
+        1,
+    );
+    assert_error_contains(check_kuc(&late), "precede Release check")?;
+    Ok(())
+}
+
+fn check_kuc(workflow: &str) -> Result<(), String> {
+    let lines = workflow.lines().collect::<Vec<_>>();
+    let release = ReleaseGateAudit::job_section(&lines, "release")?;
+    ReleaseGateAudit::validate_release_kuc_checkout(release)
 }

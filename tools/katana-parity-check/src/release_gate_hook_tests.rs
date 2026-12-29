@@ -1,12 +1,8 @@
 use crate::release_gate_sources::{LEFTHOOK, PRE_PUSH_GUARD_HOOK, PRE_PUSH_STRICT_HOOK};
 
-fn validate(config: &str, strict_hook: &str, guard_hook: &str) -> Result<(), String> {
-    crate::release_gate_hook::ReleaseGateHookAudit::validate_pre_push_hook_sources(
-        config,
-        strict_hook,
-        guard_hook,
-    )
-}
+#[path = "release_gate_hook_support.rs"]
+mod support;
+use support::validate;
 
 #[test]
 fn current_pre_push_config_and_production_scripts_pass() -> Result<(), String> {

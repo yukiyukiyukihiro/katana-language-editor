@@ -94,8 +94,7 @@ impl ReleaseGateAudit {
         Self::exact_trimmed_line(checkout, "ref: ${{ github.sha }}").map_err(|_| {
             "Release checkout must pin the immutable triggering commit with github.sha".to_string()
         })?;
-
-        Ok(())
+        Self::validate_release_kuc_checkout(release)
     }
 
     fn validate_release_source_closure_inputs(lines: &[&str]) -> Result<(), String> {

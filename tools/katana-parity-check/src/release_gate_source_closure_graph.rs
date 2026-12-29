@@ -19,8 +19,8 @@ pub(crate) struct SourceClosureWorkflowGraph<'a> {
 impl SourceClosureWorkflowGraph<'static> {
     pub(crate) fn active() -> Self {
         Self::new(
-            SOURCE_CLOSURE_GENERATION_WORKFLOW,
-            SOURCE_CLOSURE_CONSUMER_WORKFLOW,
+            SOURCE_CLOSURE_GENERATION_WORKFLOW.as_str(),
+            SOURCE_CLOSURE_CONSUMER_WORKFLOW.as_str(),
             KLE_HOST_EFFECT_WORKFLOW,
         )
     }

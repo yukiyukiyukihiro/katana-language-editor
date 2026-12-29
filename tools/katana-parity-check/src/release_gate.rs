@@ -27,6 +27,7 @@ impl ReleaseGateAudit {
     }
 
     fn validate_release_task_evidence() -> Result<(), String> {
+        validate_recipe_imports(crate::release_gate_sources::ROOT_RECIPES)?;
         for needle in RELEASE_GATE_EVIDENCE {
             if !JUSTFILE.contains(needle) {
                 return Err(format!(
@@ -38,6 +39,12 @@ impl ReleaseGateAudit {
     }
 
     fn validate_workflow_evidence() -> Result<(), String> {
+        crate::release_gate_sources::Composite::validate_calls()?;
+        for needle in crate::release_gate_sources::TAG_SCRIPT_EVIDENCE {
+            if !crate::release_gate_sources::TAG_SCRIPT.contains(needle) {
+                return Err(format!("release tag verification is missing: {needle}"));
+            }
+        }
         for needle in RELEASE_WORKFLOW_EVIDENCE {
             if !RELEASE_WORKFLOW.contains(needle) {
                 return Err(format!(
@@ -109,6 +116,19 @@ impl ReleaseGateAudit {
         validate_release_check_dependencies(lines[release_check_index])?;
         validate_release_verify_invocation(lines, release_check_index)
     }
+}
+
+fn validate_recipe_imports(source: &str) -> Result<(), String> {
+    let imports = source.lines().filter(|line| line.starts_with("import"));
+    if !imports.eq([
+        "import 'scripts/recipes/storybook.just'",
+        "import 'scripts/recipes/reference.just'",
+        "import 'scripts/recipes/release.just'",
+        "import 'scripts/recipes/maintenance.just'",
+    ]) {
+        return Err("Justfile imports do not match the audited recipe set".into());
+    }
+    Ok(())
 }
 
 fn validate_release_check_dependencies(release_check_line: &str) -> Result<(), String> {

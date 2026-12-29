@@ -1,6 +1,8 @@
 use crate::release_gate::ReleaseGateAudit;
 use manifest::LockedHistoryManifest;
 
+#[path = "release_gate_locked_history/cache.rs"]
+mod cache;
 #[path = "release_gate_locked_history/manifest.rs"]
 mod manifest;
 
@@ -62,7 +64,7 @@ const PREPARE_BLOCK: &[&str] = &[
 ];
 const ACCEPTANCE_MKDIR: &str = "mkdir -p /workspace/tmp/acceptance";
 const OFFLINE_EXPORT: &str = "export CARGO_NET_OFFLINE=true";
-const FINAL_EXEC: &str = "exec xvfb-run --auto-servernum --server-args='-screen 0 1280x1024x24 -nolisten tcp' just JOBS=1 \"$task\"";
+pub(super) const FINAL_EXEC: &str = "exec xvfb-run --auto-servernum --server-args='-screen 0 1280x1024x24 -nolisten tcp' bash /workspace/scripts/testing/isolated-linux/with-dependency-cache.sh just JOBS=1 \"$task\"";
 pub(super) struct LockedHistoryGate;
 
 impl LockedHistoryGate {
@@ -73,6 +75,7 @@ impl LockedHistoryGate {
     ) -> Result<(), String> {
         validate_recipes(justfile)?;
         LockedHistoryManifest::validate(manifest_source)?;
+        cache::validate()?;
         validate_fetch(entrypoint)
     }
 }

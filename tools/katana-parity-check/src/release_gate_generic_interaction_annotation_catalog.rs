@@ -53,7 +53,7 @@ fn validate_catalog_upload(assemble: &[&str]) -> Result<(), String> {
     let upload =
         ReleaseGateAudit::step_section(assemble, "Upload generic interaction annotation catalog")?;
     for expected in [
-        "uses: actions/upload-artifact@v4",
+        "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
         "name: source-closure-generic-interaction-annotations-${{ github.run_id }}",
         "path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json",
         "if-no-files-found: error",
@@ -91,7 +91,7 @@ fn validate_mapping_input_upload(assemble: &[&str]) -> Result<(), String> {
     let upload = ReleaseGateAudit::step_section(assemble, "Upload source mapping input")?;
     let paths = mapping_input_paths().map(|path| format!("katana-language-editor/{path}"));
     let required = [
-        "uses: actions/upload-artifact@v4",
+        "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2",
         "name: source-closure-mapping-input-${{ github.run_id }}",
         "if-no-files-found: error",
     ];
