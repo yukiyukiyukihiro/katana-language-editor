@@ -14,6 +14,9 @@ use katana_ui_core::text_surface::{
 use std::cell::RefCell;
 use std::rc::Rc;
 
+#[path = "ordered_history_prefix_contract/boundary.rs"]
+mod boundary;
+
 const VIEWPORT: Vec2 = Vec2::new(320.0, 180.0);
 const INITIAL: &str = "base";
 const SUFFIX: &str = "!";
