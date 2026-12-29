@@ -20,6 +20,7 @@ const FILE_CURRENT_INVALID_LINE: usize = 45;
 pub(super) struct Case<'a> {
     pub(super) fixture: &'a OpenFixture,
     pub(super) context: &'a ValidationContext,
+    pub(super) embedded: &'a ValidatedReferenceClosure,
     pub(super) reference: &'a ValidatedReferenceClosure,
 }
 
@@ -52,6 +53,7 @@ pub(super) fn with_positive(
     let case = Case {
         fixture: &fixture,
         context: &context,
+        embedded: embedded.source_reference()?,
         reference,
     };
     baseline(&case)?;

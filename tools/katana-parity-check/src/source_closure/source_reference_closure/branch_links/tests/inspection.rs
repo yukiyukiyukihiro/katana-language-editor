@@ -42,13 +42,10 @@ fn check(case: &Case<'_>) -> Result<(), String> {
     let mut foreign = binding.clone();
     foreign.t2.unbound_branches.swap(0, 1);
     assert!(case.reference.inspect_branches(&foreign).is_err());
-    let embedded = case.fixture.validated(case.context)?;
-    assert!(
-        embedded
-            .source_reference()?
-            .inspect_branches(binding)
-            .is_err()
-    );
+    let Err(reason) = case.embedded.inspect_branches(binding) else {
+        return Err("inspection admitted an embedded-only reference".into());
+    };
+    assert!(reason.contains("provided SDK"), "{reason}");
     Ok(())
 }
 
