@@ -1,45 +1,10 @@
 """Portable synthetic regressions for the copied Running-record parser."""
 
-import json
-from pathlib import Path
 import unittest
 
 from . import msrv_messages as PARSER
-
-def cargo_shell_quote(value):
-    return "'" + value.replace("'", "'\\''") + "'"
-
-
-def running_record(description):
-    env = "CARGO_PKG_DESCRIPTION=" + cargo_shell_quote(description)
-    return ("    Running `" + env + " /toolchain/bin/rustc --crate-name sample "
-            "--out-dir /tmp/out --emit metadata -C extra-filename=-abc src/lib.rs`\n").encode()
-
-
-def descriptions():
-    metadata_path = Path(__file__).resolve().parent / "prefixedsupport/resources/metadata.json"
-    packages = json.loads(metadata_path.read_text(encoding="utf-8"))["packages"]
-    return [package["description"] for package in packages
-            if isinstance(package.get("description"), str)
-            and ("\n" in package["description"] or "`" in package["description"])]
-
-
-METADATA_CASE_IDS = (
-    "metadata-00", "metadata-01", "metadata-02", "metadata-03", "metadata-04",
-    "metadata-05", "metadata-06", "metadata-07", "metadata-08", "metadata-09",
-    "metadata-10", "metadata-11", "metadata-12", "metadata-13", "metadata-14",
-    "metadata-15", "metadata-16", "metadata-17", "metadata-18", "metadata-19",
-    "metadata-20", "metadata-21", "metadata-22", "metadata-23", "metadata-24",
-    "metadata-25", "metadata-26", "metadata-27", "metadata-28", "metadata-29",
-    "metadata-30", "metadata-31", "metadata-32", "metadata-33", "metadata-34",
-    "metadata-35", "metadata-36", "metadata-37", "metadata-38", "metadata-39",
-    "metadata-40", "metadata-41", "metadata-42", "metadata-43", "metadata-44",
-    "metadata-45", "metadata-46", "metadata-47", "metadata-48", "metadata-49",
-    "metadata-50", "metadata-51", "metadata-52", "metadata-53", "metadata-54",
-    "metadata-55", "metadata-56", "metadata-57", "metadata-58", "metadata-59",
-    "metadata-60", "metadata-61", "metadata-62", "metadata-63", "metadata-64",
-    "metadata-65", "metadata-66", "metadata-67", "metadata-68", "metadata-69",
-    "metadata-70", "metadata-71", "metadata-72", "metadata-73",
+from .prefixedsupport.capture_sample_running_records import (
+    METADATA_CASE_IDS, descriptions, running_record,
 )
 
 

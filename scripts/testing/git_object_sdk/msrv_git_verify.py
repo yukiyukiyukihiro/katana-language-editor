@@ -1,10 +1,11 @@
 """Pure complete collector-domain verification; never starts Git or writes files."""
 
-import os
 from pathlib import Path
 import re
 
 from . import msrv_files as F, msrv_git as G, msrv_git_collect as C
+from .msrv_git_verify_domain import layout, reachable
+from .msrv_git_verify_fixture import revalidate_alias_fixture, revalidate_fixture
 
 
 def shape(value, keys, label):
@@ -24,39 +25,6 @@ def descriptor(value, expected):
             or not re.fullmatch(r"[0-9a-f]{64}", value["sha256"])):
         raise ValueError("descriptor exact path/hash schema")
     return F.receipt(value)
-
-
-def layout(area, files, directories):
-    observed_files = set(F.tree_files(area))
-    observed_directories = {area}
-    for directory, children, _ in os.walk(area, followlinks=False, onerror=F.walk_error):
-        for child in children:
-            observed_directories.add(F.safe(Path(directory) / child, directory=True))
-    if observed_files != files or observed_directories != directories:
-        raise ValueError("complete collector artifact/layout domain differs")
-
-
-def reachable(record):
-    objects = record["objects"]
-    needed = {record["revision"]}
-    commit = G.object_bytes(record["revision"], objects, "commit")
-    tree = commit.split(b"\n", 1)[0][5:].decode("ascii")
-    for part in G.package_parts(record["package_path"]):
-        needed.add(tree)
-        mode, tree = G.tree_rows(tree, objects)[part.encode("utf-8")]
-        if mode != b"40000":
-            raise ValueError("package ancestor not tree")
-    work = [(tree, 0)]
-    expanded = 0
-    while work:
-        tree, depth = work.pop()
-        expanded += 1
-        if depth > 128 or expanded > C.OBJECT_COUNT:
-            raise ValueError("complete object traversal cap")
-        needed.add(tree)
-        work.extend((oid, depth + 1) for mode, oid in G.tree_rows(tree, objects).values() if mode == b"40000")
-    if set(objects) != needed:
-        raise ValueError("exact reachable object domain differs")
 
 
 def _revalidate(frame, metadata, lock, binary, expected_hash, *, _alias=False):
@@ -212,25 +180,8 @@ def revalidate_and_source_map(frame, metadata, lock):
     return _revalidate(frame, metadata, lock, C.GIT, C.GIT_SHA256)
 
 
-def revalidate_fixture(frame, metadata, lock, *, fixture_scope, binary, expected_hash):
-    scope = F.safe(fixture_scope, directory=True)
-    if not F.safe(frame, directory=True).is_relative_to(scope):
-        raise ValueError("fixture frame outside own scope")
-    for package in metadata["packages"]:
-        if not F.safe(package["manifest_path"]).is_relative_to(scope):
-            raise ValueError("fixture source outside own scope")
-    return _revalidate(frame, metadata, lock, binary, expected_hash)
-
-
 def revalidate_alias_and_source_map(frame, metadata, lock):
     return _revalidate(frame, metadata, lock, C.GIT, C.GIT_SHA256, _alias=True)
 
-
-def revalidate_alias_fixture(frame, metadata, lock, *, fixture_scope, binary, expected_hash):
-    scope = F.safe(fixture_scope, directory=True)
-    if not F.safe(frame, directory=True).is_relative_to(scope):
-        raise ValueError("fixture frame outside own scope")
-    for package in metadata["packages"]:
-        if not F.safe(package["manifest_path"]).is_relative_to(scope):
-            raise ValueError("fixture source outside own scope")
-    return _revalidate(frame, metadata, lock, binary, expected_hash, _alias=True)
+__all__ = ["_revalidate", "revalidate_and_source_map", "revalidate_fixture",
+           "revalidate_alias_and_source_map", "revalidate_alias_fixture"]

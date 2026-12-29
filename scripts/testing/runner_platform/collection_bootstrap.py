@@ -1,13 +1,53 @@
 """Isolated stdlib-first child entry; no checkout import precedes verification."""
 
-import hashlib
 import importlib.machinery
-import json
-import os
-from pathlib import Path
 import sys
-import sysconfig
 
+
+class SourceOnly(importlib.machinery.SourceFileLoader):
+    def __init__(self, fullname, path, expected):
+        super().__init__(fullname, path)
+        self.expected = expected
+
+    def get_code(self, fullname):
+        source = self.get_data(self.path)
+        if self.expected is not None and sha(source) != self.expected:
+            raise ImportError(f"unreviewed import bytes: {fullname}")
+        return self.source_to_code(source, self.path)
+
+
+class BootstrapSources(importlib.machinery.PathFinder):
+    @classmethod
+    def find_spec(cls, fullname, path=None, target=None):
+        spec = super().find_spec(fullname, path, target)
+        if spec is not None and type(spec.loader) is importlib.machinery.SourceFileLoader:
+            spec.loader = SourceOnly(fullname, spec.origin, None)
+        return spec
+
+
+def from_sources(load):
+    # 空の専用prefixでは標準ライブラリのpyc探索を省き、checkout追加前に元へ戻す。
+    isolated = __name__ == "__main__" and sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode
+    if not isolated:
+        return load()
+    index = sys.meta_path.index(importlib.machinery.PathFinder)
+    sys.meta_path[index] = BootstrapSources
+    try:
+        return load()
+    finally:
+        sys.meta_path[index] = importlib.machinery.PathFinder
+
+
+def bootstrap_imports():
+    import hashlib
+    import json
+    import os
+    from pathlib import Path
+    import sysconfig
+    return hashlib, json, os, Path, sysconfig
+
+
+hashlib, json, os, Path, sysconfig = from_sources(bootstrap_imports)
 PREFIX = "--kle-collect-only="
 STDLIB = Path(sysconfig.get_path("stdlib")).resolve()
 STDLIB_PATHS = tuple(sys.path)
@@ -41,18 +81,6 @@ def verified_path(root, relative):
         if current.is_symlink():
             raise ValueError("symlink in admission path")
     return path
-
-
-class SourceOnly(importlib.machinery.SourceFileLoader):
-    def __init__(self, fullname, path, expected):
-        super().__init__(fullname, path)
-        self.expected = expected
-
-    def get_code(self, fullname):
-        source = self.get_data(self.path)
-        if self.expected is not None and sha(source) != self.expected:
-            raise ImportError(f"unreviewed import bytes: {fullname}")
-        return self.source_to_code(source, self.path)
 
 
 class Origins:
@@ -142,7 +170,7 @@ def main():
         raise ValueError("exact collection sentinel required")
     context_path = Path(sys.argv[1][len(PREFIX):])
     verify_cache_prefix(context_path)
-    preload_collector_stdlib()
+    from_sources(preload_collector_stdlib)
     context = decode(context_path.read_bytes())
     root = Path(context["root"])
     if not root.is_absolute() or root != root.resolve(strict=True):

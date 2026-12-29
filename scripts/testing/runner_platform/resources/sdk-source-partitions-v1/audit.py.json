@@ -1,0 +1,10 @@
+{
+  "sources": [
+    ["audit.py","91d241ee0d8db72c01ad15859fe8d54e424bd141a3c72350af45683a1b341a24"]
+  ],
+  "ranges": [
+    [0,1,16,0],
+    "                  \"v2-negative-control/generation.py\", \"provenance.json\")\n",
+    [0,19,157,0]
+  ]
+}

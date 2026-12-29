@@ -2,6 +2,7 @@
 
 import ast
 
+from .definition_paths import source_id
 from .common import ALIASES, InventoryError, digest
 from .import_resolution import base_class, module_path, passive_dataclass, shadows_builtin, unique_class
 from .main_entry import main_entry
@@ -163,7 +164,7 @@ def class_rows(cls, tree, trees, rel, modules):
             if not (isinstance(call, ast.Attribute) and isinstance(call.value, ast.Name)
                     and call.value.id in modules and call.attr in {"skip", "skipIf", "skipUnless", "expectedFailure"}):
                 raise InventoryError(f"unresolved test decorator: {rel}::{cls.name}.{method.name}")
-        rows.append({"source_id": f"{rel}::{cls.name}.{method.name}",
+        rows.append({"source_id": source_id(rel, f"{cls.name}.{method.name}"),
                      "definition_hash": (context := digest(ast.dump(method, include_attributes=False).encode())),
                      "collection_mode": "main_only" if main_only else "discover",
                      "runtime_aliases": [f"__main__.{ALIASES[rel][1]}.{method.name}"] if main_only else [],

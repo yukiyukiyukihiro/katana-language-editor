@@ -1,11 +1,12 @@
 """Collect every semantic failure without discarding later diagnostics."""
 
+from .definition_paths import definition_path
 from .event_records import Violation
 
 
 def inventory_owners(inventory):
     sources = [row["source_id"] for row in inventory["rows"]]
-    return {"module": {source.split("::")[0] for source in sources},
+    return {"module": {definition_path(source) for source in sources},
             "class": {source.rsplit(".", 1)[0] for source in sources}, "runner": {"runner"}}
 
 

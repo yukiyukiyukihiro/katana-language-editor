@@ -54,7 +54,7 @@ class LogProofTests(unittest.TestCase):
 
     def test_official_full_host_repo_command(self):
         self.assertEqual(log_command(123, 7, 2), ["gh", "run", "view", "123", "--repo",
-                         "github.com/HiroyukiFuruno/katana-language-editor", "--job", "7", "--attempt", "2", "--log"])
+                         "github.com/yukiyukiyukihiro/katana-language-editor", "--job", "7", "--attempt", "2", "--log"])
         for value in (True, 0, -1, "https://unknown.invalid"):
             with self.assertRaises(ValueError):
                 log_command(123, value, 2)

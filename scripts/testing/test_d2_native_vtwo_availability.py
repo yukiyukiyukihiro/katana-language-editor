@@ -17,6 +17,20 @@ def record(event=None, **changes):
     return reconstruct(env, CHECKOUT, SOURCES, packed({} if event is None else event))
 
 
+def release_guard(name, predicate):
+    guard = ("github.event_name == 'workflow_dispatch' && "
+             "github.ref == 'refs/heads/master' && github.ref_protected")
+    if name == "native-ime":
+        guard += " && inputs.publish_crates == true"
+    expected = f"({guard}) || (\n        {predicate}\n      )"
+    if name == "release":
+        nested = expected.replace("\n", "\n  ")
+        expected = f"always() && (\n        {nested}\n      )"
+        return ("    needs: [source-closure, d2-native, native-ime]\n"
+                f"    if: >\n      {expected}\n")
+    return f"    if: >\n      {expected}\n"
+
+
 class AvailabilityTests(unittest.TestCase):
     def test_c_release_predicate_source_is_not_relaxed(self):
         path = Path(__file__).parent / "d2_native/c-release-contract.txt"
@@ -24,10 +38,18 @@ class AvailabilityTests(unittest.TestCase):
         predicate = ("github.event.pull_request.merged == true &&\n"
                      "        github.event.pull_request.head.repo.full_name == github.repository &&\n"
                      "        startsWith(github.event.pull_request.head.ref, 'release/v')")
-        self.assertEqual(source.count(predicate), 2)
-        self.assertEqual(source.count(predicate.replace("        ", "          ")), 1)
-        protected_manual = "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected) || ("
-        self.assertEqual(source.count(protected_manual), 3)
+        live = (Path(__file__).resolve().parents[2] / ".github/workflows/release.yml").read_text()
+        for name, constant in (("source-closure", "SOURCE_CLOSURE_CALL"),
+                               ("d2-native", "NATIVE_CALL"), ("native-ime", "IME_CALL"),
+                               ("release", "PREAMBLE")):
+            end = "    runs-on:" if name == "release" else "    uses:"
+            for contents in (source, live):
+                with self.subTest(job=name, archived=contents is source):
+                    prefix = f'const RELEASE_{constant}: &str = r#"' if contents is source else '\n'
+                    start = prefix + f"  {name}:\n"
+                    self.assertEqual(contents.count(start), 1)
+                    condition = contents.split(start, 1)[1].split(end, 1)[0]
+                    self.assertEqual(condition, release_guard(name, predicate))
         self.assertNotIn("event_snapshot", source)
 
     def test_documented_empty_fork_proves_checkout_not_details(self):

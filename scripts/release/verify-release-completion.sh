@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 version_output="$(bash "${SCRIPT_DIR}/verify-version.sh" "${1:-}")"
 version="$(awk -F= '$1 == "version" { print $2 }' <<< "${version_output}")"
 version_bare="$(awk -F= '$1 == "version_bare" { print $2 }' <<< "${version_output}")"
-RELEASE_REPO="${RELEASE_REPO:-HiroyukiFuruno/katana-language-editor}"
+RELEASE_REPO="${RELEASE_REPO:-yukiyukiyukihiro/katana-language-editor}"
 expected_release_commit="${EXPECTED_RELEASE_COMMIT:-$(git rev-parse HEAD)}"
 
 remote_tag_refs="$(git ls-remote --tags origin "refs/tags/${version}" "refs/tags/${version}^{}")"

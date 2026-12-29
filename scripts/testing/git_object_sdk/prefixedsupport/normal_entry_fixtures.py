@@ -4,11 +4,12 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-import tempfile
 import types
 import unittest
 
-from .msrv_fixtures import RESOURCES, runtime_directory
+from .controller_images import image
+from .normal_entry_directories import DirectoryFixture
+from .msrv_fixtures import RESOURCES
 from .. import contract as C
 
 PIN_SHA256 = 'a23789130c230be447b0f8eb902de8e2c8185dde56a7430738fb9881978cc52d'
@@ -41,7 +42,10 @@ def authenticated_manifest17():
 
 
 def authenticated_guard(path, expected, *, name='normal_entry_frame_guard', package='', module=None):
-    raw = authenticated_bytes(path, expected)
+    if path.parent.name == "controller" and path.name in ("frame_guard.py", "measure.py"):
+        raw = image(path, expected)
+    else:
+        raw = authenticated_bytes(path, expected)
     guard = types.ModuleType(name) if module is None else module
     guard.__file__ = str(path)
     guard.__package__ = package
@@ -62,10 +66,14 @@ def require_controller_inventory(controller, pins):
     if {p.name for p in controller.iterdir()} != required_sdk | required_resolver:
         raise ValueError('controller source inventory must be exact SDK10 plus resolver5')
     for name, expected in resolver.items():
-        authenticated_bytes(controller / name, expected)
+        if name == 'resolver_guard.py':
+            from .resolver_sources import guard_sources
+            guard_sources(controller / name, expected)
+        else:
+            image(controller / name, expected)
 
 
-class ModuleFixture:
+class ModuleFixture(DirectoryFixture):
     def __init__(self, module_file):
         source = Path(module_file).absolute()
         self.root = source.parents[3]
@@ -79,80 +87,15 @@ class ModuleFixture:
             raise
         self.pins = json.loads(pins_raw)
         for relative, expected in self.pins['data'].items():
-            if checksum(DATA / relative) != expected:
+            if relative == 'original-run.sh.data':
+                self.original_run = image(DATA / relative, expected)
+            elif checksum(DATA / relative) != expected:
                 raise ValueError('fixture data changed: ' + relative)
         for name, expected in self.pins['graph'].items():
             if checksum(RESOURCES / name) != expected:
                 raise ValueError('saved original graph changed: ' + name)
-        self.temporary = tempfile.TemporaryDirectory(
-            prefix=source.stem + '-', dir=runtime_directory(self.root))
-        self.run = Path(self.temporary.name)
-        self.evidence = self.run.with_suffix('.fixture.json')
-        self.closed = False
-        self.mapping_output = None
-        self.mapping_owned = []
-        (self.run / 'scratch').mkdir()
-        self.record = {'module': source.stem, 'source_root': str(self.root), 'run': str(self.run),
-                       'exclusive': True, 'pins_sha256': PIN_SHA256, 'graph': self.pins['graph'],
-                       'setup_complete': False, 'cleanup_complete': False}
-        self.save()
-
-    def save(self):
-        self.evidence.write_text(json.dumps(self.record, sort_keys=True, indent=2) + '\n')
-
-    def close(self):
-        if self.closed:
-            return
-        try:
-            self.release_mapping_anchor()
-        finally:
-            self.temporary.cleanup()
-            self.closed = True
-            self.record['cleanup_complete'] = not self.run.exists()
-            self.save()
-
-    def release_mapping_anchor(self):
-        while self.mapping_owned:
-            path = self.mapping_owned[-1]
-            # 成功したmkdirの空directoryだけを戻し、非空・非所有の履歴は削除しない。
-            path.rmdir()
-            self.mapping_owned.pop()
-            self.record.setdefault('mapping_removed', []).append(str(path))
-        if self.mapping_output is not None:
-            self.record['mapping_anchor_cleanup'] = not self.mapping_output.exists()
-
-    def create_mapping_directory(self, path):
-        path.mkdir()
-        self.mapping_owned.append(path)
-        self.record.setdefault('mapping_created', []).append(str(path))
-
-    def prepare_mapping_anchor(self):
-        from .. import acceptance, msrv_files
-        output = self.root / acceptance.FUTURE
-        frame = output / 'frame'
-        msrv_files.safe(output.parent, directory=True)
-        try:
-            self.create_mapping_directory(output)
-        except FileExistsError:
-            msrv_files.safe(output, directory=True)
-            msrv_files.safe(frame, directory=True)
-            if acceptance.fixed(frame) != output:
-                raise ValueError('fixture mapping output differs')
-            # 借用はA.fixedの純粋なpath検査だけ。内容参照・seal・consume・cleanupはしない。
-            self.record['mapping_anchor'] = str(output)
-            self.record['mapping_borrowed'] = True
-            return
-        self.mapping_output = output
-        try:
-            self.create_mapping_directory(frame)
-            msrv_files.safe(output, directory=True)
-            if acceptance.fixed(frame) != output:
-                raise ValueError('fixture mapping output differs')
-        except BaseException:
-            self.release_mapping_anchor()
-            raise
-        self.record['mapping_anchor'] = str(output)
-        self.record['mapping_borrowed'] = False
+        self.pin_sha256 = PIN_SHA256
+        self.initialize(source, self.pins)
 
     def prepare_tiny_child(self):
         source = self.root / SDK / 'tiny_process.py'
@@ -166,9 +109,8 @@ class ModuleFixture:
         source_sdk = self.root / SDK
         controller = source_sdk / 'controller'
         require_controller_inventory(controller, self.pins)
-        for name, expected in self.pins['controllers'].items():
-            if name != 'frame_guard.py':
-                authenticated_bytes(controller / name, expected)
+        controllers = {name: image(controller / name, expected)
+                       for name, expected in self.pins['controllers'].items()}
         guard = authenticated_guard(controller / 'frame_guard.py', self.pins['controllers']['frame_guard.py'])
         self.guard = guard
         self.guard_root = self.run / 'guard-root'
@@ -215,8 +157,9 @@ class ModuleFixture:
         self.output = self.guard_root / acceptance.FUTURE
         self.frame = self.output / 'frame'
         for directory in (self.output / 'controller', self.frame / 'controller'):
-            for name in self.pins['controllers']:
-                copy(controller / name, directory / name)
+            directory.mkdir(parents=True, exist_ok=True)
+            for name, raw in controllers.items():
+                (directory / name).write_bytes(raw)
         for name in guard.FRAME_INPUTS:
             copy(DATA / ('frame/' + name + '.data'), self.frame / name)
         guard.seal_frame(self.frame, self.guard_root)

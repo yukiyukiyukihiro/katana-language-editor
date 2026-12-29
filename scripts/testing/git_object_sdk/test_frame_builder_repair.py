@@ -1,87 +1,19 @@
 """ALL3 virtual-boundary regressions; never prepare a real attempt or cache."""
 
 import ast
-import contextlib
-import json
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 from . import test_frame_builder as original
+from .prefixedsupport.builder_cases_virtual import VirtualFrame, check_fresh_manifest, check_rebound, mutate_parent_case
 from .prefixedsupport.frame_builder_fixtures import initial_inputs
 
 B = original.B
 
 
-class VirtualFrame:
-    def __init__(self):
-        self.g = B.guard()
-        self.files = {}
-        self.reads = []
-        self.dumps = []
-        self.source = B.ROOT / 'scripts/testing/unit-source.py'
-        self.sources = sorted([self.source, B.ADMISSION])
-        self.files[self.source] = b'unit source\n'
-        self.json(B.ADMISSION, dict(schema_version=1, kind='collection_admission', review='unit only',
-            files=[dict(path=self.source.relative_to(B.ROOT).as_posix(), sha256=self.g.sha(self.files[self.source]))]))
-        self.json(B.BASE / 'candidate-input-observation.json', dict(candidate_only=True, retained_old='unchanged'))
-        self.files[B.HISTORY] = b'unit historical source17'
-        self.files[B.CORRECTION] = b'unit correction'
-        for name in self.g.CONTROLLERS:
-            raw = ('unit controller ' + name).encode()
-            self.files[B.CONTROLLER / name] = raw
-            self.files[B.BASE / 'retained/controller15' / name] = raw
-        self.files[self.g.ENGINE / 'resolver_frame_builder.py'] = b'unit builder'
-
-    def json(self, path, value):
-        self.files[path] = json.dumps(value, sort_keys=True).encode()
-
-    def read(self, path, *args):
-        path = Path(path)
-        self.reads.append(path)
-        return self.files[path]
-
-    def safe(self, path, directory=False):
-        path = Path(path)
-        if directory and path == self.g.OUT.parent:
-            return path
-        self.g.require(any(p.is_relative_to(path) and p != path for p in self.files) if directory
-                       else path in self.files, 'virtual input absent')
-        return path
-
-    def walk(self, root, **kwargs):
-        directories = {root}
-        for path in self.files:
-            if path.is_relative_to(root):
-                directories.update(parent for parent in path.parents if parent.is_relative_to(root))
-        for directory in sorted(directories):
-            yield str(directory), sorted(p.name for p in directories if p != directory and p.parent == directory), \
-                sorted(p.name for p in self.files if p.parent == directory)
-
-    def iterdir(self, path):
-        if path != B.CONTROLLER:
-            raise AssertionError('unexpected enumeration: ' + str(path))
-        return iter(sorted(p for p in self.files if p.parent == path))
-
-    def dump(self, path, value):
-        self.g.require(path not in self.files, 'exclusive virtual output')
-        self.dumps.append(path)
-        self.json(path, value)
-
-    def opened(self):
-        stack = contextlib.ExitStack()
-        for target, name, value in ((self.g, 'read', self.read), (self.g, 'safe', self.safe),
-                (self.g, 'dump', self.dump), (B, 'source_files', lambda root: self.sources),
-                (B.os, 'walk', self.walk)):
-            stack.enter_context(patch.object(target, name, value))
-        frame = self
-        stack.enter_context(patch.object(Path, 'iterdir', lambda path: frame.iterdir(path)))
-        stack.enter_context(patch.object(B.os.path, 'lexists', return_value=False))
-        stack.enter_context(patch.object(Path, 'mkdir', side_effect=AssertionError('attempt mkdir forbidden')))
-        return stack
-
-
 class PortableInitialInputs(unittest.TestCase):
+
     def test_original_schema_setup_never_calls_initial_strict_read_or_load(self):
         guard = B.guard()
         case = original.ReviewSchema('test_real_validate_review_accepts_complete_schema')
@@ -114,8 +46,9 @@ class PortableInitialInputs(unittest.TestCase):
 
 
 class ClosedWorldAndSource(unittest.TestCase):
+
     def setUp(self):
-        self.frame = VirtualFrame()
+        self.frame = VirtualFrame(B)
         self.frame_context = self.frame.opened()
         self.addCleanup(self.frame_context.close)
         self.g = self.frame.g
@@ -200,17 +133,7 @@ class ClosedWorldAndSource(unittest.TestCase):
             B.verify_pins(self.g)
 
     def test_old469_absent_current_manifest_is_fresh_and_non_circular(self):
-        old = B.BASE.parent / 'dependency-resolver-actual-adoption-20261024/EXPECTED-SOURCE-469-FORMATTED.json'
-        self.assertNotIn(old, self.frame.files)
-        self.seal()
-        manifest = self.g.load(B.CURRENT_SOURCE)
-        self.assertNotIn(old, self.frame.reads)
-        self.assertEqual(manifest['files'], {p.relative_to(B.ROOT).as_posix(): self.g.sha(self.frame.files[p])
-                                           for p in self.frame.sources})
-        self.assertEqual(manifest['collection_admission'], self.g.descriptor(B.ADMISSION))
-        self.assertEqual(manifest['input_snapshot'], self.g.descriptor(B.BASE / 'candidate-input-observation.json'))
-        self.assertNotIn(B.CURRENT_SOURCE.relative_to(B.ROOT).as_posix(), manifest['files'])
-        self.assertNotIn('SOURCE469', vars(B))
+        check_fresh_manifest(self, B)
 
     def test_current_manifest_tamper_rejected(self):
         self.seal()
@@ -219,15 +142,7 @@ class ClosedWorldAndSource(unittest.TestCase):
             B.verify_pins(self.g)
 
     def test_rebound_current_manifest_still_requires_actual_source_match(self):
-        self.seal()
-        manifest = self.g.load(B.CURRENT_SOURCE)
-        manifest['files'][self.frame.source.relative_to(B.ROOT).as_posix()] = '0' * 64
-        self.frame.json(B.CURRENT_SOURCE, manifest)
-        pins = self.g.load(B.BASE / 'PIN-MANIFEST.json')
-        pins['candidate_artifacts'][B.CURRENT_SOURCE.relative_to(B.ROOT).as_posix()] = self.g.sha(self.frame.files[B.CURRENT_SOURCE])
-        self.frame.json(B.BASE / 'PIN-MANIFEST.json', pins)
-        with self.assertRaisesRegex(ValueError, 'current source manifest drift'):
-            B.verify_pins(self.g)
+        check_rebound(self, B)
 
     def test_input_snapshot_tamper_rejected(self):
         self.seal()
@@ -266,28 +181,15 @@ class ClosedWorldAndSource(unittest.TestCase):
 
 
 class ParentBeforeAttempt(unittest.TestCase):
+
     def test_current_source_tamper_refuses_parent_before_any_mkdir(self):
         for case in ('extra-controller', 'extra-sdk', 'extra-artifact', 'missing-sdk', 'missing-artifact',
                      'modified-sdk', 'modified-artifact', 'current-manifest', 'current-source'):
             with self.subTest(case=case):
-                frame = VirtualFrame()
+                frame = VirtualFrame(B)
                 with frame.opened():
                     B.seal_candidate(frame.g)
-                    if case == 'extra-controller':
-                        frame.files[B.CONTROLLER / 'sixteenth.py'] = b'extra'
-                    elif case == 'extra-sdk':
-                        frame.files[frame.g.ENGINE / 'unreviewed.py'] = b'extra'
-                    elif case == 'extra-artifact':
-                        frame.files[B.BASE / 'unreviewed.data'] = b'extra'
-                    elif case == 'missing-sdk':
-                        del frame.files[frame.g.ENGINE / 'resolver_frame_builder.py']
-                    elif case == 'missing-artifact':
-                        del frame.files[B.BASE / 'retained/controller15' / frame.g.CONTROLLERS[0]]
-                    else:
-                        target = {'modified-sdk': frame.g.ENGINE / 'resolver_frame_builder.py',
-                                  'modified-artifact': B.BASE / 'retained/controller15' / frame.g.CONTROLLERS[0],
-                                  'current-manifest': B.CURRENT_SOURCE, 'current-source': frame.source}[case]
-                        frame.files[target] += b'changed'
+                    mutate_parent_case(frame, case)
                     with self.assertRaises(ValueError):
                         B.prepare_parent(frame.g, True)
 

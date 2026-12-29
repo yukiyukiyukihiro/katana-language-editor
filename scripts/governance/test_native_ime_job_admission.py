@@ -23,8 +23,8 @@ RUN = {
     "id": 9001, "run_attempt": 2, "head_sha": SHA, "workflow_id": 77,
     "path": ".github/workflows/release.yml", "event": "workflow_dispatch",
     "status": "completed", "conclusion": "success",
-    "repository": {"full_name": "HiroyukiFuruno/katana-language-editor"},
-    "head_repository": {"full_name": "HiroyukiFuruno/katana-language-editor"},
+    "repository": {"full_name": "yukiyukiyukihiro/katana-language-editor"},
+    "head_repository": {"full_name": "yukiyukiyukihiro/katana-language-editor"},
 }
 def steps(*, numbers=None, names=STEP_NAMES):
     numbers = numbers or (1, 2, 4, 5, 6, 7)

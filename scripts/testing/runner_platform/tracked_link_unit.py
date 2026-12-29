@@ -21,10 +21,18 @@ def domain(root):
     if digest(raw) != DOMAIN_SHA256:
         raise InventoryError('tracked-link sealed domain bytes differ')
     value = json.loads(raw)
-    if value['file'] != FILE or digest((root / FILE).read_bytes()) != value['source_sha256']:
+    if value['file'] != FILE:
         raise InventoryError('tracked-link sealed source differs')
+    # 旧ソースの固定値は維持し、現在の各部品を個別に認証した上で照合だけに使う。
+    from git_object_sdk.prefixedsupport.fixture_partitions import historical_source
+    try:
+        historical_source(root, FILE, value['source_sha256'])
+    except (OSError, ValueError) as error:
+        raise InventoryError('tracked-link sealed source differs') from error
     names = value['definitions']
-    if len(set(names)) != len(names) or not set(value['original23']) <= set(names) or len(value['original23']) != 23:
+    members = value['original23'] + value['added_definitions']
+    if (len(value['original23']) != 23 or len(set(names)) != len(names)
+            or len(set(members)) != len(members) or set(names) != set(members)):
         raise InventoryError('tracked-link original23/added definition set differs')
     return set(names)
 

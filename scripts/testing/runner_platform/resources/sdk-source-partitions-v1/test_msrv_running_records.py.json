@@ -1,0 +1,16 @@
+{
+  "sources": [
+    ["test_msrv_running_records.py","762790c27ca2b3aec943eb9d46a7e41cb5ab3b3a273f7a06d0741651e6d9dd52"],
+    ["prefixedsupport/capture_sample_running_records.py","1ee55971379854c55a958ee02e6ea57824c7b2e2f270f0e0ddea608439c79093"]
+  ],
+  "ranges": [
+    [0,1,2,0],
+    [1,1,2,0],
+    [0,3,5,0],
+    [1,4,15,0],
+    "    metadata_path = Path(__file__).resolve().parent / \"prefixedsupport/resources/metadata.json\"\n",
+    [1,17,22,0],
+    "METADATA_CASE_IDS = (\n    \"metadata-00\", \"metadata-01\", \"metadata-02\", \"metadata-03\", \"metadata-04\",\n    \"metadata-05\", \"metadata-06\", \"metadata-07\", \"metadata-08\", \"metadata-09\",\n    \"metadata-10\", \"metadata-11\", \"metadata-12\", \"metadata-13\", \"metadata-14\",\n    \"metadata-15\", \"metadata-16\", \"metadata-17\", \"metadata-18\", \"metadata-19\",\n    \"metadata-20\", \"metadata-21\", \"metadata-22\", \"metadata-23\", \"metadata-24\",\n    \"metadata-25\", \"metadata-26\", \"metadata-27\", \"metadata-28\", \"metadata-29\",\n    \"metadata-30\", \"metadata-31\", \"metadata-32\", \"metadata-33\", \"metadata-34\",\n    \"metadata-35\", \"metadata-36\", \"metadata-37\", \"metadata-38\", \"metadata-39\",\n    \"metadata-40\", \"metadata-41\", \"metadata-42\", \"metadata-43\", \"metadata-44\",\n    \"metadata-45\", \"metadata-46\", \"metadata-47\", \"metadata-48\", \"metadata-49\",\n    \"metadata-50\", \"metadata-51\", \"metadata-52\", \"metadata-53\", \"metadata-54\",\n    \"metadata-55\", \"metadata-56\", \"metadata-57\", \"metadata-58\", \"metadata-59\",\n    \"metadata-60\", \"metadata-61\", \"metadata-62\", \"metadata-63\", \"metadata-64\",\n    \"metadata-65\", \"metadata-66\", \"metadata-67\", \"metadata-68\", \"metadata-69\",\n    \"metadata-70\", \"metadata-71\", \"metadata-72\", \"metadata-73\",\n",
+    [0,8,180,0]
+  ]
+}

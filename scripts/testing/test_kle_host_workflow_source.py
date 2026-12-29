@@ -70,7 +70,7 @@ class SourceZipBoundaryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "expanded size"):
                 source.source_zip(raw, inputs.digest(raw), b"opaque hash-boundary unit bytes")
     def test_source_output_identity_failure_never_fetches_zip(self):
-        env = dict(GITHUB_ACTIONS="true", GITHUB_REPOSITORY="HiroyukiFuruno/katana-language-editor",
+        env = dict(GITHUB_ACTIONS="true", GITHUB_REPOSITORY="yukiyukiyukihiro/katana-language-editor",
                    GITHUB_SHA="a" * 40, KLE_SOURCE_CANDIDATE="a" * 40, KLE_SOURCE_RUN_ID="123",
                    KLE_SOURCE_ATTEMPT="2", KLE_SOURCE_ARTIFACT_ID="456",
                    KLE_SOURCE_ARTIFACT_DIGEST="sha256:" + "b" * 64)

@@ -7,19 +7,18 @@ from pathlib import Path
 from .collection_contract import ADMISSION
 from .common import InventoryError, digest, read_json
 from .schema import validate_schema
-from .sources import checked, source_files
+from .sources import checked, source_entries
 
 
 def manifest(root):
-    return [{"path": path.relative_to(root).as_posix(), "sha256": digest(path.read_bytes())}
-            for path in source_files(root)]
+    return [{"path": name, "sha256": digest(path.read_bytes())}
+            for name, path in source_entries(root)]
 
 
 def _admission_snapshot(root):
     candidates = {}
     actual = []
-    for path in source_files(root):
-        relative = path.relative_to(root).as_posix()
+    for relative, path in source_entries(root):
         raw = path.read_bytes()
         actual.append({"path": relative, "sha256": digest(raw)})
         if relative.startswith("scripts/testing/") and relative.endswith(".py"):

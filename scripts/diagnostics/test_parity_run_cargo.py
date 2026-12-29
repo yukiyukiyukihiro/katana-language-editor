@@ -8,23 +8,18 @@ import sys
 import tempfile
 import unittest
 
-from parity_run_state import digest, write_json
+from parity_run_runner import Run
+from parity_run_state import digest, exclusive, write_json
 
 
-DRIVER = """
-import sys
-from pathlib import Path
-from parity_run import Run, exclusive
-
-root, state, target = map(Path, sys.argv[1:])
-with exclusive(state) as lease:
-    run = Run(root, state, lease)
-    try:
-        raise SystemExit(0 if run.execute(target) else 1)
-    except ValueError as error:
-        run.report('blocked', reason=str(error))
-        raise SystemExit(1)
-"""
+def run_driver(root: Path, state: Path, target: Path) -> int:
+    with exclusive(state) as lease:
+        run = Run(root, state, lease)
+        try:
+            return 0 if run.execute(target) else 1
+        except ValueError as error:
+            run.report('blocked', reason=str(error))
+            return 1
 
 
 @unittest.skipUnless(os.name == "posix", "local rust-verify uses POSIX file leases")
@@ -100,9 +95,9 @@ class CargoAdmissionTests(unittest.TestCase):
 
     def invoke(self, checkout: Path, target: Path, state: Path) -> tuple[dict, Path]:
         env = os.environ | {"CARGO_TARGET_DIR": str(target), "CARGO_BUILD_TARGET_DIR": str(target),
-                            "CARGO_BUILD_BUILD_DIR": str(target), "CARGO_BUILD_JOBS": "1", "CARGO_NET_OFFLINE": "true",
-                            "PYTHONPATH": str(Path(__file__).resolve().parent)}
-        process = subprocess.run([sys.executable, "-B", "-c", DRIVER, str(checkout), str(state), str(target)],
+                            "CARGO_BUILD_BUILD_DIR": str(target), "CARGO_BUILD_JOBS": "1", "CARGO_NET_OFFLINE": "true"}
+        process = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--driver",
+                                  str(checkout), str(state), str(target)],
                                  cwd=checkout, env=env, capture_output=True, text=True, check=False)
         latest = state / "latest.json"
         self.assertTrue(latest.is_file(), process.stderr)
@@ -113,3 +108,9 @@ class CargoAdmissionTests(unittest.TestCase):
     def command(self, root: Path, *command: str) -> None:
         result = subprocess.run(command, cwd=root, capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--driver"]:
+        raise SystemExit(run_driver(*map(Path, sys.argv[2:])))
+    unittest.main()

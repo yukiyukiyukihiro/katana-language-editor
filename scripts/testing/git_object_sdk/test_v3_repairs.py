@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import unittest
 
+from .prefixedsupport.retained_controls import load_generation
 from . import audit as A, evidence as E, generation as G, test_dual_graph as dual, test_v2_repairs as v2
 
 
@@ -174,9 +175,7 @@ class V3RepairTests(unittest.TestCase):
     def test_v3_original_v2_rejects_controller_fixed_environment(self):
         base = Path(__file__).resolve().parent / "test_resources"
         source = base / "v2-negative-control/generation.py"
-        spec = importlib.util.spec_from_file_location("v2_original_generation", source)
-        original = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(original)
+        original = load_generation(source)
         context = {"environment": G.operational_environment(self.fixture.root, self.frame), "cargo_config_files": {}}
         with self.assertRaisesRegex(ValueError, "cfg equivalence unproven"):
             original.require_context(context)

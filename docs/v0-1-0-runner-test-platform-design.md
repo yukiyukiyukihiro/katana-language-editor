@@ -212,6 +212,16 @@ product jobの`needs: [runner-full-union]`だけでは不十分。現在の`test
 
 正規source IDは repo-relative-file::definition-class.test_method。__main__ wrappersの継承methodは本書の明示aliasで正規化する。inventory rowはdefinition hash、class/method、runtime alias、分類、supported positive OS、unsupported negative OS、必須OS集合、subTest義務、collection modeを持つ。行番号は読取補助だけでidentityにしない。
 
+### SDK分割後の定義位置
+
+受入アダプター、MSRV検証、リゾルバーの既存IDは分割前の論理ファイル名を保つ。
+表の行番号は現行の物理ファイルを指す。分割先は
+[`definition_paths.py`](../scripts/testing/runner_platform/definition_paths.py) のクラス単位の対応に限定し、
+表の `source_id` からは `definition_path(source_id)` で取得する。
+収集時には実ファイル・クラス・メソッドから逆引きし、移動前の場所での再定義、別クラスの混入、
+実行モジュール名や定義ハッシュの不一致を拒否する。クラスの失敗は論理ID、
+モジュール初期化の失敗は実ファイルに結び付ける。テストを動的に生成しない。
+
 ~~~text
 U = ASTで抽出した全test body + 明示された継承/dynamic/main-only testの正規ID
 C_os = runtime loader/main入口から独立に観測した候補ID（import errorも検査結果）
@@ -490,13 +500,13 @@ b1d2bc826a23db0e13b979879057eeb1761538d681778e2acf64cc021468da05。
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_entrypoint_creates_acceptance_directory_before_running_just (46) | P | L,M,W |
-| test_d2_raw_log_survives_build_output_cleanup (58) | X | L,M |
-| test_invalid_arguments_exit_before_side_effects (80) | P | L,M,W |
-| test_valid_modes_require_docker_without_side_effects (107) | P | L,M,W |
-| test_collect_client_reaps_exiting_child_without_finalization (121) | P | L,M,W |
-| test_finish_client_preserves_uncertain_child_until_cleanup (144) | P | L,M,W |
-| test_finish_client_clears_child_for_complete_cid (200) | P | L,M,W |
+| test_entrypoint_creates_acceptance_directory_before_running_just (10) | P | L,M,W |
+| test_d2_raw_log_survives_build_output_cleanup (22) | X | L,M |
+| test_invalid_arguments_exit_before_side_effects (44) | P | L,M,W |
+| test_valid_modes_require_docker_without_side_effects (71) | P | L,M,W |
+| test_collect_client_reaps_exiting_child_without_finalization (85) | P | L,M,W |
+| test_finish_client_preserves_uncertain_child_until_cleanup (108) | P | L,M,W |
+| test_finish_client_clears_child_for_complete_cid (164) | P | L,M,W |
 
 終了後のログ保持検査はPOSIXのファイル記述子に基づく掃除を実行する。
 Windowsのskipを成功証跡には数えない。
@@ -505,17 +515,17 @@ Windowsのskipを成功証跡には数えない。
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_materializes_only_fixed_commit_and_verifies_seed (95) | P | L,M,W |
-| test_replace_ref_does_not_change_fixed_seed_or_source_state (112) | P | L,M,W |
-| test_validate_does_not_create_outputs (133) | P | L,M,W |
-| test_invalid_schema_revision_and_source_do_not_create_destination (139) | P | L,M,W |
-| test_existing_destination_and_symlink_are_preserved (155) | P | L,M,W |
-| test_source_and_symlinked_source_destinations_are_rejected_unchanged (187) | P | L,M,W |
-| test_user_template_environment_is_ignored (198) | P | L,M,W |
-| test_verify_rejects_tampering_attached_head_and_remotes (225) | P | L,M,W |
-| test_verify_rejects_untracked_ignored_and_alternates (237) | P | L,M,W |
-| test_verify_rejects_gitfile_seed (254) | P | L,M,W |
-| test_verify_rejects_replace_refs_and_grafts_symlink (260) | P | L,M,W |
+| test_materializes_only_fixed_commit_and_verifies_seed (7) | P | L,M,W |
+| test_replace_ref_does_not_change_fixed_seed_or_source_state (24) | P | L,M,W |
+| test_validate_does_not_create_outputs (45) | P | L,M,W |
+| test_invalid_schema_revision_and_source_do_not_create_destination (51) | P | L,M,W |
+| test_existing_destination_and_symlink_are_preserved (67) | P | L,M,W |
+| test_source_and_symlinked_source_destinations_are_rejected_unchanged (83) | P | L,M,W |
+| test_user_template_environment_is_ignored (94) | P | L,M,W |
+| test_verify_rejects_tampering_attached_head_and_remotes (121) | P | L,M,W |
+| test_verify_rejects_untracked_ignored_and_alternates (133) | P | L,M,W |
+| test_verify_rejects_gitfile_seed (150) | P | L,M,W |
+| test_verify_rejects_replace_refs_and_grafts_symlink (156) | P | L,M,W |
 
 functional-frame診断は任意のproducer/verifier実行ファイルを受け付けない。
 既存controllerのsource freeze/600秒/nice19/jobs1/12GiB床/target成長6GiBの下で、
@@ -559,45 +569,45 @@ GitHub の応答を入力にした移植可能な単体検査。実際の hosted
 
 | test method (line) | class | required OS |
 |---|---|---|
-| test_returns_run_bound_artifact_after_log_id_and_zip_digest_verification (91) | P | LMW |
-| test_rejects_wrong_run_attempt_candidate_or_workflow (113) | P | LMW |
-| test_rejects_wrong_job_step_order_duplicates_and_profile (123) | P | LMW |
-| test_rejects_missing_or_ambiguous_upload_proof (136) | P | LMW |
-| test_rejects_mismatched_or_duplicate_artifact (154) | P | LMW |
-| test_rejects_bad_zip_digest_and_unknown_profile (163) | P | LMW |
-| test_verify_all_returns_all_fixed_profiles (170) | P | LMW |
-| test_verify_all_rejects_missing_or_substituted_identity (183) | P | LMW |
-| test_verify_all_rejects_duplicate_job_or_artifact_ids (200) | P | LMW |
-| test_accepts_historic_legacy_pair_and_all_current_selections (150) | P | LMW |
-| test_rejects_inexact_current_set_and_invalid_capture (170) | P | LMW |
-| test_ungroup_rejects_collapse_document_supplement (213) | P | LMW |
+| test_returns_run_bound_artifact_after_log_id_and_zip_digest_verification (17) | P | LMW |
+| test_rejects_wrong_run_attempt_candidate_or_workflow (76) | P | LMW |
+| test_rejects_wrong_job_step_order_duplicates_and_profile (86) | P | LMW |
+| test_rejects_missing_or_ambiguous_upload_proof (99) | P | LMW |
+| test_rejects_mismatched_or_duplicate_artifact (117) | P | LMW |
+| test_rejects_bad_zip_digest_and_unknown_profile (126) | P | LMW |
+| test_verify_all_returns_all_fixed_profiles (133) | P | LMW |
+| test_verify_all_rejects_missing_or_substituted_identity (146) | P | LMW |
+| test_verify_all_rejects_duplicate_job_or_artifact_ids (163) | P | LMW |
+| test_accepts_historic_legacy_pair_and_all_current_selections (41) | P | LMW |
+| test_rejects_inexact_current_set_and_invalid_capture (61) | P | LMW |
+| test_ungroup_rejects_collapse_document_supplement (68) | P | LMW |
 
 ### scripts/testing/test_host_effect_join.py::HostEffectJoinTests
 
 | test method (line) | class | required OS |
 |---|---|---|
-| test_HEJ_001_accepts_exact_collapse_archive_and_rejects_unknown_member (22) | P | LMW |
-| test_HEJ_002_builds_fixed_locked_rust_command (29) | P | LMW |
-| test_HEJ_003_rejects_malformed_source_args (37) | P | LMW |
-| test_HEJ_004_accepts_exact_markdown_jump_archive (41) | P | LMW |
-| test_HEJ_005_rejects_missing_or_extra_markdown_jump_members (44) | P | LMW |
-| test_HEJ_006_rejects_invalid_markdown_jump_index (57) | P | LMW |
-| test_HEJ_007_rejects_duplicate_schema_in_both_orders (79) | P | LMW |
-| test_HEJ_008_rejects_nested_duplicates_and_non_utf8 (89) | P | LMW |
-| test_HEJ_009_rejects_mixed_and_unanimous_wrong_leaves_before_cargo (101) | P | LMW |
-| test_HEJ_010_rejects_candidate_and_input_digest_mismatches_before_cargo (106) | P | LMW |
-| test_HEJ_011_rejects_duplicate_binding_identity_before_cargo (118) | P | LMW |
-| test_HEJ_012_requires_exact_keyword_only_expected_identity (124) | P | LMW |
-| test_HEJ_013_returns_all_exact_matches_and_propagates_cargo_failure (140) | P | LMW |
-| test_HEJ_014_rejects_unanimous_malformed_input_digests_before_cargo (156) | P | LMW |
-| test_ungroup_shape_requires_explicit_selection_and_exact_member_set (27) | P | LMW |
-| test_ungroup_index_rejects_other_schemas_native_claims_and_invalid_dimensions (46) | P | LMW |
-| test_ungroup_join_checks_all_authenticated_formats_before_rust (72) | P | LMW |
-| test_ungroup_join_keeps_the_fixed_rust_gate_and_original_bytes (86) | P | LMW |
-| test_transfer_shape_requires_exact_fixture_layout_and_snapshot_diagnostic (28) | P | LMW |
-| test_transfer_join_uses_rust_gate_and_keeps_diagnostic_only_groups_non_authoritative (44) | P | LMW |
-| test_position_shape_is_transfer_base_without_cross_group_diagnostic (29) | P | LMW |
-| test_position_join_uses_rust_gate_and_rejects_same_position_formats (50) | P | LMW |
+| test_HEJ_001_accepts_exact_collapse_archive_and_rejects_unknown_member (112) | P | LMW |
+| test_HEJ_002_builds_fixed_locked_rust_command (116) | P | LMW |
+| test_HEJ_003_rejects_malformed_source_args (119) | P | LMW |
+| test_HEJ_004_accepts_exact_markdown_jump_archive (122) | P | LMW |
+| test_HEJ_005_rejects_missing_or_extra_markdown_jump_members (125) | P | LMW |
+| test_HEJ_006_rejects_invalid_markdown_jump_index (128) | P | LMW |
+| test_HEJ_007_rejects_duplicate_schema_in_both_orders (131) | P | LMW |
+| test_HEJ_008_rejects_nested_duplicates_and_non_utf8 (141) | P | LMW |
+| test_HEJ_009_rejects_mixed_and_unanimous_wrong_leaves_before_cargo (153) | P | LMW |
+| test_HEJ_010_rejects_candidate_and_input_digest_mismatches_before_cargo (158) | P | LMW |
+| test_HEJ_011_rejects_duplicate_binding_identity_before_cargo (167) | P | LMW |
+| test_HEJ_012_requires_exact_keyword_only_expected_identity (170) | P | LMW |
+| test_HEJ_013_returns_all_exact_matches_and_propagates_cargo_failure (183) | P | LMW |
+| test_HEJ_014_rejects_unanimous_malformed_input_digests_before_cargo (188) | P | LMW |
+| test_ungroup_shape_requires_explicit_selection_and_exact_member_set (77) | P | LMW |
+| test_ungroup_index_rejects_other_schemas_native_claims_and_invalid_dimensions (94) | P | LMW |
+| test_ungroup_join_checks_all_authenticated_formats_before_rust (100) | P | LMW |
+| test_ungroup_join_keeps_the_fixed_rust_gate_and_original_bytes (109) | P | LMW |
+| test_transfer_shape_requires_exact_fixture_layout_and_snapshot_diagnostic (62) | P | LMW |
+| test_transfer_join_uses_rust_gate_and_keeps_diagnostic_only_groups_non_authoritative (74) | P | LMW |
+| test_position_shape_is_transfer_base_without_cross_group_diagnostic (23) | P | LMW |
+| test_position_join_uses_rust_gate_and_rejects_same_position_formats (44) | P | LMW |
 
 ### scripts/testing/test_just_entrypoints.py::JustEntrypointTests
 
@@ -609,17 +619,17 @@ GitHub の応答を入力にした移植可能な単体検査。実際の hosted
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_normal_and_failed_commands_preserve_result (110) | LW | L,W |
-| test_pending_stop_before_registration_prevents_command (119) | LW | L,W |
-| test_stop_during_registration_is_not_lost (127) | LW | L,W |
-| test_parent_only_signal_collects_stubborn_grandchildren (132) | LW | L,W |
-| test_repeated_requests_and_unrelated_process_survive (140) | LW | L,W |
-| test_leader_first_exit_still_collects_descendants (152) | LW | L,W |
-| test_failed_leader_still_collects_descendants (155) | LW | L,W |
-| test_child_first_exit_still_collects_grandchild (158) | LW | L,W |
-| test_grandchild_first_exit (163) | LW | L,W |
-| test_build_client_plugin_graph_has_separate_phase_identity (166) | LW | L,W |
-| test_completed_real_phase_releases_lock_and_ipc (172) | LW | L,W |
+| test_normal_and_failed_commands_preserve_result (108) | LW | L,W |
+| test_pending_stop_before_registration_prevents_command (118) | LW | L,W |
+| test_stop_during_registration_is_not_lost (126) | LW | L,W |
+| test_parent_only_signal_collects_stubborn_grandchildren (131) | LW | L,W |
+| test_repeated_requests_and_unrelated_process_survive (143) | LW | L,W |
+| test_leader_first_exit_still_collects_descendants (155) | LW | L,W |
+| test_failed_leader_still_collects_descendants (158) | LW | L,W |
+| test_child_first_exit_still_collects_grandchild (161) | LW | L,W |
+| test_grandchild_first_exit (166) | LW | L,W |
+| test_build_client_plugin_graph_has_separate_phase_identity (169) | LW | L,W |
+| test_completed_real_phase_releases_lock_and_ipc (175) | LW | L,W |
 
 ### scripts/testing/test_owned_process_acquisition.py::OwnedAcquisitionRaceTests
 
@@ -650,13 +660,13 @@ GitHub の応答を入力にした移植可能な単体検査。実際の hosted
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_parent_pid_only_int_and_term_during_registered_wait (77) | LW | L,W |
-| test_signal_pending_before_launch_registration_and_repeated_signal (91) | LW | L,W |
-| test_pending_signal_at_lock_acquisition_boundary (102) | P | L,M,W |
-| test_signal_after_lock_ownership_before_next_phase (114) | P | L,M,W |
-| test_conflicting_lock_plus_pending_signal_preserves_foreign_owner (121) | P | L,M,W |
-| test_validation_failure_precedes_seed_cache_and_lock (134) | LW | L,W |
-| test_uncertain_phase_retains_lock_and_ipc (172) | P | L,M,W |
+| test_parent_pid_only_int_and_term_during_registered_wait (13) | LW | L,W |
+| test_signal_pending_before_launch_registration_and_repeated_signal (30) | LW | L,W |
+| test_pending_signal_at_lock_acquisition_boundary (44) | P | L,M,W |
+| test_signal_after_lock_ownership_before_next_phase (56) | P | L,M,W |
+| test_conflicting_lock_plus_pending_signal_preserves_foreign_owner (63) | P | L,M,W |
+| test_validation_failure_precedes_seed_cache_and_lock (76) | LW | L,W |
+| test_uncertain_phase_retains_lock_and_ipc (119) | P | L,M,W |
 
 ### scripts/testing/test_process_inventory.py::ProcessInventoryParserTests
 
@@ -719,10 +729,10 @@ GitHub の応答を入力にした移植可能な単体検査。実際の hosted
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_actual_root_exit_is_observed_and_preserved_without_cleanup_claim (88) | M | M |
-| test_callable_interrupt_reaps_owned_root_and_retains_incomplete_frame (97) | M | M |
-| test_actual_owner_loss_refuses_new_payload_and_stops_only_registered_timer (109) | M | M |
-| test_short_lived_root_exit_23_is_not_interruption (131) | M | M |
+| test_actual_root_exit_is_observed_and_preserved_without_cleanup_claim (90) | M | M |
+| test_callable_interrupt_reaps_owned_root_and_retains_incomplete_frame (99) | M | M |
+| test_actual_owner_loss_refuses_new_payload_and_stops_only_registered_timer (111) | M | M |
+| test_short_lived_root_exit_23_is_not_interruption (133) | M | M |
 
 ### scripts/testing/test_workspace_content_oracle_controller_finalize.py::FinalizeUnits
 
@@ -735,29 +745,29 @@ GitHub の応答を入力にした移植可能な単体検査。実際の hosted
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_real_forced_root_kill_reaps_and_recovers_only_registered_stage (93) | M | M |
+| test_real_forced_root_kill_reaps_and_recovers_only_registered_stage (95) | M | M |
 
 ### scripts/testing/test_workspace_content_oracle_controller_ipc.py::ControllerIPC
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_real_issuer_channel_lineage_and_actual_nice (18) | M | M |
-| test_actual_gnu_timeout_stage_group_shape (31) | M | M |
-| test_channel_wait_is_bounded_without_blocking_own_observer (37) | M | M |
-| test_real_channel_eof_and_oversized_message_fail (49) | M | M |
-| test_existing_context_cannot_be_reissued (59) | M | M |
-| test_real_producer_rejects_wrong_environment_before_any_command (65) | M | M |
-| test_issuer_rejects_changed_prepared_lock_without_releasing_stage (73) | M | M |
-| test_real_issuer_rejects_reader_in_another_owned_group (81) | M | M |
-| test_issuer_refuses_a_stale_original_deadline (90) | M | M |
+| test_real_issuer_channel_lineage_and_actual_nice (20) | M | M |
+| test_actual_gnu_timeout_stage_group_shape (33) | M | M |
+| test_channel_wait_is_bounded_without_blocking_own_observer (39) | M | M |
+| test_real_channel_eof_and_oversized_message_fail (51) | M | M |
+| test_existing_context_cannot_be_reissued (61) | M | M |
+| test_real_producer_rejects_wrong_environment_before_any_command (67) | M | M |
+| test_issuer_rejects_changed_prepared_lock_without_releasing_stage (75) | M | M |
+| test_real_issuer_rejects_reader_in_another_owned_group (83) | M | M |
+| test_issuer_refuses_a_stale_original_deadline (92) | M | M |
 
 ### scripts/testing/test_workspace_content_oracle_controller_registered_bootstrap.py::RegisteredProbes
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_real_registered_stage_is_recovered_after_root_interrupt (54) | M | M |
-| test_rendered_shell_syntax_without_running_the_guard (68) | M | M |
-| test_forged_record_cannot_register_another_owned_roots_stage (75) | M | M |
+| test_real_registered_stage_is_recovered_after_root_interrupt (56) | M | M |
+| test_rendered_shell_syntax_without_running_the_guard (70) | M | M |
+| test_forged_record_cannot_register_another_owned_roots_stage (77) | M | M |
 
 ### scripts/testing/test_workspace_content_oracle_fixture_lease.py::FixtureLeaseTests
 
@@ -822,8 +832,8 @@ GitHub の応答を入力にした移植可能な単体検査。実際の hosted
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_real_stdout_stderr_exit_and_inherited_group (44) | M | M |
-| test_actual_timeout_requests_outer_owner_and_never_returns_success (61) | M | M |
+| test_real_stdout_stderr_exit_and_inherited_group (46) | M | M |
+| test_actual_timeout_requests_outer_owner_and_never_returns_success (63) | M | M |
 
 ### scripts/testing/test_workspace_content_oracle_producer_lifecycle.py::LifecycleUnits
 
@@ -879,22 +889,31 @@ GitHub の応答を入力にした移植可能な単体検査。実際の hosted
 | test_rejects_each_non_integer_offset_and_unpaired_surrogate (95) | P | L,M,W |
 | test_accepts_native_usize_max_instead_of_confusing_it_with_isize_max (108) | P | L,M,W |
 
+### scripts/testing/test_registry_checksum_contract.py::RegistryChecksumContract
+
+| 実method（定義行） | 分類 | 必須OS |
+| --- | --- | --- |
+| test_missing_files_key_rejected_with_intact_package (14) | P | L,M,W |
+
+固定SDKの `test_checksum_malformed_extra_or_missing_key_rejected` は `files` だけが残る
+`package` 欠落を含む。対になる `files` 欠落は独立した実ファイルで検査し、正常な同一原本で前後を挟む。
+
 ### scripts/testing/test_runner_platform_collection_readiness.py::CollectionReadinessTests
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_fragmented_frame_reassembles_with_original_deadline (93) | P | L,M,W |
-| test_eof_without_frame_is_failure_after_real_reap (104) | P | L,M,W |
-| test_partial_frame_eof_is_failure_after_real_reap (107) | P | L,M,W |
-| test_wrong_nonce_is_failure_after_real_reap (110) | P | L,M,W |
-| test_wrong_pid_is_failure_after_real_reap (113) | P | L,M,W |
-| test_oversize_frame_is_failure_after_real_reap (116) | P | L,M,W |
-| test_silent_peer_exhausts_single_total_readiness_budget (119) | P | L,M,W |
-| test_valid_frame_is_rejected_when_acceptance_crosses_deadline (125) | P | L,M,W |
-| test_stalled_sender_timeout_kills_and_reaps_actual_child (165) | P | L,M,W |
-| test_expected_exception_mismatch_still_records_all_owned_resources (180) | P | L,M,W |
-| test_callback_socket_error_preserves_unexpected_primary (189) | P | L,M,W |
-| test_readiness_failure_keeps_exact_primary_evidence_notes (199) | P | L,M,W |
+| test_fragmented_frame_reassembles_with_original_deadline (18) | P | L,M,W |
+| test_eof_without_frame_is_failure_after_real_reap (31) | P | L,M,W |
+| test_partial_frame_eof_is_failure_after_real_reap (34) | P | L,M,W |
+| test_wrong_nonce_is_failure_after_real_reap (37) | P | L,M,W |
+| test_wrong_pid_is_failure_after_real_reap (40) | P | L,M,W |
+| test_oversize_frame_is_failure_after_real_reap (43) | P | L,M,W |
+| test_silent_peer_exhausts_single_total_readiness_budget (46) | P | L,M,W |
+| test_valid_frame_is_rejected_when_acceptance_crosses_deadline (52) | P | L,M,W |
+| test_stalled_sender_timeout_kills_and_reaps_actual_child (92) | P | L,M,W |
+| test_expected_exception_mismatch_still_records_all_owned_resources (107) | P | L,M,W |
+| test_callback_socket_error_preserves_unexpected_primary (116) | P | L,M,W |
+| test_readiness_failure_keeps_exact_primary_evidence_notes (126) | P | L,M,W |
 
 実プロセスの deadline、キャンセル、stream overflow、例外 notes と
 profiler 転送・割込み時の所有権の6検査は
@@ -920,11 +939,11 @@ unittest result の判定を使う。全体の成功にはコマンドの正常�
 
 | 実method（定義行） | 分類 | 必須OS |
 | --- | --- | --- |
-| test_shared_collect_guard_keeps_workspace_after_explicit_cleanups_helper_unit (35) | P | L,M,W |
-| test_observed_guard_keeps_incomplete_error_and_workspace_helper_unit (46) | P | L,M,W |
-| test_complete_typed_failure_does_not_retain_workspace_helper_unit (58) | P | L,M,W |
-| test_parent_record_preserves_direct_import_and_runtime_annotations_helper_unit (20) | P | L,M,W |
-| test_profile_arm_acquisition_cancellation_reclaims_only_owned_id_helper_unit (40) | P | L,M,W |
+| test_shared_collect_guard_keeps_workspace_after_explicit_cleanups_helper_unit (131) | P | L,M,W |
+| test_observed_guard_keeps_incomplete_error_and_workspace_helper_unit (142) | P | L,M,W |
+| test_complete_typed_failure_does_not_retain_workspace_helper_unit (154) | P | L,M,W |
+| test_parent_record_preserves_direct_import_and_runtime_annotations_helper_unit (21) | P | L,M,W |
+| test_profile_arm_acquisition_cancellation_reclaims_only_owned_id_helper_unit (41) | P | L,M,W |
 | test_restore_entry_callback_failure_preserves_primary_and_closes_listener_helper_unit (81) | P | L,M,W |
 
 この3件の追加は純粋なhelper unit（P/LMW）のsource-byte review登録だけであり、実プロセスの
@@ -1148,42 +1167,42 @@ D2 synthetic parser/validator units。CI/native OS成功を証明しない。各
 
 | method (cases) | class | required OS |
 | --- | --- | --- |
-| test_frame_positive (1) | P | LMW |
-| test_frame_boolean_integer_distinction (1) | P | LMW |
-| test_frame_missing_extra_duplicate (1) | P | LMW |
-| test_frame_count_order (1) | P | LMW |
-| test_frame_value_mismatch (1) | P | LMW |
-| test_inventory_preserves_target_identity (1) | P | LMW |
-| test_inventory_collision (1) | P | LMW |
-| test_inventory_missing_summary (1) | P | LMW |
-| test_native_pass (1) | P | LMW |
-| test_zero_match (1) | P | LMW |
-| test_ignored (1) | P | LMW |
-| test_failed (1) | P | LMW |
-| test_wrong_id (1) | P | LMW |
-| test_duplicate_ok (1) | P | LMW |
-| test_missing_summary (1) | P | LMW |
-| test_duplicate_summary (1) | P | LMW |
-| test_nonzero_exit (1) | P | LMW |
-| test_base_join (1) | P | LMW |
-| test_base_missing (1) | P | LMW |
-| test_supplement_collision (1) | P | LMW |
-| test_qualification (1) | P | LMW |
-| test_qualification_rejections (1) | P | LMW |
-| test_run_identity (1) | P | LMW |
-| test_job_steps (1) | P | LMW |
-| test_job_skipped_missing (1) | P | LMW |
-| test_job_hosted (1) | P | LMW |
-| test_job_run_source (1) | P | LMW |
-| test_artifact_identity (1) | P | LMW |
-| test_artifact_forgery (1) | P | LMW |
-| test_feature_policy (1) | P | LMW |
-| test_commands (1) | P | LMW |
-| test_unit_output (1) | P | LMW |
-| test_receipt_source_hash (1) | P | LMW |
-| test_archive_forged_bytes_and_paths (1) | P | LMW |
-| test_verification_without_native_markers (1) | P | LMW |
-| test_verification_rejects_wrong_context (1) | P | LMW |
+| test_frame_positive (14) | P | LMW |
+| test_frame_boolean_integer_distinction (17) | P | LMW |
+| test_frame_missing_extra_duplicate (20) | P | LMW |
+| test_frame_count_order (23) | P | LMW |
+| test_frame_value_mismatch (26) | P | LMW |
+| test_inventory_preserves_target_identity (29) | P | LMW |
+| test_inventory_collision (36) | P | LMW |
+| test_inventory_missing_summary (43) | P | LMW |
+| test_native_pass (48) | P | LMW |
+| test_zero_match (52) | P | LMW |
+| test_ignored (57) | P | LMW |
+| test_failed (61) | P | LMW |
+| test_wrong_id (65) | P | LMW |
+| test_duplicate_ok (69) | P | LMW |
+| test_missing_summary (74) | P | LMW |
+| test_duplicate_summary (79) | P | LMW |
+| test_nonzero_exit (84) | P | LMW |
+| test_base_join (89) | P | LMW |
+| test_base_missing (96) | P | LMW |
+| test_supplement_collision (106) | P | LMW |
+| test_qualification (115) | P | LMW |
+| test_qualification_rejections (118) | P | LMW |
+| test_run_identity (121) | P | LMW |
+| test_job_steps (130) | P | LMW |
+| test_job_skipped_missing (133) | P | LMW |
+| test_job_hosted (136) | P | LMW |
+| test_job_run_source (139) | P | LMW |
+| test_artifact_identity (142) | P | LMW |
+| test_artifact_forgery (145) | P | LMW |
+| test_feature_policy (148) | P | LMW |
+| test_commands (163) | P | LMW |
+| test_unit_output (176) | P | LMW |
+| test_receipt_source_hash (185) | P | LMW |
+| test_archive_forged_bytes_and_paths (188) | P | LMW |
+| test_verification_without_native_markers (191) | P | LMW |
+| test_verification_rejects_wrong_context (194) | P | LMW |
 
 ## D2 driver v2 pure contract units
 
@@ -1193,56 +1212,56 @@ D2 synthetic parser/validator units。CI/native OS成功を証明しない。各
 
 | method (cases) | class | required OS |
 | --- | --- | --- |
-| test_pretty_plan_and_realistic_footer (1) | P | LMW |
-| test_footer_failures_and_actual_exit (1) | P | LMW |
-| test_linux_windows_required_and_absent (1) | P | LMW |
-| test_mac_all_thirteen (1) | P | LMW |
-| test_missing_required_and_absence_contamination (1) | P | LMW |
-| test_closed_literal_schema (1) | P | LMW |
-| test_cross_target_environment_rejected (1) | P | LMW |
-| test_cross_target_config_rejected (1) | P | LMW |
-| test_fixed_warning_denial_preserves_native_compile_context (3) | P | LMW |
-| test_warning_denial_does_not_admit_other_compilation_flags (10) | P | LMW |
-| test_unknown_compile_os_rejected (1) | P | LMW |
+| test_pretty_plan_and_realistic_footer (14) | P | LMW |
+| test_footer_failures_and_actual_exit (21) | P | LMW |
+| test_linux_windows_required_and_absent (30) | P | LMW |
+| test_mac_all_thirteen (38) | P | LMW |
+| test_missing_required_and_absence_contamination (44) | P | LMW |
+| test_closed_literal_schema (58) | P | LMW |
+| test_cross_target_environment_rejected (77) | P | LMW |
+| test_cross_target_config_rejected (103) | P | LMW |
+| test_fixed_warning_denial_preserves_native_compile_context (84) | P | LMW |
+| test_warning_denial_does_not_admit_other_compilation_flags (92) | P | LMW |
+| test_unknown_compile_os_rejected (109) | P | LMW |
 
 ### scripts/testing/test_d2_native_vtwo_provenance.py::ProvenanceTests
 
 | method (cases) | class | required OS |
 | --- | --- | --- |
-| test_pr_merge_and_api_trigger_are_distinct (1) | P | LMW |
-| test_public_event_modes (1) | P | LMW |
-| test_wrong_merge_ref_and_github_sha (1) | P | LMW |
-| test_unknown_event_and_unmerged_closed (1) | P | LMW |
-| test_exact_record_fields_and_scalar_types (1) | P | LMW |
-| test_exact_event_snapshot_fields (1) | P | LMW |
-| test_duplicate_event_and_record_json (1) | P | LMW |
-| test_dispatch_inputs_not_projected (1) | P | LMW |
+| test_pr_merge_and_api_trigger_are_distinct (91) | P | LMW |
+| test_public_event_modes (102) | P | LMW |
+| test_wrong_merge_ref_and_github_sha (110) | P | LMW |
+| test_unknown_event_and_unmerged_closed (122) | P | LMW |
+| test_exact_record_fields_and_scalar_types (131) | P | LMW |
+| test_exact_event_snapshot_fields (143) | P | LMW |
+| test_duplicate_event_and_record_json (155) | P | LMW |
+| test_dispatch_inputs_not_projected (160) | P | LMW |
 
 ### scripts/testing/test_d2_native_vtwo_log.py::LogProofTests
 
 | method (cases) | class | required OS |
 | --- | --- | --- |
-| test_exact_log_record_and_initial_body_bom (1) | P | LMW |
-| test_missing_duplicate_and_failed_log (1) | P | LMW |
-| test_wrong_step_job_and_command_echo (1) | P | LMW |
-| test_old_attempt_wrong_merge_and_source_record (1) | P | LMW |
-| test_malformed_tab_timestamp_and_noncanonical_json (1) | P | LMW |
-| test_official_full_host_repo_command (1) | P | LMW |
-| test_two_identity_job_and_artifact_binding (1) | P | LMW |
-| test_provenance_step_order_missing_and_skipped (1) | P | LMW |
-| test_authenticated_fixed_workflow_and_script_hash (1) | P | LMW |
+| test_exact_log_record_and_initial_body_bom (16) | P | LMW |
+| test_missing_duplicate_and_failed_log (24) | P | LMW |
+| test_wrong_step_job_and_command_echo (32) | P | LMW |
+| test_old_attempt_wrong_merge_and_source_record (39) | P | LMW |
+| test_malformed_tab_timestamp_and_noncanonical_json (48) | P | LMW |
+| test_official_full_host_repo_command (55) | P | LMW |
+| test_two_identity_job_and_artifact_binding (62) | P | LMW |
+| test_provenance_step_order_missing_and_skipped (74) | P | LMW |
+| test_authenticated_fixed_workflow_and_script_hash (88) | P | LMW |
 
 ### scripts/testing/test_d2_native_vtwo_docs.py::DocsContractTests
 
 | method (cases) | class | required OS |
 | --- | --- | --- |
-| test_two_fingerprints_owner_and_raw_ids (1) | P | LMW |
-| test_one_or_both_fences_deleted (1) | P | LMW |
-| test_regular_doc_or_wrong_owner_not_replacement (1) | P | LMW |
-| test_two_wrong_ids_or_missing_one_rejected (1) | P | LMW |
-| test_ignored_or_failed_doc_raw_rejected (1) | P | LMW |
-| test_native_does_not_claim_doc_execution (1) | P | LMW |
-| test_other_doctests_are_preserved (1) | P | LMW |
+| test_two_fingerprints_owner_and_raw_ids (11) | P | LMW |
+| test_one_or_both_fences_deleted (18) | P | LMW |
+| test_regular_doc_or_wrong_owner_not_replacement (27) | P | LMW |
+| test_two_wrong_ids_or_missing_one_rejected (34) | P | LMW |
+| test_ignored_or_failed_doc_raw_rejected (42) | P | LMW |
+| test_native_does_not_claim_doc_execution (52) | P | LMW |
+| test_other_doctests_are_preserved (59) | P | LMW |
 
 ### scripts/testing/test_d2_native_vtwo_schema.py::ReceiptSchemaTests
 
@@ -1324,21 +1343,21 @@ The following exact static bodies are synthetic replay/unit obligations required
 
 ### scripts/testing/test_d2_native_vtwo_availability.py::AvailabilityTests
 
-| test_c_release_predicate_source_is_not_relaxed (21) | P | LMW |
-| test_documented_empty_fork_proves_checkout_not_details (32) | P | LMW |
-| test_empty_merged_ref_does_not_invent_release_qualification (41) | P | LMW |
-| test_empty_pr_object_and_closed_envelope (48) | P | LMW |
-| test_null_merge_is_explicit_not_head_or_checkout_fallback (56) | P | LMW |
-| test_present_wrong_merge_never_uses_head_or_merge_or (66) | P | LMW |
-| test_empty_core_still_rejects_wrong_sha_repo_run_attempt_ref (73) | P | LMW |
-| test_partial_pr_is_not_downgraded_to_empty (80) | P | LMW |
-| test_present_malformed_fields_are_rejected (89) | P | LMW |
-| test_empty_envelope_rejects_bad_or_contradictory_fields (97) | P | LMW |
-| test_snapshot_union_is_closed_and_core_ref_bound (105) | P | LMW |
-| test_other_events_cannot_use_empty_pr_schema (116) | P | LMW |
-| test_empty_log_must_match_current_run_attempt_source_and_bytes (125) | P | LMW |
-| test_full_and_empty_receipts_cannot_be_substituted (136) | P | LMW |
-| test_schema_version_and_raw_payload_binding (152) | P | LMW |
+| test_c_release_predicate_source_is_not_relaxed (35) | P | LMW |
+| test_documented_empty_fork_proves_checkout_not_details (55) | P | LMW |
+| test_empty_merged_ref_does_not_invent_release_qualification (64) | P | LMW |
+| test_empty_pr_object_and_closed_envelope (71) | P | LMW |
+| test_null_merge_is_explicit_not_head_or_checkout_fallback (79) | P | LMW |
+| test_present_wrong_merge_never_uses_head_or_merge_or (89) | P | LMW |
+| test_empty_core_still_rejects_wrong_sha_repo_run_attempt_ref (96) | P | LMW |
+| test_partial_pr_is_not_downgraded_to_empty (103) | P | LMW |
+| test_present_malformed_fields_are_rejected (112) | P | LMW |
+| test_empty_envelope_rejects_bad_or_contradictory_fields (120) | P | LMW |
+| test_snapshot_union_is_closed_and_core_ref_bound (128) | P | LMW |
+| test_other_events_cannot_use_empty_pr_schema (139) | P | LMW |
+| test_empty_log_must_match_current_run_attempt_source_and_bytes (148) | P | LMW |
+| test_full_and_empty_receipts_cannot_be_substituted (159) | P | LMW |
+| test_schema_version_and_raw_payload_binding (175) | P | LMW |
 
 ### scripts/testing/test_d2_native_vtwo_d08.py::D08ReplayTests
 
@@ -1377,58 +1396,58 @@ The following exact static bodies are synthetic replay/unit obligations required
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_baseline_old_kuc_not_used_for_new_kuc (504) | P | LMW |
-| test_f1_arbitrary_migrated_record_field_rejected (331) | P | LMW |
-| test_f1_before_sdk_checksum_must_match_historical_published_identity (211) | P | LMW |
-| test_f1_dangling_edge_rejected (232) | P | LMW |
-| test_f1_fabricated_id_rejected (216) | P | LMW |
-| test_f1_generation_nonzero_exit_rejected (275) | P | LMW |
-| test_f1_generation_other_frame_rejected (279) | P | LMW |
-| test_f1_generation_unlocked_command_rejected (267) | P | LMW |
-| test_f1_generation_wrong_metadata_hash_rejected (263) | P | LMW |
-| test_f1_generation_wrong_target_rejected (271) | P | LMW |
-| test_f1_lock_identity_omitted_from_metadata_rejected (200) | P | LMW |
-| test_f1_metadata_identity_not_in_lock_rejected (206) | P | LMW |
-| test_f1_normal_edge_absent_from_lock_rejected (253) | P | LMW |
-| test_f1_normal_edge_disguised_as_dev_rejected (258) | P | LMW |
-| test_f1_normal_sdk_alias_must_match_declaration (221) | P | LMW |
-| test_f1_omitted_required_sdk_normal_edge_rejected (248) | P | LMW |
-| test_f1_root_sdk_cannot_become_optional_in_metadata (226) | P | LMW |
-| test_f1_sdk_lock_command_edge_hidden_from_metadata_rejected (237) | P | LMW |
-| test_f2_backend_checksum_disable_feature_rejected (322) | P | LMW |
-| test_f2_backend_required_allocator_features_are_preserved (327) | P | LMW |
-| test_f2_empty_hash_default_feature_is_not_blanket_denied (317) | P | LMW |
-| test_f2_other_path_resolved_sha256_with_sha2_edge_rejected (288) | P | LMW |
-| test_f2_pack_generate_streaming_cache_rejected (303) | P | LMW |
-| test_f2_root_sha1_but_resolved_sha256_rejected (283) | P | LMW |
-| test_f2_signature_command_feature_rejected (312) | P | LMW |
-| test_f2_sirocco_backend_union_rejected (298) | P | LMW |
-| test_f5_duplicate_contract_and_registry_nested_keys_are_not_last_wins (424) | P | LMW |
-| test_f5_duplicate_metadata_package_id_both_orders_rejected (336) | P | LMW |
-| test_f5_duplicate_node_id_rejected (347) | P | LMW |
-| test_f5_duplicate_receipt_key_same_or_conflicting_both_orders (358) | P | LMW |
-| test_f5_duplicate_sparse_record_rejected (375) | P | LMW |
-| test_f5_raw_duplicate_metadata_resolve_rejected (369) | P | LMW |
-| test_f5_raw_duplicate_receipt_rejected_by_disk_entry (364) | P | LMW |
-| test_f5_sparse_duplicate_json_key_rejected (382) | P | LMW |
-| test_f6_full_msrv_boundary_forms_pass (409) | P | LMW |
-| test_f6_metadata_malformed_and_patch_above_msrv_rejected (388) | P | LMW |
-| test_f6_sparse_boundary_forms_use_the_same_three_component_parser (417) | P | LMW |
-| test_f6_sparse_malformed_and_patch_above_msrv_rejected (396) | P | LMW |
-| test_f6_sparse_unknown_msrv_is_pending_not_malformed (437) | P | LMW |
-| test_f6_unknown_msrv_remains_pending (430) | P | LMW |
-| test_f7_contract_cannot_be_selected_from_cli (447) | P | LMW |
-| test_f8_absolute_or_parent_report_rejected (480) | P | LMW |
-| test_f8_existing_report_not_overwritten (457) | P | LMW |
-| test_f8_frame_symlink_rejected (491) | P | LMW |
-| test_f8_hardlink_report_preserves_target (472) | P | LMW |
-| test_f8_input_changed_before_finalize_is_not_pass (497) | P | LMW |
-| test_f8_report_input_collision_preserves_input (451) | P | LMW |
-| test_f8_symlink_report_preserves_target (464) | P | LMW |
-| test_fixed_saved_input_control_passes_without_running_sdk (195) | P | LMW |
-| test_protected_kuc_checksum_change_rejected (509) | P | LMW |
-| test_source17_changed_even_if_resealed_is_rejected (514) | P | LMW |
-| test_unsealed_baseline_rejected (520) | P | LMW |
+| test_baseline_old_kuc_not_used_for_new_kuc (184) | P | LMW |
+| test_f1_arbitrary_migrated_record_field_rejected (96) | P | LMW |
+| test_f1_before_sdk_checksum_must_match_historical_published_identity (28) | P | LMW |
+| test_f1_dangling_edge_rejected (40) | P | LMW |
+| test_f1_fabricated_id_rejected (31) | P | LMW |
+| test_f1_generation_nonzero_exit_rejected (64) | P | LMW |
+| test_f1_generation_other_frame_rejected (67) | P | LMW |
+| test_f1_generation_unlocked_command_rejected (58) | P | LMW |
+| test_f1_generation_wrong_metadata_hash_rejected (55) | P | LMW |
+| test_f1_generation_wrong_target_rejected (61) | P | LMW |
+| test_f1_lock_identity_omitted_from_metadata_rejected (22) | P | LMW |
+| test_f1_metadata_identity_not_in_lock_rejected (25) | P | LMW |
+| test_f1_normal_edge_absent_from_lock_rejected (49) | P | LMW |
+| test_f1_normal_edge_disguised_as_dev_rejected (52) | P | LMW |
+| test_f1_normal_sdk_alias_must_match_declaration (34) | P | LMW |
+| test_f1_omitted_required_sdk_normal_edge_rejected (46) | P | LMW |
+| test_f1_root_sdk_cannot_become_optional_in_metadata (37) | P | LMW |
+| test_f1_sdk_lock_command_edge_hidden_from_metadata_rejected (43) | P | LMW |
+| test_f2_backend_checksum_disable_feature_rejected (90) | P | LMW |
+| test_f2_backend_required_allocator_features_are_preserved (93) | P | LMW |
+| test_f2_empty_hash_default_feature_is_not_blanket_denied (87) | P | LMW |
+| test_f2_other_path_resolved_sha256_with_sha2_edge_rejected (73) | P | LMW |
+| test_f2_pack_generate_streaming_cache_rejected (79) | P | LMW |
+| test_f2_root_sha1_but_resolved_sha256_rejected (70) | P | LMW |
+| test_f2_signature_command_feature_rejected (84) | P | LMW |
+| test_f2_sirocco_backend_union_rejected (76) | P | LMW |
+| test_f5_duplicate_contract_and_registry_nested_keys_are_not_last_wins (147) | P | LMW |
+| test_f5_duplicate_metadata_package_id_both_orders_rejected (99) | P | LMW |
+| test_f5_duplicate_node_id_rejected (104) | P | LMW |
+| test_f5_duplicate_receipt_key_same_or_conflicting_both_orders (109) | P | LMW |
+| test_f5_duplicate_sparse_record_rejected (120) | P | LMW |
+| test_f5_raw_duplicate_metadata_resolve_rejected (117) | P | LMW |
+| test_f5_raw_duplicate_receipt_rejected_by_disk_entry (114) | P | LMW |
+| test_f5_sparse_duplicate_json_key_rejected (123) | P | LMW |
+| test_f6_full_msrv_boundary_forms_pass (136) | P | LMW |
+| test_f6_metadata_malformed_and_patch_above_msrv_rejected (126) | P | LMW |
+| test_f6_sparse_boundary_forms_use_the_same_three_component_parser (141) | P | LMW |
+| test_f6_sparse_malformed_and_patch_above_msrv_rejected (131) | P | LMW |
+| test_f6_sparse_unknown_msrv_is_pending_not_malformed (155) | P | LMW |
+| test_f6_unknown_msrv_remains_pending (152) | P | LMW |
+| test_f7_contract_cannot_be_selected_from_cli (158) | P | LMW |
+| test_f8_absolute_or_parent_report_rejected (173) | P | LMW |
+| test_f8_existing_report_not_overwritten (164) | P | LMW |
+| test_f8_frame_symlink_rejected (178) | P | LMW |
+| test_f8_hardlink_report_preserves_target (170) | P | LMW |
+| test_f8_input_changed_before_finalize_is_not_pass (181) | P | LMW |
+| test_f8_report_input_collision_preserves_input (161) | P | LMW |
+| test_f8_symlink_report_preserves_target (167) | P | LMW |
+| test_fixed_saved_input_control_passes_without_running_sdk (19) | P | LMW |
+| test_protected_kuc_checksum_change_rejected (187) | P | LMW |
+| test_source17_changed_even_if_resealed_is_rejected (190) | P | LMW |
+| test_unsealed_baseline_rejected (193) | P | LMW |
 ### scripts/testing/git_object_sdk/test_package_identity.py::MetadataPackageIdentityTests
 
 | method (line) | 分類 | OS |
@@ -1494,10 +1513,10 @@ The following exact static bodies are synthetic replay/unit obligations required
 | test_artifact_both_children_exact_bytes (70) | P | LMW |
 | test_both_cases_in_actual_step_marker (28) | P | LMW |
 | test_changed_child_or_raw_in_marker (49) | P | LMW |
-| test_fixed_source_proof_paths (106) | P | LMW |
+| test_fixed_source_proof_paths (122) | P | LMW |
 | test_log_exit_and_noncanonical_json (62) | P | LMW |
-| test_native_command_must_be_canonical_run_block (95) | P | LMW |
-| test_new_exact_inventory_nonempty (114) | P | LMW |
+| test_native_command_must_be_canonical_run_block (111) | P | LMW |
+| test_new_exact_inventory_nonempty (130) | P | LMW |
 | test_stale_log_identity (40) | P | LMW |
 | test_workflow_and_golden (82) | P | LMW |
 | test_wrong_step_job_missing_duplicate_marker (33) | P | LMW |
@@ -1523,7 +1542,7 @@ The following exact static bodies are synthetic replay/unit obligations required
 | test_stale_child_and_digest (156) | P | LMW |
 | test_two_case_roundtrip (29) | P | LMW |
 | test_wrong_parent_run_attempt_sha (162) | P | LMW |
-| test_zero_unit_or_partial_inventory_rejected (192) | P | LMW |
+| test_zero_unit_or_partial_inventory_rejected (195) | P | LMW |
 
 ### scripts/testing/test_d2_native_vtwo_provenance.py::ProvenanceTests
 
@@ -1545,79 +1564,104 @@ The following exact static bodies are synthetic replay/unit obligations required
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_actual_duration_avoids_test_display_hook (669) | P | LMW |
-| test_actual_foreign_policy_source_cannot_enter_current_unit (718) | P | LMW |
-| test_actual_helper_from_another_method_is_not_guessed (501) | P | LMW |
-| test_actual_success_deep_immutable_and_source_identity (135) | P | LMW |
-| test_ambiguous_ast_span_rejects_actual_callback (513) | P | LMW |
-| test_body_failure_teardown_and_lifo_duplicate_cleanup (153) | P | LMW |
-| test_body_source_change_is_retained_as_non_success (574) | P | LMW |
-| test_byte_and_node_budget_exact_then_one_under (691) | P | LMW |
-| test_bytes_hex_exact_and_one_over (368) | P | LMW |
-| test_class_setup_error_has_no_fake_start (237) | P | LMW |
-| test_class_setup_failure_still_records_lifo_class_cleanup (630) | P | LMW |
-| test_class_setup_skip_is_harness_only (252) | P | LMW |
-| test_complete_actual_events_remain_audit_inputs_not_receipts (606) | P | LMW |
-| test_constructor_bound (357) | P | LMW |
-| test_cross_source_mutation_at_start_does_not_run_new_body (561) | P | LMW |
-| test_cycle_rejected_shared_values_accepted (318) | P | LMW |
-| test_detail_exact_and_one_over_text_boundary (334) | P | LMW |
-| test_detail_unsupported_exception_does_not_call_str (326) | P | LMW |
-| test_diagnostic_overflow_is_explicit (362) | P | LMW |
-| test_duplicate_leaf_missing_extra_binding_rejected_before_body (399) | P | LMW |
-| test_duplicate_real_callback_rejected_without_second_event (517) | P | LMW |
-| test_dynamic_method_descriptor_is_rejected_before_suite (548) | P | LMW |
-| test_dynamic_setup_descriptor_and_case_iterator_refused (683) | P | LMW |
-| test_equal_but_not_identical_owner_handler_code_is_rejected (728) | P | LMW |
-| test_event_bytes_cost_matches_canonical_codec_encoding (615) | P | LMW |
-| test_event_prefix_budget_does_not_finish_from_counts (342) | P | LMW |
-| test_exact_event_limit_allows_finish_only_with_space_for_end (662) | P | LMW |
-| test_existing_collection_gate_still_rejects_declared_expected_failure (594) | P | LMW |
-| test_existing_profile_rejected_without_replacement (293) | P | LMW |
-| test_expected_failure_subtest_has_no_invented_notification (217) | P | LMW |
-| test_foreign_and_plan_tampering_rejected (408) | P | LMW |
-| test_forged_holder_callback_is_not_given_a_runner_owner (639) | P | LMW |
-| test_helper_and_pending_context_bounds (349) | P | LMW |
-| test_input_policy_mutation_is_not_rehashed_as_original_input (620) | P | LMW |
-| test_integer_snapshot_uses_no_safety_limit_override (381) | P | LMW |
-| test_json_bytes_nodes_and_depth_budgets_preserve_prefix (536) | P | LMW |
-| test_json_integer_limit_is_applied_to_real_event_sequence (713) | P | LMW |
-| test_keyboard_interrupt_keeps_real_stop_without_finished (286) | P | LMW |
-| test_limits_cannot_relax_existing_bounds (455) | P | LMW |
-| test_main_only_alias_preserves_definition_owner_and_exact_runtime (581) | P | LMW |
-| test_method_code_mutation_rejected (427) | P | LMW |
-| test_missing_exact_offset_map_rejects_actual_callback (508) | P | LMW |
-| test_module_cleanup_runs_all_but_notifies_first_only (277) | P | LMW |
-| test_module_setup_error_has_module_owner (245) | P | LMW |
-| test_module_setup_skip_is_harness_only (258) | P | LMW |
-| test_nested_failure_does_not_synthesize_parent_outcome (200) | P | LMW |
-| test_nested_observer_refuses_without_replacing_outer_profile (490) | P | LMW |
-| test_nested_same_line_nonascii_typed_order (175) | P | LMW |
-| test_ordered_dict_payload_and_none_snapshot (646) | P | LMW |
-| test_owner_frame_bound_rejects_without_runner_fallback (543) | P | LMW |
-| test_param_mutation_at_callback_is_rejected (322) | P | LMW |
-| test_params_key_count_and_typed_items_exact_then_one_over (699) | P | LMW |
-| test_plan_bool_integer_equality_is_not_canonical_equality (705) | P | LMW |
-| test_profile_removed_mid_body_stays_incomplete_after_restore (304) | P | LMW |
-| test_real_audit_refusal_of_profile_restore_is_not_hidden (460) | P | LMW |
-| test_real_super_callback_exception_preserves_incomplete_counts (480) | P | LMW |
-| test_regular_skip_is_not_subtest_or_pass (231) | P | LMW |
-| test_run_override_rejected_before_body (421) | P | LMW |
-| test_same_named_classes_old_module_and_final_cleanup_owner (264) | P | LMW |
-| test_setup_error_does_not_run_body_or_teardown (166) | P | LMW |
-| test_source_hash_mutation_rejected_before_body (439) | P | LMW |
-| test_source_manifest_addition_is_not_missed_by_postflight (675) | P | LMW |
-| test_subset_keeps_full_plan_and_returns_unobserved_native (446) | P | LMW |
-| test_subtest_skip_and_outer_absence (208) | P | LMW |
-| test_typed_depth_and_items_bounds (375) | P | LMW |
-| test_unexpected_success_is_not_pass (225) | P | LMW |
-| test_unknown_alias_and_different_case_instance_rejected (387) | P | LMW |
-| test_unknown_chainmap_subclass_callback_is_rejected_no_items_hook (522) | P | LMW |
-| test_unknown_suite_override_rejected (417) | P | LMW |
-| test_unknown_value_does_not_call_repr_str_iter_or_bytes (311) | P | LMW |
-| test_unrelated_contextmanager_is_not_a_subtest_helper (655) | P | LMW |
-| test_unused_helper_is_not_a_missing_callback (192) | P | LMW |
-| test_utf8_exact_and_one_over_before_encoding (529) | P | LMW |
+| test_actual_success_deep_immutable_and_source_identity (11) | P | LMW |
+| test_body_failure_teardown_and_lifo_duplicate_cleanup (29) | P | LMW |
+| test_setup_error_does_not_run_body_or_teardown (42) | P | LMW |
+| test_nested_same_line_nonascii_typed_order (51) | P | LMW |
+| test_unused_helper_is_not_a_missing_callback (68) | P | LMW |
+| test_nested_failure_does_not_synthesize_parent_outcome (76) | P | LMW |
+| test_subtest_skip_and_outer_absence (84) | P | LMW |
+| test_expected_failure_subtest_has_no_invented_notification (93) | P | LMW |
+| test_unexpected_success_is_not_pass (101) | P | LMW |
+| test_regular_skip_is_not_subtest_or_pass (107) | P | LMW |
+
+### scripts/testing/test_runner_platform_native_reporter_owners.py::NativeReporterTests
+
+| method (line) | 分類 | OS |
+| --- | --- | --- |
+| test_class_setup_error_has_no_fake_start (8) | P | LMW |
+| test_module_setup_error_has_module_owner (16) | P | LMW |
+| test_class_setup_skip_is_harness_only (23) | P | LMW |
+| test_module_setup_skip_is_harness_only (29) | P | LMW |
+| test_same_named_classes_old_module_and_final_cleanup_owner (35) | P | LMW |
+| test_module_cleanup_runs_all_but_notifies_first_only (48) | P | LMW |
+| test_keyboard_interrupt_keeps_real_stop_without_finished (57) | P | LMW |
+| test_existing_profile_rejected_without_replacement (64) | P | LMW |
+| test_profile_removed_mid_body_stays_incomplete_after_restore (75) | P | LMW |
+| test_class_setup_failure_still_records_lifo_class_cleanup (83) | P | LMW |
+| test_forged_holder_callback_is_not_given_a_runner_owner (92) | P | LMW |
+
+### scripts/testing/test_runner_platform_native_reporter_limits.py::NativeReporterTests
+
+| method (line) | 分類 | OS |
+| --- | --- | --- |
+| test_unknown_value_does_not_call_repr_str_iter_or_bytes (9) | P | LMW |
+| test_cycle_rejected_shared_values_accepted (16) | P | LMW |
+| test_param_mutation_at_callback_is_rejected (20) | P | LMW |
+| test_detail_unsupported_exception_does_not_call_str (24) | P | LMW |
+| test_detail_exact_and_one_over_text_boundary (32) | P | LMW |
+| test_event_prefix_budget_does_not_finish_from_counts (40) | P | LMW |
+| test_helper_and_pending_context_bounds (47) | P | LMW |
+| test_constructor_bound (55) | P | LMW |
+| test_diagnostic_overflow_is_explicit (60) | P | LMW |
+| test_bytes_hex_exact_and_one_over (66) | P | LMW |
+| test_typed_depth_and_items_bounds (73) | P | LMW |
+| test_integer_snapshot_uses_no_safety_limit_override (79) | P | LMW |
+| test_utf8_exact_and_one_over_before_encoding (86) | P | LMW |
+| test_json_bytes_nodes_and_depth_budgets_preserve_prefix (93) | P | LMW |
+| test_owner_frame_bound_rejects_without_runner_fallback (100) | P | LMW |
+| test_byte_and_node_budget_exact_then_one_under (106) | P | LMW |
+| test_params_key_count_and_typed_items_exact_then_one_over (114) | P | LMW |
+| test_json_integer_limit_is_applied_to_real_event_sequence (121) | P | LMW |
+
+### scripts/testing/test_runner_platform_native_reporter_binding.py::NativeReporterTests
+
+| method (line) | 分類 | OS |
+| --- | --- | --- |
+| test_unknown_alias_and_different_case_instance_rejected (13) | P | LMW |
+| test_duplicate_leaf_missing_extra_binding_rejected_before_body (25) | P | LMW |
+| test_foreign_and_plan_tampering_rejected (34) | P | LMW |
+| test_unknown_suite_override_rejected (43) | P | LMW |
+| test_run_override_rejected_before_body (47) | P | LMW |
+| test_method_code_mutation_rejected (53) | P | LMW |
+| test_source_hash_mutation_rejected_before_body (65) | P | LMW |
+| test_subset_keeps_full_plan_and_returns_unobserved_native (72) | P | LMW |
+| test_limits_cannot_relax_existing_bounds (81) | P | LMW |
+| test_dynamic_method_descriptor_is_rejected_before_suite (87) | P | LMW |
+| test_cross_source_mutation_at_start_does_not_run_new_body (100) | P | LMW |
+| test_body_source_change_is_retained_as_non_success (113) | P | LMW |
+| test_dynamic_setup_descriptor_and_case_iterator_refused (121) | P | LMW |
+| test_plan_bool_integer_equality_is_not_canonical_equality (130) | P | LMW |
+| test_actual_foreign_policy_source_cannot_enter_current_unit (139) | P | LMW |
+| test_equal_but_not_identical_owner_handler_code_is_rejected (149) | P | LMW |
+
+### scripts/testing/test_runner_platform_native_reporter_delivery.py::NativeReporterTests
+
+| method (line) | 分類 | OS |
+| --- | --- | --- |
+| test_real_audit_refusal_of_profile_restore_is_not_hidden (9) | P | LMW |
+| test_real_super_callback_exception_preserves_incomplete_counts (29) | P | LMW |
+| test_nested_observer_refuses_without_replacing_outer_profile (39) | P | LMW |
+| test_actual_helper_from_another_method_is_not_guessed (50) | P | LMW |
+| test_missing_exact_offset_map_rejects_actual_callback (57) | P | LMW |
+| test_ambiguous_ast_span_rejects_actual_callback (62) | P | LMW |
+| test_duplicate_real_callback_rejected_without_second_event (66) | P | LMW |
+| test_unknown_chainmap_subclass_callback_is_rejected_no_items_hook (71) | P | LMW |
+| test_ordered_dict_payload_and_none_snapshot (79) | P | LMW |
+| test_unrelated_contextmanager_is_not_a_subtest_helper (88) | P | LMW |
+| test_exact_event_limit_allows_finish_only_with_space_for_end (95) | P | LMW |
+| test_actual_duration_avoids_test_display_hook (102) | P | LMW |
+| test_source_manifest_addition_is_not_missed_by_postflight (108) | P | LMW |
+
+### scripts/testing/test_runner_platform_native_reporter_audit.py::NativeReporterTests
+
+| method (line) | 分類 | OS |
+| --- | --- | --- |
+| test_main_only_alias_preserves_definition_owner_and_exact_runtime (10) | P | LMW |
+| test_existing_collection_gate_still_rejects_declared_expected_failure (23) | P | LMW |
+| test_complete_actual_events_remain_audit_inputs_not_receipts (35) | P | LMW |
+| test_event_bytes_cost_matches_canonical_codec_encoding (44) | P | LMW |
+| test_input_policy_mutation_is_not_rehashed_as_original_input (49) | P | LMW |
 
 ### scripts/testing/test_runner_platform_native_reporter_v2.py::NativeReporterV2Tests
 
@@ -1646,45 +1690,45 @@ The following exact static bodies are synthetic replay/unit obligations required
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_dg_different_frame_receipts_cannot_be_joined (209) | P | LMW |
-| test_dg_different_run_receipts_cannot_be_joined (205) | P | LMW |
-| test_dg_duplicate_target_edge_rejected (130) | P | LMW |
-| test_dg_each_supported_target_has_a_bound_saved_input_fixture (236) | P | LMW |
-| test_dg_extra_generation_field_rejected_not_ignored (177) | P | LMW |
-| test_dg_frozen_controller_replacement_rejected (221) | P | LMW |
-| test_dg_full_after_lock_hash_mismatch_rejected (217) | P | LMW |
-| test_dg_full_all_features_does_not_replace_target_feature_policy (105) | P | LMW |
-| test_dg_full_command_cannot_be_target_filtered (152) | P | LMW |
-| test_dg_full_freeze_hash_mismatch_rejected (181) | P | LMW |
-| test_dg_full_hash_mismatch_rejected (173) | P | LMW |
-| test_dg_full_missing_edge_not_excused_by_target (87) | P | LMW |
-| test_dg_full_missing_lock_identity_is_not_subset_acceptance (49) | P | LMW |
-| test_dg_full_missing_resolve_node_rejected (68) | P | LMW |
-| test_dg_full_non_sdk_lock_edge_cannot_be_hidden (92) | P | LMW |
-| test_dg_full_nonzero_exit_rejected (165) | P | LMW |
-| test_dg_full_only_node_feature_shape_not_hidden_by_target_filter (72) | P | LMW |
-| test_dg_full_requires_all_features_and_no_invented_all_targets_option (156) | P | LMW |
-| test_dg_full_source17_hash_mismatch_rejected (213) | P | LMW |
-| test_dg_full_workspace_root_mismatch_rejected (229) | P | LMW |
-| test_dg_missing_full_receipt_record_rejected (148) | P | LMW |
-| test_dg_missing_full_saved_metadata_fails_closed (138) | P | LMW |
-| test_dg_missing_target_saved_metadata_fails_closed (143) | P | LMW |
-| test_dg_parent_selected_target_must_equal_both_receipts (225) | P | LMW |
-| test_dg_success_schema_requires_both_roles_and_matches_runtime_field_set (189) | P | LMW |
-| test_dg_target_additional_identity_rejected_even_after_hash_reseal (60) | P | LMW |
-| test_dg_target_boolean_exit_not_zero (169) | P | LMW |
-| test_dg_target_can_omit_unselected_lock_identity_only_with_complete_full_graph (45) | P | LMW |
-| test_dg_target_command_cannot_be_full_command (161) | P | LMW |
-| test_dg_target_feature_absent_from_full_is_rejected (110) | P | LMW |
-| test_dg_target_hash_mismatch_rejected (201) | P | LMW |
-| test_dg_target_missing_mandatory_sdk_edge_not_excused_by_full (82) | P | LMW |
-| test_dg_target_missing_resolve_node_rejected (78) | P | LMW |
-| test_dg_target_missing_sdk_identity_rejected_with_complete_full (53) | P | LMW |
-| test_dg_target_package_source_declarations_must_match_full (126) | P | LMW |
-| test_dg_target_sdk_feature_union_cannot_be_hidden_in_full (99) | P | LMW |
-| test_dg_target_selection_hash_mismatch_rejected (185) | P | LMW |
-| test_dg_three_os_targets_remain_fixed (233) | P | LMW |
-| test_dg_unknown_target_msrv_remains_pending (115) | P | LMW |
+| test_dg_different_frame_receipts_cannot_be_joined (169) | P | LMW |
+| test_dg_different_run_receipts_cannot_be_joined (165) | P | LMW |
+| test_dg_duplicate_target_edge_rejected (99) | P | LMW |
+| test_dg_each_supported_target_has_a_bound_saved_input_fixture (196) | P | LMW |
+| test_dg_extra_generation_field_rejected_not_ignored (146) | P | LMW |
+| test_dg_frozen_controller_replacement_rejected (181) | P | LMW |
+| test_dg_full_after_lock_hash_mismatch_rejected (177) | P | LMW |
+| test_dg_full_all_features_does_not_replace_target_feature_policy (74) | P | LMW |
+| test_dg_full_command_cannot_be_target_filtered (121) | P | LMW |
+| test_dg_full_freeze_hash_mismatch_rejected (150) | P | LMW |
+| test_dg_full_hash_mismatch_rejected (142) | P | LMW |
+| test_dg_full_missing_edge_not_excused_by_target (56) | P | LMW |
+| test_dg_full_missing_lock_identity_is_not_subset_acceptance (25) | P | LMW |
+| test_dg_full_missing_resolve_node_rejected (37) | P | LMW |
+| test_dg_full_non_sdk_lock_edge_cannot_be_hidden (61) | P | LMW |
+| test_dg_full_nonzero_exit_rejected (134) | P | LMW |
+| test_dg_full_only_node_feature_shape_not_hidden_by_target_filter (41) | P | LMW |
+| test_dg_full_requires_all_features_and_no_invented_all_targets_option (125) | P | LMW |
+| test_dg_full_source17_hash_mismatch_rejected (173) | P | LMW |
+| test_dg_full_workspace_root_mismatch_rejected (189) | P | LMW |
+| test_dg_missing_full_receipt_record_rejected (117) | P | LMW |
+| test_dg_missing_full_saved_metadata_fails_closed (107) | P | LMW |
+| test_dg_missing_target_saved_metadata_fails_closed (112) | P | LMW |
+| test_dg_parent_selected_target_must_equal_both_receipts (185) | P | LMW |
+| test_dg_success_schema_requires_both_roles_and_matches_runtime_field_set (158) | P | LMW |
+| test_dg_target_additional_identity_rejected_even_after_hash_reseal (33) | P | LMW |
+| test_dg_target_boolean_exit_not_zero (138) | P | LMW |
+| test_dg_target_can_omit_unselected_lock_identity_only_with_complete_full_graph (21) | P | LMW |
+| test_dg_target_command_cannot_be_full_command (130) | P | LMW |
+| test_dg_target_feature_absent_from_full_is_rejected (79) | P | LMW |
+| test_dg_target_hash_mismatch_rejected (161) | P | LMW |
+| test_dg_target_missing_mandatory_sdk_edge_not_excused_by_full (51) | P | LMW |
+| test_dg_target_missing_resolve_node_rejected (47) | P | LMW |
+| test_dg_target_missing_sdk_identity_rejected_with_complete_full (29) | P | LMW |
+| test_dg_target_package_source_declarations_must_match_full (95) | P | LMW |
+| test_dg_target_sdk_feature_union_cannot_be_hidden_in_full (68) | P | LMW |
+| test_dg_target_selection_hash_mismatch_rejected (154) | P | LMW |
+| test_dg_three_os_targets_remain_fixed (193) | P | LMW |
+| test_dg_unknown_target_msrv_remains_pending (84) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_feature_rules.py::FeatureRuleTests
 
@@ -1714,82 +1758,82 @@ The following exact static bodies are synthetic replay/unit obligations required
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_portable_resources_all_in_required_sources (16) | P | LMW |
-| test_portable_resources_each_changed_rejected (39) | P | LMW |
-| test_portable_resources_each_freeze_entry_omitted_rejected (53) | P | LMW |
-| test_portable_resources_each_missing_rejected (27) | P | LMW |
+| test_portable_resources_all_in_required_sources (18) | P | LMW |
+| test_portable_resources_each_changed_rejected (42) | P | LMW |
+| test_portable_resources_each_freeze_entry_omitted_rejected (56) | P | LMW |
+| test_portable_resources_each_missing_rejected (30) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_v2_repairs.py::CfgTests
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_v2_cfg_exact_triple_not_substring (24) | P | LMW |
-| test_v2_cfg_facts_not_inferred_from_triple (34) | P | LMW |
-| test_v2_cfg_known_false_and_empty_operators (29) | P | LMW |
-| test_v2_cfg_malformed_and_code_not_evaluated (51) | P | LMW |
-| test_v2_cfg_missing_or_duplicate_facts_rejected (58) | P | LMW |
-| test_v2_cfg_nested_and_trailing_comma (21) | P | LMW |
-| test_v2_cfg_unknown_does_not_short_circuit_to_success (37) | P | LMW |
+| test_v2_cfg_exact_triple_not_substring (19) | P | LMW |
+| test_v2_cfg_facts_not_inferred_from_triple (29) | P | LMW |
+| test_v2_cfg_known_false_and_empty_operators (24) | P | LMW |
+| test_v2_cfg_malformed_and_code_not_evaluated (44) | P | LMW |
+| test_v2_cfg_missing_or_duplicate_facts_rejected (51) | P | LMW |
+| test_v2_cfg_nested_and_trailing_comma (16) | P | LMW |
+| test_v2_cfg_unknown_does_not_short_circuit_to_success (32) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_v2_repairs.py::RepairAuditTests
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_v2_cargo_config_context_refused (261) | P | LMW |
-| test_v2_cargo_rustflags_context_refused_even_after_hash_reseal (252) | P | LMW |
-| test_v2_cfg_output_change_rejected (247) | P | LMW |
-| test_v2_cfg_receipt_binding_matrix (232) | P | LMW |
-| test_v2_declaration_feature_missing_only_in_target_not_hidden_by_full (156) | P | LMW |
-| test_v2_declaration_feature_removed_from_both_unions_still_rejected (161) | P | LMW |
-| test_v2_default_and_declaration_positive_control (203) | P | LMW |
-| test_v2_default_feature_propagation_is_required (167) | P | LMW |
-| test_v2_default_local_feature_expansion_is_required (173) | P | LMW |
-| test_v2_default_without_default_definition_is_noop (179) | P | LMW |
-| test_v2_dependency_feature_forwarding_strong_required (185) | P | LMW |
-| test_v2_dependency_feature_forwarding_weak_required_when_active (191) | P | LMW |
-| test_v2_equal_bytes_distinct_entities_are_valid (226) | P | LMW |
-| test_v2_full_conditional_kind_coverage_not_just_target_identity (128) | P | LMW |
-| test_v2_hardlinked_full_target_rejected_even_with_valid_hashes (220) | P | LMW |
-| test_v2_local_feature_expansion_required (197) | P | LMW |
-| test_v2_sdk_build_dependency_feature_propagation_required (207) | P | LMW |
-| test_v2_target_cfgunix_missing_build_rejected_with_full_intact (92) | P | LMW |
-| test_v2_target_cfgunix_missing_normal_rejected_with_full_intact (88) | P | LMW |
-| test_v2_target_exact_selected_triple_missing_build_rejected (96) | P | LMW |
-| test_v2_target_missing_dep_kind_cannot_hide_conditional_requirement (100) | P | LMW |
-| test_v2_unknown_cfg_rejected_even_if_edge_present (108) | P | LMW |
+| test_v2_cargo_config_context_refused (167) | P | LMW |
+| test_v2_cargo_rustflags_context_refused_even_after_hash_reseal (164) | P | LMW |
+| test_v2_cfg_output_change_rejected (159) | P | LMW |
+| test_v2_cfg_receipt_binding_matrix (147) | P | LMW |
+| test_v2_declaration_feature_missing_only_in_target_not_hidden_by_full (94) | P | LMW |
+| test_v2_declaration_feature_removed_from_both_unions_still_rejected (98) | P | LMW |
+| test_v2_default_and_declaration_positive_control (126) | P | LMW |
+| test_v2_default_feature_propagation_is_required (102) | P | LMW |
+| test_v2_default_local_feature_expansion_is_required (106) | P | LMW |
+| test_v2_default_without_default_definition_is_noop (110) | P | LMW |
+| test_v2_dependency_feature_forwarding_strong_required (114) | P | LMW |
+| test_v2_dependency_feature_forwarding_weak_required_when_active (118) | P | LMW |
+| test_v2_equal_bytes_distinct_entities_are_valid (141) | P | LMW |
+| test_v2_full_conditional_kind_coverage_not_just_target_identity (88) | P | LMW |
+| test_v2_hardlinked_full_target_rejected_even_with_valid_hashes (135) | P | LMW |
+| test_v2_local_feature_expansion_required (122) | P | LMW |
+| test_v2_sdk_build_dependency_feature_propagation_required (130) | P | LMW |
+| test_v2_target_cfgunix_missing_build_rejected_with_full_intact (73) | P | LMW |
+| test_v2_target_cfgunix_missing_normal_rejected_with_full_intact (69) | P | LMW |
+| test_v2_target_exact_selected_triple_missing_build_rejected (77) | P | LMW |
+| test_v2_target_missing_dep_kind_cannot_hide_conditional_requirement (81) | P | LMW |
+| test_v2_unknown_cfg_rejected_even_if_edge_present (85) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_v2_repairs.py::SavedRealDeclarationTests
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_v2_real_gix_hash_sha1dc_std_missing_rejected (320) | P | LMW |
-| test_v2_real_memmap2_cfgunix_libc_missing_rejected (276) | P | LMW |
-| test_v2_real_memmap2_inactive_windows_can_omit_unix_libc (288) | P | LMW |
-| test_v2_real_same_destination_keeps_unselected_dep_kinds (297) | P | LMW |
-| test_v2_real_unknown_custom_cfg_is_explicitly_unproven (308) | P | LMW |
-| test_v2_saved_unknown_msrv_eleven_remains_pending (329) | P | LMW |
+| test_v2_real_gix_hash_sha1dc_std_missing_rejected (193) | P | LMW |
+| test_v2_real_memmap2_cfgunix_libc_missing_rejected (177) | P | LMW |
+| test_v2_real_memmap2_inactive_windows_can_omit_unix_libc (182) | P | LMW |
+| test_v2_real_same_destination_keeps_unselected_dep_kinds (187) | P | LMW |
+| test_v2_real_unknown_custom_cfg_is_explicitly_unproven (190) | P | LMW |
+| test_v2_saved_unknown_msrv_eleven_remains_pending (196) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_v3_repairs.py::V3RepairTests
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_v3_binding_each_field_tamper_rejected_after_hash_reseal (103) | P | LMW |
-| test_v3_context_hash_must_match_each_cfg_and_graph_record (124) | P | LMW |
-| test_v3_context_unknown_structure_rejected (118) | P | LMW |
-| test_v3_controller_operational_environment_accepted_and_sealed (73) | P | LMW |
-| test_v3_customcfg_stays_rejected_on_each_triple (144) | P | LMW |
-| test_v3_empty_legacy_context_cannot_claim_operational_proof (156) | P | LMW |
-| test_v3_every_operational_value_tamper_rejected_after_hash_reseal (80) | P | LMW |
-| test_v3_linux_literal_std_missing_rejected (58) | P | LMW |
-| test_v3_literal_positive_controls_all_three (61) | P | LMW |
-| test_v3_mac_literal_std_missing_rejected (52) | P | LMW |
-| test_v3_operational_missing_extra_and_wrong_type_rejected (89) | P | LMW |
-| test_v3_operational_relabelled_as_semantic_is_not_ignored (112) | P | LMW |
-| test_v3_original_v2_accepts_literal_std_omission_all_three (160) | P | LMW |
-| test_v3_original_v2_rejects_controller_fixed_environment (174) | P | LMW |
-| test_v3_target467_full724_contract_unchanged (184) | P | LMW |
-| test_v3_unknown_env_flags_and_config_fail_closed (134) | P | LMW |
-| test_v3_windows_literal_std_missing_rejected (55) | P | LMW |
+| test_v3_binding_each_field_tamper_rejected_after_hash_reseal (104) | P | LMW |
+| test_v3_context_hash_must_match_each_cfg_and_graph_record (125) | P | LMW |
+| test_v3_context_unknown_structure_rejected (119) | P | LMW |
+| test_v3_controller_operational_environment_accepted_and_sealed (74) | P | LMW |
+| test_v3_customcfg_stays_rejected_on_each_triple (145) | P | LMW |
+| test_v3_empty_legacy_context_cannot_claim_operational_proof (157) | P | LMW |
+| test_v3_every_operational_value_tamper_rejected_after_hash_reseal (81) | P | LMW |
+| test_v3_linux_literal_std_missing_rejected (59) | P | LMW |
+| test_v3_literal_positive_controls_all_three (62) | P | LMW |
+| test_v3_mac_literal_std_missing_rejected (53) | P | LMW |
+| test_v3_operational_missing_extra_and_wrong_type_rejected (90) | P | LMW |
+| test_v3_operational_relabelled_as_semantic_is_not_ignored (113) | P | LMW |
+| test_v3_original_v2_accepts_literal_std_omission_all_three (161) | P | LMW |
+| test_v3_original_v2_rejects_controller_fixed_environment (175) | P | LMW |
+| test_v3_target467_full724_contract_unchanged (183) | P | LMW |
+| test_v3_unknown_env_flags_and_config_fail_closed (135) | P | LMW |
+| test_v3_windows_literal_std_missing_rejected (56) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_v4_cfg.py::AtomTests
 
@@ -1854,11 +1898,11 @@ package名とlibrary target名の違いを正規の依存として照合する12
 | test_library_alias_does_not_hide_wrong_kind (62) | P | LMW |
 | test_library_alias_does_not_hide_wrong_target_condition (66) | P | LMW |
 | test_feature_forwarding_uses_package_alias_and_library_edge (70) | P | LMW |
-| test_mixed_library_binary_kinds_are_rejected (85) | P | LMW |
-| test_non_string_kind_is_rejected (90) | P | LMW |
-| test_invalid_other_target_is_not_silently_ignored (95) | P | LMW |
-| test_library_name_is_not_normalized_to_rescue_invalid_metadata (100) | P | LMW |
-| test_multiple_library_crate_types_are_supported (106) | P | LMW |
+| test_mixed_library_binary_kinds_are_rejected (83) | P | LMW |
+| test_non_string_kind_is_rejected (88) | P | LMW |
+| test_invalid_other_target_is_not_silently_ignored (93) | P | LMW |
+| test_library_name_is_not_normalized_to_rescue_invalid_metadata (98) | P | LMW |
+| test_multiple_library_crate_types_are_supported (104) | P | LMW |
 
 ## SDK fresh attempt束縛の回帰
 
@@ -1915,52 +1959,77 @@ P/LMWは必須先であり、候補41成功をactual81・三OS成功と呼ばな
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_module_derived_root_is_cwd_independent (815) | P | LMW |
-| test_fixture_generation_does_not_change_source_inventory (826) | P | LMW |
-| test_exclusive_roots_and_invalid_prefix_refusal (838) | P | LMW |
-| test_external_and_symlink_roots_refused (849) | P | LMW |
-| test_no_generic_imports_or_package_fixture_output (857) | P | LMW |
+| test_module_derived_root_is_cwd_independent (125) | P | LMW |
+| test_fixture_generation_does_not_change_source_inventory (136) | P | LMW |
+| test_exclusive_roots_and_invalid_prefix_refusal (148) | P | LMW |
+| test_external_and_symlink_roots_refused (159) | P | LMW |
+| test_no_generic_imports_or_package_fixture_output (167) | P | LMW |
 
 ### scripts/testing/test_runner_platform_callback.py::CallbackTests
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_01_outer_callback_inner_existing_observer (74) | P | LMW |
-| test_00_fixture_source_bytes_are_utf8_lf (95) | P | LMW |
-| test_02_forged_callbacks_helper_and_clone (118) | P | LMW |
-| test_03_standard_skip_columns (126) | P | LMW |
-| test_04_outcomes_and_all_six_retention_channels (137) | P | LMW |
-| test_05_all_holder_error_skip_owner_columns (148) | P | LMW |
-| test_06_unknown_profile_before_and_during_preserved (175) | P | LMW |
-| test_07_retention_overflow_and_each_buffer_replacement (198) | P | LMW |
-| test_08_unknown_closure_subtest_and_alias_refused_before_body (217) | P | LMW |
-| test_09_distinct_result_reentry_refused (231) | P | LMW |
-| test_10_placeholder_plan_is_not_shrunk (244) | P | LMW |
-| test_11_recomputed_policy_plan_source_and_binding (258) | P | LMW |
-| test_12_input_mutation_and_missing_notifications (271) | P | LMW |
-| test_13_inner_profile_removal_and_restore_refusal (282) | P | LMW |
-| test_14_existing_nested_refusal_unchanged (330) | P | LMW |
-| test_15_unknown_thread_super_exception_and_cpython_shape (349) | P | LMW |
-| test_16_unknown_helper_binding_and_import_rejected (370) | P | LMW |
-| test_17_unknown_profile_api_bindings_refused (382) | P | LMW |
-| test_18_unreviewed_inner_source_refused_before_outer_body (405) | P | LMW |
-| test_19_foreign_initial_cleanup_refused_before_body (419) | P | LMW |
-| test_20_instance_helper_shadow_refused_before_body (447) | P | LMW |
-| test_21_inner_initial_state_import_and_helpers_refused (459) | P | LMW |
-| test_22_sealed_bundle_mutation_refused_at_bridge (486) | P | LMW |
-| test_23_class_module_helpers_and_initial_flags_refused (521) | P | LMW |
-| test_24_loader_compiled_source_mismatch_refused (547) | P | LMW |
-| test_25_inner_bridge_requires_single_use_seal (557) | P | LMW |
-| test_26_delegate_wrapper_refused_before_helper_and_body (606) | P | LMW |
-| test_27_evil_channel_never_calls_meta_eq_hash (622) | P | LMW |
-| test_28_other_policy_refused_before_body (632) | P | LMW |
-| test_29_manual_no_outer_owner_cannot_issue_or_register (645) | P | LMW |
-| test_30_module_callable_same_identity_code_refused (659) | P | LMW |
-| test_31_delegate_and_code_swap_at_bridge_refused_before_inner_body (672) | P | LMW |
-| test_32_owner_current_nonce_and_expiry_are_required (701) | P | LMW |
-| test_33_regular_outer_inner_after_rejections_and_lifecycle_teardown (741) | P | LMW |
-| test_34_finite_module_callable_literal_inventory (764) | P | LMW |
-| test_35_spoofed_current_without_real_outer_invocation_refused (793) | P | LMW |
+| test_01_outer_callback_inner_existing_observer (22) | P | LMW |
+| test_00_fixture_source_bytes_are_utf8_lf (43) | P | LMW |
+| test_02_forged_callbacks_helper_and_clone (66) | P | LMW |
+| test_03_standard_skip_columns (74) | P | LMW |
+| test_04_outcomes_and_all_six_retention_channels (85) | P | LMW |
+| test_05_all_holder_error_skip_owner_columns (96) | P | LMW |
+
+### scripts/testing/test_runner_platform_callback_profile.py::CallbackTests
+
+| method (line) | 分類 | OS |
+| --- | --- | --- |
+| test_06_unknown_profile_before_and_during_preserved (14) | P | LMW |
+| test_07_retention_overflow_and_each_buffer_replacement (37) | P | LMW |
+| test_08_unknown_closure_subtest_and_alias_refused_before_body (56) | P | LMW |
+| test_09_distinct_result_reentry_refused (70) | P | LMW |
+| test_10_placeholder_plan_is_not_shrunk (83) | P | LMW |
+| test_11_recomputed_policy_plan_source_and_binding (97) | P | LMW |
+| test_12_input_mutation_and_missing_notifications (110) | P | LMW |
+
+### scripts/testing/test_runner_platform_callback_isolation.py::CallbackTests
+
+| method (line) | 分類 | OS |
+| --- | --- | --- |
+| test_13_inner_profile_removal_and_restore_refusal (13) | P | LMW |
+| test_14_existing_nested_refusal_unchanged (61) | P | LMW |
+| test_15_unknown_thread_super_exception_and_cpython_shape (80) | P | LMW |
+| test_16_unknown_helper_binding_and_import_rejected (101) | P | LMW |
+| test_17_unknown_profile_api_bindings_refused (113) | P | LMW |
+
+### scripts/testing/test_runner_platform_callback_initial.py::CallbackTests
+
+| method (line) | 分類 | OS |
+| --- | --- | --- |
+| test_18_unreviewed_inner_source_refused_before_outer_body (13) | P | LMW |
+| test_19_foreign_initial_cleanup_refused_before_body (27) | P | LMW |
+| test_20_instance_helper_shadow_refused_before_body (55) | P | LMW |
+| test_21_inner_initial_state_import_and_helpers_refused (67) | P | LMW |
+| test_22_sealed_bundle_mutation_refused_at_bridge (94) | P | LMW |
+
+### scripts/testing/test_runner_platform_callback_seal.py::CallbackTests
+
+| method (line) | 分類 | OS |
+| --- | --- | --- |
+| test_23_class_module_helpers_and_initial_flags_refused (16) | P | LMW |
+| test_24_loader_compiled_source_mismatch_refused (42) | P | LMW |
+| test_25_inner_bridge_requires_single_use_seal (52) | P | LMW |
+| test_26_delegate_wrapper_refused_before_helper_and_body (71) | P | LMW |
+| test_27_evil_channel_never_calls_meta_eq_hash (87) | P | LMW |
+| test_28_other_policy_refused_before_body (97) | P | LMW |
+| test_29_manual_no_outer_owner_cannot_issue_or_register (110) | P | LMW |
+| test_30_module_callable_same_identity_code_refused (124) | P | LMW |
+
+### scripts/testing/test_runner_platform_callback_ownership.py::CallbackTests
+
+| method (line) | 分類 | OS |
+| --- | --- | --- |
+| test_31_delegate_and_code_swap_at_bridge_refused_before_inner_body (16) | P | LMW |
+| test_32_owner_current_nonce_and_expiry_are_required (45) | P | LMW |
+| test_33_regular_outer_inner_after_rejections_and_lifecycle_teardown (85) | P | LMW |
+| test_34_finite_module_callable_literal_inventory (108) | P | LMW |
+| test_35_spoofed_current_without_real_outer_invocation_refused (137) | P | LMW |
 
 # SDK MSRV pure-unit classification proposal
 
@@ -1972,504 +2041,504 @@ Candidate only. Production verifier remains native-macOS scoped; P/LMW is the pr
 
 | test_name (line) | P | LMW |
 |---|---|---|
-| test_real_saved_graph_required75_none11_unchanged (525) | P | LMW |
-| test_saved_graph_catalog_separate_from_required (550) | P | LMW |
+| test_real_saved_graph_required75_none11_unchanged (186) | P | LMW |
+| test_saved_graph_catalog_separate_from_required (188) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_msrv_repairs.py::RepairTests
 
 | test_name (line) | P | LMW |
 |---|---|---|
-| test_empty_encoded_flags_normal_cargo_positive (168) | P | LMW |
-| test_nonempty_encoded_flags_negative (173) | P | LMW |
-| test_empty_wrappers_and_other_flags_still_negative (179) | P | LMW |
-| test_relative_workspace_consumer_positive_preserves_original (186) | P | LMW |
-| test_wrong_observed_cwd_negative (195) | P | LMW |
-| test_missing_observed_cwd_negative (199) | P | LMW |
-| test_relative_escape_and_traversal_negative (203) | P | LMW |
-| test_relative_source_symlink_negative (209) | P | LMW |
-| test_multiple_relative_inputs_negative (215) | P | LMW |
-| test_test_without_crate_type_positive (219) | P | LMW |
-| test_consumer_test_without_crate_type_positive (225) | P | LMW |
-| test_test_cannot_replace_required_normal_library (229) | P | LMW |
-| test_test_cannot_replace_required_normal_consumer (235) | P | LMW |
-| test_normal_without_crate_type_negative (241) | P | LMW |
-| test_uncatalogued_test_negative (247) | P | LMW |
-| test_test_wrong_output_negative (252) | P | LMW |
-| test_non_sdk_registry_buildscript_positive (257) | P | LMW |
-| test_non_sdk_local_buildscript_positive (264) | P | LMW |
-| test_non_sdk_git_buildscript_positive (269) | P | LMW |
-| test_non_sdk_git_missing_source_before_negative (273) | P | LMW |
-| test_non_sdk_git_incomplete_full_inventory_negative (278) | P | LMW |
-| test_non_sdk_git_extra_source_negative (284) | P | LMW |
-| test_non_sdk_git_source_symlink_negative (290) | P | LMW |
-| test_non_sdk_git_changed_source_even_resealed_negative (296) | P | LMW |
-| test_non_sdk_git_wrong_source_seal_negative (304) | P | LMW |
-| test_ancillary_same_name_different_source_negative (309) | P | LMW |
-| test_non_sdk_wrong_source_negative (314) | P | LMW |
-| test_non_sdk_wrong_context_negative (319) | P | LMW |
-| test_non_sdk_copy_wrong_hash_negative (324) | P | LMW |
-| test_non_sdk_wrong_outdir_negative (331) | P | LMW |
-| test_non_sdk_wrong_execution_env_negative (336) | P | LMW |
-| test_non_sdk_missing_source_before_negative (341) | P | LMW |
-| test_non_sdk_mutated_source_even_resealed_after_negative (346) | P | LMW |
-| test_non_sdk_wrong_features_negative (353) | P | LMW |
-| test_non_sdk_fresh_negative (358) | P | LMW |
-| test_non_sdk_missing_run_negative (363) | P | LMW |
-| test_non_sdk_missing_output_message_negative (368) | P | LMW |
-| test_non_sdk_duplicate_artifact_negative (373) | P | LMW |
-| test_non_sdk_missing_catalog_negative (378) | P | LMW |
-| test_unmatched_rustc_negative (383) | P | LMW |
-| test_unmatched_build_message_negative (389) | P | LMW |
-| test_unobserved_catalog_adds_no_compile_obligation (394) | P | LMW |
-| test_malformed_version_verbose_is_pending (400) | P | LMW |
-| test_malformed_nested_capture_is_pending (409) | P | LMW |
-| test_malformed_toolchain_members_and_cfg_pending (418) | P | LMW |
-| test_required_checksum_physical_absence_positive (435) | P | LMW |
-| test_ancillary_checksum_physical_absence_positive (440) | P | LMW |
-| test_checksum_absence_not_synthesized (445) | P | LMW |
-| test_checksum_absent_to_present_negative (452) | P | LMW |
-| test_checksum_present_to_absent_negative (458) | P | LMW |
-| test_checksum_mismatching_beforeafter_negative (466) | P | LMW |
-| test_checksum_absence_dangling_symlink_negative (471) | P | LMW |
-| test_checksum_present_malformed_and_mismatch_negative (477) | P | LMW |
-| test_checksum_observation_malformed_negative (488) | P | LMW |
-| test_checksum_missing_observation_negative (496) | P | LMW |
-| test_checksum_extra_observation_negative (500) | P | LMW |
-| test_absent_checksum_still_requires_archive_and_all_source_hashes (504) | P | LMW |
-| test_ancillary_absent_checksum_still_requires_full_archive (513) | P | LMW |
+| test_empty_encoded_flags_normal_cargo_positive (17) | P | LMW |
+| test_nonempty_encoded_flags_negative (20) | P | LMW |
+| test_empty_wrappers_and_other_flags_still_negative (26) | P | LMW |
+| test_relative_workspace_consumer_positive_preserves_original (32) | P | LMW |
+| test_wrong_observed_cwd_negative (34) | P | LMW |
+| test_missing_observed_cwd_negative (36) | P | LMW |
+| test_relative_escape_and_traversal_negative (39) | P | LMW |
+| test_relative_source_symlink_negative (44) | P | LMW |
+| test_multiple_relative_inputs_negative (46) | P | LMW |
+| test_test_without_crate_type_positive (48) | P | LMW |
+| test_consumer_test_without_crate_type_positive (50) | P | LMW |
+| test_test_cannot_replace_required_normal_library (52) | P | LMW |
+| test_test_cannot_replace_required_normal_consumer (54) | P | LMW |
+| test_normal_without_crate_type_negative (56) | P | LMW |
+| test_uncatalogued_test_negative (58) | P | LMW |
+| test_test_wrong_output_negative (60) | P | LMW |
+| test_non_sdk_registry_buildscript_positive (62) | P | LMW |
+| test_non_sdk_local_buildscript_positive (64) | P | LMW |
+| test_non_sdk_git_buildscript_positive (66) | P | LMW |
+| test_non_sdk_git_missing_source_before_negative (68) | P | LMW |
+| test_non_sdk_git_incomplete_full_inventory_negative (70) | P | LMW |
+| test_non_sdk_git_extra_source_negative (72) | P | LMW |
+| test_non_sdk_git_source_symlink_negative (74) | P | LMW |
+| test_non_sdk_git_changed_source_even_resealed_negative (76) | P | LMW |
+| test_non_sdk_git_wrong_source_seal_negative (78) | P | LMW |
+| test_ancillary_same_name_different_source_negative (80) | P | LMW |
+| test_non_sdk_wrong_source_negative (82) | P | LMW |
+| test_non_sdk_wrong_context_negative (84) | P | LMW |
+| test_non_sdk_copy_wrong_hash_negative (86) | P | LMW |
+| test_non_sdk_wrong_outdir_negative (88) | P | LMW |
+| test_non_sdk_wrong_execution_env_negative (90) | P | LMW |
+| test_non_sdk_missing_source_before_negative (92) | P | LMW |
+| test_non_sdk_mutated_source_even_resealed_after_negative (94) | P | LMW |
+| test_non_sdk_wrong_features_negative (96) | P | LMW |
+| test_non_sdk_fresh_negative (98) | P | LMW |
+| test_non_sdk_missing_run_negative (100) | P | LMW |
+| test_non_sdk_missing_output_message_negative (102) | P | LMW |
+| test_non_sdk_duplicate_artifact_negative (104) | P | LMW |
+| test_non_sdk_missing_catalog_negative (106) | P | LMW |
+| test_unmatched_rustc_negative (108) | P | LMW |
+| test_unmatched_build_message_negative (110) | P | LMW |
+| test_unobserved_catalog_adds_no_compile_obligation (112) | P | LMW |
+| test_malformed_version_verbose_is_pending (115) | P | LMW |
+| test_malformed_nested_capture_is_pending (124) | P | LMW |
+| test_malformed_toolchain_members_and_cfg_pending (133) | P | LMW |
+| test_required_checksum_physical_absence_positive (143) | P | LMW |
+| test_ancillary_checksum_physical_absence_positive (145) | P | LMW |
+| test_checksum_absence_not_synthesized (147) | P | LMW |
+| test_checksum_absent_to_present_negative (149) | P | LMW |
+| test_checksum_present_to_absent_negative (151) | P | LMW |
+| test_checksum_mismatching_beforeafter_negative (153) | P | LMW |
+| test_checksum_absence_dangling_symlink_negative (155) | P | LMW |
+| test_checksum_present_malformed_and_mismatch_negative (158) | P | LMW |
+| test_checksum_observation_malformed_negative (169) | P | LMW |
+| test_checksum_missing_observation_negative (176) | P | LMW |
+| test_checksum_extra_observation_negative (178) | P | LMW |
+| test_absent_checksum_still_requires_archive_and_all_source_hashes (180) | P | LMW |
+| test_ancillary_absent_checksum_still_requires_full_archive (182) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_msrv_verifier.py::BuildScriptTests
 
 | test_name (line) | P | LMW |
 |---|---|---|
-| test_copy_name_conversion_distinct_outdir_two_contexts (550) | P | LMW |
-| test_missing_running_not_cached_success (564) | P | LMW |
-| test_wrong_buildscript_package_env (568) | P | LMW |
-| test_cross_target_buildscript_env_is_pending (572) | P | LMW |
-| test_missing_fourth_join_message_is_pending (576) | P | LMW |
-| test_outdir_same_basename_elsewhere_rejected (580) | P | LMW |
-| test_two_contexts_must_not_share_outdir (584) | P | LMW |
-| test_copy_same_name_different_content_rejected (588) | P | LMW |
-| test_build_name_not_rustc_crate_name (594) | P | LMW |
-| test_duplicate_buildscript_message_rejected (598) | P | LMW |
-| test_duplicate_buildscript_run_rejected (602) | P | LMW |
+| test_copy_name_conversion_distinct_outdir_two_contexts (26) | P | LMW |
+| test_missing_running_not_cached_success (40) | P | LMW |
+| test_wrong_buildscript_package_env (44) | P | LMW |
+| test_cross_target_buildscript_env_is_pending (48) | P | LMW |
+| test_missing_fourth_join_message_is_pending (52) | P | LMW |
+| test_outdir_same_basename_elsewhere_rejected (56) | P | LMW |
+| test_two_contexts_must_not_share_outdir (60) | P | LMW |
+| test_copy_same_name_different_content_rejected (64) | P | LMW |
+| test_build_name_not_rustc_crate_name (70) | P | LMW |
+| test_duplicate_buildscript_message_rejected (74) | P | LMW |
+| test_duplicate_buildscript_run_rejected (78) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_msrv_verifier.py::ParserTests
 
 | test_name (line) | P | LMW |
 |---|---|---|
-| test_shlex_does_not_execute_shell (608) | P | LMW |
-| test_bad_quote_and_duplicate_env (612) | P | LMW |
-| test_feature_quote_preserved (617) | P | LMW |
-| test_duplicate_identity_option_rejected (621) | P | LMW |
+| test_shlex_does_not_execute_shell (84) | P | LMW |
+| test_bad_quote_and_duplicate_env (88) | P | LMW |
+| test_feature_quote_preserved (93) | P | LMW |
+| test_duplicate_identity_option_rejected (97) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_msrv_verifier.py::PlanTests
 
 | test_name (line) | P | LMW |
 |---|---|---|
-| test_new_conditional_identity_obligation_is_derived (656) | P | LMW |
-| test_unselected_consumer_is_rejected_before_check (664) | P | LMW |
-| test_feature_gated_consumer_bin_is_rejected (671) | P | LMW |
-| test_consumer_test_target_not_normal_bin (678) | P | LMW |
-| test_missing_conditional_edge_is_not_dropped (685) | P | LMW |
-| test_build_edge_and_proc_macro_are_host (692) | P | LMW |
-| test_saved_scope_not_all467_compile_obligation (701) | P | LMW |
+| test_new_conditional_identity_obligation_is_derived (51) | P | LMW |
+| test_unselected_consumer_is_rejected_before_check (59) | P | LMW |
+| test_feature_gated_consumer_bin_is_rejected (66) | P | LMW |
+| test_consumer_test_target_not_normal_bin (73) | P | LMW |
+| test_missing_conditional_edge_is_not_dropped (80) | P | LMW |
+| test_build_edge_and_proc_macro_are_host (87) | P | LMW |
+| test_saved_scope_not_all467_compile_obligation (96) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_msrv_verifier.py::VerifierTests
 
 | test_name (line) | P | LMW |
 |---|---|---|
-| test_normal_synthetic_join_does_not_rewrite_raw (203) | P | LMW |
-| test_no_capture_is_pending (214) | P | LMW |
-| test_raw_pass_has_no_compile_claim (218) | P | LMW |
-| test_raw_ordinary_error_cannot_be_rescued (228) | P | LMW |
-| test_raw_partial_failure_cannot_be_rescued (233) | P | LMW |
-| test_raw_unknown_empty_exit1_is_not_permitted (237) | P | LMW |
-| test_raw_exit2_cannot_be_rescued (242) | P | LMW |
-| test_raw_boolean_false_is_not_integer_exit (246) | P | LMW |
-| test_check_boolean_false_is_not_integer_exit (250) | P | LMW |
-| test_nonmetadata_unknown_is_not_rescued (254) | P | LMW |
-| test_known_msrv_violation_is_not_rescued (259) | P | LMW |
-| test_changed_run_is_pending (263) | P | LMW |
-| test_raw_wrong_run_is_failed (267) | P | LMW |
-| test_wrong_plan_hash_is_pending (271) | P | LMW |
-| test_check_nonzero_even_success_message (276) | P | LMW |
-| test_fresh_cache_is_not_evidence (280) | P | LMW |
-| test_wrong_identity (285) | P | LMW |
-| test_wrong_source_identity (290) | P | LMW |
-| test_wrong_target_source (294) | P | LMW |
-| test_wrong_features (299) | P | LMW |
-| test_split_feature_union_not_joined (304) | P | LMW |
-| test_host_cannot_satisfy_target (310) | P | LMW |
-| test_test_artifact_cannot_satisfy_library (316) | P | LMW |
-| test_duplicate_artifact_is_ambiguous (321) | P | LMW |
-| test_duplicate_invocation_is_ambiguous (326) | P | LMW |
-| test_json_duplicate_rejected (331) | P | LMW |
-| test_json_nonfinite_rejected (335) | P | LMW |
-| test_malformed_artifact_target_is_pending_not_exception (339) | P | LMW |
-| test_malformed_capture_is_pending_not_exception (344) | P | LMW |
-| test_compiler_error_even_exit0_is_pending (348) | P | LMW |
-| test_raw_json_duplicate_is_failed (353) | P | LMW |
-| test_missing_required_output_is_pending (357) | P | LMW |
-| test_extracted_source_inventory_cannot_omit_file (362) | P | LMW |
-| test_duplicate_plan_unit_is_failed (366) | P | LMW |
-| test_json_exponent_overflow_is_pending (370) | P | LMW |
-| test_nonfinite_capture_field_is_pending (374) | P | LMW |
-| test_conflicting_native_cfg_is_pending (378) | P | LMW |
-| test_malformed_child_is_pending (384) | P | LMW |
-| test_producer_observation_errors_are_pending (388) | P | LMW |
-| test_raw_report_contract_mismatch_is_failed (392) | P | LMW |
-| test_postflight_bound_freeze_changed_is_pending (397) | P | LMW |
-| test_unknown_running_program_is_pending (401) | P | LMW |
-| test_consumer_not_selected_is_failed (406) | P | LMW |
-| test_consumer_normal_artifact_missing_is_pending (410) | P | LMW |
-| test_consumer_normal_invocation_missing_is_pending (415) | P | LMW |
-| test_consumer_test_only_cannot_substitute (420) | P | LMW |
-| test_consumer_wrong_source_is_pending (426) | P | LMW |
-| test_consumer_wrong_features_is_pending (431) | P | LMW |
-| test_consumer_rustc_wrong_features_is_pending (436) | P | LMW |
-| test_consumer_local_source_preflight_required (442) | P | LMW |
-| test_consumer_root_manifest_preflight_required (446) | P | LMW |
-| test_consumer_manifest_preflight_required (450) | P | LMW |
-| test_consumer_local_source_changed_is_pending (454) | P | LMW |
-| test_consumer_source_seal_mismatch_is_failed (460) | P | LMW |
-| test_consumer_registry_archive_not_permitted (464) | P | LMW |
-| test_nonfinal_build_finished_rejected (468) | P | LMW |
-| test_truncated_jsonl_rejected (473) | P | LMW |
-| test_raw_hash_mutation_rejected (478) | P | LMW |
-| test_capture_hash_mutation_rejected (482) | P | LMW |
-| test_output_replacement_rejected (486) | P | LMW |
-| test_same_basename_elsewhere_not_output_join (490) | P | LMW |
-| test_source_mutation_even_resealed_after_is_rejected (501) | P | LMW |
-| test_archive_checksum_replacement_rejected (507) | P | LMW |
-| test_symlink_output_rejected (512) | P | LMW |
-| test_alternate_compiler_rejected (519) | P | LMW |
-| test_other_compiler_version_rejected (524) | P | LMW |
-| test_nonempty_child_not_rescued (529) | P | LMW |
-| test_arbitrary_check_flag_rejected (533) | P | LMW |
+| test_normal_synthetic_join_does_not_rewrite_raw (28) | P | LMW |
+| test_no_capture_is_pending (30) | P | LMW |
+| test_raw_pass_has_no_compile_claim (32) | P | LMW |
+| test_raw_ordinary_error_cannot_be_rescued (34) | P | LMW |
+| test_raw_partial_failure_cannot_be_rescued (36) | P | LMW |
+| test_raw_unknown_empty_exit1_is_not_permitted (38) | P | LMW |
+| test_raw_exit2_cannot_be_rescued (40) | P | LMW |
+| test_raw_boolean_false_is_not_integer_exit (42) | P | LMW |
+| test_check_boolean_false_is_not_integer_exit (44) | P | LMW |
+| test_nonmetadata_unknown_is_not_rescued (46) | P | LMW |
+| test_known_msrv_violation_is_not_rescued (48) | P | LMW |
+| test_changed_run_is_pending (50) | P | LMW |
+| test_raw_wrong_run_is_failed (52) | P | LMW |
+| test_wrong_plan_hash_is_pending (54) | P | LMW |
+| test_check_nonzero_even_success_message (56) | P | LMW |
+| test_fresh_cache_is_not_evidence (58) | P | LMW |
+| test_wrong_identity (60) | P | LMW |
+| test_wrong_source_identity (62) | P | LMW |
+| test_wrong_target_source (64) | P | LMW |
+| test_wrong_features (66) | P | LMW |
+| test_split_feature_union_not_joined (68) | P | LMW |
+| test_host_cannot_satisfy_target (70) | P | LMW |
+| test_test_artifact_cannot_satisfy_library (72) | P | LMW |
+| test_duplicate_artifact_is_ambiguous (74) | P | LMW |
+| test_duplicate_invocation_is_ambiguous (76) | P | LMW |
+| test_json_duplicate_rejected (78) | P | LMW |
+| test_json_nonfinite_rejected (80) | P | LMW |
+| test_malformed_artifact_target_is_pending_not_exception (82) | P | LMW |
+| test_malformed_capture_is_pending_not_exception (84) | P | LMW |
+| test_compiler_error_even_exit0_is_pending (86) | P | LMW |
+| test_raw_json_duplicate_is_failed (88) | P | LMW |
+| test_missing_required_output_is_pending (90) | P | LMW |
+| test_extracted_source_inventory_cannot_omit_file (92) | P | LMW |
+| test_duplicate_plan_unit_is_failed (94) | P | LMW |
+| test_json_exponent_overflow_is_pending (96) | P | LMW |
+| test_nonfinite_capture_field_is_pending (98) | P | LMW |
+| test_conflicting_native_cfg_is_pending (100) | P | LMW |
+| test_malformed_child_is_pending (102) | P | LMW |
+| test_producer_observation_errors_are_pending (104) | P | LMW |
+| test_raw_report_contract_mismatch_is_failed (106) | P | LMW |
+| test_postflight_bound_freeze_changed_is_pending (108) | P | LMW |
+| test_unknown_running_program_is_pending (110) | P | LMW |
+| test_consumer_not_selected_is_failed (112) | P | LMW |
+| test_consumer_normal_artifact_missing_is_pending (114) | P | LMW |
+| test_consumer_normal_invocation_missing_is_pending (116) | P | LMW |
+| test_consumer_test_only_cannot_substitute (118) | P | LMW |
+| test_consumer_wrong_source_is_pending (120) | P | LMW |
+| test_consumer_wrong_features_is_pending (122) | P | LMW |
+| test_consumer_rustc_wrong_features_is_pending (124) | P | LMW |
+| test_consumer_local_source_preflight_required (126) | P | LMW |
+| test_consumer_root_manifest_preflight_required (128) | P | LMW |
+| test_consumer_manifest_preflight_required (130) | P | LMW |
+| test_consumer_local_source_changed_is_pending (132) | P | LMW |
+| test_consumer_source_seal_mismatch_is_failed (134) | P | LMW |
+| test_consumer_registry_archive_not_permitted (136) | P | LMW |
+| test_nonfinal_build_finished_rejected (138) | P | LMW |
+| test_truncated_jsonl_rejected (140) | P | LMW |
+| test_raw_hash_mutation_rejected (142) | P | LMW |
+| test_capture_hash_mutation_rejected (144) | P | LMW |
+| test_output_replacement_rejected (146) | P | LMW |
+| test_same_basename_elsewhere_not_output_join (148) | P | LMW |
+| test_source_mutation_even_resealed_after_is_rejected (150) | P | LMW |
+| test_archive_checksum_replacement_rejected (152) | P | LMW |
+| test_symlink_output_rejected (154) | P | LMW |
+| test_alternate_compiler_rejected (156) | P | LMW |
+| test_other_compiler_version_rejected (158) | P | LMW |
+| test_nonempty_child_not_rescued (160) | P | LMW |
+| test_arbitrary_check_flag_rejected (162) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_msrv_capture.py::ContextTests
-| test_mandatory_consumer_inputs_are_separate_from_registry_sources (35) | P | LMW |
-| test_module_placement_and_default_home_are_not_user_pinned (56) | P | LMW |
-| test_process_topology_accepts_outer_watcher_in_different_group (62) | P | LMW |
-| test_no_cli_and_single_internal_process_boundary (86) | P | LMW |
-| test_outer_guard_fails_closed_before_process_launch (100) | P | LMW |
-| test_env_reads_no_inherited_values (108) | P | LMW |
-| test_unknown_compiler_environment_is_rejected_without_value_read (116) | P | LMW |
-| test_exact_versions (121) | P | LMW |
-| test_fixed_check_argv (131) | P | LMW |
-| test_binding (138) | P | LMW |
-| test_bad_nonce_rejected_before_any_directory_access (145) | P | LMW |
-| test_locator_rejects_alternate_without_execution (150) | P | LMW |
+| test_mandatory_consumer_inputs_are_separate_from_registry_sources (24) | P | LMW |
+| test_module_placement_and_default_home_are_not_user_pinned (33) | P | LMW |
+| test_process_topology_accepts_outer_watcher_in_different_group (39) | P | LMW |
+| test_no_cli_and_single_internal_process_boundary (56) | P | LMW |
+| test_outer_guard_fails_closed_before_process_launch (59) | P | LMW |
+| test_env_reads_no_inherited_values (64) | P | LMW |
+| test_unknown_compiler_environment_is_rejected_without_value_read (72) | P | LMW |
+| test_exact_versions (77) | P | LMW |
+| test_fixed_check_argv (85) | P | LMW |
+| test_binding (92) | P | LMW |
+| test_bad_nonce_rejected_before_any_directory_access (99) | P | LMW |
+| test_locator_rejects_alternate_without_execution (104) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_msrv_capture.py::FileTests
-| test_relocated_actual_like_module_uses_replica_root (166) | P | LMW |
-| test_path_and_hash (179) | P | LMW |
-| test_exclusive_json (191) | P | LMW |
-| test_json_strict (199) | P | LMW |
-| test_caps (205) | P | LMW |
-| test_tree_rejects_symlink (211) | P | LMW |
-| test_source_inventory_observes_full_source_and_mutation (216) | P | LMW |
-| test_unknown_extra_source_remains_untouched_and_pending (238) | P | LMW |
-| test_entry_symlink_is_pending_without_repair_or_process (246) | P | LMW |
-| test_artifact_outside_child_rejected (253) | P | LMW |
-| test_artifact_source_output_observation (265) | P | LMW |
-| test_artifact_malformed_json_is_rejected (276) | P | LMW |
-| test_tiny_real_python_child_capture_not_compile_evidence (282) | X | LM |
-| test_tiny_real_python_signal_exit_not_compile_evidence (298) | X | LM |
+| test_relocated_actual_like_module_uses_replica_root (118) | P | LMW |
+| test_path_and_hash (124) | P | LMW |
+| test_exclusive_json (127) | P | LMW |
+| test_json_strict (135) | P | LMW |
+| test_caps (141) | P | LMW |
+| test_tree_rejects_symlink (146) | P | LMW |
+| test_source_inventory_observes_full_source_and_mutation (151) | P | LMW |
+| test_unknown_extra_source_remains_untouched_and_pending (154) | P | LMW |
+| test_entry_symlink_is_pending_without_repair_or_process (160) | P | LMW |
+| test_artifact_outside_child_rejected (166) | P | LMW |
+| test_artifact_source_output_observation (171) | P | LMW |
+| test_artifact_malformed_json_is_rejected (177) | P | LMW |
+| test_tiny_real_python_child_capture_not_compile_evidence (182) | X | LM |
+| test_tiny_real_python_signal_exit_not_compile_evidence (185) | X | LM |
 
 ### scripts/testing/git_object_sdk/test_msrv_capture_v2.py::RepairTests
-| test_tree_walk_error_callback_rejects_oserror (31) | P | LMW |
-| test_spawned_checkpoint_failure_persists_direct_reap_evidence (38) | X | LM |
-| test_getpgid_oserror_preserves_failure_provenance_and_reaps_child (64) | X | LM |
-| test_checksum_absent_archive_matches (117) | P | LMW |
-| test_optional_checksum_present_strict_and_change (128) | P | LMW |
-| test_extra_extracted_file_rejected (143) | P | LMW |
-| test_missing_extracted_file_rejected (149) | P | LMW |
-| test_source_hash_change_rejected (155) | P | LMW |
-| test_archive_hash_change_rejected (161) | P | LMW |
-| test_checksum_symlink_is_not_absence (167) | P | LMW |
-| test_checksum_malformed_extra_or_missing_key_rejected (173) | P | LMW |
-| test_ancillary_registry_separate_before_after_and_required_unchanged (183) | P | LMW |
-| test_ancillary_local_requires_full_freeze_and_correct_seal (201) | P | LMW |
-| test_ps_old_start_new_end_and_reverse_rejected (225) | P | LMW |
-| test_resource_all_receipts_and_raw_retained (249) | P | LMW |
-| test_resource_missing_receipt_rejected (256) | P | LMW |
-| test_resource_missing_initial_latest_foreign_rejected (260) | P | LMW |
-| test_resource_missing_raw_rejected (269) | P | LMW |
-| test_resource_changed_raw_or_identity_rejected (278) | P | LMW |
-| test_resource_immutable_reuse_rejected (286) | P | LMW |
-| test_nonce_issuance_receipt_required_and_bound (292) | P | LMW |
-| test_guard_policy_real_timeout_names (309) | P | LMW |
-| test_checksum_present_to_absent_and_absent_to_present_are_distinct (315) | P | LMW |
-| test_git_inventory_walk_error_is_rejected (327) | P | LMW |
-| test_git_ancillary_full_freeze_without_git_execution (338) | P | LMW |
-| test_catalog_additional_required_target_source_must_be_in_archive (384) | P | LMW |
-| test_archive_traversal_duplicate_and_symlink_rejected (394) | P | LMW |
-| test_resource_nested_process_receipt_reaches_raw_and_missing_rejects (409) | P | LMW |
-| test_receipt_descriptor_escape_and_missing_sha_rejected (422) | P | LMW |
-| test_final_manifest_closure_and_missing_receipt_fail_closed (432) | P | LMW |
-| test_confirmed_verifier_source_interface_registry_local_git (455) | P | LMW |
-| test_confirmed_verifier_checksum_interface_present_and_phase_negatives (501) | P | LMW |
+| test_tree_walk_error_callback_rejects_oserror (32) | P | LMW |
+| test_spawned_checkpoint_failure_persists_direct_reap_evidence (35) | X | LM |
+| test_getpgid_oserror_preserves_failure_provenance_and_reaps_child (38) | X | LM |
+| test_checksum_absent_archive_matches (41) | P | LMW |
+| test_optional_checksum_present_strict_and_change (44) | P | LMW |
+| test_extra_extracted_file_rejected (47) | P | LMW |
+| test_missing_extracted_file_rejected (50) | P | LMW |
+| test_source_hash_change_rejected (53) | P | LMW |
+| test_archive_hash_change_rejected (56) | P | LMW |
+| test_checksum_symlink_is_not_absence (59) | P | LMW |
+| test_checksum_malformed_extra_or_missing_key_rejected (62) | P | LMW |
+| test_ancillary_registry_separate_before_after_and_required_unchanged (72) | P | LMW |
+| test_ancillary_local_requires_full_freeze_and_correct_seal (75) | P | LMW |
+| test_ps_old_start_new_end_and_reverse_rejected (78) | P | LMW |
+| test_resource_all_receipts_and_raw_retained (86) | P | LMW |
+| test_resource_missing_receipt_rejected (89) | P | LMW |
+| test_resource_missing_initial_latest_foreign_rejected (92) | P | LMW |
+| test_resource_missing_raw_rejected (101) | P | LMW |
+| test_resource_changed_raw_or_identity_rejected (104) | P | LMW |
+| test_resource_immutable_reuse_rejected (107) | P | LMW |
+| test_nonce_issuance_receipt_required_and_bound (110) | P | LMW |
+| test_guard_policy_real_timeout_names (117) | P | LMW |
+| test_checksum_present_to_absent_and_absent_to_present_are_distinct (120) | P | LMW |
+| test_git_inventory_walk_error_is_rejected (123) | P | LMW |
+| test_git_ancillary_full_freeze_without_git_execution (126) | P | LMW |
+| test_catalog_additional_required_target_source_must_be_in_archive (137) | P | LMW |
+| test_archive_traversal_duplicate_and_symlink_rejected (140) | P | LMW |
+| test_resource_nested_process_receipt_reaches_raw_and_missing_rejects (147) | P | LMW |
+| test_receipt_descriptor_escape_and_missing_sha_rejected (150) | P | LMW |
+| test_final_manifest_closure_and_missing_receipt_fail_closed (153) | P | LMW |
+| test_confirmed_verifier_source_interface_registry_local_git (165) | P | LMW |
+| test_confirmed_verifier_checksum_interface_present_and_phase_negatives (173) | P | LMW |
 
 ### scripts/testing/git_object_sdk/test_msrv_running_records.py::RunningRecordTests
-| test_closing_backtick_allows_only_lf_or_input_end (134) | P | L,M,W |
-| test_double_quoted_lf_backtick_and_escaped_quote_are_data (163) | P | L,M,W |
-| test_invalid_multiline_outside_quotes_remains_rejected (83) | P | L,M,W |
-| test_leading_indent_remains_accepted (122) | P | L,M,W |
-| test_nonrunning_lines_are_scanned_without_suffix_materialization (184) | P | L,M,W |
-| test_preserves_existing_program_flags_and_environment_rejections (199) | P | L,M,W |
-| test_quote_outside_escaped_backtick_is_rejected (148) | P | L,M,W |
-| test_quoted_cr_remains_explicitly_rejected (169) | P | L,M,W |
-| test_quoted_running_text_stays_in_one_record (77) | P | L,M,W |
-| test_record_count_exact_cap_is_accepted (188) | P | L,M,W |
-| test_record_size_exact_cap_is_accepted (173) | P | L,M,W |
-| test_rejects_bad_delimiters_eof_injection_crlf_nul_and_caps (88) | P | L,M,W |
-| test_rejects_non_utf8_and_dangling_escape_at_eof (152) | P | L,M,W |
-| test_rejects_total_input_and_record_count_caps (192) | P | L,M,W |
-| test_running_marker_requires_exact_ascii_space_and_backtick (107) | P | L,M,W |
-| test_saved_metadata_descriptions_synthetic_cargo_display_roundtrip (47) | P | L,M,W |
-| test_stream_size_exact_cap_is_accepted (179) | P | L,M,W |
-| test_unicode_leading_whitespace_remains_accepted (126) | P | L,M,W |
+| test_closing_backtick_allows_only_lf_or_input_end (99) | P | L,M,W |
+| test_double_quoted_lf_backtick_and_escaped_quote_are_data (128) | P | L,M,W |
+| test_invalid_multiline_outside_quotes_remains_rejected (48) | P | L,M,W |
+| test_leading_indent_remains_accepted (87) | P | L,M,W |
+| test_nonrunning_lines_are_scanned_without_suffix_materialization (149) | P | L,M,W |
+| test_preserves_existing_program_flags_and_environment_rejections (164) | P | L,M,W |
+| test_quote_outside_escaped_backtick_is_rejected (113) | P | L,M,W |
+| test_quoted_cr_remains_explicitly_rejected (134) | P | L,M,W |
+| test_quoted_running_text_stays_in_one_record (42) | P | L,M,W |
+| test_record_count_exact_cap_is_accepted (153) | P | L,M,W |
+| test_record_size_exact_cap_is_accepted (138) | P | L,M,W |
+| test_rejects_bad_delimiters_eof_injection_crlf_nul_and_caps (53) | P | L,M,W |
+| test_rejects_non_utf8_and_dangling_escape_at_eof (117) | P | L,M,W |
+| test_rejects_total_input_and_record_count_caps (157) | P | L,M,W |
+| test_running_marker_requires_exact_ascii_space_and_backtick (72) | P | L,M,W |
+| test_saved_metadata_descriptions_synthetic_cargo_display_roundtrip (12) | P | L,M,W |
+| test_stream_size_exact_cap_is_accepted (144) | P | L,M,W |
+| test_unicode_leading_whitespace_remains_accepted (91) | P | L,M,W |
 ### scripts/testing/git_object_sdk/test_collector_raw_binding.py::RawBinding
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_collector_deadline_cannot_borrow_alternate_raw (339) | M | M |
-| test_collector_map_sha_is_mandatory (333) | M | M |
-| test_common_resource_authenticated_sample_and_process_raw (421) | M | M |
-| test_deadline_stdout_cannot_replace_bootstrap_authority (288) | M | M |
-| test_initial_unsealed_bootstrap_is_separate_phase (168) | M | M |
-| test_later_reverify_missing_seal_never_uses_unsealed_bootstrap (303) | M | M |
-| test_missing_sealed_bootstrap_entry_has_no_path_fallback (294) | M | M |
-| test_real_git_pure_map_reauthenticated_before_deadline_use (350) | M | M |
-| test_realfile_receipt_aba_all_four (266) | M | M |
-| test_resume_invalid_files_map_rejects (66) | M | M |
-| test_resume_missing_checkpoint_or_startup_entry_rejects (54) | M | M |
-| test_resume_missing_seal_rejects_unsealed_records (48) | M | M |
-| test_resume_realfile_process_descriptor_only_aba_rejects (103) | M | M |
-| test_resume_snapshot_retirement_uses_one_map_for_both_records (72) | M | M |
-| test_seal_snapshot_removal_cannot_downgrade_record_authentication (310) | M | M |
-| test_sealed_bootstrap_record_tamper_rejected (279) | M | M |
-| test_strict_authenticated_raw_rejects_duplicate_and_nonfinite (271) | M | M |
-| test_unit_receipt_aba_all_four (261) | M | M |
+| test_collector_deadline_cannot_borrow_alternate_raw (181) | M | M |
+| test_collector_map_sha_is_mandatory (175) | M | M |
+| test_common_resource_authenticated_sample_and_process_raw (187) | M | M |
+| test_deadline_stdout_cannot_replace_bootstrap_authority (163) | M | M |
+| test_initial_unsealed_bootstrap_is_separate_phase (119) | M | M |
+| test_later_reverify_missing_seal_never_uses_unsealed_bootstrap (169) | M | M |
+| test_missing_sealed_bootstrap_entry_has_no_path_fallback (166) | M | M |
+| test_real_git_pure_map_reauthenticated_before_deadline_use (184) | M | M |
+| test_realfile_receipt_aba_all_four (147) | M | M |
+| test_resume_invalid_files_map_rejects (45) | M | M |
+| test_resume_missing_checkpoint_or_startup_entry_rejects (33) | M | M |
+| test_resume_missing_seal_rejects_unsealed_records (27) | M | M |
+| test_resume_realfile_process_descriptor_only_aba_rejects (54) | M | M |
+| test_resume_snapshot_retirement_uses_one_map_for_both_records (51) | M | M |
+| test_seal_snapshot_removal_cannot_downgrade_record_authentication (172) | M | M |
+| test_sealed_bootstrap_record_tamper_rejected (160) | M | M |
+| test_strict_authenticated_raw_rejects_duplicate_and_nonfinite (152) | M | M |
+| test_unit_receipt_aba_all_four (142) | M | M |
 
 ### scripts/testing/git_object_sdk/test_acceptance_adapter.py::ClockTests
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_actual_ps_nonrecursive_raw (297) | M | M |
-| test_atomic_ready_index_and_immutable_receipts (311) | M | M |
-| test_both_wall_ends_and_duration (288) | M | M |
-| test_expired_ps_never_spawns (306) | M | M |
-| test_nonce_reuse_rejected_before_any_spawn (326) | M | M |
-| test_other_frame_and_run_rejected_before_spawn (332) | M | M |
-| test_partial_process_snapshot_rejected (337) | M | M |
-| test_policy_names_equal_fixed_producer (320) | M | M |
-| test_pure_topology_distinguishes_original_watcher_group (363) | M | M |
-| test_pure_topology_foreign_run_and_ancestry (380) | M | M |
-| test_pure_topology_pid_reuse_and_dead_leader (370) | M | M |
-| test_sample_beginning_not_end_controls_freshness (284) | M | M |
-| test_seconds_to_ns_floor (275) | M | M |
-| test_unknown_group_and_leader_pid_reuse_rejected (343) | M | M |
-| test_unknown_units_and_noncanonical_seconds (278) | M | M |
+| test_actual_ps_nonrecursive_raw (50) | M | M |
+| test_atomic_ready_index_and_immutable_receipts (64) | M | M |
+| test_both_wall_ends_and_duration (41) | M | M |
+| test_expired_ps_never_spawns (59) | M | M |
+| test_nonce_reuse_rejected_before_any_spawn (79) | M | M |
+| test_other_frame_and_run_rejected_before_spawn (85) | M | M |
+| test_partial_process_snapshot_rejected (90) | M | M |
+| test_policy_names_equal_fixed_producer (73) | M | M |
+| test_pure_topology_distinguishes_original_watcher_group (116) | M | M |
+| test_pure_topology_foreign_run_and_ancestry (133) | M | M |
+| test_pure_topology_pid_reuse_and_dead_leader (123) | M | M |
+| test_sample_beginning_not_end_controls_freshness (37) | M | M |
+| test_seconds_to_ns_floor (28) | M | M |
+| test_unknown_group_and_leader_pid_reuse_rejected (96) | M | M |
+| test_unknown_units_and_noncanonical_seconds (31) | M | M |
 
 ### scripts/testing/git_object_sdk/test_acceptance_adapter.py::ControllerTests
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_additive_source_seal_binds_original_root_and_git_maps (595) | M | M |
-| test_controller_private_copy_exact_eight (486) | M | M |
-| test_copied_root_fixed_attempt_mapping (479) | M | M |
-| test_copied_root_guard_preserves_source17 (496) | M | M |
-| test_frame_copy_mutation_rejected (504) | M | M |
-| test_frozen_nice_gate (609) | M | M |
-| test_incomplete_reap_explicit_pending_without_kill_authority (631) | M | M |
-| test_no_new_group_or_wrapper_or_skip_entry (523) | M | M |
-| test_original_limits_and_all_postflight_preserved (533) | M | M |
-| test_owned_stage_parser_and_stage_order (649) | M | M |
-| test_preissued_run_is_once_and_still_generation_bound (514) | M | M |
-| test_producer_manifest_missing_receipts_rejected (566) | M | M |
-| test_producer_manifest_nested_raw_omission_rejected (577) | M | M |
-| test_producer_manifest_observation_order_and_nonce_rejected (584) | M | M |
-| test_producer_manifest_transitive_raw_and_nonce_exact (573) | M | M |
-| test_ready_precedes_cargo_and_no_additional_timeout_group (550) | M | M |
-| test_reused_watcher_not_cleanup_authority (642) | M | M |
-| test_saved_plan_75_11_and_smallvec_simultaneous_features (616) | M | M |
+| test_additive_source_seal_binds_original_root_and_git_maps (105) | M | M |
+| test_controller_private_copy_exact_eight (55) | M | M |
+| test_copied_root_fixed_attempt_mapping (52) | M | M |
+| test_copied_root_guard_preserves_source17 (58) | M | M |
+| test_frame_copy_mutation_rejected (61) | M | M |
+| test_frozen_nice_gate (119) | M | M |
+| test_incomplete_reap_explicit_pending_without_kill_authority (141) | M | M |
+| test_no_new_group_or_wrapper_or_skip_entry (67) | M | M |
+| test_original_limits_and_all_postflight_preserved (70) | M | M |
+| test_owned_stage_parser_and_stage_order (159) | M | M |
+| test_preissued_run_is_once_and_still_generation_bound (64) | M | M |
+| test_producer_manifest_missing_receipts_rejected (76) | M | M |
+| test_producer_manifest_nested_raw_omission_rejected (87) | M | M |
+| test_producer_manifest_observation_order_and_nonce_rejected (94) | M | M |
+| test_producer_manifest_transitive_raw_and_nonce_exact (83) | M | M |
+| test_ready_precedes_cargo_and_no_additional_timeout_group (73) | M | M |
+| test_reused_watcher_not_cleanup_authority (152) | M | M |
+| test_saved_plan_75_11_and_smallvec_simultaneous_features (126) | M | M |
 
 ### scripts/testing/git_object_sdk/test_acceptance_adapter.py::FileTests
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_all_local_map_from_nul_and_native_hashes (245) | M | M |
-| test_duplicate_conflicting_descriptor (197) | M | M |
-| test_duplicate_json_rejected (155) | M | M |
-| test_exclusive_write (170) | M | M |
-| test_final_seal_no_self_cycle (177) | M | M |
-| test_foreign_frame_receipt_rejected (214) | M | M |
-| test_metadata_snapshot_does_not_replace_all_source (249) | M | M |
-| test_missing_extra_and_mutated_seal (185) | M | M |
-| test_nonfinite_json_rejected (159) | M | M |
-| test_raw_bytes_hash (150) | M | M |
-| test_source_duplicate_missing_extra_rejected (255) | M | M |
-| test_source_inventory_os_error_is_not_silently_skipped (221) | M | M |
-| test_source_nul_unsorted_duplicate_rejected (265) | M | M |
-| test_symlink_rejected (163) | M | M |
-| test_transitive_raw_closure_not_only_top_json (201) | M | M |
-| test_unrelated_json_is_raw_source_not_descriptor (209) | M | M |
+| test_all_local_map_from_nul_and_native_hashes (122) | M | M |
+| test_duplicate_conflicting_descriptor (74) | M | M |
+| test_duplicate_json_rejected (32) | M | M |
+| test_exclusive_write (47) | M | M |
+| test_final_seal_no_self_cycle (54) | M | M |
+| test_foreign_frame_receipt_rejected (91) | M | M |
+| test_metadata_snapshot_does_not_replace_all_source (126) | M | M |
+| test_missing_extra_and_mutated_seal (62) | M | M |
+| test_nonfinite_json_rejected (36) | M | M |
+| test_raw_bytes_hash (27) | M | M |
+| test_source_duplicate_missing_extra_rejected (132) | M | M |
+| test_source_inventory_os_error_is_not_silently_skipped (98) | M | M |
+| test_source_nul_unsorted_duplicate_rejected (142) | M | M |
+| test_symlink_rejected (40) | M | M |
+| test_transitive_raw_closure_not_only_top_json (78) | M | M |
+| test_unrelated_json_is_raw_source_not_descriptor (86) | M | M |
 
 ### scripts/testing/git_object_sdk/test_acceptance_adapter.py::GitTests
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_exact_pinned_object_and_complete_package_tree (409) | M | M |
-| test_git_blob_bytes_mismatch (413) | M | M |
-| test_git_executable_mode_mismatch (438) | M | M |
-| test_git_extra_untracked_file_rejected (419) | M | M |
-| test_git_missing_object_not_hash_receipt_success (450) | M | M |
-| test_git_path_escape_rejected (444) | M | M |
-| test_git_revision_or_object_tamper_rejected (425) | M | M |
-| test_git_symlink_source_rejected (431) | M | M |
+| test_exact_pinned_object_and_complete_package_tree (43) | M | M |
+| test_git_blob_bytes_mismatch (47) | M | M |
+| test_git_executable_mode_mismatch (72) | M | M |
+| test_git_extra_untracked_file_rejected (53) | M | M |
+| test_git_missing_object_not_hash_receipt_success (84) | M | M |
+| test_git_path_escape_rejected (78) | M | M |
+| test_git_revision_or_object_tamper_rejected (59) | M | M |
+| test_git_symlink_source_rejected (65) | M | M |
 
 ### scripts/testing/git_object_sdk/test_acceptance_adapter.py::RawTests
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_command_extension_rejected (129) | M | M |
-| test_exit_matrix_rejected (67) | M | M |
-| test_generic_error_not_pending (75) | M | M |
-| test_incomplete_not_pending (82) | M | M |
-| test_input_subset_not_trusted (97) | M | M |
-| test_input_superset_not_trusted (104) | M | M |
-| test_other_run_rejected (123) | M | M |
-| test_pending_exact_unknown (59) | M | M |
-| test_raw_and_source_tamper_rejected (111) | M | M |
-| test_raw_pass_separate (63) | M | M |
-| test_real_fixed_cli_exit_and_raw_bytes (135) | M | M |
-| test_source_postflight_tamper (117) | M | M |
-| test_unknown_matrices_rejected (88) | M | M |
+| test_command_extension_rejected (119) | M | M |
+| test_exit_matrix_rejected (57) | M | M |
+| test_generic_error_not_pending (65) | M | M |
+| test_incomplete_not_pending (72) | M | M |
+| test_input_subset_not_trusted (87) | M | M |
+| test_input_superset_not_trusted (94) | M | M |
+| test_other_run_rejected (113) | M | M |
+| test_pending_exact_unknown (49) | M | M |
+| test_raw_and_source_tamper_rejected (101) | M | M |
+| test_raw_pass_separate (53) | M | M |
+| test_real_fixed_cli_exit_and_raw_bytes (125) | M | M |
+| test_source_postflight_tamper (107) | M | M |
+| test_unknown_matrices_rejected (78) | M | M |
 
 ### scripts/testing/git_object_sdk/test_collector_adapter.py::Integration
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_bootstrap_and_producer_directories_disjoint (108) | M | M |
-| test_bootstrap_closure_rejects_partial_order_and_tamper (117) | M | M |
-| test_exact10_controllers_audit_prepare_freeze (237) | M | M |
-| test_fixed_entry_source_order_seal_precedes_audit (224) | M | M |
-| test_ready_identity_exact_descriptor_and_producer_continuity (261) | M | M |
-| test_real_collector_original_deadline_expires_no_success (86) | M | M |
-| test_real_command_raw_view_admin_tamper_rejected (69) | M | M |
-| test_real_full_verifier_deadline_mismatch_rejected (247) | M | M |
-| test_real_local_git_full_reverify_map_exact_and_pure (43) | M | M |
-| test_real_missing_receipt_not_primitive_success (61) | M | M |
-| test_real_tiny_process_group_raw_exit_reap (94) | M | M |
-| test_unit_collector_failure_never_pure_or_seals (200) | M | M |
-| test_unit_full_pure_rejection_never_seals (215) | M | M |
-| test_unit_order_no_initial_git_proof_required (186) | M | M |
-| test_unit_post_resource_failure_never_pure (210) | M | M |
-| test_unit_preflight_rejection_never_collects (190) | M | M |
-| test_unit_primitive_or_partial_map_rejected (220) | M | M |
-| test_unit_resource_rejection_never_collects (195) | M | M |
-| test_unit_run_real_seal_binding_exists_before_audit (287) | M | M |
-| test_unit_source_change_rejected_before_pure (205) | M | M |
+| test_bootstrap_and_producer_directories_disjoint (105) | M | M |
+| test_bootstrap_closure_rejects_partial_order_and_tamper (114) | M | M |
+| test_exact10_controllers_audit_prepare_freeze (177) | M | M |
+| test_fixed_entry_source_order_seal_precedes_audit (174) | M | M |
+| test_ready_identity_exact_descriptor_and_producer_continuity (195) | M | M |
+| test_real_collector_original_deadline_expires_no_success (83) | M | M |
+| test_real_command_raw_view_admin_tamper_rejected (66) | M | M |
+| test_real_full_verifier_deadline_mismatch_rejected (180) | M | M |
+| test_real_local_git_full_reverify_map_exact_and_pure (40) | M | M |
+| test_real_missing_receipt_not_primitive_success (58) | M | M |
+| test_real_tiny_process_group_raw_exit_reap (91) | M | M |
+| test_unit_collector_failure_never_pure_or_seals (150) | M | M |
+| test_unit_full_pure_rejection_never_seals (165) | M | M |
+| test_unit_order_no_initial_git_proof_required (136) | M | M |
+| test_unit_post_resource_failure_never_pure (160) | M | M |
+| test_unit_preflight_rejection_never_collects (140) | M | M |
+| test_unit_primitive_or_partial_map_rejected (170) | M | M |
+| test_unit_resource_rejection_never_collects (145) | M | M |
+| test_unit_run_real_seal_binding_exists_before_audit (198) | M | M |
+| test_unit_source_change_rejected_before_pure (155) | M | M |
 
 ### scripts/testing/git_object_sdk/test_git_v2.py::GitV2
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_admin_bool_size_not_integer_zero (217) | M | M |
-| test_admin_unknown_attribute_rejected (207) | M | M |
-| test_ancestor_caller_path_not_trusted (351) | M | M |
-| test_ancestor_tree_missing_rejected (324) | M | M |
-| test_blob_live_bytes_change_rejected (234) | M | M |
-| test_cat_file_rejects_command_or_oid_injection (471) | M | M |
-| test_descriptor_other_frame_rejected (273) | M | M |
-| test_descriptor_outside_current_frame_rejected (261) | M | M |
-| test_descriptor_symlink_rejected (286) | M | M |
-| test_environment_allowlist_disables_fetch_and_config (461) | M | M |
-| test_exclusive_frame_reuse_rejected (443) | M | M |
-| test_expired_deadline_never_spawns (385) | M | M |
-| test_external_object_alternates_pending_without_spawn (433) | M | M |
-| test_fixture_injection_missing_binary_typed_pending (409) | M | M |
-| test_fixture_injection_scope_not_production (424) | M | M |
-| test_fixture_injection_wrong_binary_pin_rejected (402) | M | M |
-| test_lock_exact_identity_required (344) | M | M |
-| test_marker_added_after_absence_seal (190) | M | M |
-| test_marker_directory_rejected (154) | M | M |
-| test_marker_executable_rejected (140) | M | M |
-| test_marker_mode_changed_even_without_execute (197) | M | M |
-| test_marker_nested_untracked_not_exempt (160) | M | M |
-| test_marker_nonempty_rejected (134) | M | M |
-| test_marker_removed_post_collection (181) | M | M |
-| test_marker_root_empty_added_to_source_set (120) | M | M |
-| test_marker_subpackage_checkout_root_separate (127) | M | M |
-| test_marker_symlink_rejected (148) | M | M |
-| test_marker_tracked_nonempty_ordinary_blob (166) | M | M |
-| test_marker_tracked_subpackage_and_root_admin_both (174) | M | M |
-| test_missing_local_object_typed_pending_raw_preserved (372) | M | M |
-| test_mode_live_execute_bit_change_rejected (241) | M | M |
-| test_mode_live_nonexecute_bit_source_seal (248) | M | M |
-| test_mode_tracked_executable_success (256) | M | M |
-| test_object_missing_rejected (317) | M | M |
-| test_object_oid_tamper_even_rehashed_descriptor (306) | M | M |
-| test_object_raw_hash_tamper_rejected (298) | M | M |
-| test_object_type_and_size_authentication (416) | M | M |
-| test_production_fixed_entry_and_independent_verifier (104) | M | M |
-| test_receipt_self_success_not_verifier_input (364) | M | M |
-| test_schema_original_record_preserved (334) | M | M |
-| test_stdout_bounded_before_object_admission (392) | M | M |
-| test_tree_modes_and_duplicate_names_rejected (454) | M | M |
-| test_unknown_untracked_file_rejected (228) | M | M |
-| test_unrelated_package_not_required (358) | M | M |
-| test_unsafe_or_deep_package_path_rejected (449) | M | M |
+| test_admin_bool_size_not_integer_zero (101) | M | M |
+| test_admin_unknown_attribute_rejected (98) | M | M |
+| test_ancestor_caller_path_not_trusted (146) | M | M |
+| test_ancestor_tree_missing_rejected (137) | M | M |
+| test_blob_live_bytes_change_rejected (107) | M | M |
+| test_cat_file_rejects_command_or_oid_injection (191) | M | M |
+| test_descriptor_other_frame_rejected (122) | M | M |
+| test_descriptor_outside_current_frame_rejected (119) | M | M |
+| test_descriptor_symlink_rejected (125) | M | M |
+| test_environment_allowlist_disables_fetch_and_config (188) | M | M |
+| test_exclusive_frame_reuse_rejected (179) | M | M |
+| test_expired_deadline_never_spawns (158) | M | M |
+| test_external_object_alternates_pending_without_spawn (176) | M | M |
+| test_fixture_injection_missing_binary_typed_pending (167) | M | M |
+| test_fixture_injection_scope_not_production (173) | M | M |
+| test_fixture_injection_wrong_binary_pin_rejected (164) | M | M |
+| test_lock_exact_identity_required (143) | M | M |
+| test_marker_added_after_absence_seal (92) | M | M |
+| test_marker_directory_rejected (77) | M | M |
+| test_marker_executable_rejected (71) | M | M |
+| test_marker_mode_changed_even_without_execute (95) | M | M |
+| test_marker_nested_untracked_not_exempt (80) | M | M |
+| test_marker_nonempty_rejected (68) | M | M |
+| test_marker_removed_post_collection (89) | M | M |
+| test_marker_root_empty_added_to_source_set (62) | M | M |
+| test_marker_subpackage_checkout_root_separate (65) | M | M |
+| test_marker_symlink_rejected (74) | M | M |
+| test_marker_tracked_nonempty_ordinary_blob (83) | M | M |
+| test_marker_tracked_subpackage_and_root_admin_both (86) | M | M |
+| test_missing_local_object_typed_pending_raw_preserved (155) | M | M |
+| test_mode_live_execute_bit_change_rejected (110) | M | M |
+| test_mode_live_nonexecute_bit_source_seal (113) | M | M |
+| test_mode_tracked_executable_success (116) | M | M |
+| test_object_missing_rejected (134) | M | M |
+| test_object_oid_tamper_even_rehashed_descriptor (131) | M | M |
+| test_object_raw_hash_tamper_rejected (128) | M | M |
+| test_object_type_and_size_authentication (170) | M | M |
+| test_production_fixed_entry_and_independent_verifier (45) | M | M |
+| test_receipt_self_success_not_verifier_input (152) | M | M |
+| test_schema_original_record_preserved (140) | M | M |
+| test_stdout_bounded_before_object_admission (161) | M | M |
+| test_tree_modes_and_duplicate_names_rejected (185) | M | M |
+| test_unknown_untracked_file_rejected (104) | M | M |
+| test_unrelated_package_not_required (149) | M | M |
+| test_unsafe_or_deep_package_path_rejected (182) | M | M |
 
 ### scripts/testing/git_object_sdk/test_git_v3.py::GitV3
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_added_artifact_even_resealed_rejected (252) | M | M |
-| test_added_empty_directory_rejected (259) | M | M |
-| test_admin_missing_rejected (320) | M | M |
-| test_bad_numeric_include_missing_object_raw_failure_no_leak (96) | M | M |
-| test_bad_numeric_include_not_read_success (80) | M | M |
-| test_bad_numeric_localconfig_missing_object_raw_failure_no_leak (85) | M | M |
-| test_bad_numeric_localconfig_not_read_success (74) | M | M |
-| test_binary_identity_tamper_rejected (345) | M | M |
-| test_command_bool_success_resealed_rejected (215) | M | M |
-| test_command_deadline_mismatch_resealed_rejected (313) | M | M |
-| test_command_extra_directory_resealed_rejected (406) | M | M |
-| test_command_false_success_resealed_rejected (208) | M | M |
-| test_command_missing_rejected (195) | M | M |
-| test_command_object_store_binding_resealed_rejected (306) | M | M |
-| test_command_original_gitdir_not_admitted_resealed (298) | M | M |
-| test_command_other_frame_descriptor_resealed_rejected (222) | M | M |
-| test_command_unknown_field_resealed_rejected (201) | M | M |
-| test_complete_domain_root_and_subpackage_marker (124) | M | M |
-| test_empty_git_domain_is_pure_and_complete (366) | M | M |
-| test_empty_git_domain_unknown_proof_schema_rejected (375) | M | M |
-| test_multiple_package_view_domain_survives_json_sorting (385) | M | M |
-| test_object_extra_file_resealed_rejected (327) | M | M |
-| test_promisor_store_pending_without_git (335) | M | M |
-| test_pure_no_spawn_write_and_same_complete_domain (104) | M | M |
-| test_raw_stderr_missing_rejected (246) | M | M |
-| test_raw_stderr_modified_rejected (240) | M | M |
-| test_raw_stdout_modified_even_rehashed_rejected (231) | M | M |
-| test_receipt_artifact_seal_rejected (171) | M | M |
-| test_receipt_artifact_subset_rehashed_rejected (177) | M | M |
-| test_receipt_bool_counts_rejected (165) | M | M |
-| test_receipt_duplicate_key_rejected (144) | M | M |
-| test_receipt_forged_status_rejected (151) | M | M |
-| test_receipt_forged_success_cannot_authenticate_source (157) | M | M |
-| test_receipt_missing_rejected (132) | M | M |
-| test_receipt_self_cycle_rejected (186) | M | M |
-| test_receipt_unknown_field_rejected (138) | M | M |
-| test_unreachable_canonical_object_resealed_rejected (353) | M | M |
-| test_view_config_changed_even_rehashed_rejected (265) | M | M |
-| test_view_extra_file_resealed_rejected (282) | M | M |
-| test_view_head_changed_rejected (276) | M | M |
-| test_view_missing_file_rejected (400) | M | M |
-| test_view_symlink_rejected (289) | M | M |
+| test_added_artifact_even_resealed_rejected (129) | M | M |
+| test_added_empty_directory_rejected (132) | M | M |
+| test_admin_missing_rejected (156) | M | M |
+| test_bad_numeric_include_missing_object_raw_failure_no_leak (69) | M | M |
+| test_bad_numeric_include_not_read_success (63) | M | M |
+| test_bad_numeric_localconfig_missing_object_raw_failure_no_leak (66) | M | M |
+| test_bad_numeric_localconfig_not_read_success (60) | M | M |
+| test_binary_identity_tamper_rejected (165) | M | M |
+| test_command_bool_success_resealed_rejected (114) | M | M |
+| test_command_deadline_mismatch_resealed_rejected (153) | M | M |
+| test_command_extra_directory_resealed_rejected (183) | M | M |
+| test_command_false_success_resealed_rejected (111) | M | M |
+| test_command_missing_rejected (105) | M | M |
+| test_command_object_store_binding_resealed_rejected (150) | M | M |
+| test_command_original_gitdir_not_admitted_resealed (147) | M | M |
+| test_command_other_frame_descriptor_resealed_rejected (117) | M | M |
+| test_command_unknown_field_resealed_rejected (108) | M | M |
+| test_complete_domain_root_and_subpackage_marker (75) | M | M |
+| test_empty_git_domain_is_pure_and_complete (171) | M | M |
+| test_empty_git_domain_unknown_proof_schema_rejected (174) | M | M |
+| test_multiple_package_view_domain_survives_json_sorting (177) | M | M |
+| test_object_extra_file_resealed_rejected (159) | M | M |
+| test_promisor_store_pending_without_git (162) | M | M |
+| test_pure_no_spawn_write_and_same_complete_domain (72) | M | M |
+| test_raw_stderr_missing_rejected (126) | M | M |
+| test_raw_stderr_modified_rejected (123) | M | M |
+| test_raw_stdout_modified_even_rehashed_rejected (120) | M | M |
+| test_receipt_artifact_seal_rejected (96) | M | M |
+| test_receipt_artifact_subset_rehashed_rejected (99) | M | M |
+| test_receipt_bool_counts_rejected (93) | M | M |
+| test_receipt_duplicate_key_rejected (84) | M | M |
+| test_receipt_forged_status_rejected (87) | M | M |
+| test_receipt_forged_success_cannot_authenticate_source (90) | M | M |
+| test_receipt_missing_rejected (78) | M | M |
+| test_receipt_self_cycle_rejected (102) | M | M |
+| test_receipt_unknown_field_rejected (81) | M | M |
+| test_unreachable_canonical_object_resealed_rejected (168) | M | M |
+| test_view_config_changed_even_rehashed_rejected (135) | M | M |
+| test_view_extra_file_resealed_rejected (141) | M | M |
+| test_view_head_changed_rejected (138) | M | M |
+| test_view_missing_file_rejected (180) | M | M |
+| test_view_symlink_rejected (144) | M | M |
 
 
 
@@ -2482,95 +2551,95 @@ Candidate only. Production verifier remains native-macOS scoped; P/LMW is the pr
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_binding_schema_and_boolean_integer_are_strict (143) | P | LMW |
-| test_cli_shared_json_and_tsv_and_error_exit (265) | P | LMW |
-| test_conflicting_descriptor_rejects (162) | P | LMW |
-| test_context_strict_types_and_derived_values (202) | P | LMW |
-| test_duplicate_nested_key_nonfinite_and_overflow_reject (195) | P | LMW |
-| test_finite_command_plan_features_platform_and_no_profile_on_metadata (247) | P | LMW |
-| test_fixed_contract_cannot_be_replaced_by_receipt_or_environment (124) | P | LMW |
-| test_fixture_only_accepts_exact_raw_and_never_approves_release (98) | P | LMW |
-| test_frame_escape_and_symlink_reject (236) | P | LMW |
-| test_manifest_lock_inventory_and_exact_source_bytes (216) | P | LMW |
-| test_metadata_duplicate_json_is_rejected_on_same_authenticated_raw (137) | P | LMW |
-| test_metadata_root_must_be_actual_owned_cwd (229) | P | LMW |
-| test_missing_or_extra_receipt_field_rejects (183) | P | LMW |
-| test_one_authenticated_read_then_path_replacement_uses_same_bytes (105) | P | LMW |
-| test_plan_no_unknown_fields_or_environment_compiler_redirect (259) | P | LMW |
-| test_process_command_context_environment_exit_ownership_are_not_assertions (169) | P | LMW |
-| test_process_unknown_field_and_missing_role_reject (148) | P | LMW |
-| test_profile_requires_actual_matching_compiler_process (211) | P | LMW |
-| test_raw_changed_before_read_rejects (119) | P | LMW |
-| test_stale_or_reordered_compiler_receipt_rejects (157) | P | LMW |
+| test_binding_schema_and_boolean_integer_are_strict (61) | P | LMW |
+| test_cli_shared_json_and_tsv_and_error_exit (183) | P | LMW |
+| test_conflicting_descriptor_rejects (80) | P | LMW |
+| test_context_strict_types_and_derived_values (120) | P | LMW |
+| test_duplicate_nested_key_nonfinite_and_overflow_reject (113) | P | LMW |
+| test_finite_command_plan_features_platform_and_no_profile_on_metadata (165) | P | LMW |
+| test_fixed_contract_cannot_be_replaced_by_receipt_or_environment (42) | P | LMW |
+| test_fixture_only_accepts_exact_raw_and_never_approves_release (16) | P | LMW |
+| test_frame_escape_and_symlink_reject (154) | P | LMW |
+| test_manifest_lock_inventory_and_exact_source_bytes (134) | P | LMW |
+| test_metadata_duplicate_json_is_rejected_on_same_authenticated_raw (55) | P | LMW |
+| test_metadata_root_must_be_actual_owned_cwd (147) | P | LMW |
+| test_missing_or_extra_receipt_field_rejects (101) | P | LMW |
+| test_one_authenticated_read_then_path_replacement_uses_same_bytes (23) | P | LMW |
+| test_plan_no_unknown_fields_or_environment_compiler_redirect (177) | P | LMW |
+| test_process_command_context_environment_exit_ownership_are_not_assertions (87) | P | LMW |
+| test_process_unknown_field_and_missing_role_reject (66) | P | LMW |
+| test_profile_requires_actual_matching_compiler_process (129) | P | LMW |
+| test_raw_changed_before_read_rejects (37) | P | LMW |
+| test_stale_or_reordered_compiler_receipt_rejects (75) | P | LMW |
 
 ### scripts/testing/test_release_kuc_contract.py::ContractTests
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_all_raw_sha_boundaries_and_inventory (148) | P | LMW |
-| test_context_actual_mismatch (140) | P | LMW |
-| test_context_strict_locked_full_types_and_unknown (131) | P | LMW |
-| test_contract_duplicate_keys_nested_and_nonfinite (93) | P | LMW |
-| test_contract_relative_manifest_path (163) | P | LMW |
-| test_contract_strict_types_unknown_missing_fields (106) | P | LMW |
-| test_dev_and_multiple_kind_target_edges_positive (313) | P | LMW |
-| test_duplicate_toml_and_non_utf8 (213) | P | LMW |
-| test_edge_duplicate_and_unexpected_extra (259) | P | LMW |
-| test_edge_wrong_id_name_target_kind_and_empty_kinds (244) | P | LMW |
-| test_explicit_default_features_and_optional_positive (356) | P | LMW |
-| test_features_missing_extra_and_duplicates (278) | P | LMW |
-| test_fixture_only_positive_all_consumers_rename_build_target (90) | P | LMW |
-| test_inherited_source_and_package_override (191) | P | LMW |
-| test_lock_exact_one_source_checksum_version (219) | P | LMW |
-| test_manifest_direct_features_missing_extra_and_boolean (285) | P | LMW |
-| test_metadata_boolean_flags_and_invalid_kinds_targets (326) | P | LMW |
-| test_metadata_direct_features_and_declarations_all_consumers (266) | P | LMW |
-| test_metadata_duplicate_json_key_and_raw_boundary_type (346) | P | LMW |
-| test_metadata_package_identity_and_duplicates (229) | P | LMW |
-| test_no_direct_consumer_rejected (305) | P | LMW |
-| test_package_existence_alone_is_insufficient_for_every_consumer (238) | P | LMW |
-| test_patch_and_replace_all_manifests_renamed_package (198) | P | LMW |
-| test_release_mismatch (144) | P | LMW |
-| test_replace_source_qualified_and_unrelated_fail_closed (363) | P | LMW |
-| test_root_and_member_path_git_registry_unknown (177) | P | LMW |
-| test_root_pin_and_all_consumer_pin_versions (171) | P | LMW |
-| test_underscore_alias_positive (321) | P | LMW |
-| test_workspace_inventory_resolve_and_node_duplicates (292) | P | LMW |
+| test_all_raw_sha_boundaries_and_inventory (55) | P | LMW |
+| test_context_actual_mismatch (47) | P | LMW |
+| test_context_strict_locked_full_types_and_unknown (38) | P | LMW |
+| test_contract_duplicate_keys_nested_and_nonfinite (14) | P | LMW |
+| test_contract_relative_manifest_path (65) | P | LMW |
+| test_contract_strict_types_unknown_missing_fields (22) | P | LMW |
+| test_dev_and_multiple_kind_target_edges_positive (163) | P | LMW |
+| test_duplicate_toml_and_non_utf8 (107) | P | LMW |
+| test_edge_duplicate_and_unexpected_extra (131) | P | LMW |
+| test_edge_wrong_id_name_target_kind_and_empty_kinds (125) | P | LMW |
+| test_explicit_default_features_and_optional_positive (186) | P | LMW |
+| test_features_missing_extra_and_duplicates (150) | P | LMW |
+| test_fixture_only_positive_all_consumers_rename_build_target (11) | P | LMW |
+| test_inherited_source_and_package_override (90) | P | LMW |
+| test_lock_exact_one_source_checksum_version (113) | P | LMW |
+| test_manifest_direct_features_missing_extra_and_boolean (153) | P | LMW |
+| test_metadata_boolean_flags_and_invalid_kinds_targets (172) | P | LMW |
+| test_metadata_direct_features_and_declarations_all_consumers (138) | P | LMW |
+| test_metadata_duplicate_json_key_and_raw_boundary_type (183) | P | LMW |
+| test_metadata_package_identity_and_duplicates (116) | P | LMW |
+| test_no_direct_consumer_rejected (159) | P | LMW |
+| test_package_existence_alone_is_insufficient_for_every_consumer (119) | P | LMW |
+| test_patch_and_replace_all_manifests_renamed_package (97) | P | LMW |
+| test_release_mismatch (51) | P | LMW |
+| test_replace_source_qualified_and_unrelated_fail_closed (190) | P | LMW |
+| test_root_and_member_path_git_registry_unknown (79) | P | LMW |
+| test_root_pin_and_all_consumer_pin_versions (73) | P | LMW |
+| test_underscore_alias_positive (167) | P | LMW |
+| test_workspace_inventory_resolve_and_node_duplicates (156) | P | LMW |
 
 ### scripts/testing/test_release_kuc_contract_v2.py::RepairTests
 
 | method (line) | 分類 | OS |
 | --- | --- | --- |
-| test_actual_three_consumer_shape_synthetic_only (118) | P | LMW |
-| test_all_metadata_context_dimensions_exact (341) | P | LMW |
-| test_authenticated_extra_still_requires_approved_union (142) | P | LMW |
-| test_checkout_dependent_opaque_workspace_ids_can_relocate_consistently (306) | P | LMW |
-| test_each_three_consumer_kuc_edge_required (258) | P | LMW |
-| test_extra_cannot_be_authorized_by_union_alone (150) | P | LMW |
-| test_extra_requires_manifest_pin_exact_declaration_and_union_together (156) | P | LMW |
-| test_feature_map_duplicate_and_boolean_values_rejected (248) | P | LMW |
-| test_forward_map_authenticated_but_unapproved_feature_rejected (208) | P | LMW |
-| test_forward_map_manifest_tamper_without_new_sha_rejected (203) | P | LMW |
-| test_forward_map_metadata_tamper_rejected (195) | P | LMW |
-| test_forwarder_duplicate_and_extra_edge_kinds_rejected (241) | P | LMW |
-| test_forwarder_feature_not_resolved_rejected (254) | P | LMW |
-| test_forwarder_metadata_identity_flags_and_declaration_tamper_rejected (219) | P | LMW |
-| test_manifest_extra_without_new_sha_rejected_even_if_union_approves (134) | P | LMW |
-| test_missing_or_duplicate_forwarder_declaration_rejected (227) | P | LMW |
-| test_missing_root_declaration_rejected (190) | P | LMW |
-| test_old_global_metadata_sha_field_rejected (285) | P | LMW |
-| test_partial_relocation_cannot_rebind_workspace_member (290) | P | LMW |
-| test_raw_nonsemantic_field_changes_receipt_not_authority (322) | P | LMW |
-| test_raw_serialization_is_not_a_contract_authority (297) | P | LMW |
-| test_relocation_does_not_authorize_package_edge_or_context_tamper (329) | P | LMW |
-| test_relocation_preserves_contract_and_changes_raw_sha_receipt (268) | P | LMW |
-| test_required_features_cannot_be_deleted_from_entire_contract_and_graph (165) | P | LMW |
-| test_required_features_cannot_be_omitted_by_direct_consumer (178) | P | LMW |
-| test_root_features_remain_exact_even_when_union_allows_extra (184) | P | LMW |
-| test_storybook_adapter_edge_tamper_rejected (235) | P | LMW |
-| test_storybook_adapter_metadata_features_tamper_rejected (215) | P | LMW |
-| test_storybook_extra_missing_or_added_in_metadata_rejected (128) | P | LMW |
-| test_unknown_resolved_consumer_feature_rejected (264) | P | LMW |
+| test_actual_three_consumer_shape_synthetic_only (12) | P | LMW |
+| test_all_metadata_context_dimensions_exact (172) | P | LMW |
+| test_authenticated_extra_still_requires_approved_union (32) | P | LMW |
+| test_checkout_dependent_opaque_workspace_ids_can_relocate_consistently (152) | P | LMW |
+| test_each_three_consumer_kuc_edge_required (110) | P | LMW |
+| test_extra_cannot_be_authorized_by_union_alone (36) | P | LMW |
+| test_extra_requires_manifest_pin_exact_declaration_and_union_together (42) | P | LMW |
+| test_feature_map_duplicate_and_boolean_values_rejected (100) | P | LMW |
+| test_forward_map_authenticated_but_unapproved_feature_rejected (73) | P | LMW |
+| test_forward_map_manifest_tamper_without_new_sha_rejected (68) | P | LMW |
+| test_forward_map_metadata_tamper_rejected (65) | P | LMW |
+| test_forwarder_duplicate_and_extra_edge_kinds_rejected (93) | P | LMW |
+| test_forwarder_feature_not_resolved_rejected (106) | P | LMW |
+| test_forwarder_metadata_identity_flags_and_declaration_tamper_rejected (84) | P | LMW |
+| test_manifest_extra_without_new_sha_rejected_even_if_union_approves (28) | P | LMW |
+| test_missing_or_duplicate_forwarder_declaration_rejected (87) | P | LMW |
+| test_missing_root_declaration_rejected (60) | P | LMW |
+| test_old_global_metadata_sha_field_rejected (131) | P | LMW |
+| test_partial_relocation_cannot_rebind_workspace_member (136) | P | LMW |
+| test_raw_nonsemantic_field_changes_receipt_not_authority (159) | P | LMW |
+| test_raw_serialization_is_not_a_contract_authority (143) | P | LMW |
+| test_relocation_does_not_authorize_package_edge_or_context_tamper (166) | P | LMW |
+| test_relocation_preserves_contract_and_changes_raw_sha_receipt (120) | P | LMW |
+| test_required_features_cannot_be_deleted_from_entire_contract_and_graph (46) | P | LMW |
+| test_required_features_cannot_be_omitted_by_direct_consumer (52) | P | LMW |
+| test_root_features_remain_exact_even_when_union_allows_extra (56) | P | LMW |
+| test_storybook_adapter_edge_tamper_rejected (90) | P | LMW |
+| test_storybook_adapter_metadata_features_tamper_rejected (80) | P | LMW |
+| test_storybook_extra_missing_or_added_in_metadata_rejected (22) | P | LMW |
+| test_unknown_resolved_consumer_feature_rejected (116) | P | LMW |
 
 ### scripts/testing/test_release_kuc_contract_v3.py::ForwarderBidirectionalSetTests
 
@@ -2802,288 +2871,288 @@ HOST: nice19 CPU/wall180 NOFILE256 FSIZE128MiB。通常CI/native実行は未承�
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_F3_absence_exit0_never_retry_candidate (213) | G | L,M |
-| test_F3_actual_capture_boundary_rejects_after_reap_swap (256) | G | L,M |
-| test_F3_after_wait_checkpoint_reports_immutable_window (194) | G | L,M |
-| test_F3_before_wait_swap_allowed_but_retained_at_exit (274) | G | L,M |
-| test_F3_closed_before_after_reap_and_candidate (187) | G | L,M |
-| test_F3_different_bytes_after_exit_never_candidate (206) | G | L,M |
-| test_F3_nonzero_closes_window_no_candidate (228) | G | L,M |
-| test_F3_partial_exit0_never_candidate (221) | G | L,M |
-| test_F3_same_bytes_new_inode_after_exit_rejected (200) | G | L,M |
-| test_F3_swap_between_fd_read_and_path_identity (234) | G | L,M |
-| test_F3_symlink_rejected (250) | G | L,M |
+| test_F3_absence_exit0_never_retry_candidate (143) | G | L,M |
+| test_F3_actual_capture_boundary_rejects_after_reap_swap (186) | G | L,M |
+| test_F3_after_wait_checkpoint_reports_immutable_window (124) | G | L,M |
+| test_F3_before_wait_swap_allowed_but_retained_at_exit (189) | G | L,M |
+| test_F3_closed_before_after_reap_and_candidate (117) | G | L,M |
+| test_F3_different_bytes_after_exit_never_candidate (136) | G | L,M |
+| test_F3_nonzero_closes_window_no_candidate (158) | G | L,M |
+| test_F3_partial_exit0_never_candidate (151) | G | L,M |
+| test_F3_same_bytes_new_inode_after_exit_rejected (130) | G | L,M |
+| test_F3_swap_between_fd_read_and_path_identity (164) | G | L,M |
+| test_F3_symlink_rejected (180) | G | L,M |
 
 ### scripts/testing/git_object_sdk/test_resolver_capture_io.py::CaptureTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_F2_after_reap_exception_requests_owned_stop (121) | G | L,M |
-| test_F2_before_spawn_exception_starts_nothing (116) | G | L,M |
-| test_F2_escaped_group_no_cargo_kill (104) | G | L,M |
-| test_F2_fixed_watcher_consumes_request_before_completion (144) | G | L,M |
-| test_F2_legacy_default_capture_ast_unchanged (160) | G | L,M |
-| test_F2_raw_descriptor_exception_requests_owned_stop (130) | G | L,M |
-| test_F2_reap_interrupted_records_pending_not_success (135) | G | L,M |
-| test_F2_spawned_checkpoint_exception_no_cargo_kill (86) | G | L,M |
-| test_F2_stop_failure_still_reaps_no_direct_signal (109) | G | L,M |
-| test_F2_wait_signal_exception_owned_stop_grace_reap (98) | G | L,M |
-| test_F3_wait_boundary_before_save_and_checkpoint (156) | G | L,M |
+| test_F2_after_reap_exception_requests_owned_stop (78) | G | L,M |
+| test_F2_before_spawn_exception_starts_nothing (73) | G | L,M |
+| test_F2_escaped_group_no_cargo_kill (61) | G | L,M |
+| test_F2_fixed_watcher_consumes_request_before_completion (101) | G | L,M |
+| test_F2_legacy_default_capture_ast_unchanged (108) | G | L,M |
+| test_F2_raw_descriptor_exception_requests_owned_stop (87) | G | L,M |
+| test_F2_reap_interrupted_records_pending_not_success (92) | G | L,M |
+| test_F2_spawned_checkpoint_exception_no_cargo_kill (43) | G | L,M |
+| test_F2_stop_failure_still_reaps_no_direct_signal (66) | G | L,M |
+| test_F2_wait_signal_exception_owned_stop_grace_reap (55) | G | L,M |
+| test_F3_wait_boundary_before_save_and_checkpoint (104) | G | L,M |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::AdditionalBoundaryTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_byte_identical_capture (710) | P | L,M,W |
-| test_freeze_extra_approval_rejected (698) | P | L,M,W |
-| test_host_limits_are_real_not_self_reported (716) | G | L,M |
-| test_old_removed_record_may_be_yanked_but_not_adopted (691) | P | L,M,W |
-| test_postimages_compile_without_bytecode_or_execution (706) | P | L,M,W |
-| test_review_extra_command_rejected (702) | P | L,M,W |
-| test_unknown_operation_and_options_rejected_before_process (684) | P | L,M,W |
+| test_byte_identical_capture (62) | P | L,M,W |
+| test_freeze_extra_approval_rejected (50) | P | L,M,W |
+| test_host_limits_are_real_not_self_reported (68) | G | L,M |
+| test_old_removed_record_may_be_yanked_but_not_adopted (43) | P | L,M,W |
+| test_postimages_compile_without_bytecode_or_execution (58) | P | L,M,W |
+| test_review_extra_command_rejected (54) | P | L,M,W |
+| test_unknown_operation_and_options_rejected_before_process (36) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::CollectionUnitDataTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_callable_collect_fixed_six_and_provisional_only (659) | G | L,M |
-| test_exclusive_no_retry_same_frame (677) | G | L,M |
-| test_nonzero_update_stops_before_fetch (669) | G | L,M |
+| test_callable_collect_fixed_six_and_provisional_only (102) | G | L,M |
+| test_exclusive_no_retry_same_frame (120) | G | L,M |
+| test_nonzero_update_stops_before_fetch (112) | G | L,M |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::CommandsTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_boolean_is_not_integer (231) | P | L,M,W |
-| test_dual_metadata (194) | P | L,M,W |
-| test_env_no_proxy_wrapper_token (237) | P | L,M,W |
-| test_fetch_locked_online_only (188) | P | L,M,W |
-| test_fixed_six (178) | P | L,M,W |
-| test_fixed_values (216) | P | L,M,W |
-| test_limits_no_waiver (223) | P | L,M,W |
-| test_no_command_or_mode_or_approval_backdoor (209) | P | L,M,W |
-| test_update_whole_lock (182) | P | L,M,W |
-| test_valid_before_only_plan (204) | P | L,M,W |
+| test_boolean_is_not_integer (102) | P | L,M,W |
+| test_dual_metadata (65) | P | L,M,W |
+| test_env_no_proxy_wrapper_token (108) | P | L,M,W |
+| test_fetch_locked_online_only (59) | P | L,M,W |
+| test_fixed_six (49) | P | L,M,W |
+| test_fixed_values (87) | P | L,M,W |
+| test_limits_no_waiver (94) | P | L,M,W |
+| test_no_command_or_mode_or_approval_backdoor (80) | P | L,M,W |
+| test_update_whole_lock (53) | P | L,M,W |
+| test_valid_before_only_plan (75) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::CompatibilityTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_no_legacy_sdk_call_or_fake_success (582) | P | L,M,W |
-| test_no_new_five_controller_timeout_engine (590) | P | L,M,W |
-| test_old_adapter_core_methods_unchanged (535) | P | L,M,W |
-| test_old_measure_core_unchanged (543) | P | L,M,W |
-| test_owned_lifecycle_and_limits_reused (571) | P | L,M,W |
-| test_sdk_bootstrap_branch_and_raw_shape_preserved (557) | P | L,M,W |
-| test_sdk_exact10_not_expanded (548) | P | L,M,W |
-| test_shared_private_wait_body_ast_equal (564) | P | L,M,W |
+| test_no_legacy_sdk_call_or_fake_success (86) | P | L,M,W |
+| test_no_new_five_controller_timeout_engine (94) | P | L,M,W |
+| test_old_adapter_core_methods_unchanged (39) | P | L,M,W |
+| test_old_measure_core_unchanged (47) | P | L,M,W |
+| test_owned_lifecycle_and_limits_reused (75) | P | L,M,W |
+| test_sdk_bootstrap_branch_and_raw_shape_preserved (61) | P | L,M,W |
+| test_sdk_exact10_not_expanded (52) | P | L,M,W |
+| test_shared_private_wait_body_ast_equal (68) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::DiffTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_added_removed_registry (264) | P | L,M,W |
-| test_duplicate_edge (304) | P | L,M,W |
-| test_fifth_registry_change_is_provisional_not_rejected (258) | P | L,M,W |
-| test_git_edges_change_rejected (281) | P | L,M,W |
-| test_git_rev_change_rejected (275) | P | L,M,W |
-| test_known_checksum_version_missing_duplicate (290) | P | L,M,W |
-| test_known_four_exact (252) | P | L,M,W |
-| test_official_record (313) | P | L,M,W |
-| test_other_registry_rejected (286) | P | L,M,W |
-| test_partial_invalid_lock (308) | P | L,M,W |
-| test_registry_edge_change_retained (269) | P | L,M,W |
-| test_sparse_cache_parsing (320) | P | L,M,W |
+| test_added_removed_registry (48) | P | L,M,W |
+| test_duplicate_edge (88) | P | L,M,W |
+| test_fifth_registry_change_is_provisional_not_rejected (42) | P | L,M,W |
+| test_git_edges_change_rejected (65) | P | L,M,W |
+| test_git_rev_change_rejected (59) | P | L,M,W |
+| test_known_checksum_version_missing_duplicate (74) | P | L,M,W |
+| test_known_four_exact (36) | P | L,M,W |
+| test_official_record (97) | P | L,M,W |
+| test_other_registry_rejected (70) | P | L,M,W |
+| test_partial_invalid_lock (92) | P | L,M,W |
+| test_registry_edge_change_retained (53) | P | L,M,W |
+| test_sparse_cache_parsing (104) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::MeasureTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_combined_growth (452) | P | L,M,W |
-| test_decrease_cannot_offset_other_root_growth (455) | P | L,M,W |
-| test_floor_and_unknown_bool_rejected (467) | P | L,M,W |
-| test_initial_absence_zero_only (476) | P | L,M,W |
-| test_registry_only_over_cap (459) | P | L,M,W |
-| test_resolver_native_record_raw_binding (480) | P | L,M,W |
-| test_root_identity_swap_rejected (472) | P | L,M,W |
-| test_single_du_fixed_in_source (431) | P | L,M,W |
-| test_target_only_over_cap (463) | P | L,M,W |
-| test_two_roots_single_du_parser (423) | P | L,M,W |
+| test_combined_growth (66) | P | L,M,W |
+| test_decrease_cannot_offset_other_root_growth (69) | P | L,M,W |
+| test_floor_and_unknown_bool_rejected (81) | P | L,M,W |
+| test_initial_absence_zero_only (90) | P | L,M,W |
+| test_registry_only_over_cap (73) | P | L,M,W |
+| test_resolver_native_record_raw_binding (94) | P | L,M,W |
+| test_root_identity_swap_rejected (86) | P | L,M,W |
+| test_single_du_fixed_in_source (45) | P | L,M,W |
+| test_target_only_over_cap (77) | P | L,M,W |
+| test_two_roots_single_du_parser (37) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::MeasurementBudgetTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_D1_du_df_same_original_single_ceiling (1015) | P | L,M,W |
-| test_D1_measurement_after_df_audit_still_bounded (1023) | P | L,M,W |
-| test_D1_measurement_audit_cannot_extend_after_du (1019) | P | L,M,W |
-| test_D1_measurement_failure_write_not_success (1027) | P | L,M,W |
+| test_D1_du_df_same_original_single_ceiling (135) | P | L,M,W |
+| test_D1_measurement_after_df_audit_still_bounded (143) | P | L,M,W |
+| test_D1_measurement_audit_cannot_extend_after_du (139) | P | L,M,W |
+| test_D1_measurement_failure_write_not_success (147) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::NormalFixtureCompatibilityTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_new_loader_pin_self_consistency (766) | P | L,M,W |
-| test_old_fixture_bytes_and_graph_pins_unchanged (757) | P | L,M,W |
-| test_sdk_exact10_separate_resolver_exact5 (741) | P | L,M,W |
-| test_tampered_resolver_rejected (752) | P | L,M,W |
-| test_unknown_source_controller_rejected (747) | P | L,M,W |
+| test_new_loader_pin_self_consistency (146) | P | L,M,W |
+| test_old_fixture_bytes_and_graph_pins_unchanged (137) | P | L,M,W |
+| test_sdk_exact10_separate_resolver_exact5 (121) | P | L,M,W |
+| test_tampered_resolver_rejected (132) | P | L,M,W |
+| test_unknown_source_controller_rejected (127) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::OwnedHelperTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_F1_actual_owned_helper_raw_ignores_bad_cache (790) | M | M |
-| test_F1_owned_helper_changed_rejected_before_exec (795) | M | M |
-| test_F2_descendant_residual_is_pending_no_extra_kill (813) | M | M |
-| test_F2_old_helper_stop_targets_only_original_timeout (800) | M | M |
+| test_F1_actual_owned_helper_raw_ignores_bad_cache (52) | M | M |
+| test_F1_owned_helper_changed_rejected_before_exec (57) | M | M |
+| test_F2_descendant_residual_is_pending_no_extra_kill (75) | M | M |
+| test_F2_old_helper_stop_targets_only_original_timeout (62) | M | M |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::ProcessUnitDataTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_nonzero_incomplete_wrong_command_env_cwd_group (511) | G | L,M |
-| test_process_fixture_authentication_not_provenance (506) | G | L,M |
-| test_real_capture_is_callable_fixed_path_not_fixture_executable (521) | G | L,M |
+| test_nonzero_incomplete_wrong_command_env_cwd_group (91) | G | L,M |
+| test_process_fixture_authentication_not_provenance (86) | G | L,M |
+| test_real_capture_is_callable_fixed_path_not_fixture_executable (101) | G | L,M |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::PublicationBudgetTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_D1_after_measurement_uses_original_deadline (913) | P | L,M,W |
-| test_D1_audit_failure_not_success (944) | P | L,M,W |
-| test_D1_auth_failure_does_not_execute_import (934) | P | L,M,W |
-| test_D1_budget_before_auth_import_body_audit (893) | P | L,M,W |
-| test_D1_cumulative_not_per_phase (921) | P | L,M,W |
-| test_D1_exact_one_second_rejected (925) | P | L,M,W |
-| test_D1_existing_mechanism_ast_identical (963) | P | L,M,W |
-| test_D1_failure_write_does_not_reopen_budget (948) | P | L,M,W |
-| test_D1_import_failure_does_not_publish (939) | P | L,M,W |
-| test_D1_no_sdk_budget_import_or_second_call (974) | P | L,M,W |
-| test_D1_once_start_no_extension (929) | P | L,M,W |
-| test_D1_slow_audit_write_times_out (917) | P | L,M,W |
-| test_D1_slow_body_times_out (909) | P | L,M,W |
-| test_D1_slow_full_auth_times_out_before_import (899) | P | L,M,W |
-| test_D1_slow_retained_import_times_out_before_body (904) | P | L,M,W |
-| test_D1_stop_request_before_completion_and_publication (981) | P | L,M,W |
+| test_D1_after_measurement_uses_original_deadline (82) | P | L,M,W |
+| test_D1_audit_failure_not_success (113) | P | L,M,W |
+| test_D1_auth_failure_does_not_execute_import (103) | P | L,M,W |
+| test_D1_budget_before_auth_import_body_audit (62) | P | L,M,W |
+| test_D1_cumulative_not_per_phase (90) | P | L,M,W |
+| test_D1_exact_one_second_rejected (94) | P | L,M,W |
+| test_D1_existing_mechanism_ast_identical (132) | P | L,M,W |
+| test_D1_failure_write_does_not_reopen_budget (117) | P | L,M,W |
+| test_D1_import_failure_does_not_publish (108) | P | L,M,W |
+| test_D1_no_sdk_budget_import_or_second_call (143) | P | L,M,W |
+| test_D1_once_start_no_extension (98) | P | L,M,W |
+| test_D1_slow_audit_write_times_out (86) | P | L,M,W |
+| test_D1_slow_body_times_out (78) | P | L,M,W |
+| test_D1_slow_full_auth_times_out_before_import (68) | P | L,M,W |
+| test_D1_slow_retained_import_times_out_before_body (73) | P | L,M,W |
+| test_D1_stop_request_before_completion_and_publication (150) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::RawClosureTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_F1_all_authenticated_before_initializer (1199) | G | L,M |
-| test_F1_cache_initializer (1190) | G | L,M |
-| test_F1_owned_helper_cache (1196) | G | L,M |
-| test_F1_preloaded_module_rejected (1210) | G | L,M |
-| test_F1_real_adapter_relative_io_closure_uses_retained_raw (1220) | G | L,M |
-| test_F1_retained_raw_not_second_path_import (1205) | G | L,M |
-| test_F1_sdk_initializer (1193) | G | L,M |
-| test_F1_timestamp_badpyc (1184) | G | L,M |
-| test_F1_uncheckedhash_badpyc (1187) | G | L,M |
-| test_F1_unreviewed_initializer_rejected (1215) | G | L,M |
+| test_F1_all_authenticated_before_initializer (107) | G | L,M |
+| test_F1_cache_initializer (98) | G | L,M |
+| test_F1_owned_helper_cache (104) | G | L,M |
+| test_F1_preloaded_module_rejected (118) | G | L,M |
+| test_F1_real_adapter_relative_io_closure_uses_retained_raw (128) | G | L,M |
+| test_F1_retained_raw_not_second_path_import (113) | G | L,M |
+| test_F1_sdk_initializer (101) | G | L,M |
+| test_F1_timestamp_badpyc (92) | G | L,M |
+| test_F1_uncheckedhash_badpyc (95) | G | L,M |
+| test_F1_unreviewed_initializer_rejected (123) | G | L,M |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::SchemaTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_access_time_is_not_content_mutation (135) | G | L,M |
-| test_depth (93) | P | L,M,W |
-| test_descriptor_extra_key (101) | P | L,M,W |
-| test_descriptor_same_bytes (105) | G | L,M |
-| test_duplicate (80) | P | L,M,W |
-| test_exclusive_write (129) | G | L,M |
-| test_integer_overflow (89) | P | L,M,W |
-| test_json_byte_cap (97) | P | L,M,W |
-| test_nonfinite (84) | P | L,M,W |
-| test_nul (142) | P | L,M,W |
-| test_object_extra (148) | P | L,M,W |
-| test_parent_symlink (120) | G | L,M |
-| test_symlink (113) | G | L,M |
+| test_access_time_is_not_content_mutation (87) | G | L,M |
+| test_depth (45) | P | L,M,W |
+| test_descriptor_extra_key (53) | P | L,M,W |
+| test_descriptor_same_bytes (57) | G | L,M |
+| test_duplicate (32) | P | L,M,W |
+| test_exclusive_write (81) | G | L,M |
+| test_integer_overflow (41) | P | L,M,W |
+| test_json_byte_cap (49) | P | L,M,W |
+| test_nonfinite (36) | P | L,M,W |
+| test_nul (94) | P | L,M,W |
+| test_object_extra (100) | P | L,M,W |
+| test_parent_symlink (72) | G | L,M |
+| test_symlink (65) | G | L,M |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::ShellTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_F4_cleanup_failed_never_resolved (1098) | G | L,M |
-| test_F4_finalized_full_summary_required (1057) | G | L,M |
-| test_F4_group_residual (1110) | G | L,M |
-| test_F4_group_scan_failure (1067) | G | L,M |
-| test_F4_postflight_failed (1093) | G | L,M |
-| test_F4_postflight_result_missing (1087) | G | L,M |
-| test_F4_ps_failure (1060) | G | L,M |
-| test_F4_success_dispatch_only_final_cleanup_success_branch (1121) | G | L,M |
-| test_F4_summary_component_missing (1104) | G | L,M |
-| test_F4_summary_duplicate_rejected (1115) | G | L,M |
-| test_F4_summary_missing (1081) | G | L,M |
-| test_F4_summary_save_failure (1074) | G | L,M |
+| test_F4_cleanup_failed_never_resolved (98) | G | L,M |
+| test_F4_finalized_full_summary_required (57) | G | L,M |
+| test_F4_group_residual (110) | G | L,M |
+| test_F4_group_scan_failure (67) | G | L,M |
+| test_F4_postflight_failed (93) | G | L,M |
+| test_F4_postflight_result_missing (87) | G | L,M |
+| test_F4_ps_failure (60) | G | L,M |
+| test_F4_success_dispatch_only_final_cleanup_success_branch (121) | G | L,M |
+| test_F4_summary_component_missing (104) | G | L,M |
+| test_F4_summary_duplicate_rejected (115) | G | L,M |
+| test_F4_summary_missing (81) | G | L,M |
+| test_F4_summary_save_failure (74) | G | L,M |
 
 ### scripts/testing/git_object_sdk/test_resolver_guard.py::WindowTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_before_changed_rejected (349) | G | L,M |
-| test_before_only_no_after_contract (345) | G | L,M |
-| test_closed_invalid_window_rejected (361) | G | L,M |
-| test_config_created_rejected (413) | G | L,M |
-| test_fetch_metadata_lock_immutable (382) | G | L,M |
-| test_identical_bytes_different_inode_rejected (389) | G | L,M |
-| test_source_set_deleted_type_added (397) | G | L,M |
-| test_update_window_allows_partial_or_absent (354) | G | L,M |
-| test_wrong_run_window_rejected (367) | G | L,M |
+| test_before_changed_rejected (61) | G | L,M |
+| test_before_only_no_after_contract (57) | G | L,M |
+| test_closed_invalid_window_rejected (73) | G | L,M |
+| test_config_created_rejected (125) | G | L,M |
+| test_fetch_metadata_lock_immutable (94) | G | L,M |
+| test_identical_bytes_different_inode_rejected (101) | G | L,M |
+| test_source_set_deleted_type_added (109) | G | L,M |
+| test_update_window_allows_partial_or_absent (66) | G | L,M |
+| test_wrong_run_window_rejected (79) | G | L,M |
 
 ### scripts/testing/git_object_sdk/test_resolver_zexpiry.py::ExpiryBoundaryTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_D1_audit_failure_output_expires_at_original_deadline (165) | P | L,M,W |
-| test_D1_auth_failure_output_expires_at_original_deadline (159) | P | L,M,W |
-| test_D1_exact_deadline_has_no_error_output (156) | P | L,M,W |
-| test_D1_expiry_after_measurement_skips_failure_output (147) | P | L,M,W |
-| test_D1_expiry_cumulative_auth_import_body (153) | P | L,M,W |
-| test_D1_expiry_during_audit_skips_failure_output (150) | P | L,M,W |
-| test_D1_expiry_during_auth_skips_failure_output (138) | P | L,M,W |
-| test_D1_expiry_during_body_skips_failure_output (144) | P | L,M,W |
-| test_D1_expiry_during_retained_import_skips_failure_output (141) | P | L,M,W |
-| test_D1_failure_format_expiry_has_no_output (168) | P | L,M,W |
-| test_D1_import_failure_output_expires_at_original_deadline (162) | P | L,M,W |
-| test_D1_negative_v3_error_output_expiry_escapes_boundary (226) | P | L,M,W |
-| test_D1_negative_v3_exhausted_alarm_attempts_failure_output (220) | P | L,M,W |
-| test_D1_outer_timeout_handler_is_only_immediate_nonzero_exit (204) | P | L,M,W |
-| test_D1_predeadline_failure_keeps_nonzero_diagnostic (171) | P | L,M,W |
-| test_D1_stub_consumes_before_exception_and_never_refires (183) | P | L,M,W |
-| test_D1_stub_rejects_rearm_after_consumption (196) | P | L,M,W |
-| test_D1_success_does_not_hard_exit_or_write (178) | P | L,M,W |
+| test_D1_audit_failure_output_expires_at_original_deadline (124) | P | L,M,W |
+| test_D1_auth_failure_output_expires_at_original_deadline (118) | P | L,M,W |
+| test_D1_exact_deadline_has_no_error_output (115) | P | L,M,W |
+| test_D1_expiry_after_measurement_skips_failure_output (106) | P | L,M,W |
+| test_D1_expiry_cumulative_auth_import_body (112) | P | L,M,W |
+| test_D1_expiry_during_audit_skips_failure_output (109) | P | L,M,W |
+| test_D1_expiry_during_auth_skips_failure_output (97) | P | L,M,W |
+| test_D1_expiry_during_body_skips_failure_output (103) | P | L,M,W |
+| test_D1_expiry_during_retained_import_skips_failure_output (100) | P | L,M,W |
+| test_D1_failure_format_expiry_has_no_output (127) | P | L,M,W |
+| test_D1_import_failure_output_expires_at_original_deadline (121) | P | L,M,W |
+| test_D1_negative_v3_error_output_expiry_escapes_boundary (185) | P | L,M,W |
+| test_D1_negative_v3_exhausted_alarm_attempts_failure_output (179) | P | L,M,W |
+| test_D1_outer_timeout_handler_is_only_immediate_nonzero_exit (163) | P | L,M,W |
+| test_D1_predeadline_failure_keeps_nonzero_diagnostic (130) | P | L,M,W |
+| test_D1_stub_consumes_before_exception_and_never_refires (142) | P | L,M,W |
+| test_D1_stub_rejects_rearm_after_consumption (155) | P | L,M,W |
+| test_D1_success_does_not_hard_exit_or_write (137) | P | L,M,W |
 
 ### scripts/testing/test_normal_unit_dispatch.py::NormalDispatchTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_all_three_os_keep_every_old_discovered_case (50) | P | L,M,W |
-| test_capture_cap_failure_does_not_launch (180) | P | L,M,W |
-| test_duplicate_completed_pair_is_fatal (113) | P | L,M,W |
-| test_duplicate_discovered_id_is_fatal (77) | P | L,M,W |
-| test_exact_completed_pair_domain_passes (126) | P | L,M,W |
-| test_foreign_completed_pair_is_not_a_pass (119) | P | L,M,W |
-| test_incomplete_or_skipped_execution_cannot_make_a_receipt (226) | P | L,M,W |
-| test_linux_and_macos_execute_all_declared_pairs (63) | P | L,M,W |
-| test_missing_completed_pair_is_fatal (108) | P | L,M,W |
-| test_missing_discovered_id_is_fatal (72) | P | L,M,W |
-| test_normal_entry_is_connected_without_native_changes (250) | P | L,M,W |
-| test_only_original_limit_classification_changes_in_old148 (140) | P | L,M,W |
-| test_policy_union_missing_is_fatal (87) | P | L,M,W |
-| test_posix_cap_api_failure_prevents_exec (188) | P | L,M,W |
-| test_posix_nonzero_propagates_and_capture_is_identical (172) | P | L,M,W |
-| test_posix_setup_keeps_every_original_cap_before_exec (203) | P | L,M,W |
-| test_posix_timeout_exit_is_not_success (220) | P | L,M,W |
-| test_real_limit_case_has_no_fixed_value_override (130) | P | L,M,W |
-| test_skip_or_expected_failure_declaration_is_fatal (100) | P | L,M,W |
-| test_unknown_discovered_id_is_fatal (82) | P | L,M,W |
-| test_unknown_os_is_fatal (68) | P | L,M,W |
-| test_unknown_required_os_and_duplicate_pair_are_fatal (92) | P | L,M,W |
-| test_windows_kill_failure_still_reaps_and_fails (240) | P | L,M,W |
-| test_windows_launch_never_reads_posix_capture (149) | P | L,M,W |
-| test_windows_runs_all_portable_and_no_foreign_setup (57) | P | L,M,W |
-| test_windows_timeout_kills_and_reaps_only_own_child (161) | P | L,M,W |
+| test_all_three_os_keep_every_old_discovered_case (17) | P | L,M,W |
+| test_capture_cap_failure_does_not_launch (139) | P | L,M,W |
+| test_duplicate_completed_pair_is_fatal (80) | P | L,M,W |
+| test_duplicate_discovered_id_is_fatal (44) | P | L,M,W |
+| test_exact_completed_pair_domain_passes (93) | P | L,M,W |
+| test_foreign_completed_pair_is_not_a_pass (86) | P | L,M,W |
+| test_incomplete_or_skipped_execution_cannot_make_a_receipt (159) | P | L,M,W |
+| test_linux_and_macos_execute_all_declared_pairs (30) | P | L,M,W |
+| test_missing_completed_pair_is_fatal (75) | P | L,M,W |
+| test_missing_discovered_id_is_fatal (39) | P | L,M,W |
+| test_normal_entry_is_connected_without_native_changes (183) | P | L,M,W |
+| test_only_original_limit_classification_changes_in_old148 (107) | P | L,M,W |
+| test_policy_union_missing_is_fatal (54) | P | L,M,W |
+| test_posix_cap_api_failure_prevents_exec (147) | P | L,M,W |
+| test_posix_nonzero_propagates_and_capture_is_identical (131) | P | L,M,W |
+| test_posix_setup_keeps_every_original_cap_before_exec (150) | P | L,M,W |
+| test_posix_timeout_exit_is_not_success (153) | P | L,M,W |
+| test_real_limit_case_has_no_fixed_value_override (97) | P | L,M,W |
+| test_skip_or_expected_failure_declaration_is_fatal (67) | P | L,M,W |
+| test_unknown_discovered_id_is_fatal (49) | P | L,M,W |
+| test_unknown_os_is_fatal (35) | P | L,M,W |
+| test_unknown_required_os_and_duplicate_pair_are_fatal (59) | P | L,M,W |
+| test_windows_kill_failure_still_reaps_and_fails (173) | P | L,M,W |
+| test_windows_launch_never_reads_posix_capture (116) | P | L,M,W |
+| test_windows_runs_all_portable_and_no_foreign_setup (24) | P | L,M,W |
+| test_windows_timeout_kills_and_reaps_only_own_child (128) | P | L,M,W |
 
 # Relevant Git combined normal candidate
 
@@ -3104,140 +3173,140 @@ Final helper/guard integration requires a new complete hashDAG, freeze, and inde
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_duplicate_replacement_rejected (177) | P | L,M,W |
-| test_every_parent_observation_required_key_and_unknown_key (111) | P | L,M,W |
-| test_every_replacement_required_key (124) | P | L,M,W |
-| test_every_top_level_required_key_and_unknown_key (100) | P | L,M,W |
-| test_implementation_changed_and_controller_missing (159) | P | L,M,W |
-| test_observation_semantic_mutations (146) | P | L,M,W |
-| test_official_old_new_and_checksum_revalidated (169) | P | L,M,W |
-| test_parent_builder_through_real_prepare_and_verify_in_memory_only (183) | X | L,M |
-| test_real_validate_review_accepts_complete_schema (91) | P | L,M,W |
-| test_semantic_mutations_rejected (135) | P | L,M,W |
+| test_duplicate_replacement_rejected (107) | P | L,M,W |
+| test_every_parent_observation_required_key_and_unknown_key (41) | P | L,M,W |
+| test_every_replacement_required_key (54) | P | L,M,W |
+| test_every_top_level_required_key_and_unknown_key (30) | P | L,M,W |
+| test_implementation_changed_and_controller_missing (89) | P | L,M,W |
+| test_observation_semantic_mutations (76) | P | L,M,W |
+| test_official_old_new_and_checksum_revalidated (99) | P | L,M,W |
+| test_parent_builder_through_real_prepare_and_verify_in_memory_only (113) | X | L,M |
+| test_real_validate_review_accepts_complete_schema (21) | P | L,M,W |
+| test_semantic_mutations_rejected (65) | P | L,M,W |
 ### scripts/testing/git_object_sdk/test_frame_builder.py::Safety
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_builder_only_uses_prepare_and_verify_not_consumption_or_cargo (297) | P | L,M,W |
-| test_fixed_absent_is_allowed_existing_and_dangling_symlink_rejected (279) | P | L,M,W |
-| test_foreign_positive_and_unknown_yield_own (315) | P | L,M,W |
-| test_limits_are_unchanged (307) | P | L,M,W |
-| test_parent_preconditions_fail_before_any_mkdir (288) | X | L,M |
-| test_real_tool_descriptors_and_runtime_hash_revalidation (269) | M | M |
-| test_resource_failure_precedes_write (327) | X | L,M |
+| test_builder_only_uses_prepare_and_verify_not_consumption_or_cargo (147) | P | L,M,W |
+| test_fixed_absent_is_allowed_existing_and_dangling_symlink_rejected (129) | P | L,M,W |
+| test_foreign_positive_and_unknown_yield_own (165) | P | L,M,W |
+| test_limits_are_unchanged (157) | P | L,M,W |
+| test_parent_preconditions_fail_before_any_mkdir (138) | X | L,M |
+| test_real_tool_descriptors_and_runtime_hash_revalidation (119) | M | M |
+| test_resource_failure_precedes_write (177) | X | L,M |
 ### scripts/testing/git_object_sdk/test_frame_builder_repair.py::ClosedWorldAndSource
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_added_artifact_after_seal_rejected (172) | P | L,M,W |
-| test_added_bytecode_is_not_silently_excluded (178) | P | L,M,W |
-| test_added_sdk_file_after_seal_rejected (154) | P | L,M,W |
-| test_current_admission_tamper_rejected_even_when_source_is_rebound (244) | P | L,M,W |
-| test_current_manifest_tamper_rejected (215) | P | L,M,W |
-| test_current_source_tamper_rejected (238) | P | L,M,W |
-| test_extra_controller_after_seal_rejected (143) | P | L,M,W |
-| test_extra_controller_before_seal_rejected_without_output (137) | P | L,M,W |
-| test_input_snapshot_tamper_rejected (232) | P | L,M,W |
-| test_mismatched_admission_refused_at_seal (252) | P | L,M,W |
-| test_missing_artifact_after_seal_rejected (184) | P | L,M,W |
-| test_missing_controller_after_seal_rejected (166) | P | L,M,W |
-| test_missing_controller_at_seal_rejected (149) | P | L,M,W |
-| test_missing_sdk_file_after_seal_rejected (160) | P | L,M,W |
-| test_modified_artifact_after_seal_rejected (196) | P | L,M,W |
-| test_modified_sdk_after_seal_rejected (190) | P | L,M,W |
-| test_old469_absent_current_manifest_is_fresh_and_non_circular (202) | P | L,M,W |
-| test_rebound_current_manifest_still_requires_actual_source_match (221) | P | L,M,W |
-| test_seal_verify_exact15_and_only_pin_manifest_excluded (127) | P | L,M,W |
-| test_verification_precedes_attempt_mkdir_in_parent (258) | P | L,M,W |
+| test_added_artifact_after_seal_rejected (105) | P | L,M,W |
+| test_added_bytecode_is_not_silently_excluded (111) | P | L,M,W |
+| test_added_sdk_file_after_seal_rejected (87) | P | L,M,W |
+| test_current_admission_tamper_rejected_even_when_source_is_rebound (159) | P | L,M,W |
+| test_current_manifest_tamper_rejected (138) | P | L,M,W |
+| test_current_source_tamper_rejected (153) | P | L,M,W |
+| test_extra_controller_after_seal_rejected (76) | P | L,M,W |
+| test_extra_controller_before_seal_rejected_without_output (70) | P | L,M,W |
+| test_input_snapshot_tamper_rejected (147) | P | L,M,W |
+| test_mismatched_admission_refused_at_seal (167) | P | L,M,W |
+| test_missing_artifact_after_seal_rejected (117) | P | L,M,W |
+| test_missing_controller_after_seal_rejected (99) | P | L,M,W |
+| test_missing_controller_at_seal_rejected (82) | P | L,M,W |
+| test_missing_sdk_file_after_seal_rejected (93) | P | L,M,W |
+| test_modified_artifact_after_seal_rejected (129) | P | L,M,W |
+| test_modified_sdk_after_seal_rejected (123) | P | L,M,W |
+| test_old469_absent_current_manifest_is_fresh_and_non_circular (135) | P | L,M,W |
+| test_rebound_current_manifest_still_requires_actual_source_match (144) | P | L,M,W |
+| test_seal_verify_exact15_and_only_pin_manifest_excluded (60) | P | L,M,W |
+| test_verification_precedes_attempt_mkdir_in_parent (173) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_frame_builder_repair.py::ParentBeforeAttempt
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_current_source_tamper_refuses_parent_before_any_mkdir (269) | X | L,M |
+| test_current_source_tamper_refuses_parent_before_any_mkdir (185) | X | L,M |
 
 ### scripts/testing/git_object_sdk/test_frame_builder_repair.py::PortableInitialInputs
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_initial_fixture_tamper_rejected_by_sha_authentication (98) | P | L,M,W |
-| test_original_schema_setup_never_calls_initial_strict_read_or_load (85) | P | L,M,W |
-| test_setup_and_initial_reader_have_no_posix_attribute_dependency (103) | P | L,M,W |
+| test_initial_fixture_tamper_rejected_by_sha_authentication (30) | P | L,M,W |
+| test_original_schema_setup_never_calls_initial_strict_read_or_load (17) | P | L,M,W |
+| test_setup_and_initial_reader_have_no_posix_attribute_dependency (35) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_relevant_git_scope.py::PureUnitDoubles
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_builder_postimage_all_signature_callers_and_no_other_edits (421) | P | L,M,W |
-| test_guard_loads_exact_pinned_library_raw_without_ambient_import (356) | X | L,M |
-| test_guard_rejects_nonold_lock_before_loading_helper (351) | P | L,M,W |
-| test_helper_load_budget_starts_before_retained_read_unit_double (373) | P | L,M,W |
-| test_local_git_deadline_kills_and_reaps_only_owned_child_unit_double (380) | X | L,M |
-| test_resource_limits_are_active (431) | X | L,M |
-| test_root_old724_exact_four_git_sources_and_registry_resvg (315) | P | L,M,W |
-| test_second_observation_change_is_fail_closed_unit_double (331) | P | L,M,W |
-| test_streamed_stdout_and_stderr_cap_before_allocation_unit_double (336) | X | L,M |
-| test_tampered_helper_rejected_before_compile_body_or_io_unit_double (363) | P | L,M,W |
-| test_unchanged_guard_constants_functions_and_explicit_frozen_callers (397) | P | L,M,W |
-| test_unsupported_or_mutable_revision_query_rejected (324) | P | L,M,W |
+| test_builder_postimage_all_signature_callers_and_no_other_edits (159) | P | L,M,W |
+| test_guard_loads_exact_pinned_library_raw_without_ambient_import (144) | X | L,M |
+| test_guard_rejects_nonold_lock_before_loading_helper (141) | P | L,M,W |
+| test_helper_load_budget_starts_before_retained_read_unit_double (150) | P | L,M,W |
+| test_local_git_deadline_kills_and_reaps_only_owned_child_unit_double (153) | X | L,M |
+| test_resource_limits_are_active (162) | X | L,M |
+| test_root_old724_exact_four_git_sources_and_registry_resvg (125) | P | L,M,W |
+| test_second_observation_change_is_fail_closed_unit_double (135) | P | L,M,W |
+| test_streamed_stdout_and_stderr_cap_before_allocation_unit_double (138) | X | L,M |
+| test_tampered_helper_rejected_before_compile_body_or_io_unit_double (147) | P | L,M,W |
+| test_unchanged_guard_constants_functions_and_explicit_frozen_callers (156) | P | L,M,W |
+| test_unsupported_or_mutable_revision_query_rejected (128) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_relevant_git_scope.py::RealGitFixtures
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_all_four_identities_and_registry_resvg_not_selected (102) | X | L,M |
-| test_alternate_cycle_rejected (265) | X | L,M |
-| test_alternate_escape_rejected (260) | X | L,M |
-| test_commit_object_hash_tamper (178) | X | L,M |
-| test_committed_symlink_cannot_be_substituted_with_regular_file (283) | X | L,M |
-| test_config_include_and_promisor_rejected (245) | X | L,M |
-| test_database_blob_object_tamper_rejected (200) | X | L,M |
-| test_database_missing_selected_commit (173) | X | L,M |
-| test_duplicate_cache_group_rejected (133) | X | L,M |
-| test_duplicate_selected_commit_rejected (129) | X | L,M |
-| test_file_tamper_between_observations_rejected (229) | X | L,M |
-| test_frozen_inventory_detects_admin_and_untracked_changes (305) | X | L,M |
-| test_gitfile_and_common_admin_are_authenticated (270) | X | L,M |
-| test_missing_pointer_rejected (296) | X | L,M |
-| test_missing_selected_commit (125) | X | L,M |
-| test_missing_selected_group (301) | X | L,M |
-| test_mutable_head_rejected (139) | X | L,M |
-| test_other_revision_in_same_group_symlink_tree_never_opened (221) | X | L,M |
-| test_real_git_output_cap_is_streamed (211) | X | L,M |
-| test_selected_admin_symlink_rejected (163) | X | L,M |
-| test_selected_checkout_symlink_rejected (157) | X | L,M |
-| test_selected_directory_symlink_rejected (153) | X | L,M |
-| test_selected_origin_identity_mismatch (169) | X | L,M |
-| test_selected_source_symlink_rejected (149) | X | L,M |
-| test_shared_object_store_is_authenticated (250) | X | L,M |
-| test_tree_object_hash_tamper (188) | X | L,M |
-| test_uncommitted_selected_source_tamper (145) | X | L,M |
-| test_unrelated_source_and_directory_symlinks_never_opened (111) | X | L,M |
+| test_all_four_identities_and_registry_resvg_not_selected (37) | X | L,M |
+| test_alternate_cycle_rejected (103) | X | L,M |
+| test_alternate_escape_rejected (100) | X | L,M |
+| test_commit_object_hash_tamper (76) | X | L,M |
+| test_committed_symlink_cannot_be_substituted_with_regular_file (109) | X | L,M |
+| test_config_include_and_promisor_rejected (94) | X | L,M |
+| test_database_blob_object_tamper_rejected (82) | X | L,M |
+| test_database_missing_selected_commit (73) | X | L,M |
+| test_duplicate_cache_group_rejected (49) | X | L,M |
+| test_duplicate_selected_commit_rejected (46) | X | L,M |
+| test_file_tamper_between_observations_rejected (91) | X | L,M |
+| test_frozen_inventory_detects_admin_and_untracked_changes (118) | X | L,M |
+| test_gitfile_and_common_admin_are_authenticated (106) | X | L,M |
+| test_missing_pointer_rejected (112) | X | L,M |
+| test_missing_selected_commit (43) | X | L,M |
+| test_missing_selected_group (115) | X | L,M |
+| test_mutable_head_rejected (52) | X | L,M |
+| test_other_revision_in_same_group_symlink_tree_never_opened (88) | X | L,M |
+| test_real_git_output_cap_is_streamed (85) | X | L,M |
+| test_selected_admin_symlink_rejected (67) | X | L,M |
+| test_selected_checkout_symlink_rejected (64) | X | L,M |
+| test_selected_directory_symlink_rejected (61) | X | L,M |
+| test_selected_origin_identity_mismatch (70) | X | L,M |
+| test_selected_source_symlink_rejected (58) | X | L,M |
+| test_shared_object_store_is_authenticated (97) | X | L,M |
+| test_tree_object_hash_tamper (79) | X | L,M |
+| test_uncommitted_selected_source_tamper (55) | X | L,M |
+| test_unrelated_source_and_directory_symlinks_never_opened (40) | X | L,M |
 
 ### scripts/testing/test_relevant_git_dispatch.py::RelevantDispatchTests
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_builder_durable_root_and_ignored_output_are_separate (162) | P | L,M,W |
-| test_builder_macos_plan_retains_all_original_seventeen (189) | P | L,M,W |
-| test_builder_windows_plan_excludes_posix_and_actual_tools (182) | P | L,M,W |
-| test_capture_failure_propagates (148) | P | L,M,W |
-| test_capture_identity_failure_never_launches (141) | P | L,M,W |
-| test_duplicate_id_rejected (81) | P | L,M,W |
-| test_duplicate_pair_rejected (120) | P | L,M,W |
-| test_exact_pairs_pass (109) | P | L,M,W |
-| test_expected_failure_rejected (104) | P | L,M,W |
-| test_failed_child_rejected (134) | P | L,M,W |
-| test_foreign_pair_is_not_pass (127) | P | L,M,W |
-| test_missing_id_rejected (76) | P | L,M,W |
-| test_missing_pair_rejected (113) | P | L,M,W |
-| test_new_normal_modules_have_no_import_time_audit_resource_or_fixture (194) | P | L,M,W |
-| test_skip_rejected (99) | P | L,M,W |
-| test_split_preserves_old166_and_old_suite (58) | P | L,M,W |
-| test_unsupported_os_rejected (86) | P | L,M,W |
-| test_windows_launcher_never_reads_posix_capture (154) | P | L,M,W |
-| test_windows_plan_is_eight_not_forty (69) | P | L,M,W |
-| test_wrong_class_count_rejected (90) | P | L,M,W |
+| test_builder_durable_root_and_ignored_output_are_separate (121) | P | L,M,W |
+| test_builder_macos_plan_retains_all_original_seventeen (148) | P | L,M,W |
+| test_builder_windows_plan_excludes_posix_and_actual_tools (141) | P | L,M,W |
+| test_capture_failure_propagates (107) | P | L,M,W |
+| test_capture_identity_failure_never_launches (100) | P | L,M,W |
+| test_duplicate_id_rejected (40) | P | L,M,W |
+| test_duplicate_pair_rejected (79) | P | L,M,W |
+| test_exact_pairs_pass (68) | P | L,M,W |
+| test_expected_failure_rejected (63) | P | L,M,W |
+| test_failed_child_rejected (93) | P | L,M,W |
+| test_foreign_pair_is_not_pass (86) | P | L,M,W |
+| test_missing_id_rejected (35) | P | L,M,W |
+| test_missing_pair_rejected (72) | P | L,M,W |
+| test_new_normal_modules_have_no_import_time_audit_resource_or_fixture (153) | P | L,M,W |
+| test_skip_rejected (58) | P | L,M,W |
+| test_split_preserves_old166_and_old_suite (17) | P | L,M,W |
+| test_unsupported_os_rejected (45) | P | L,M,W |
+| test_windows_launcher_never_reads_posix_capture (113) | P | L,M,W |
+| test_windows_plan_is_eight_not_forty (28) | P | L,M,W |
+| test_wrong_class_count_rejected (49) | P | L,M,W |
 
 # Final combined tracked-link candidate
 
@@ -3261,26 +3330,26 @@ actual tiny Git and symlink mutation.
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_actual_untracked_directory_prefix_cannot_be_eliminated (341) | X | L,M |
-| test_escape_then_reentry_still_rejected (359) | X | L,M |
-| test_exact_root_boundary_directory_target (319) | X | L,M |
-| test_exact_root_boundary_then_forward (323) | X | L,M |
-| test_missing_prefix_cannot_be_lexically_eliminated (333) | X | L,M |
-| test_one_above_root_rejected_at_each_depth (368) | X | L,M |
-| test_parent_directory_target (306) | X | L,M |
-| test_parent_executable_mode_tamper_rejected (408) | X | L,M |
-| test_parent_files_license_and_readme (297) | X | L,M |
-| test_parent_target_and_link_second_observation_identity (435) | X | L,M |
-| test_parent_target_bytes_tamper_rejected (398) | X | L,M |
-| test_parent_target_objects_authenticated_in_both_stores (441) | X | L,M |
-| test_parent_tree_descendant_tamper_rejected (403) | X | L,M |
-| test_popped_tracked_tree_alias_after_source_checks (392) | X | L,M |
-| test_popped_tracked_tree_missing_after_source_checks (388) | X | L,M |
-| test_regular_file_prefix_cannot_be_eliminated (355) | X | L,M |
-| test_repeated_authenticated_push_pop (328) | X | L,M |
-| test_sibling_code_two_parent_components (310) | X | L,M |
-| test_tracked_alias_prefix_cannot_be_eliminated (346) | X | L,M |
-| test_untracked_alias_prefix_cannot_be_eliminated (350) | X | L,M |
+| test_actual_untracked_directory_prefix_cannot_be_eliminated (147) | X | L,M |
+| test_escape_then_reentry_still_rejected (159) | X | L,M |
+| test_exact_root_boundary_directory_target (133) | X | L,M |
+| test_exact_root_boundary_then_forward (136) | X | L,M |
+| test_missing_prefix_cannot_be_lexically_eliminated (142) | X | L,M |
+| test_one_above_root_rejected_at_each_depth (166) | X | L,M |
+| test_parent_directory_target (127) | X | L,M |
+| test_parent_executable_mode_tamper_rejected (184) | X | L,M |
+| test_parent_files_license_and_readme (124) | X | L,M |
+| test_parent_target_and_link_second_observation_identity (187) | X | L,M |
+| test_parent_target_bytes_tamper_rejected (178) | X | L,M |
+| test_parent_target_objects_authenticated_in_both_stores (192) | X | L,M |
+| test_parent_tree_descendant_tamper_rejected (181) | X | L,M |
+| test_popped_tracked_tree_alias_after_source_checks (175) | X | L,M |
+| test_popped_tracked_tree_missing_after_source_checks (172) | X | L,M |
+| test_regular_file_prefix_cannot_be_eliminated (156) | X | L,M |
+| test_repeated_authenticated_push_pop (139) | X | L,M |
+| test_sibling_code_two_parent_components (130) | X | L,M |
+| test_tracked_alias_prefix_cannot_be_eliminated (150) | X | L,M |
+| test_untracked_alias_prefix_cannot_be_eliminated (153) | X | L,M |
 
 ### scripts/testing/git_object_sdk/test_tracked_links.py::TrackedLinkFixtures
 
@@ -3288,30 +3357,30 @@ actual tiny Git and symlink mutation.
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_absolute_parent_admin_dot_and_empty_components_rejected (86) | X | L,M |
-| test_admin_and_store_still_strict_before_alias (181) | X | L,M |
-| test_alias_does_not_allow_untracked_link (176) | X | L,M |
-| test_authorized_src_parent_target_has_full_proof (94) | X | L,M |
-| test_committed_file_alias_target_bytes_not_waived (75) | X | L,M |
-| test_committed_target_bytes_not_waived_by_tree_alias (70) | X | L,M |
-| test_direct_chain_and_cycle_rejected (129) | X | L,M |
-| test_executable_target_mode_still_authenticated (171) | X | L,M |
-| test_generic_file_tree_and_nested_alias_records (42) | X | L,M |
-| test_intermediate_alias_chain_rejected (136) | X | L,M |
-| test_link_blob_must_match_raw_readlink (80) | X | L,M |
-| test_link_blob_objects_authenticated_in_both_stores (195) | X | L,M |
-| test_link_bytes_changed_between_observations (246) | X | L,M |
-| test_link_identity_only_replacement_between_observations (221) | X | L,M |
-| test_missing_actual_tracked_targets_rejected (157) | X | L,M |
-| test_missing_and_untracked_targets_rejected (114) | X | L,M |
-| test_missing_link_rejected (152) | X | L,M |
-| test_target_bytes_changed_between_observations (242) | X | L,M |
-| test_target_file_identity_only_replacement_between_observations (227) | X | L,M |
-| test_target_substituted_with_symlink_rejected (140) | X | L,M |
-| test_target_tree_identity_only_replacement_between_observations (235) | X | L,M |
-| test_target_tree_substituted_with_outside_link_rejected (146) | X | L,M |
-| test_tracked_tree_alias_cannot_be_substituted_with_directory (165) | X | L,M |
-| test_untracked_tree_target_rejected (123) | X | L,M |
+| test_absolute_parent_admin_dot_and_empty_components_rejected (48) | X | L,M |
+| test_admin_and_store_still_strict_before_alias (96) | X | L,M |
+| test_alias_does_not_allow_untracked_link (93) | X | L,M |
+| test_authorized_src_parent_target_has_full_proof (54) | X | L,M |
+| test_committed_file_alias_target_bytes_not_waived (42) | X | L,M |
+| test_committed_target_bytes_not_waived_by_tree_alias (39) | X | L,M |
+| test_direct_chain_and_cycle_rejected (65) | X | L,M |
+| test_executable_target_mode_still_authenticated (90) | X | L,M |
+| test_generic_file_tree_and_nested_alias_records (28) | X | L,M |
+| test_intermediate_alias_chain_rejected (70) | X | L,M |
+| test_link_blob_must_match_raw_readlink (45) | X | L,M |
+| test_link_blob_objects_authenticated_in_both_stores (101) | X | L,M |
+| test_link_bytes_changed_between_observations (118) | X | L,M |
+| test_link_identity_only_replacement_between_observations (106) | X | L,M |
+| test_missing_actual_tracked_targets_rejected (82) | X | L,M |
+| test_missing_and_untracked_targets_rejected (57) | X | L,M |
+| test_missing_link_rejected (79) | X | L,M |
+| test_target_bytes_changed_between_observations (115) | X | L,M |
+| test_target_file_identity_only_replacement_between_observations (109) | X | L,M |
+| test_target_substituted_with_symlink_rejected (73) | X | L,M |
+| test_target_tree_identity_only_replacement_between_observations (112) | X | L,M |
+| test_target_tree_substituted_with_outside_link_rejected (76) | X | L,M |
+| test_tracked_tree_alias_cannot_be_substituted_with_directory (87) | X | L,M |
+| test_untracked_tree_target_rejected (62) | X | L,M |
 
 ### scripts/testing/test_tracked_link_dispatch.py::TrackedDispatchTests
 
@@ -3319,29 +3388,29 @@ dispatcher contract unit, no real Git.
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_added_definition_is_selected_not_discarded (112) | P | L,M,W |
-| test_completed_missing_extra_duplicate_foreign_rejected (142) | P | L,M,W |
-| test_completed_pairs_exact (138) | P | L,M,W |
-| test_discovery_no_fixture_resource_audit_or_inherited_tests (236) | P | L,M,W |
-| test_duplicate_id_rejected (87) | P | L,M,W |
-| test_exact23_x_lm_preserves_old_domains (58) | P | L,M,W |
-| test_expected_failure_rejected (102) | P | L,M,W |
-| test_extra_id_rejected (82) | P | L,M,W |
-| test_missing_id_rejected (77) | P | L,M,W |
-| test_policy_domain_cannot_be_widened (107) | P | L,M,W |
-| test_posix_domain_launch_and_pair_verification (185) | P | L,M,W |
-| test_posix_launch_uses_independent_module_and_result (191) | P | L,M,W |
-| test_real_main_connects_new_domain (203) | P | L,M,W |
-| test_real_main_routes_sealed_plan_on_posix_and_windows (212) | P | L,M,W |
-| test_sealed_domain_tamper_rejected (133) | P | L,M,W |
-| test_skip_rejected (97) | P | L,M,W |
-| test_skip_result_rejected (159) | P | L,M,W |
-| test_windows_all23_not_required (70) | P | L,M,W |
-| test_windows_child_refuses_before_discovery (166) | P | L,M,W |
-| test_windows_foreign_plan_refused_before_body (197) | P | L,M,W |
-| test_windows_launcher_refuses_before_posix_capture (171) | P | L,M,W |
-| test_windows_main_domain_records_not_required_without_launch (176) | P | L,M,W |
-| test_wrong_exact_count_rejected (92) | P | L,M,W |
+| test_added_definition_is_selected_not_discarded (69) | P | L,M,W |
+| test_completed_missing_extra_duplicate_foreign_rejected (99) | P | L,M,W |
+| test_completed_pairs_exact (95) | P | L,M,W |
+| test_discovery_no_fixture_resource_audit_or_inherited_tests (177) | P | L,M,W |
+| test_duplicate_id_rejected (44) | P | L,M,W |
+| test_exact23_x_lm_preserves_old_domains (15) | P | L,M,W |
+| test_expected_failure_rejected (59) | P | L,M,W |
+| test_extra_id_rejected (39) | P | L,M,W |
+| test_missing_id_rejected (34) | P | L,M,W |
+| test_policy_domain_cannot_be_widened (64) | P | L,M,W |
+| test_posix_domain_launch_and_pair_verification (142) | P | L,M,W |
+| test_posix_launch_uses_independent_module_and_result (148) | P | L,M,W |
+| test_real_main_connects_new_domain (160) | P | L,M,W |
+| test_real_main_routes_sealed_plan_on_posix_and_windows (169) | P | L,M,W |
+| test_sealed_domain_tamper_rejected (90) | P | L,M,W |
+| test_skip_rejected (54) | P | L,M,W |
+| test_skip_result_rejected (116) | P | L,M,W |
+| test_windows_all23_not_required (27) | P | L,M,W |
+| test_windows_child_refuses_before_discovery (123) | P | L,M,W |
+| test_windows_foreign_plan_refused_before_body (154) | P | L,M,W |
+| test_windows_launcher_refuses_before_posix_capture (128) | P | L,M,W |
+| test_windows_main_domain_records_not_required_without_launch (133) | P | L,M,W |
+| test_wrong_exact_count_rejected (49) | P | L,M,W |
 
 ### scripts/testing/test_d2_native_vtwo_image.py::ImageContractTests
 
@@ -3380,60 +3449,60 @@ Machine-updated declaration from the reviewed policy; not evidence of native exe
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_file_alias_parent_targets_complete_package (175) | M | M |
-| test_tree_alias_proves_complete_target_subtree (196) | M | M |
-| test_sibling_code_alias_requires_only_target_file_and_ancestors (219) | M | M |
-| test_unused_checkout_subtrees_and_blobs_not_required (240) | M | M |
-| test_required_target_ancestor_tree_missing_rejected (253) | M | M |
-| test_all_commands_still_commit_or_tree_with_original_caps (271) | M | M |
-| test_target_tree_reuse_deduplicates_needed_objects (294) | M | M |
-| test_authenticated_forward_tree_then_parent_positive (307) | M | M |
-| test_alias_hash_type_raw_or_identity_tamper_rejected (319) | M | M |
-| test_target_file_or_tree_tamper_even_resealed_rejected (338) | M | M |
-| test_lock_checkout_package_and_other_frame_binding_rejected (359) | M | M |
-| test_escape_chain_cycle_missing_and_untracked_targets_rejected (384) | M | M |
-| test_complete_package_and_reachable_alias_records_exact (407) | M | M |
-| test_global_strict_paths_and_registry_symlinks_still_rejected (427) | M | M |
-| test_pure_revalidation_no_spawn_write_and_two_observations (460) | M | M |
-| test_original_test_and_fixture_bytes_preserved (497) | M | M |
+| test_file_alias_parent_targets_complete_package (33) | M | M |
+| test_tree_alias_proves_complete_target_subtree (36) | M | M |
+| test_sibling_code_alias_requires_only_target_file_and_ancestors (46) | M | M |
+| test_unused_checkout_subtrees_and_blobs_not_required (49) | M | M |
+| test_required_target_ancestor_tree_missing_rejected (52) | M | M |
+| test_all_commands_still_commit_or_tree_with_original_caps (55) | M | M |
+| test_target_tree_reuse_deduplicates_needed_objects (60) | M | M |
+| test_authenticated_forward_tree_then_parent_positive (63) | M | M |
+| test_alias_hash_type_raw_or_identity_tamper_rejected (68) | M | M |
+| test_target_file_or_tree_tamper_even_resealed_rejected (73) | M | M |
+| test_lock_checkout_package_and_other_frame_binding_rejected (78) | M | M |
+| test_escape_chain_cycle_missing_and_untracked_targets_rejected (83) | M | M |
+| test_complete_package_and_reachable_alias_records_exact (95) | M | M |
+| test_global_strict_paths_and_registry_symlinks_still_rejected (100) | M | M |
+| test_pure_revalidation_no_spawn_write_and_two_observations (109) | M | M |
+| test_original_test_and_fixture_bytes_preserved (112) | M | M |
 ### scripts/testing/git_object_sdk/test_git_alias_proof.py::AliasSchemaTests
 
 Machine-updated declaration from the reviewed policy; not evidence of native execution on Linux, macOS, or Windows.
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_v2_proof_keeps_record_shape_and_commit_tree_objects_only (629) | P | L,M,W |
-| test_alias_target_exact_types_unknown_duplicate_and_missing_fields (657) | P | L,M,W |
-| test_raw_hex_and_blob_hash_are_not_target_content_hash (690) | P | L,M,W |
-| test_parent_components_are_checked_before_cancellation (700) | P | L,M,W |
-| test_invalid_relative_raw_targets_rejected (720) | P | L,M,W |
-| test_canonical_json_roundtrip_and_version_boundaries (727) | P | L,M,W |
+| test_v2_proof_keeps_record_shape_and_commit_tree_objects_only (122) | P | L,M,W |
+| test_alias_target_exact_types_unknown_duplicate_and_missing_fields (135) | P | L,M,W |
+| test_raw_hex_and_blob_hash_are_not_target_content_hash (153) | P | L,M,W |
+| test_parent_components_are_checked_before_cancellation (156) | P | L,M,W |
+| test_invalid_relative_raw_targets_rejected (161) | P | L,M,W |
+| test_canonical_json_roundtrip_and_version_boundaries (168) | P | L,M,W |
 ### scripts/testing/git_object_sdk/test_git_alias_proof.py::AliasAuthorityRegressionTests
 
 Machine-updated declaration from the reviewed policy; not evidence of native execution on Linux, macOS, or Windows.
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_actual_entries_stop_at_first_unknown_package_or_target (774) | M | M |
-| test_schema_valid_alias_authority_resealed_commit_and_live_reject (804) | M | M |
-| test_schema_valid_tree_role_oid_and_target_subset_resealed_reject (831) | M | M |
-| test_schema_valid_required_tree_proof_subset_resealed_reject (850) | M | M |
+| test_actual_entries_stop_at_first_unknown_package_or_target (181) | M | M |
+| test_schema_valid_alias_authority_resealed_commit_and_live_reject (186) | M | M |
+| test_schema_valid_tree_role_oid_and_target_subset_resealed_reject (191) | M | M |
+| test_schema_valid_required_tree_proof_subset_resealed_reject (196) | M | M |
 ### scripts/testing/git_object_sdk/test_msrv_git_alias_join.py::AliasJoinTests
 
 Machine-updated declaration from the reviewed policy; not evidence of native execution on Linux, macOS, or Windows.
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_source_observation_four_tuple_and_v2_git_variant (82) | M | M |
-| test_package_root_is_not_checkout_and_external_files_have_no_parent_keys (102) | M | M |
-| test_existing_files_maps_remain_strict_regular (114) | P | L,M,W |
-| test_serialization_adds_no_generic_receipt_recursion_edge (135) | P | L,M,W |
-| test_missing_required_target_or_alias_artifact_freeze_rejected (153) | M | M |
-| test_ancillary_join_rederives_proof_not_submitted_expected_facts (168) | M | M |
-| test_production_uses_fixed_v2_entries_no_legacy_fallback (189) | M | M |
-| test_alias_and_target_rechecked_before_after_and_final (225) | M | M |
-| test_old_plan_capture_receipt_and_registry_contracts_unchanged (248) | P | L,M,W |
-| test_normal_required_pairs_and_subtests_complete (266) | P | L,M,W |
+| test_source_observation_four_tuple_and_v2_git_variant (35) | M | M |
+| test_package_root_is_not_checkout_and_external_files_have_no_parent_keys (38) | M | M |
+| test_existing_files_maps_remain_strict_regular (41) | P | L,M,W |
+| test_serialization_adds_no_generic_receipt_recursion_edge (52) | P | L,M,W |
+| test_missing_required_target_or_alias_artifact_freeze_rejected (63) | M | M |
+| test_ancillary_join_rederives_proof_not_submitted_expected_facts (68) | M | M |
+| test_production_uses_fixed_v2_entries_no_legacy_fallback (73) | M | M |
+| test_alias_and_target_rechecked_before_after_and_final (85) | M | M |
+| test_old_plan_capture_receipt_and_registry_contracts_unchanged (92) | P | L,M,W |
+| test_normal_required_pairs_and_subtests_complete (103) | P | L,M,W |
 
 ### scripts/testing/git_object_sdk/test_msrv_git_alias_join.py::AliasCallEdgeRegressionTests
 
@@ -3441,12 +3510,12 @@ Machine-updated declaration from the reviewed policy; not evidence of native exe
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_actual_check_frame_complete_freeze_final_exact_members (428) | M | M |
-| test_actual_final_files_reauthenticates_live_alias_and_target (461) | M | M |
-| test_final_files_keeps_capture_before_and_after_members (473) | M | M |
-| test_state_verify_actual_join_retains_frame_and_authentication (494) | M | M |
-| test_capture_actual_pre_post_calls_reject_mutation (545) | M | M |
-| test_run_raw_accepted_without_capture_still_authenticates (591) | M | M |
+| test_actual_check_frame_complete_freeze_final_exact_members (143) | M | M |
+| test_actual_final_files_reauthenticates_live_alias_and_target (164) | M | M |
+| test_final_files_keeps_capture_before_and_after_members (169) | M | M |
+| test_state_verify_actual_join_retains_frame_and_authentication (174) | M | M |
+| test_capture_actual_pre_post_calls_reject_mutation (179) | M | M |
+| test_run_raw_accepted_without_capture_still_authenticates (185) | M | M |
 
 ## 認証済みfixture修復と固定原本
 
@@ -3477,15 +3546,15 @@ OS policyでfilterしない。Windowsでは9件をnot_requiredと記録し、成
 
 | Test | Classification | OS |
 | --- | --- | --- |
-| test_dry_run_keeps_files_and_apply_removes_only_known_old_generated_directory (41) | X | L,M |
-| test_recent_nested_file_and_active_pid_are_kept (56) | X | L,M |
-| test_explicit_preservation_only_narrows_candidates (67) | X | L,M |
-| test_exited_real_producer_legacy_and_timestamp_names_are_removed (76) | X | L,M |
-| test_symlink_candidate_and_symlink_content_are_rejected_without_removal (85) | X | L,M |
-| test_replacement_at_original_name_after_quarantine_is_preserved (101) | X | L,M |
-| test_change_inside_quarantine_is_kept_without_deletion (115) | X | L,M |
-| test_replacement_before_rename_is_quarantined_and_never_deleted (131) | X | L,M |
-| test_failed_completion_journal_keeps_attempt_and_partial_evidence (149) | X | L,M |
+| test_dry_run_keeps_files_and_apply_removes_only_known_old_generated_directory (44) | X | L,M |
+| test_recent_nested_file_and_active_pid_are_kept (59) | X | L,M |
+| test_explicit_preservation_only_narrows_candidates (70) | X | L,M |
+| test_exited_real_producer_legacy_and_timestamp_names_are_removed (79) | X | L,M |
+| test_symlink_candidate_and_symlink_content_are_rejected_without_removal (88) | X | L,M |
+| test_replacement_at_original_name_after_quarantine_is_preserved (104) | X | L,M |
+| test_change_inside_quarantine_is_kept_without_deletion (118) | X | L,M |
+| test_replacement_before_rename_is_quarantined_and_never_deleted (134) | X | L,M |
+| test_failed_completion_journal_keeps_attempt_and_partial_evidence (152) | X | L,M |
 
 ### scripts/testing/test_storybook_cleanup_domain.py::StorybookCleanupDomainTests
 
@@ -3515,10 +3584,10 @@ mock、再試行、skip、古いprepared値による認証省略は許可しな�
 | test_prepared_rejects_added_and_deleted_source (72) | P | L,M,W |
 | test_prepared_rejects_context_semantic_change (80) | P | L,M,W |
 | test_prepared_rejects_context_raw_bytes_change (86) | P | L,M,W |
-| test_prepared_rejects_source_symlink (91) | P | L,M,W |
-| test_prepared_rejects_existing_output (96) | P | L,M,W |
-| test_normal_expired_deadline_does_not_spawn (101) | P | L,M,W |
-| test_prepared_and_normal_collect_equivalent_candidates (106) | P | L,M,W |
+| test_prepared_rejects_source_symlink (93) | P | L,M,W |
+| test_prepared_rejects_existing_output (100) | P | L,M,W |
+| test_normal_expired_deadline_does_not_spawn (105) | P | L,M,W |
+| test_prepared_and_normal_collect_equivalent_candidates (110) | P | L,M,W |
 
 ## 2026-10-29 固定authoring lockの回帰登録
 
@@ -3551,34 +3620,34 @@ P/W契約を示す。unit/静的登録であり、三OS実行やnative/IME/公�
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_current_three_shape_requires_candidate_pin_on_every_reference (69) | P | L,M,W |
-| test_legacy_release_shapes_keep_distinct_source_pins (56) | P | L,M,W |
-| test_native_only_retains_independent_reusable_workflow_pin (34) | P | L,M,W |
-| test_release_accepts_old_two_and_current_explicit_three_shape (45) | P | L,M,W |
-| test_release_rejects_extra_duplicate_foreign_ref_and_candidate_mismatch (79) | P | L,M,W |
+| test_current_three_shape_requires_candidate_pin_on_every_reference (71) | P | L,M,W |
+| test_legacy_release_shapes_keep_distinct_source_pins (58) | P | L,M,W |
+| test_native_only_retains_independent_reusable_workflow_pin (36) | P | L,M,W |
+| test_release_accepts_old_two_and_current_explicit_three_shape (47) | P | L,M,W |
+| test_release_rejects_extra_duplicate_foreign_ref_and_candidate_mismatch (81) | P | L,M,W |
 | test_release_requires_pinned_ime_reference_in_current_shape (104) | P | L,M,W |
 
 ### scripts/testing/test_kle_host_workflow.py::CanonicalInputTests
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_mapping_hash_uses_exact_checked_in_bytes (39) | P | L,M,W |
-| test_only_the_four_inputs_reach_rust (30) | P | L,M,W |
-| test_selector_rejects_noncanonical_and_unrelated_identity_fields (51) | P | L,M,W |
+| test_mapping_hash_uses_exact_checked_in_bytes (62) | P | L,M,W |
+| test_only_the_four_inputs_reach_rust (32) | P | L,M,W |
+| test_selector_rejects_noncanonical_and_unrelated_identity_fields (84) | P | L,M,W |
 
 ### scripts/testing/test_kle_host_workflow.py::ProducerCommandTests
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_exact_collapse_listing_only (62) | P | L,M,W |
+| test_exact_collapse_listing_only (95) | P | L,M,W |
 
 ### scripts/testing/test_kle_host_workflow.py::ReviewedReceiptTests
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_postrun_download_uses_the_shared_bounded_transfer_budget (99) | P | L,M,W |
-| test_steps_must_be_successful_unique_and_ordered (87) | P | L,M,W |
-| test_upload_is_attributed_to_exact_attempt_job_and_step (71) | P | L,M,W |
+| test_postrun_download_uses_the_shared_bounded_transfer_budget (132) | P | L,M,W |
+| test_steps_must_be_successful_unique_and_ordered (120) | P | L,M,W |
+| test_upload_is_attributed_to_exact_attempt_job_and_step (104) | P | L,M,W |
 
 ### scripts/testing/test_kle_host_workflow_fs.py::WorkspaceFilesystemTests
 
@@ -3623,44 +3692,44 @@ P/W契約を示す。unit/静的登録であり、三OS実行やnative/IME/公�
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_both_callers_use_same_commit_source_only_generation (23) | P | L,M,W |
-| test_consumer_only_publication_still_rejects_mixed_effects (60) | P | L,M,W |
-| test_mixed_effect_source_can_reach_host_without_consumer_gate (50) | P | L,M,W |
-| test_source_failure_stops_both_callers_and_preserves_postpub_layout (78) | P | L,M,W |
-| test_source_input_guard_and_helper_share_the_same_fixed_contract (96) | P | L,M,W |
-| test_source_outputs_bind_upload_id_raw_digest_and_attempt (110) | P | L,M,W |
-| test_total_enrich_is_actual_and_retained_count_independent (36) | P | L,M,W |
-| test_ungroup_selector_is_explicit_and_does_not_change_collapse_default (140) | P | L,M,W |
-| test_ungroup_capture_owns_only_its_output_and_exact_claims (176) | P | L,M,W |
-| test_drag_capture_rejects_missing_provenance_before_output_or_storybook (231) | P | L,M,W |
-| test_ungroup_capture_provenance_starts_in_private_sibling_and_rejects_media_mismatch (188) | P | L,M,W |
+| test_both_callers_use_same_commit_source_only_generation (32) | P | L,M,W |
+| test_consumer_only_publication_still_rejects_mixed_effects (69) | P | L,M,W |
+| test_mixed_effect_source_can_reach_host_without_consumer_gate (59) | P | L,M,W |
+| test_source_failure_stops_both_callers_and_preserves_postpub_layout (87) | P | L,M,W |
+| test_source_input_guard_and_helper_share_the_same_fixed_contract (105) | P | L,M,W |
+| test_source_outputs_bind_upload_id_raw_digest_and_attempt (135) | P | L,M,W |
+| test_total_enrich_is_actual_and_retained_count_independent (45) | P | L,M,W |
+| test_ungroup_selector_is_explicit_and_does_not_change_collapse_default (149) | P | L,M,W |
+| test_ungroup_capture_owns_only_its_output_and_exact_claims (152) | P | L,M,W |
+| test_drag_capture_rejects_missing_provenance_before_output_or_storybook (172) | P | L,M,W |
+| test_ungroup_capture_provenance_starts_in_private_sibling_and_rejects_media_mismatch (179) | P | L,M,W |
 
 ### scripts/testing/test_windows_ntfs_domain.py::WindowsNtfsDomainTests
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_actual_nonwindows_child_and_standalone_refuse_before_admission (234) | P | L,M,W |
-| test_child_admission_before_after_contract_pure_unit (309) | P | L,M,W |
-| test_child_output_reuse_fails_closed_and_preserves_evidence_pure_unit (156) | P | L,M,W |
-| test_child_output_separation_preserves_following_resolver_pure_unit (124) | P | L,M,W |
-| test_duplicate_source_rejected (83) | P | L,M,W |
-| test_exact1_extracts_only_new_source_and_preserves_remainder_identity_order (60) | P | L,M,W |
-| test_macos_records_explicit_not_required_zero (109) | P | L,M,W |
-| test_missing_source_rejected (88) | P | L,M,W |
-| test_normal_main_splits_then_runs_the_windows_domain_before_dispatch (319) | P | L,M,W |
-| test_real_discovery_split_preserves_ast_objects_and_order_without_running_bodies (246) | P | L,M,W |
-| test_real_macos_child_refuses_before_source_discovery (118) | P | L,M,W |
-| test_record_bool_float_and_wrong_counters_rejected (201) | P | L,M,W |
-| test_record_incomplete_duplicate_foreign_completed_pairs_rejected (228) | P | L,M,W |
-| test_record_native_or_e2e_promotion_rejected (225) | P | L,M,W |
-| test_record_started_missing_duplicate_foreign_rejected (209) | P | L,M,W |
-| test_record_subtests_dynamic_and_pending_rejected (219) | P | L,M,W |
-| test_record_success_with_failures_or_errors_rejected (205) | P | L,M,W |
-| test_skip_declaration_rejected (104) | P | L,M,W |
-| test_source_hash_drift_rejected (99) | P | L,M,W |
-| test_standalone_admission_before_after_contract_pure_unit (314) | P | L,M,W |
-| test_wrong_id_rejected (73) | P | L,M,W |
-| test_wrong_policy_rejected (94) | P | L,M,W |
+| test_actual_nonwindows_child_and_standalone_refuse_before_admission (123) | P | L,M,W |
+| test_child_admission_before_after_contract_pure_unit (139) | P | L,M,W |
+| test_child_output_reuse_fails_closed_and_preserves_evidence_pure_unit (86) | P | L,M,W |
+| test_child_output_separation_preserves_following_resolver_pure_unit (83) | P | L,M,W |
+| test_duplicate_source_rejected (42) | P | L,M,W |
+| test_exact1_extracts_only_new_source_and_preserves_remainder_identity_order (19) | P | L,M,W |
+| test_macos_records_explicit_not_required_zero (68) | P | L,M,W |
+| test_missing_source_rejected (47) | P | L,M,W |
+| test_normal_main_splits_then_runs_the_windows_domain_before_dispatch (149) | P | L,M,W |
+| test_real_discovery_split_preserves_ast_objects_and_order_without_running_bodies (135) | P | L,M,W |
+| test_real_macos_child_refuses_before_source_discovery (77) | P | L,M,W |
+| test_record_bool_float_and_wrong_counters_rejected (90) | P | L,M,W |
+| test_record_incomplete_duplicate_foreign_completed_pairs_rejected (117) | P | L,M,W |
+| test_record_native_or_e2e_promotion_rejected (114) | P | L,M,W |
+| test_record_started_missing_duplicate_foreign_rejected (98) | P | L,M,W |
+| test_record_subtests_dynamic_and_pending_rejected (108) | P | L,M,W |
+| test_record_success_with_failures_or_errors_rejected (94) | P | L,M,W |
+| test_skip_declaration_rejected (63) | P | L,M,W |
+| test_source_hash_drift_rejected (58) | P | L,M,W |
+| test_standalone_admission_before_after_contract_pure_unit (144) | P | L,M,W |
+| test_wrong_id_rejected (32) | P | L,M,W |
+| test_wrong_policy_rejected (53) | P | L,M,W |
 
 
 ## 2026-11-20 文書照合の回帰検査
@@ -3679,15 +3748,29 @@ P/W契約を示す。unit/静的登録であり、三OS実行やnative/IME/公�
 
 | Method (line) | Class | OS |
 | --- | --- | --- |
-| test_fixed_path_corpus_matches_original_body_cold_warm_and_clear (58) | P | L,M,W |
-| test_nonexact_string_types_preserve_return_or_exception_without_cache (69) | P | L,M,W |
-| test_bool_only_entry_bound_and_eviction_preserve_results (78) | P | L,M,W |
-| test_length_boundary_limits_retention_not_path_acceptance (92) | P | L,M,W |
-| test_long_valid_invalid_and_unicode_strings_bypass_cache_without_length_limit (104) | P | L,M,W |
-| test_unknown_strings_and_distinct_unicode_content_use_distinct_keys (117) | P | L,M,W |
-| test_new_isolated_process_starts_with_empty_private_cache (137) | P | L,M,W |
-| test_warmed_syntax_keeps_changed_added_removed_files_fresh (153) | P | L,M,W |
-| test_warmed_file_directory_excluded_and_broken_symlinks_still_reject (186) | P | L,M,W |
-| test_warmed_intermediate_directory_symlink_still_rejects (200) | P | L,M,W |
-| test_warmed_named_input_nonfile_still_rejects (215) | P | L,M,W |
-| test_warmed_invalid_escape_paths_never_become_accepted (225) | P | L,M,W |
+| test_fixed_path_corpus_matches_original_body_cold_warm_and_clear (17) | P | L,M,W |
+| test_nonexact_string_types_preserve_return_or_exception_without_cache (28) | P | L,M,W |
+| test_bool_only_entry_bound_and_eviction_preserve_results (37) | P | L,M,W |
+| test_length_boundary_limits_retention_not_path_acceptance (51) | P | L,M,W |
+| test_long_valid_invalid_and_unicode_strings_bypass_cache_without_length_limit (63) | P | L,M,W |
+| test_unknown_strings_and_distinct_unicode_content_use_distinct_keys (76) | P | L,M,W |
+| test_new_isolated_process_starts_with_empty_private_cache (90) | P | L,M,W |
+| test_warmed_syntax_keeps_changed_added_removed_files_fresh (106) | P | L,M,W |
+| test_warmed_file_directory_excluded_and_broken_symlinks_still_reject (126) | P | L,M,W |
+| test_warmed_intermediate_directory_symlink_still_rejects (140) | P | L,M,W |
+| test_warmed_named_input_nonfile_still_rejects (155) | P | L,M,W |
+| test_warmed_invalid_escape_paths_never_become_accepted (165) | P | L,M,W |
+
+## SDK 分割原本の改変・欠落検査
+
+分割先の個々の入力と復元した原本を別々に検査する。以下は三OSで必要な静的定義であり、実行済みの証明ではない。
+
+### scripts/testing/git_object_sdk/test_retained_sources.py::RetainedSourceTests
+
+| 実method（定義行） | 分類 | 必須OS |
+| --- | --- | --- |
+| test_controller_rejects_changed_section_before_execution (40) | P | L,M,W |
+| test_controller_requires_exact_inventory (50) | P | L,M,W |
+| test_git_helper_rejects_each_changed_input_before_compilation (60) | P | L,M,W |
+| test_builder_requires_both_member_and_original_digests (69) | P | L,M,W |
+| test_both_git_versions_require_all_original_parts (80) | P | L,M,W |

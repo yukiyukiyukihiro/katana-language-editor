@@ -1,97 +1,27 @@
 """In-memory HOST units. Never create, prepare, consume or launch a real attempt."""
 
 import ast
-import contextlib
 import copy
-import io
-import importlib.util
-import json
-import os
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 from .prefixedsupport.frame_builder_fixtures import builder, initial_inputs
+from .prefixedsupport.builder_cases_parent import check_preparation
+from .prefixedsupport.builder_cases_review import configure_review, review_put, review_put_json, review_receipt
 
 BASE, B = builder(__file__)
 
 
 class ReviewSchema(unittest.TestCase):
+
     def setUp(self):
-        self.g = B.guard()
-        g = self.g
-        self.virtual = {}
-        initial = initial_inputs(__file__, B)
-        self.real_source = initial['guard']
-        self.history = initial['history']
-        self.old = initial['old']
-        self.official = initial['official']
-        self.old_manifests = initial['manifests']
-        self.required = {str(g.OUT / 'controller' / n) for n in g.CONTROLLERS}
-        self.required.add(str(g.ENGINE / 'msrv_capture_io.py'))
-        self.git = {'/unit-cache/file': 'a' * 64}
-        self.head = '0' * 40
-        for name, value in dict(read=self.read, receipt=self.receipt, descriptor=self.desc,
-                                load=lambda p: g.decode(self.read(p)),
-                                mandatory_files=lambda copied=False: {Path(p) for p in self.required},
-                                git_inventory=self.git_inventory, require_cached_git=lambda raw: None,
-                                git_raw=self.git_raw, registry_base=lambda: None,
-                                verify_runtime_tools=lambda tools: None).items():
-            ctx = patch.object(g, name, value)
-            ctx.start()
-            self.addCleanup(ctx.stop)
-        self.virtual[str(B.HISTORY)] = json.dumps(self.history).encode()
-        self.old_desc = self.put('/unit/old.lock', self.old)
-        history_manifests = {n: digest for n, digest in self.history['files'].items() if n.endswith('Cargo.toml')}
-        inv = self.put_json('/unit/old-inventory.json', B.old_inventory(g, self.old, history_manifests))
-        status = self.put('/unit/status.nul', b' M Cargo.toml\0')
-        observation = B.parent_observation(g, self.head, 'release/v0.1.0', inv, status)
-        self.obs = self.put_json('/unit/observation.json', observation)
-        manifests = {n: self.put('/unit/old/' + n, self.old_manifests[n]) for n in g.MANIFESTS}
-        implementation = {p: g.sha(b'unit implementation') for p in self.required}
-        for p in implementation:
-            self.virtual[p] = b'unit implementation'
-        binaries = {n: self.put('/unit/bin/' + n, b'unit binary') for n in ('cargo', 'rustc', 'python')}
-        runtime = {n: self.put('/unit/runtime/' + n, b'unit runtime') for n in g.RUNTIME_TOOLS}
-        official = {n: self.put('/unit/official/' + n, raw) for n, raw in self.official.items()}
-        git = self.put_json('/unit/git.json', self.git)
-        self.review = B.review_value(g, self.obs, self.old_desc, manifests, implementation,
-                                     binaries, official, runtime, git)
-
-    def git_inventory(self, old_lock):
-        self.assertEqual(old_lock, self.old)
-        return self.git
-
-    def read(self, path, *args):
-        return self.virtual[str(path)]
-
-    def desc(self, path):
-        return dict(path=str(path), sha256=self.g.sha(self.read(path)))
-
-    def receipt(self, value):
-        self.g.keys(value, ('path', 'sha256'))
-        raw = self.read(value['path'])
-        self.g.require(self.g.sha(raw) == value['sha256'], 'unit descriptor changed')
-        return raw
-
-    def put(self, path, raw):
-        self.virtual[path] = raw
-        return self.desc(path)
-
-    def put_json(self, path, value):
-        return self.put(path, json.dumps(value).encode())
-
-    def git_raw(self, *args):
-        if args == ('rev-parse', 'HEAD'):
-            return (self.head + '\n').encode()
-        if args == ('symbolic-ref', '--short', 'HEAD'):
-            return b'release/v0.1.0\n'
-        raise AssertionError(args)
+        configure_review(self, __file__, B, initial_inputs, patch)
 
     def test_real_validate_review_accepts_complete_schema(self):
         self.g.validate_review(self.review)
         self.assertEqual(set(self.review), set(B.schema_keys(self.real_source, 'validate_review', 'review')))
-        observation = self.g.decode(self.receipt(self.obs))
+        observation = self.g.decode(review_receipt(self, self.obs))
         self.assertEqual(set(observation), set(B.schema_keys(self.real_source, 'validate_review', 'observation')))
         self.assertEqual(set(self.review['replacements'][0]),
                          set(B.schema_keys(self.real_source, 'validate_review', 'row')))
@@ -109,7 +39,7 @@ class ReviewSchema(unittest.TestCase):
             self.g.validate_review(bad)
 
     def test_every_parent_observation_required_key_and_unknown_key(self):
-        original = self.g.decode(self.receipt(self.obs))
+        original = self.g.decode(review_receipt(self, self.obs))
         for key in (*B.schema_keys(self.real_source, 'validate_review', 'observation'), 'unknown'):
             with self.subTest(field=key):
                 bad = dict(original)
@@ -117,7 +47,7 @@ class ReviewSchema(unittest.TestCase):
                     bad[key] = True
                 else:
                     del bad[key]
-                review = dict(self.review, parent_observation=self.put_json('/unit/bad-obs', bad))
+                review = dict(self.review, parent_observation=review_put_json(self, '/unit/bad-obs', bad))
                 with self.assertRaises(ValueError):
                     self.g.validate_review(review)
 
@@ -136,23 +66,23 @@ class ReviewSchema(unittest.TestCase):
         cases = [dict(schema='other'), dict(repo='/other'), dict(release='0.2.0'),
                  dict(fixed_target='other'), dict(manifest_after={}), dict(old_manifests={}),
                  dict(implementation_files={}), dict(official_records={}), dict(replacements=[]),
-                 dict(runtime_tools={}), dict(git_source_inventory=self.put_json('/unit/badgit', {})),
-                 dict(old_before=self.put('/unit/wrong.lock', b'version = 4\n'))]
+                 dict(runtime_tools={}), dict(git_source_inventory=review_put_json(self, '/unit/badgit', {})),
+                 dict(old_before=review_put(self, '/unit/wrong.lock', b'version = 4\n'))]
         for case in cases:
             with self.subTest(change=list(case)):
                 with self.assertRaises(ValueError):
                     self.g.validate_review(dict(self.review, **case))
 
     def test_observation_semantic_mutations(self):
-        original = self.g.decode(self.receipt(self.obs))
+        original = self.g.decode(review_receipt(self, self.obs))
         cases = dict(schema='other', observation_kind='invented_approval', recorded=False,
                      observed_at='yesterday', repo='/other', head='1' * 40, branch='master',
                      old_lock_sha256='a' * 64, old_lock_package_count=723,
-                     historical_before_observation=self.put('/unit/history-other', b'{}'))
+                     historical_before_observation=review_put(self, '/unit/history-other', b'{}'))
         for field, value in cases.items():
             with self.subTest(field=field):
                 bad = dict(original, **{field: value})
-                review = dict(self.review, parent_observation=self.put_json('/unit/modified-obs', bad))
+                review = dict(self.review, parent_observation=review_put_json(self, '/unit/modified-obs', bad))
                 with self.assertRaises(ValueError):
                     self.g.validate_review(review)
 
@@ -170,7 +100,7 @@ class ReviewSchema(unittest.TestCase):
         for name in self.review['official_records']:
             with self.subTest(package=name):
                 bad = copy.deepcopy(self.review)
-                bad['official_records'][name] = self.put('/unit/bad-record', b'{}\n')
+                bad['official_records'][name] = review_put(self, '/unit/bad-record', b'{}\n')
                 with self.assertRaises(ValueError):
                     self.g.validate_review(bad)
 
@@ -181,91 +111,11 @@ class ReviewSchema(unittest.TestCase):
             self.g.validate_review(bad)
 
     def test_parent_builder_through_real_prepare_and_verify_in_memory_only(self):
-        g = self.g
-        for path in self.required:
-            del self.virtual[path]
-        retained = {'Cargo.lock': self.old_desc}
-        for name in self.history['files']:
-            if name.endswith('Cargo.toml'):
-                raw = (BASE / 'retained/old' / name).read_bytes()
-                retained[name] = self.put('/unit/retained/' + name, raw)
-                self.virtual[str(g.ROOT / name)] = raw
-        for name in g.MANIFESTS:
-            self.virtual[str(g.ROOT / name)] = (BASE / 'retained/manifest-candidates' / name).read_bytes()
-        self.virtual[str(g.ROOT / 'Cargo.lock')] = self.old
-        for name in g.CONTROLLERS:
-            self.virtual[str(B.CONTROLLER / name)] = b'unit controller ' + name.encode()
-            self.virtual[str(BASE / 'retained/controller15' / name)] = b'unit controller ' + name.encode()
-        self.virtual[str(B.CURRENT_SOURCE)] = b'{}'
-        self.virtual[str(B.CORRECTION)] = b'unit correction'
-        self.virtual[str(Path(B.__file__))] = b'unit builder'
-        self.put_json(str(BASE / 'PIN-MANIFEST.json'), dict(candidate_artifacts={
-            str(Path(B.__file__).relative_to(B.ROOT)): g.sha(b'unit builder')}))
-        observed = dict(retained_old=retained, official_records=self.review['official_records'])
-        binaries = {name: self.put(str(path), b'unit binary') for name, path in
-                    dict(cargo=g.TOOLCHAIN / 'cargo', rustc=g.TOOLCHAIN / 'rustc', python=g.PYTHON).items()}
-        state = dict(head=(self.head + '\n').encode().hex(),
-                     branch=b'refs/heads/release/v0.1.0\n'.hex(), stashes='', index='', refs='')
-        def write(path, raw):
-            self.assertTrue(str(path) not in self.virtual, 'exclusive virtual write: ' + str(path))
-            return self.put(str(path), raw)
-        def mandatory(copied=True):
-            paths = {g.OUT / 'controller' / name for name in g.CONTROLLERS}
-            if copied:
-                paths.update(g.FRAME / 'controller' / name for name in g.CONTROLLERS)
-            return paths
-        def git_raw(*args):
-            if args == ('status', '--porcelain=v1', '-z'):
-                return b' M Cargo.toml\0'
-            return self.git_raw(*args)
-        def universe():
-            return {str(g.ROOT / n): dict(kind='file', sha256=g.sha(self.read(g.ROOT / n)))
-                    for n in g.MANIFESTS}
-        original_lexists = B.os.path.lexists
-        def virtual_lexists(path):
-            candidate = str(path)
-            return candidate in self.virtual or any(
-                Path(candidate) in Path(name).parents for name in self.virtual)
-        with contextlib.ExitStack() as stack:
-            for target, name, value in ((g, 'write', write), (g, 'safe', lambda *a: None),
-                    (g, 'mandatory_files', mandatory), (g, 'git_raw', git_raw),
-                    (g, 'source_universe', universe), (g, 'git_state', lambda: state),
-                    (g, 'absent_configs', lambda: []),
-                    (B, 'verify_pins', lambda guard: observed),
-                    (B, 'capacity', lambda guard: None),
-                    (B, 'tools', lambda guard: (binaries, self.review['runtime_tools'])),
-                    (B, 'foreign_gate', lambda guard: {'unit_only': True}),
-                    (B.os, 'getpriority', lambda *a: 19),
-                    (B.os.path, 'lexists', virtual_lexists)):
-                stack.enter_context(patch.object(target, name, value))
-            self.assertFalse(B.os.path.lexists(g.OUT))
-            self.assertFalse(B.os.path.lexists(g.OUT / 'child'))
-            self.virtual[str(g.OUT)] = b'virtual directory marker'
-            self.assertTrue(B.os.path.lexists(g.OUT))
-            with self.assertRaisesRegex(ValueError, 'fixed attempt already exists'):
-                B.no_attempt(g)
-            del self.virtual[str(g.OUT)]
-            self.virtual[str(g.OUT / 'child')] = b'virtual child file'
-            self.assertTrue(B.os.path.lexists(g.OUT))
-            self.assertTrue(B.os.path.lexists(g.OUT / 'child'))
-            with self.assertRaisesRegex(ValueError, 'fixed attempt already exists'):
-                B.no_attempt(g)
-            del self.virtual[str(g.OUT / 'child')]
-            stack.enter_context(patch.object(Path, 'mkdir'))
-            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
-            B.prepare_parent(g, True)
-        self.assertIs(B.os.path.lexists, original_lexists)
-        self.assertEqual(self.read(g.OUT / 'prepare.complete'), b'prepared-unexecuted\n')
-        self.assertNotIn(str(g.FRAME / 'resolver-consumed.json'), self.virtual)
-        review = g.decode(self.read(g.FRAME / 'resolver-review.json'))
-        self.assertEqual(len(review['implementation_files']) >= 15, True)
-        freeze = g.decode(self.read(g.FRAME / 'resolver-freeze.json'))
-        self.assertEqual(len(freeze['source17']), 17)
-        self.assertEqual(len(freeze['controller_files']), 15)
-        self.assertEqual(freeze['frame_id'], 'dependency-owned-resolver-attempt-01')
+        check_preparation(self, BASE, B)
 
 
 class Safety(unittest.TestCase):
+
     def test_real_tool_descriptors_and_runtime_hash_revalidation(self):
         g = B.guard()
         binary, runtime = B.tools(g)

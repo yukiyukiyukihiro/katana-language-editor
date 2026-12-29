@@ -8,53 +8,12 @@ import path_syntax_test_inputs
 from runner_platform import common
 from runner_platform.collection_admission import manifest
 from runner_platform.sources import checked, source_files
-
-INVALID_PATHS = ("", "/a.txt", "a//b", "a/./b", "a/../b", "a\\b", "C:a",
-                 "a\0.md", "a\n.md", "a\x7f.md")
-VALID_PATHS = (".", "a.txt", "scripts/testing/sample.data", "\u65e5\u672c\u8a9e/\u00e9.py",
-               "\u00e9.py", "e\u0301.py", "\ud800.py")
+from path_memo_fixture import (
+    INVALID_PATHS, VALID_PATHS, PathMemoFixture, outcome, typed_cases,
+)
 
 
-class FixedPathLike:
-    def __fspath__(self):
-        return "scripts/testing/sample.data"
-
-
-class RaisingPathLike:
-    def __fspath__(self):
-        raise RuntimeError("original path conversion error")
-
-
-def outcome(function, value):
-    try:
-        result = function(value)
-    except Exception as error:
-        return "raise", type(error), error.args
-    return "return", type(result), result
-
-
-def typed_cases():
-    return (("str_subclass", path_syntax_test_inputs.UnhashableText("a.txt")),
-            ("path", Path("a.txt")), ("pure_path", PurePosixPath("a.txt")),
-            ("pathlike", FixedPathLike()), ("raising_pathlike", RaisingPathLike()),
-            ("none", None), ("bytes", b"a.txt"), ("int", 7),
-            ("bool", True), ("unhashable_list", ["a.txt"]))
-
-
-class PathSyntaxMemoTests(unittest.TestCase):
-    def setUp(self):
-        common._safe_path_cached.cache_clear()
-        self.addCleanup(common._safe_path_cached.cache_clear)
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.base = Path(temporary.name).resolve()
-        self.root = self.base / "checkout"
-        self.testing = self.root / "scripts/testing"
-        self.testing.mkdir(parents=True)
-        self.path = self.testing / "sample.data"
-        self.path.write_bytes(b"original")
-        (self.root / ".gitignore").write_text("tmp\n", encoding="utf-8")
-
+class PathSyntaxMemoTests(PathMemoFixture, unittest.TestCase):
     def test_fixed_path_corpus_matches_original_body_cold_warm_and_clear(self):
         for value in INVALID_PATHS + VALID_PATHS:
             with self.subTest(value=value):
@@ -127,12 +86,6 @@ class PathSyntaxMemoTests(unittest.TestCase):
         self.assertEqual(common._safe_path_cached.cache_info().hits, len(values))
         self.assertIs(common.safe_path("new//bad.py"), False)
 
-    def warm_manifest(self):
-        initial = manifest(self.root)
-        for item in initial:
-            self.assertIs(common.safe_path(item["path"]), True)
-        self.assertEqual(manifest(self.root), initial)
-        return initial
 
     def test_new_isolated_process_starts_with_empty_private_cache(self):
         import subprocess
@@ -169,19 +122,6 @@ class PathSyntaxMemoTests(unittest.TestCase):
         self.assertNotEqual(manifest(self.root), changed)
         self.assertNotIn("scripts/testing/sample.data", {item["path"] for item in manifest(self.root)})
 
-    def assert_link_rejected(self, relative, target, directory=False):
-        self.assertIs(common.safe_path(relative), True)
-        link = self.root / relative
-        link.symlink_to(target, target_is_directory=directory)
-        try:
-            with self.assertRaisesRegex(common.InventoryError, "symlink"):
-                checked(self.root, link)
-            with self.assertRaisesRegex(common.InventoryError, "symlink"):
-                source_files(self.root)
-            with self.assertRaisesRegex(common.InventoryError, "symlink"):
-                manifest(self.root)
-        finally:
-            link.unlink()
 
     def test_warmed_file_directory_excluded_and_broken_symlinks_still_reject(self):
         self.warm_manifest()

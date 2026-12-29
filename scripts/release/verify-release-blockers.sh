@@ -18,7 +18,7 @@ if [[ -z "${version}" || -z "${version_bare}" ]]; then
   exit 1
 fi
 
-RELEASE_REPO="${RELEASE_REPO:-HiroyukiFuruno/katana-language-editor}"
+RELEASE_REPO="${RELEASE_REPO:-yukiyukiyukihiro/katana-language-editor}"
 expected_release_commit="${EXPECTED_RELEASE_COMMIT:-$(git rev-parse HEAD)}"
 blocker_labels=()
 blocker_details=()

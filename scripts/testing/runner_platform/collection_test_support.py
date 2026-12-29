@@ -174,6 +174,6 @@ class DeadlineCollectionFixture(CollectionFixture):
             "__init__.py", "ast_inventory.py", "collection_admission.py",
             "collection_bootstrap.py", "collection_child.py", "collection_contract.py",
             "collection_safety.py", "collection_schema.json", "collection_validation.py",
-            "common.py", "import_resolution.py", "inventory.py", "main_entry.py",
-            "reporter.py", "schema.json", "schema.py", "sources.py", "subtests.py",
+            "common.py", "definition_paths.py", "import_resolution.py", "inventory.py", "main_entry.py",
+            "reporter.py", "schema.json", "schema.py", "schema_rules.py", "sources.py", "subtests.py",
         ))

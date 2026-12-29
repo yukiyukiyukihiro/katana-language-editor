@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[3]
 INPUTS = ("metadata-full.json", "metadata.json", "target-cfg.txt", "cargo-context.json", "before.toml", "after.toml", "baseline.json", "generation.json", "freeze.json", "sdk-pin-selection.json")
 CONTROLLERS = ("prepare.sh", "launch.sh", "run.sh", "stages.sh", "phase.sh", "measure.py", "source_freeze.py", "frame_guard.py", "owned_control.py", "anchor.sh")
 TEST_RESOURCES = ("actual-frame/metadata.json", "v2-negative-control/audit_core.py",
-                  "v2-negative-control/generation.py", "provenance.json")
+                  "v2-negative-control/generation.py", "v2-negative-control/generation-receipts.inc",
+                  "provenance.json")
 
 
 def canonical_sha(value):

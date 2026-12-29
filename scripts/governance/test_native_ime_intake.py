@@ -10,7 +10,7 @@ from native_ime_intake import WORKFLOW, _artifacts, _producer_ref
 
 
 CHECKOUT = "a" * 40
-REPO = "HiroyukiFuruno/katana-language-editor"
+REPO = "yukiyukiyukihiro/katana-language-editor"
 
 
 def reference(*, workflow=WORKFLOW, sha=CHECKOUT, path_ref=CHECKOUT):

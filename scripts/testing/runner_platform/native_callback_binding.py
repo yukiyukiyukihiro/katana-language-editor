@@ -13,6 +13,7 @@ from runner_platform.collection_join import candidate_source
 from runner_platform.common import InventoryError, digest, packed
 from runner_platform.inventory import build_inventory, plan_native
 from runner_platform.reporter import definition
+from runner_platform.sources import checked
 from runner_platform.subtests import obligations
 
 SKIP = unittest.skip
@@ -78,7 +79,7 @@ def verify_binding(binding, root):
             or type(function.__closure__[0].cell_contents) is not str
             or function.__closure__[0].cell_contents != function.__unittest_skip_why__):
         raise InventoryError("skip_wrapper_exact_identity")
-    path = shared.checked(root, root / binding.definition_file)
+    path = checked(root, root / binding.definition_file)
     node = definition(original, path, {})
     if (str(path) != loaded.filename or path.read_bytes() != loaded.raw or binding.mode != loaded.mode
             or original.__code__ is not shared.direct_method_code(loaded, original, node)

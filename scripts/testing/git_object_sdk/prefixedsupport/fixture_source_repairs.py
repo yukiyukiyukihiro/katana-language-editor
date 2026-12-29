@@ -7,6 +7,7 @@ import re
 
 from .. import msrv_files as F
 from . import normal_entry_fixtures as normal
+from .fixture_partitions import historical_source
 
 
 ROOT = Path(__file__).absolute().parents[4]
@@ -138,6 +139,12 @@ def load_transition(root, record):
         F.safe(objects / (record['before']['sha256'] + '.data')), record['before']['sha256'])
     diff = normal.authenticated_bytes(
         F.safe(objects / (record['diff']['sha256'] + '.diff')), record['diff']['sha256'])
-    after = normal.authenticated_bytes(F.safe(root / record['path']), record['after']['sha256'])
+    after = historical_source(root, record['path'], record['after']['sha256'])
     validate_transition(record, before, after, diff)
     return before, after, diff
+
+
+def check_source(root, relative, expected):
+    raw = historical_source(root, relative, expected)
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise ValueError("original fixture bytes differ: " + relative)

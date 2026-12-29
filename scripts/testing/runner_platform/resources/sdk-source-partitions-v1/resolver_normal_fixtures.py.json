@@ -1,0 +1,28 @@
+{
+  "sources": [
+    ["prefixedsupport/resolver_normal_fixtures.py","5e2bc75c6073002759ab1f3669902ebeb01409582d12b03389f1f120143d342f"],
+    ["prefixedsupport/reviewed_sources.py","225dd2bfb23efc475fb9c82748b0931502d7bb034e95c06dd9bdfe2e253aa088"],
+    ["prefixedsupport/resolver_sources.py","236f0dd1420aaa263f967b52da0183f92478e4fdf3326809aa7402245263e56d"]
+  ],
+  "ranges": [
+    [0,1,12,0],
+    [0,15,50,0],
+    "        for relative in self.pins['postimages']:\n",
+    [0,53,55,0],
+    "            raw = normal.authenticated_bytes(source, self.pins['installed'][relative])\n",
+    [0,57,62,0],
+    [0,68,74,0],
+    "        self.io = self.module('resolver_normal_io', self.sdk / 'msrv_capture_io.py')\n",
+    [0,76,89,0],
+    "            loaded = normal.authenticated_guard(path, self.pins['installed'][relative])\n",
+    [0,92,94,0],
+    "            raw = normal.authenticated_bytes(path, self.pins['installed'][relative])\n",
+    [0,105,106,4],
+    "            loaded.__package__ = name.rpartition('.')[0]\n",
+    [0,93,93,0],
+    "            # 相対importのpackageを先に設定し、認証済み同一bufferだけを実行する。\n",
+    [0,110,110,4],
+    [0,100,101,0],
+    [0,113,139,0]
+  ]
+}

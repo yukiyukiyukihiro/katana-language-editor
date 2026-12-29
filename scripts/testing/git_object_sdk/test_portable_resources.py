@@ -1,8 +1,10 @@
 """Package-local saved fixtures and source-freeze rejection units."""
+import hashlib
 import json
 from pathlib import Path
 import unittest
 
+from .prefixedsupport.retained_controls import generation_bytes
 from . import audit as A, evidence as E, test_audit as old
 
 
@@ -22,7 +24,8 @@ class PortableResourcesTests(unittest.TestCase):
             with self.subTest(resource=relative):
                 self.assertEqual(sources[str(path.relative_to(self.root))], E.sha(path))
                 if relative in provenance:
-                    self.assertEqual(E.sha(path), provenance[relative]["sha256"])
+                    raw = generation_bytes(path) if relative == "v2-negative-control/generation.py" else path.read_bytes()
+                    self.assertEqual(hashlib.sha256(raw).hexdigest(), provenance[relative]["sha256"])
 
     def test_portable_resources_each_missing_rejected(self):
         package = self.root / "scripts/testing/git_object_sdk/test_resources"

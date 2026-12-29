@@ -1,0 +1,29 @@
+{
+  "sources": [
+    ["prefixedsupport/normal_entry_fixtures.py","b0f2bef243f95fb774708587e9aa4a88089346322a186cf71b2ef63827e131ce"],
+    ["prefixedsupport/normal_entry_directories.py","e26edc300d14f18175b3cb56004530ebc523a566aca24a186d4ad991fa2a32b3"]
+  ],
+  "ranges": [
+    [0,1,6,0],
+    [1,5,5,0],
+    [0,7,9,0],
+    "from .msrv_fixtures import RESOURCES, runtime_directory\n",
+    [0,13,44,0],
+    "    raw = authenticated_bytes(path, expected)\n",
+    [0,49,68,0],
+    "        authenticated_bytes(controller / name, expected)\n",
+    [0,19,20,0],
+    "class ModuleFixture:\n",
+    [0,77,89,0],
+    "            if checksum(DATA / relative) != expected:\n",
+    [0,93,96,0],
+    [1,12,20,0],
+    "                       'exclusive': True, 'pins_sha256': PIN_SHA256, 'graph': self.pins['graph'],\n",
+    [1,22,80,0],
+    [0,99,111,0],
+    "        for name, expected in self.pins['controllers'].items():\n            if name != 'frame_guard.py':\n                authenticated_bytes(controller / name, expected)\n",
+    [0,114,159,0],
+    "            for name in self.pins['controllers']:\n                copy(controller / name, directory / name)\n",
+    [0,163,184,0]
+  ]
+}

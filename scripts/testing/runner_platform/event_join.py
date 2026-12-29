@@ -1,5 +1,6 @@
 """Join supplied snapshots without launching or importing test bodies."""
 
+from .definition_paths import source_id
 from .collection_join import join_candidates
 from .common import InventoryError, digest, packed
 from .inventory import plan_native
@@ -34,7 +35,7 @@ def rejoin_candidates(inventory, plan, collection):
     rows = {row["source_id"]: row for row in inventory["rows"]}
     groups = child_groups(inventory, plan, collection)
     for candidate in collection["candidates"]:
-        source = candidate["definition_file"] + "::" + candidate["definition_qualname"]
+        source = source_id(candidate["definition_file"], candidate["definition_qualname"])
         if source not in rows:
             raise InventoryError("event collection unknown candidate")
         mode = rows[source]["collection_mode"]

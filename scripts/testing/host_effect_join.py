@@ -6,207 +6,31 @@ locked Cargo CLI is never injectable. Success validates provenance plus a
 diagnostic binding; it does not attest native input or release readiness.
 """
 
-from collections.abc import Mapping
-from dataclasses import dataclass
-import json
 import re
 import subprocess
 import tempfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from types import MappingProxyType
 
 import host_effect_github
+import host_effect_join_archive as archive
+from host_effect_join_model import DiagnosticArchive
+from host_effect_join_archive import (COLLAPSE_FIXED, COMMON, INDEX_PATH, JUMP_FIXED, JUMP_SCHEMA,
+                                      POSITION_FIXED, POSITION_SCHEMA, POSITION_STAGES,
+                                      TRANSFER_DIAGNOSTIC_MEMBER, TRANSFER_FIXED, TRANSFER_SCHEMA,
+                                      TRANSFER_STAGES, UNGROUP_FIXED, UNGROUP_SCHEMA, UNGROUP_STAGES)
 
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILES = {"macos": "macos-latest", "windows": "windows-latest", "linux": "ubuntu-latest"}
-INDEX_PATH = "evidence/functional-stage-index.json"
-COMMON = {"host-effect-plan.json", "host-effect.json", INDEX_PATH,
-          "evidence/functional-source-binding.json"}
-COLLAPSE_FIXED = COMMON | {"evidence/workspace-before.json", "evidence/workspace-after.json",
-                           "evidence/workspace-effect.json"}
-JUMP_FIXED = COMMON | {"evidence/workspace-markdown-jump-effect.json"}
-JUMP_SCHEMA = "kle.functional-workspace-markdown-jump-index.v1"
-UNGROUP_FIXED = COMMON | {"evidence/workspace-before.json", "evidence/workspace-after.json",
-                         "evidence/workspace-reorder-effect.json"}
-UNGROUP_SCHEMA = "kle.functional-tab-ungroup-index.v1"
-UNGROUP_STAGES = ("drag-input", "ungroup-applied", "ungroup-settled")
-TRANSFER_DIAGNOSTIC_MEMBER = "evidence/cross-group-transfer-diagnostic.json"
-TRANSFER_FIXED = UNGROUP_FIXED | {TRANSFER_DIAGNOSTIC_MEMBER}
-TRANSFER_SCHEMA = "kle.functional-tab-reorder-index.v1"
-TRANSFER_STAGES = ("drag-input", "transfer-applied", "transfer-settled")
-POSITION_FIXED = UNGROUP_FIXED
-POSITION_SCHEMA = "kle.functional-tab-position-reorder-index.v1"
-POSITION_STAGES = ("drag-input", "reorder-applied", "reorder-settled")
 SOURCE_OPTIONS = ("--input", "--source-closure", "--branches", "--mapping")
 FINGERPRINT_PATTERN = r"sha256:[0-9a-f]{64}"
 COLLAPSE_DOCUMENT_MEMBER = host_effect_github.DOCUMENT_MEMBER
+_DiagnosticArchive = DiagnosticArchive
 
-
-@dataclass(frozen=True, slots=True)
-class _DiagnosticArchive:
-    """In-process diagnostic record, not a publication or execution token."""
-
-    repository: str
-    workflow: str
-    workflow_id: int
-    run_id: int
-    run_attempt: int
-    candidate_sha: str
-    runner_profile: str
-    runner: str
-    job_id: int
-    artifact_name: str
-    artifact_id: int
-    artifact_digest: str
-    leaf_id: str
-    source_candidate_fingerprint: str
-    source_closure_sha256: str
-    mapping_sha256: str
-    files: Mapping[str, bytes]
-
-    @property
-    def profile_id(self) -> str:
-        return self.runner
-
-
-def validate_archive_shape(files, *, archive_format=host_effect_github.LEGACY_FORMAT):
-    """Validate archive layout, not media, source binding or run provenance."""
-    _validate_archive_format(archive_format)
-    if type(files) is not dict or any(type(k) is not str or type(v) is not bytes or not v
-                                      for k, v in files.items()):
-        raise ValueError("authenticated archive files must map paths to nonempty bytes")
-    for name in files:
-        path = PurePosixPath(name)
-        if path.is_absolute() or ".." in path.parts or "\\" in name or path.as_posix() != name:
-            raise ValueError("unsafe host-effect archive path")
-        if name not in COMMON and not (name.startswith("evidence/") and
-                                      name.split("/", 1)[1].endswith((".png", ".json")) and
-                                      len(path.parts) == 2):
-            raise ValueError(f"unexpected host-effect archive member: {name}")
-    if not COMMON.issubset(files):
-        raise ValueError("host-effect archive is missing required evidence")
-    index = _read_json_object(files[INDEX_PATH], "functional stage index")
-    if archive_format == host_effect_github.POSITION_FORMAT:
-        _validate_position_index(index)
-        _validate_member_set(files, POSITION_FIXED, POSITION_STAGES)
-        return
-    if archive_format == host_effect_github.TRANSFER_FORMAT:
-        _validate_member_set(files, TRANSFER_FIXED, TRANSFER_STAGES)
-        _validate_transfer_index(files, index)
-        return
-    if archive_format == host_effect_github.UNGROUP_FORMAT:
-        _validate_ungroup_index(index)
-        _validate_member_set(files, UNGROUP_FIXED, UNGROUP_STAGES)
-        return
-    if index.get("schema") == JUMP_SCHEMA:
-        _validate_jump_index(index)
-        _validate_member_set(files, JUMP_FIXED, ("result-input", "result-settled"))
-        return
-    _validate_collapse_shape(files, index)
-
-
-def _validate_collapse_shape(files, index):
-    if not COLLAPSE_FIXED.issubset(files):
-        raise ValueError("host-effect archive is missing required evidence")
-    if (index.get("schema") not in (
-            "kle.functional-deferred-tab-index.v1", "kle.functional-deferred-tab-index.v2",
-            "kle.functional-deferred-tab-index.v3", "kle.functional-deferred-tab-index.v4",
-            "kle.functional-deferred-tab-index.v5") or
-            index.get("input_origin") != "synthetic_raw_input"):
-        raise ValueError("functional evidence is not a supported deferred-stage input")
-    stage_ids = [index.get(key) for key in ("input_stage", "applied_stage", "settled_stage")]
-    if any(type(value) is not str or not value or "/" in value or "\\" in value for value in stage_ids) or len(set(stage_ids)) != 3:
-        raise ValueError("functional stage index has invalid stage IDs")
-    _validate_member_set(files, COLLAPSE_FIXED, stage_ids)
-
-
-def _read_json_object(raw, label):
-    def unique_object(pairs):
-        obj = dict(pairs)
-        if len(obj) != len(pairs):
-            raise ValueError(f"duplicate {label} field")
-        return obj
-
-    def reject_constant(_value):
-        raise ValueError(f"invalid {label} JSON constant")
-
-    try:
-        obj = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
-                         parse_constant=reject_constant)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise ValueError(f"invalid {label}") from exc
-    if type(obj) is not dict:
-        raise ValueError(f"{label} must be a JSON object")
-    return obj
-
-
-def _validate_jump_index(index):
-    dimensions = ("input_dimensions", "settled_dimensions")
-    if (set(index) != {"schema", "input_origin", *dimensions} or
-            index["input_origin"] != "synthetic_raw_input"):
-        raise ValueError("invalid Markdown jump stage index fields or input origin")
-    for key in dimensions:
-        if not _valid_dimensions(index[key]):
-            raise ValueError("invalid Markdown jump stage dimensions")
-
-
-def _validate_ungroup_index(index):
-    if (set(index) != {"schema", "input_origin", "dimensions"} or
-            index["schema"] != UNGROUP_SCHEMA or index["input_origin"] != "synthetic_raw_input"):
-        raise ValueError("invalid tab ungroup stage index fields, schema or input origin")
-    if not _valid_dimensions(index["dimensions"]):
-        raise ValueError("invalid tab ungroup stage dimensions")
-
-
-def _validate_transfer_index(files, index):
-    if (set(index) != {"schema", "input_origin", "dimensions"} or
-            index["schema"] != TRANSFER_SCHEMA or
-            index["input_origin"] != "synthetic_raw_input" or
-            not _valid_dimensions(index["dimensions"])):
-        raise ValueError("invalid tab transfer stage index fields, schema, order or input origin")
-    diagnostic = _read_json_object(files[TRANSFER_DIAGNOSTIC_MEMBER], "tab transfer diagnostic")
-    before = _read_json_object(files["evidence/workspace-before.json"], "tab transfer workspace before")
-    after = _read_json_object(files["evidence/workspace-after.json"], "tab transfer workspace after")
-    if (set(diagnostic) != {"applied_stage", "classification", "groups_after", "groups_before",
-                            "input_stage", "settled_stage", "source_group", "target_group"} or
-            diagnostic["classification"] != "diagnostic_only_not_intake_validation" or
-            diagnostic["input_stage"] != TRANSFER_STAGES[0] or
-            diagnostic["applied_stage"] != TRANSFER_STAGES[1] or
-            diagnostic["settled_stage"] != TRANSFER_STAGES[2] or
-            type(diagnostic["source_group"]) is not str or not diagnostic["source_group"] or
-            type(diagnostic["target_group"]) is not str or not diagnostic["target_group"] or
-            diagnostic["groups_before"] != before.get("groups") or
-            diagnostic["groups_after"] != after.get("groups")):
-        raise ValueError("invalid tab transfer diagnostic schema or order")
-
-
-def _validate_position_index(index):
-    if (set(index) != {"schema", "input_origin", "dimensions"} or
-            index["schema"] != POSITION_SCHEMA or
-            index["input_origin"] != "synthetic_raw_input" or
-            not _valid_dimensions(index["dimensions"])):
-        raise ValueError("invalid tab position reorder stage index fields, schema, order or input origin")
-
-
-def _valid_dimensions(pair):
-    return (type(pair) is list and len(pair) == 2 and
-            all(type(value) is int and 0 < value < 2**32 for value in pair))
-
-
-def _validate_archive_format(archive_format):
-    if archive_format not in (host_effect_github.LEGACY_FORMAT, host_effect_github.UNGROUP_FORMAT,
-                              host_effect_github.TRANSFER_FORMAT, host_effect_github.POSITION_FORMAT):
-        raise ValueError("unsupported host-effect diagnostic archive format")
-
-
-def _validate_member_set(files, fixed, stage_ids):
-    required = {f"evidence/{stage}.{suffix}" for stage in stage_ids
-                for suffix in ("png", "forwarding.json", "manifest.json")}
-    if not (fixed | required).issubset(files):
-        raise ValueError("functional archive lacks indexed stage artifacts")
-    if set(files) != fixed | required:
-        raise ValueError("host-effect archive member set is not exact")
+validate_archive_shape = archive.validate_archive_shape
+_read_json_object = archive.read_json_object
+_validate_archive_format = archive.validate_archive_format
 
 
 def _command(run_id, profile_id, source_args):

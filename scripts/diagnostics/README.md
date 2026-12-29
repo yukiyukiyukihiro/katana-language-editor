@@ -1,6 +1,6 @@
 # ローカル全件 parity 検証
 
-再開時は先に `rtk proxy just parity-verify-status` を確認する。全件の実行には
+再開時は先に `rtk proxy just parity-status` を確認する。全件の実行には
 `rtk proxy just parity-verify-local` を使う。`cargo test` の手動直行や別セッションからの
 同時起動ではなく、同じ実行入口で前回の失敗を回収する。
 

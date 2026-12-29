@@ -44,6 +44,7 @@ class ReleasePackageLicenseTests(unittest.TestCase):
         )
         (self.root / "LICENSE").write_text(LICENSE_TEXT, encoding="utf-8")
         shutil.copyfile(JUSTFILE, self.root / "Justfile")
+        shutil.copytree(ROOT / "scripts/recipes", self.root / "scripts/recipes", dirs_exist_ok=True)
 
         environment = self.environment()
         generated = subprocess.run(

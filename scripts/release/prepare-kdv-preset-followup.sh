@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PUBLIC_API_CHECKER="${SCRIPT_DIR}/verify-kdv-public-api.py"
+source "${SCRIPT_DIR}/render-kdv-preset-followup.sh"
 
 version_stdout="$(bash "${SCRIPT_DIR}/verify-version.sh" "${1:-}")"
 version=""
@@ -149,95 +150,7 @@ if [[ -z "${reference_locations_text}" ]]; then
   reference_locations_text="none"
 fi
 
-mkdir -p "$(dirname "${output_path}")"
-
-if [[ "${followup_status}" == "follow-up not required" ]]; then
-  cat > "${output_path}" <<EOF
-# KDV preset follow-up for ${version}
-
-All required KDV preset public declarations are present in this KDV version.
-
-- version: ${version}
-- version_bare: ${version_bare}
-- KDV repository: ${kdv_repo}
-- status: follow-up not required
-- required public APIs: ${required_markers[*]}
-- KDV reference markers found: ${has_kdv_reference}
-- KDV reference locations: ${reference_locations_text}
-
-## completion audit
-EOF
-  for marker in "${required_markers[@]}"; do
-    printf -- '- `%s`: public declaration found\n' "${marker}" >> "${output_path}"
-  done
-
-  cat >> "${output_path}" <<'EOF'
-必要な follow-up が見つからなかった場合、このファイルは新規実装要件の起点メモとして残します。
-EOF
-else
-  title="KDV preset follow-up for katana-language-editor ${version}"
-  cat > "${output_path}" <<EOF
-# Issue draft
-
-title: ${title}
-
-## 背景
-Katana Language Editor のリリース ${version}（${version_bare}）で KDV 側の preset 連携で不足 API を確認したため、必要な follow-up の起点として出力します。
-KDV 参照有無: ${has_kdv_reference}
-KDV 参照箇所: ${reference_locations_text}
-status: follow-up required
-
-## 必要 API
-- \`strings::en()\`
-- \`locale::en_ltr()\`
-- \`settings::default_editor()\`
-
-## missing required markers
-EOF
-  if [[ "${#missing_markers[@]}" -eq 0 ]]; then
-    echo "- none" >> "${output_path}"
-  else
-    for marker in "${required_markers[@]}"; do
-      if [[ " ${missing_markers[*]} " == *" ${marker} "* ]]; then
-        printf -- '- `%s`\n' "${marker}" >> "${output_path}"
-      fi
-    done
-  fi
-
-  cat >> "${output_path}" <<'EOF'
-
-## completion audit
-EOF
-
-  for marker in "${required_markers[@]}"; do
-    if [[ " ${missing_markers[*]} " == *" ${marker} "* ]]; then
-      printf -- '- `%s`: missing\n' "${marker}" >> "${output_path}"
-    else
-      printf -- '- `%s`: found\n' "${marker}" >> "${output_path}"
-    fi
-  done
-
-  cat >> "${output_path}" <<EOF
-
-## Optional adapter helpers（必要に応じて）
-- KDV theme / typography / spacing を 'katana_language_editor::EditorConfig' に渡すための adapter helper
-- KDV settings state を \`settings::default_editor()\` の戻り値 \`ViewerSettingsState\` として公開する helper
-- KDV Storybook から KLE preset を使った live harness / contract test を起動する helper
-
-## 検証コマンド候補
-\`\`\`bash
-cd "${kdv_repo}"
-cargo check --workspace --locked
-rg -n "katana-language-editor|katana_language_editor" Cargo.toml crates tools
-rg -n "strings::en\\(\\)|locale::en_ltr\\(\\)|settings::default_editor\\(\\)" src crates tools
-cargo test --workspace --locked
-\`\`\`
-
-## Issue作成コマンド例
-\`\`\`bash
-gh issue create --repo HiroyukiFuruno/katana-document-viewer --title "${title}" --body-file "${output_path}"
-\`\`\`
-EOF
-fi
+render_kdv_followup "${output_path}" "${version}" "${version_bare}" "${kdv_repo}" \
+  "${followup_status}" "${has_kdv_reference}" "${reference_locations_text}" "${missing_markers[@]}"
 
 echo "kdv preset follow-up artifact generated: ${output_path}"

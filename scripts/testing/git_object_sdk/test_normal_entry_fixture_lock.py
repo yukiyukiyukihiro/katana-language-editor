@@ -28,7 +28,7 @@ class NormalEntryLockTests(unittest.TestCase):
 
     def test_guard_rejects_tampered_fixed_lock(self):
         with tempfile.TemporaryDirectory() as directory:
-            resources = Path(directory) / 'resources'
+            resources = Path(directory).resolve(strict=True) / 'resources'
             shutil.copytree(normal.RESOURCES, resources)
             fixed = resources / 'normal-entry-v7' / RELATIVE
             fixed.write_bytes(fixed.read_bytes() + b'\n')

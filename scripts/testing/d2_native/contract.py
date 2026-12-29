@@ -3,7 +3,7 @@
 import json
 import re
 
-REPO = "HiroyukiFuruno/katana-language-editor"
+REPO = "yukiyukiyukihiro/katana-language-editor"
 NATIVE = "positive::v2_p2_distinct_copy_frames_use_real_clipboard_and_readback"
 ROOT_TARGET = "workspace_projection_candidate"
 HOST_TARGET = "kle_storybook_host"

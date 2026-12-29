@@ -3,8 +3,6 @@
 Order probes isolate orchestration with unit doubles, not end-to-end evidence.
 Git/closure and own process probes execute their real implementations.
 """
-import ast
-from copy import deepcopy
 import os
 import json
 from pathlib import Path
@@ -19,6 +17,7 @@ from . import msrv_git as G, msrv_git_collect as C, msrv_git_verify as V
 from . import msrv_capture_io as IO
 from . import test_git_v2 as GitFixtures
 
+from .prefixedsupport import collector_entry_checks as checks, collector_order_probe as probe
 from .prefixedsupport.normal_entry_fixtures import module_fixture
 
 
@@ -26,9 +25,6 @@ def setUpModule():
     global RUN, TINY_PROCESS
     fixture = module_fixture(__file__, tiny_child=True)
     RUN, TINY_PROCESS = fixture.run, fixture.tiny_process
-
-
-BASE = Path(__file__).resolve().parent
 
 
 class Integration(unittest.TestCase):
@@ -137,129 +133,49 @@ class Integration(unittest.TestCase):
         with self.assertRaises(ValueError):
             A.bootstrap_files(frame)
 
-    def order_probe(self, failure=None):
-        frame = self.path / 'frame'
-        frame.mkdir()
-        events = []
-        source = self.path / 'local'
-        source.write_bytes(b'fixed source')
-        local = F.inventory([source])
-        identity = {'frame_id': 'finite-f', 'run_id': 'finite-r', 'controller_sha256': 'a' * 64}
-        deadline = time.monotonic_ns() + 10 ** 9
-        F.dump(frame / 'metadata.json', {})
-        F.write(frame / 'after.toml', b'')
-        def preflight(_):
-            events.append('preflight')
-            if failure == 'preflight':
-                raise ValueError('unit preflight rejection')
-            return object(), dict(local)
-        class Resource:
-            def __init__(inner, frame, bound, *, checkpoint_directory):
-                inner.directory = frame / checkpoint_directory
-                inner.directory.mkdir()
-            def resource_checkpoint(inner, phase, frame, bound):
-                events.append(phase)
-                if failure == phase:
-                    raise ValueError('unit resource rejection')
-                return {'deadline_ns': deadline}
-        def collect(frame, metadata, lock, authenticated_deadline):
-            events.append('collect')
-            self.assertEqual(authenticated_deadline, deadline)
-            self.assertFalse((frame / 'msrv-source-seal.json').exists())
-            if failure == 'collect':
-                raise ValueError('unit collection rejection')
-            if failure == 'source-change':
-                source.write_bytes(b'changed')
-            return {'collected': 'b' * 64}
-        def verify(frame, authenticated_deadline):
-            events.append('full-pure')
-            if failure == 'full-pure':
-                raise ValueError('unit full pure rejection')
-            return {'collected': ('c' if failure == 'map-mismatch' else 'b') * 64}
-        self.events = events
-        with patch.object(A, 'check_preflight', preflight), patch.object(A, 'bootstrap_identity', return_value=identity), \
-             patch.object(A, 'input_map', return_value={}), patch.object(A.K, 'load_contract', return_value={}), \
-             patch.object(A, 'ready_identity', return_value={}), \
-             patch.object(M, 'FixedAdapter', Resource), patch.object(C, 'collect_and_source_map', collect), \
-             patch.object(A, 'complete_git_sources', verify), patch.object(A, 'bootstrap_files', return_value={}):
-            return A.bootstrap_collect(frame)
-
     def test_unit_order_no_initial_git_proof_required(self):
-        self.order_probe()
+        probe.order_probe(self)
         self.assertEqual(self.events, ['preflight', 'before-collect', 'collect', 'preflight', 'after-collect', 'full-pure'])
 
     def test_unit_preflight_rejection_never_collects(self):
         with self.assertRaises(ValueError):
-            self.order_probe('preflight')
+            probe.order_probe(self, 'preflight')
         self.assertNotIn('collect', self.events)
 
     def test_unit_resource_rejection_never_collects(self):
         with self.assertRaises(ValueError):
-            self.order_probe('before-collect')
+            probe.order_probe(self, 'before-collect')
         self.assertNotIn('collect', self.events)
 
     def test_unit_collector_failure_never_pure_or_seals(self):
         with self.assertRaises(ValueError):
-            self.order_probe('collect')
+            probe.order_probe(self, 'collect')
         self.assertNotIn('full-pure', self.events)
 
     def test_unit_source_change_rejected_before_pure(self):
         with self.assertRaises(ValueError):
-            self.order_probe('source-change')
+            probe.order_probe(self, 'source-change')
         self.assertNotIn('full-pure', self.events)
 
     def test_unit_post_resource_failure_never_pure(self):
         with self.assertRaises(ValueError):
-            self.order_probe('after-collect')
+            probe.order_probe(self, 'after-collect')
         self.assertNotIn('full-pure', self.events)
 
     def test_unit_full_pure_rejection_never_seals(self):
         with self.assertRaises(ValueError):
-            self.order_probe('full-pure')
+            probe.order_probe(self, 'full-pure')
         self.assertFalse((self.path / 'frame/msrv-source-seal.json').exists())
 
     def test_unit_primitive_or_partial_map_rejected(self):
         with self.assertRaisesRegex(ValueError, 'full pure reverify map'):
-            self.order_probe('map-mismatch')
+            probe.order_probe(self, 'map-mismatch')
 
     def test_fixed_entry_source_order_seal_precedes_audit(self):
-        tree = ast.parse(Path(A.__file__).read_text())
-        functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
-        source = __import__('inspect').getsource(A.run)
-        self.assertLess(source.index('bootstrap_collect('), source.index('F.dump(frame / "msrv-source-seal.json"'))
-        self.assertLess(source.index('check_frame(frame)'), source.index('raw = run_raw('))
-        check = __import__('inspect').getsource(A.check_frame)
-        self.assertIn('complete_git_sources(frame)', check)
-        self.assertNotIn('source_map(', check)
-        preflight = __import__('inspect').getsource(A.check_preflight)
-        self.assertNotIn('msrv_git', preflight)
-        self.assertIn('check_preflight', functions)
+        checks.fixed_entry_source_order_seal_precedes_audit(self)
 
     def test_exact10_controllers_audit_prepare_freeze(self):
-        # Historical name: the legacy audit/freeze contract remains exact10;
-        # the resolver adds a separately pinned exact5 set.
-        legacy = {'prepare.sh', 'launch.sh', 'run.sh', 'stages.sh', 'phase.sh', 'measure.py',
-                  'source_freeze.py', 'frame_guard.py', 'owned_control.py', 'anchor.sh'}
-        resolver = {'resolver_prepare.sh', 'resolver_launch.sh', 'resolver_run.sh',
-                    'resolver_stages.sh', 'resolver_guard.py'}
-        from .controller import resolver_guard as R
-
-        self.assertEqual(set(A.A.CONTROLLERS), legacy)
-        self.assertEqual(set(R.OLD_CONTROLLERS), legacy)
-        self.assertEqual(set(R.NEW_CONTROLLERS), resolver)
-        self.assertEqual(tuple(R.CONTROLLERS), tuple(R.OLD_CONTROLLERS) + tuple(R.NEW_CONTROLLERS))
-
-        actual = {p.name for p in (BASE / 'controller').iterdir()}
-        expected = legacy | resolver
-        self.assertEqual(actual, expected,
-                         f'missing={sorted(expected - actual)} unexpected={sorted(actual - expected)}')
-
-        legacy_prepare = (BASE / 'controller/prepare.sh').read_text()
-        for name in legacy:
-            self.assertIn(name, legacy_prepare)
-        resolver_prepare = (BASE / 'controller/resolver_prepare.sh').read_text()
-        self.assertIn('resolver_guard.py', resolver_prepare)
-        self.assertIn('A.CONTROLLERS', __import__('inspect').getsource(A.input_map))
+        checks.exact10_controllers_audit_prepare_freeze(self)
 
     def test_real_full_verifier_deadline_mismatch_rejected(self):
         fixture = self.git_fixture()
@@ -277,55 +193,7 @@ class Integration(unittest.TestCase):
                 A.complete_git_sources(fixture.frame, deadline + 1)
 
     def test_ready_identity_exact_descriptor_and_producer_continuity(self):
-        frame = self.path / 'frame'
-        (frame / 'bootstrap-checkpoints').mkdir(parents=True)
-        (self.path / 'resource-receipts').mkdir()
-        identity = {'watcher_pid': 41, 'timeout_pid': 42, 'owned_pgid': 42,
-                    'process_identities': {'41': {'uid': os.getuid()}}, 'deadline_ns': 12345}
-        resource = F.dump(self.path / 'resource.json', identity)
-        F.dump(self.path / 'resource-receipts/ready.json', resource)
-        startup = self.path / 'startup-ready-receipt.json'
-        F.dump(startup, {'resource_receipt': resource})
-        self.assertEqual(A.ready_identity(frame), identity)
-        process = F.dump(self.path / 'ps.json', {'finished_ns': 901, 'finished_monotonic_ns': 902})
-        F.dump(frame / 'bootstrap-checkpoints/1.json', {'observed': {
-            'resource_receipt': resource, 'process_snapshot': process}})
-        adapter = M.FixedAdapter(frame, {})
-        F.dump(frame / 'msrv-source-seal.json', {'files': F.inventory([
-            startup, frame / 'bootstrap-checkpoints/1.json'])})
-        A.resume_resource(adapter, frame)
-        self.assertEqual(adapter.identity, identity)
-        self.assertEqual((adapter.last_wall, adapter.last_mono), (901, 902))
-        (frame / 'msrv-source-seal.json').rename(frame / 'retired-source-seal.json')
-        alternate = F.dump(self.path / 'alternate.json', {**identity, 'watcher_pid': 99})
-        startup.write_text(json.dumps({'resource_receipt': alternate}))
-        with self.assertRaisesRegex(ValueError, 'atomic ready differs'):
-            A.ready_identity(frame)
+        checks.ready_identity_exact_descriptor_and_producer_continuity(self)
 
     def test_unit_run_real_seal_binding_exists_before_audit(self):
-        frame = self.path / 'frame'
-        frame.mkdir()
-        source = self.path / 'source'
-        source.write_bytes(b'fixed')
-        local = F.inventory([source])
-        F.write(self.path / 'source-paths.sorted.nul', b'source\0')
-        F.write(self.path / 'source.sha256', b'fixed native raw')
-        F.dump(self.path / 'generated-output-seal.json', {})
-        F.dump(frame / 'generation.json', {'frame_id': 'f', 'run_id': 'r'})
-        F.dump(frame / 'freeze.json', {'controller_files': {}})
-        F.dump(frame / 'sdk-pin-selection.json', {})
-        events = []
-        class StopAtAudit(Exception):
-            pass
-        def audit(frame, bound):
-            self.assertTrue((frame / 'msrv-source-seal.json').is_file())
-            self.assertEqual(bound['source_seal_sha256'], F.sha(frame / 'msrv-source-seal.json'))
-            events.append('audit-after-seal')
-            raise StopAtAudit()
-        with patch.object(A, 'bootstrap_collect', return_value=(None, local)), \
-             patch.object(A, 'check_frame', return_value=(None, local)), \
-             patch.object(A, 'input_map', return_value={}), patch.object(A.K, 'load_contract', return_value={}), \
-             patch.object(A, 'run_raw', audit):
-            with self.assertRaises(StopAtAudit):
-                A.run(frame)
-        self.assertEqual(events, ['audit-after-seal'])
+        probe.seal_before_audit(self)

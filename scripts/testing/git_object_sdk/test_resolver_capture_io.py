@@ -1,32 +1,24 @@
 """F1-F4 synthetic filesystem and stubbed process unit regressions only."""
-import ast
-import hashlib
-import importlib
-import importlib.util
-import json
-import marshal
 import os
 from pathlib import Path
-import struct
-import sys
-import types
 import tempfile
 import unittest
 from unittest.mock import patch
 
+from .prefixedsupport import resolver_io_cases as cases
 from .prefixedsupport import resolver_normal_fixtures as fixtures
 
-G = IO = POST = SOURCE = BASE = None
+G = IO = POST = BASE = None
 
 
 class Files(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        global G, IO, POST, SOURCE, BASE
+        global G, IO, POST, BASE
         cls.fixture = fixtures.ResolverFixture(__file__)
         cls.addClassCleanup(cls.fixture.close)
         G, IO = cls.fixture.guard, cls.fixture.io
-        POST, SOURCE, BASE = cls.fixture.post, cls.fixture.sdk, cls.fixture.run
+        POST, BASE = cls.fixture.post, cls.fixture.run
 
     def setUp(self):
         scratch = BASE / 'tests/scratch'
@@ -40,45 +32,10 @@ class Files(unittest.TestCase):
         return path
 
 
-def lock(rows):
-    return fixtures.lock(rows)
-
-
-def packages(after=False):
-    return fixtures.packages(G, after)
-
-
 class CaptureTests(Files):
     def setUp(self):
         super().setUp()
-        self.role = 'update'
-        self.destination = self.path / self.role
-        self.destination.mkdir()
-        self.events = []
-        self.waits = iter([0, -15])
-        self.process = types.SimpleNamespace(pid=123, wait=self.wait, kill=lambda: self.fail('Cargo SIGKILL'))
-        self.guard = types.SimpleNamespace(FRAME=self.path, ROOT=self.path, OUT=self.path,
-            ROLES=G.ROLES, fixed_commands=G.fixed_commands, fixed_env=G.fixed_env, require=G.require,
-            update_wait_boundary=lambda code: self.events.append(('boundary', code)),
-            request_capture_stop=lambda: self.stop(self.path))
-        self.patches = [patch.dict(sys.modules, {'_kle_dependency_resolver_guard': self.guard}),
-            patch.object(IO.subprocess, 'Popen', return_value=self.process),
-            patch.object(IO.os, 'getpgid', return_value=os.getpgrp())]
-        for p in self.patches:
-            p.start()
-            self.addCleanup(p.stop)
-
-    def wait(self):
-        self.events.append('wait')
-        value = next(self.waits)
-        if isinstance(value, BaseException):
-            raise value
-        return value
-
-    def stop(self, output):
-        self.assertEqual(output, self.path)
-        self.events.append('owned-original-timeout-stop')
-        return 0
+        cases.prepare_capture(self, G, IO)
 
     def checkpoint(self, phase):
         self.events.append(phase)
@@ -142,47 +99,20 @@ class CaptureTests(Files):
         self.assertEqual(value['reap_error'], 'KeyboardInterrupt')
 
     def test_F2_fixed_watcher_consumes_request_before_completion(self):
-        source = (POST / 'controller/resolver_run.sh').read_text()
-        loop = source[source.index('  while kill -0'):]
-        self.assertLess(loop.index('resolver-capture-stop-request.json'), loop.index('owned-completion.json'))
-        self.assertIn('stop-owned --frame "$frame" --repo "$root"', loop)
-        self.assertIn('wait "$stage_pid"', loop)
-        self.assertIn('--kill-after=10s', source)
-        tree = ast.parse((POST / 'msrv_capture_io.py').read_bytes())
-        private = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == '_capture_resolver_process')
-        calls = [n.func.attr for n in ast.walk(private) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)]
-        self.assertFalse({'kill', 'killpg', 'terminate', 'stop'} & set(calls))
+        cases.assert_watcher_contract(self, POST)
 
     def test_F3_wait_boundary_before_save_and_checkpoint(self):
         IO._capture_resolver_process(self.role, self.checkpoint)
         self.assertLess(self.events.index(('boundary', 0)), self.events.index('after-reap'))
 
     def test_F2_legacy_default_capture_ast_unchanged(self):
-        def functions(path):
-            return {n.name: ast.dump(n, include_attributes=False) for n in ast.parse(path.read_bytes()).body
-                    if isinstance(n, ast.FunctionDef)}
-        old, new = self.fixture.baseline['io_functions'], functions(POST / 'msrv_capture_io.py')
-        self.assertTrue(all(new[name] == value for name, value in old.items()))
+        cases.assert_capture_ast(self, POST)
 
 
 class BoundaryTests(Files):
     def setUp(self):
         super().setUp()
-        self.root, self.frame = self.path / 'repo', self.path / 'frame'
-        self.root.mkdir()
-        self.frame.mkdir()
-        self.old = self.file('old.lock', lock(packages()))
-        self.path_lock = self.root / 'Cargo.lock'
-        self.path_lock.write_bytes(lock(packages(True)))
-        self.scope = G.Scope.__new__(G.Scope)
-        self.scope.current_role = 'update'
-        self.scope.binding = dict(frame_id='unit', run_id='a' * 32, controller_sha256='b' * 64)
-        self.scope.plan = dict(old_before=G.descriptor(self.old), frame_id='unit')
-        for p in (patch.object(G, 'ROOT', self.root), patch.object(G, 'FRAME', self.frame),
-                  patch.object(G, '_capture_scope', self.scope)):
-            p.start()
-            self.addCleanup(p.stop)
-        G.dump(self.frame / 'lock-window-open.json', dict(role='update', frame_id='unit', run_id='a' * 32))
+        cases.prepare_boundary(self, G)
 
     def test_F3_closed_before_after_reap_and_candidate(self):
         G.update_wait_boundary(0)
@@ -214,7 +144,7 @@ class BoundaryTests(Files):
         self.path_lock.rename(self.root / 'absent.lock')
         with self.assertRaises(FileNotFoundError):
             G.update_wait_boundary(0)
-        self.path_lock.write_bytes(lock(packages(True)))
+        self.path_lock.write_bytes(fixtures.lock(fixtures.packages(G, True)))
         with self.assertRaises(FileNotFoundError):
             G.capture_candidate(self.scope, {})
 
@@ -254,22 +184,7 @@ class BoundaryTests(Files):
             G.update_wait_boundary(0)
 
     def test_F3_actual_capture_boundary_rejects_after_reap_swap(self):
-        directory = self.frame / 'update'
-        directory.mkdir()
-        process = types.SimpleNamespace(pid=123, wait=lambda: 0,
-                                        kill=lambda: self.fail('Cargo SIGKILL'))
-        def checkpoint(phase):
-            if phase == 'after-reap':
-                self.file('replacement', self.path_lock.read_bytes()).replace(self.path_lock)
-            self.scope.verify_lock_for_current_role()
-        with (patch.dict(sys.modules, {'_kle_dependency_resolver_guard': G}),
-              patch.object(IO.subprocess, 'Popen', return_value=process),
-              patch.object(IO.os, 'getpgid', return_value=os.getpgrp()),
-              patch.object(G, 'OUT', self.path), self.assertRaises(ValueError)):
-            IO._capture_resolver_process('update', checkpoint)
-        self.assertTrue((self.frame / 'update-wait-boundary.json').is_file())
-        self.assertTrue((self.path / 'resolver-capture-stop-request.json').is_file())
-        self.assertFalse((self.frame / 'updated-lock.json').exists())
+        cases.reject_after_reap_swap(self, G, IO)
 
     def test_F3_before_wait_swap_allowed_but_retained_at_exit(self):
         self.file('replacement', self.path_lock.read_bytes()).replace(self.path_lock)

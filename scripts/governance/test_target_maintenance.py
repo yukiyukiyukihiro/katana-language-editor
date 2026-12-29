@@ -41,6 +41,7 @@ class TargetMaintenanceTests(unittest.TestCase):
         }
         self.run_command("git", "init", "--quiet").check_returncode()
         shutil.copy2(ROOT / "Justfile", self.root / "Justfile")
+        shutil.copytree(ROOT / "scripts/recipes", self.root / "scripts/recipes")
         shutil.copytree(ROOT / RUNNER, self.root / RUNNER)
         (self.root / "Cargo.toml").write_text(
             '[package]\nname = "clean-test"\nversion = "0.1.0"\nedition = "2024"\n[workspace]\n',

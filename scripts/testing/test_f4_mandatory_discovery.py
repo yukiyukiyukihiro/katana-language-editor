@@ -4,11 +4,11 @@ import unittest
 from pathlib import Path
 
 from runner_platform.common import InventoryError, read_json
+from runner_platform.definition_paths import SDK as SDK_PREFIX, source_id
 from runner_platform.inventory import build_inventory, validate_policy
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SDK_PREFIX = "scripts/testing/git_object_sdk/"
 
 
 def flatten(suite):
@@ -31,8 +31,8 @@ class MandatoryDiscoveryTests(unittest.TestCase):
         suite = unittest.TestLoader().discover(str(ROOT / "scripts/testing"), pattern="test_*.py")
         sdk_tests = [test for test in flatten(suite)
                      if test.__class__.__module__.startswith("git_object_sdk.")]
-        names = [f"scripts/testing/{test.__class__.__module__.replace('.', '/')}.py::"
-                 f"{test.__class__.__name__}.{test._testMethodName}" for test in sdk_tests]
+        names = [source_id(f"scripts/testing/{test.__class__.__module__.replace('.', '/')}.py",
+                           f"{test.__class__.__name__}.{test._testMethodName}") for test in sdk_tests]
         expected = sorted(source for source in self.rows if source.startswith(SDK_PREFIX))
         self.assertEqual(sorted(names), expected)
         self.assertEqual(len(names), len(set(names)))

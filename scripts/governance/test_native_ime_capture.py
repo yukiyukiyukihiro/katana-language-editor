@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -16,17 +17,21 @@ from native_ime_capture import (_reap, _wait_capture_success, qualified_identity
 
 
 CHECKOUT = "a" * 40
-ENVIRONMENT = dict(GITHUB_ACTIONS="true", GITHUB_REPOSITORY="HiroyukiFuruno/katana-language-editor",
+ENVIRONMENT = dict(GITHUB_ACTIONS="true", GITHUB_REPOSITORY="yukiyukiyukihiro/katana-language-editor",
                    GITHUB_SHA=CHECKOUT, RUNNER_ENVIRONMENT="self-hosted", RUNNER_OS="Linux",
                    GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="2")
 
 
 class NativeImeCaptureTests(unittest.TestCase):
     def test_admits_only_the_expected_real_runner_context(self):
+        manifest = Path(__file__).resolve().parents[2] / "Cargo.toml"
+        package = tomllib.loads(manifest.read_text(encoding="utf-8"))["workspace"]["package"]
+        self.assertEqual(package["repository"], "https://github.com/" + ENVIRONMENT["GITHUB_REPOSITORY"])
         identity = qualified_identity(ENVIRONMENT, "Linux", CHECKOUT)
         self.assertEqual(identity, dict(platform="linux", checkout_sha=CHECKOUT,
                                         run_id="123", attempt="2"))
         for patch in (dict(GITHUB_ACTIONS="false"), dict(RUNNER_ENVIRONMENT="github-hosted"),
+                      dict(GITHUB_REPOSITORY="HiroyukiFuruno/katana-language-editor"),
                       dict(GITHUB_SHA="b" * 40), dict(GITHUB_REPOSITORY="other/repo"),
                       dict(RUNNER_OS="macOS"), dict(GITHUB_RUN_ATTEMPT="02")):
             with self.subTest(patch=patch), self.assertRaises(ValueError):

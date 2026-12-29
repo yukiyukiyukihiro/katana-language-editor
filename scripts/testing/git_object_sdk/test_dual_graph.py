@@ -4,43 +4,19 @@ import copy
 import json
 import unittest
 
-from . import audit as A, evidence as E, generation as G, test_audit as old
+from . import audit as A, evidence as E, generation as G
+from .prefixedsupport import audit_cases_dual_graph as cases
 
 
 class DualGraphTests(unittest.TestCase):
     def setUp(self):
-        self.fixture = old.FixedSdkAuditTests(methodName="test_fixed_saved_input_control_passes_without_running_sdk")
-        self.fixture.setUp()
-        self.addCleanup(self.fixture.doCleanups)
-        self.frame = self.fixture.frame
+        cases.set_up(self)
 
-    def graph_change(self, role, update):
-        path = self.frame / G.OUTPUTS[role]
-        value = E.read_json(path)
-        update(value)
-        path.write_text(json.dumps(value))
-        receipt = E.read_json(self.frame / "generation.json")
-        receipt["graphs"][role]["metadata_sha256"] = E.sha(path)
-        if role == "target":
-            receipt["metadata_sha256"] = E.sha(path)
-        (self.frame / "generation.json").write_text(json.dumps(receipt))
-
-    def run_audit(self):
-        return A.run(self.frame, root=self.fixture.root)
-
-    def reject(self, text):
-        result = self.run_audit()
-        self.assertFalse(result["ok"], result)
-        self.assertTrue(any(text in error for error in result["errors"]), result)
-
-    def record_change(self, update):
-        self.fixture.change_json("generation.json", update)
-
-    @staticmethod
-    def omit_unused(value):
-        package = next(item for item in value["packages"] if item["name"].startswith("unit-only"))
-        value["packages"].remove(package)
-        value["resolve"]["nodes"] = [item for item in value["resolve"]["nodes"] if item["id"] != package["id"]]
+    graph_change = cases.graph_change
+    run_audit = cases.run_audit
+    reject = cases.reject
+    record_change = cases.record_change
+    omit_unused = staticmethod(cases.omit_unused)
 
     def test_dg_target_can_omit_unselected_lock_identity_only_with_complete_full_graph(self):
         self.graph_change("target", self.omit_unused)
@@ -51,32 +27,25 @@ class DualGraphTests(unittest.TestCase):
         self.reject("coverage")
 
     def test_dg_target_missing_sdk_identity_rejected_with_complete_full(self):
-        def remove(value):
-            value["packages"] = [item for item in value["packages"] if item["name"] != "gix-hash"]
-            value["resolve"]["nodes"] = [item for item in value["resolve"]["nodes"] if "#gix-hash@" not in item["id"]]
-        self.graph_change("target", remove)
+        self.graph_change("target", cases.remove_package)
         self.reject("dangling")
 
     def test_dg_target_additional_identity_rejected_even_after_hash_reseal(self):
-        def add(value):
-            package = copy.deepcopy(value["packages"][0])
-            package.update(name="rogue", version="1.0.0", id=E.REGISTRY + "#rogue@1.0.0")
-            value["packages"].append(package)
-        self.graph_change("target", add)
+        self.graph_change("target", cases.add_rogue)
         self.reject("absent from after-lock")
 
     def test_dg_full_missing_resolve_node_rejected(self):
-        self.graph_change("full", lambda value: value["resolve"]["nodes"].pop())
+        self.graph_change("full", cases.pop_node)
         self.reject("node coverage")
 
     def test_dg_full_only_node_feature_shape_not_hidden_by_target_filter(self):
         omitted = next(item for item in self.fixture.metadata["packages"] if item["name"].startswith("unit-only"))["id"]
         self.graph_change("target", self.omit_unused)
-        self.graph_change("full", lambda value: next(n for n in value["resolve"]["nodes"] if n["id"] == omitted).pop("features"))
+        self.graph_change("full", lambda value: cases.omit_features(value, omitted))
         self.reject("resolved feature union")
 
     def test_dg_target_missing_resolve_node_rejected(self):
-        self.graph_change("target", lambda value: value["resolve"]["nodes"].pop())
+        self.graph_change("target", cases.pop_node)
         self.reject("node coverage")
 
     def test_dg_target_missing_mandatory_sdk_edge_not_excused_by_full(self):
@@ -187,16 +156,7 @@ class DualGraphTests(unittest.TestCase):
         self.reject("target metadata generation receipt")
 
     def test_dg_success_schema_requires_both_roles_and_matches_runtime_field_set(self):
-        schema = E.read_json(A.ROOT / "scripts/testing/git_object_sdk/contracts/generation-v2.schema.json")
-        self.assertEqual(schema["properties"]["graphs"]["required"], ["full", "target"])
-        self.assertEqual(schema["properties"]["graphs"]["properties"]["full"]["properties"]["command"]["const"],
-                         G.commands(self.fixture.data["targets"][0])["full"])
-        receipt = E.read_json(self.frame / "generation.json")
-        expected = set(schema["$defs"]["binding"]["required"]) | set(schema["required"])
-        self.assertEqual(set(receipt), expected)
-        for role in ("full", "target"):
-            expected_record = set(schema["$defs"]["binding"]["required"]) | set(schema["$defs"]["record"]["required"])
-            self.assertEqual(set(receipt["graphs"][role]), expected_record)
+        cases.assert_schema(self)
 
     def test_dg_target_hash_mismatch_rejected(self):
         self.record_change(lambda value: value["graphs"]["target"].update(metadata_sha256="0" * 64))
@@ -235,15 +195,6 @@ class DualGraphTests(unittest.TestCase):
 
     def test_dg_each_supported_target_has_a_bound_saved_input_fixture(self):
         for index, target in enumerate(self.fixture.data["targets"]):
-            self.fixture.seal()
-            receipt = E.read_json(self.frame / "generation.json")
-            selection = E.read_json(self.frame / "sdk-pin-selection.json")
-            selection["target"] = target
-            (self.frame / "sdk-pin-selection.json").write_text(json.dumps(selection))
-            receipt.update(target=target, command=G.commands(target)["target"], selection_sha256=E.sha(self.frame / "sdk-pin-selection.json"))
-            for role in G.OUTPUTS:
-                receipt["graphs"][role].update(target=target, command=G.commands(target)[role], selection_sha256=receipt["selection_sha256"])
-            self.fixture.reseal_cfg_target(receipt)
-            (self.frame / "generation.json").write_text(json.dumps(receipt))
+            cases.prepare_target(self, target)
             with self.subTest(target=target):
                 self.assertTrue(A.run(self.frame, report=f"target-{index}.json", root=self.fixture.root)["ok"])

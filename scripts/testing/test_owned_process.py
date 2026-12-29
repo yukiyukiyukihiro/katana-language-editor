@@ -1,6 +1,5 @@
 """Real child graphs for the owned launcher. No native clipboard or Docker."""
 
-import importlib.util
 import json
 import os
 import signal
@@ -8,28 +7,11 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unittest
 from pathlib import Path
 
+from owned_process_fixture import IPC, LAUNCHER, until
 from owned_process_test_contract import assert_unsupported, require_live
-
-
-DIRECTORY = Path(__file__).resolve().parent / "isolated-linux"
-LAUNCHER = DIRECTORY / "owned_process.py"
-SPEC = importlib.util.spec_from_file_location("owned_ipc_test", DIRECTORY / "owned_process_ipc.py")
-IPC = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(IPC)
-PULSE = threading.Event()
-
-
-def until(predicate, seconds=15):
-    deadline = time.monotonic() + seconds
-    while not predicate():
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise AssertionError("readiness/cleanup deadline expired")
-        PULSE.wait(min(0.01, remaining))
 
 
 def graph(role, directory, behavior):

@@ -10,6 +10,8 @@ import types
 from unittest.mock import patch
 
 from . import normal_entry_fixtures as normal
+from .reviewed_sources import verified_sources
+from .resolver_sources import load_guard
 
 
 def lock(packages):
@@ -46,17 +48,23 @@ class ResolverFixture:
         self.run = Path(tempfile.mkdtemp(prefix='resolver-normal-unit-'))
         self.post = self.run / 'postimages/scripts/testing/git_object_sdk'
         self.post.mkdir(parents=True)
-        for relative in self.pins['postimages']:
+        # 旧 adapter と IO が参照するファイル層も同じ版の原本から復元する。
+        for relative in [*self.pins['postimages'], 'msrv_files.py']:
             source = self.sdk / relative
             if relative == 'prefixedsupport/normal_entry_fixtures.py':
                 source = self.sdk / 'prefixedsupport/resources/normal-entry-v7/normal_entry_fixtures.py.data'
-            raw = normal.authenticated_bytes(source, self.pins['installed'][relative])
+            raw, _ = verified_sources(source, self.pins['installed'][relative])
             target = self.post / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(raw)
         (self.run / 'raw').mkdir()
         capture = normal.authenticated_bytes(self.data / 'host-capture.data', self.pins['capture_sha256'])
         (self.run / 'raw/capture.py').write_bytes(capture)
+        self.controllers = self.run / 'source/controller'
+        self.controllers.mkdir(parents=True)
+        for name in ('frame_guard.py', 'owned_control.py'):
+            expected = self.pins['installed']['controller/' + name]
+            (self.controllers / name).write_bytes(normal.image(self.sdk / 'controller' / name, expected))
         self.guard = self.module('resolver_normal_guard', self.sdk / 'controller/resolver_guard.py')
         self.measure = self.module('resolver_normal_measure', self.sdk / 'controller/measure.py')
         package = types.ModuleType('candidate_unit_package')
@@ -64,7 +72,7 @@ class ResolverFixture:
         sys.modules[package.__name__] = package
         self.files = self.module('candidate_unit_package.msrv_files', self.sdk / 'msrv_files.py')
         self.adapter = self.module('candidate_unit_package.msrv_adapter', self.sdk / 'msrv_adapter.py')
-        self.io = self.module('resolver_normal_io', self.sdk / 'msrv_capture_io.py')
+        self.io = self.module('candidate_unit_package.msrv_capture_io', self.sdk / 'msrv_capture_io.py')
         self.guard.ROOT = self.run / 'synthetic-repo'
         self.guard.OUT = self.run / 'synthetic-output'
         self.guard.FRAME = self.guard.OUT / 'frame'
@@ -79,18 +87,28 @@ class ResolverFixture:
     def module(self, name, path):
         relative = path.relative_to(self.sdk).as_posix()
         if '.' not in name:
-            loaded = normal.authenticated_guard(path, self.pins['installed'][relative])
+            loader = load_guard if relative == 'controller/resolver_guard.py' else normal.authenticated_guard
+            loaded = loader(path, self.pins['installed'][relative])
             loaded.__name__ = name
             sys.modules[name] = loaded
         else:
-            raw = normal.authenticated_bytes(path, self.pins['installed'][relative])
-            loaded = types.ModuleType(name)
-            loaded.__file__ = str(path)
-            loaded.__package__ = name.rpartition('.')[0]
-            sys.modules[name] = loaded
-            # 相対importのpackageを先に設定し、認証済み同一bufferだけを実行する。
-            exec(compile(raw, str(path), 'exec', dont_inherit=True), loaded.__dict__)
+            _, sources = verified_sources(path, self.pins['installed'][relative])
+            parent = name.rpartition('.')[0]
+            for filename, raw in sources.items():
+                self.load_verified(parent, filename, raw)
+            loaded = sys.modules[name]
         return loaded
+
+    @staticmethod
+    def load_verified(parent, path, raw):
+        name = parent + '.' + path.stem
+        loaded = types.ModuleType(name)
+        loaded.__file__ = str(path)
+        loaded.__package__ = parent
+        sys.modules[name] = loaded
+        # 依存順に照合した実バイトだけを、実際のパッケージ境界で実行する。
+        exec(compile(raw, str(path), 'exec', dont_inherit=True), loaded.__dict__)
+        setattr(sys.modules[parent], path.stem, loaded)
 
     def close(self):
         for name in list(sys.modules):

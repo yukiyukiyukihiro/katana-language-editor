@@ -8,116 +8,13 @@ import sys
 import tempfile
 from pathlib import Path
 
-
-def active_library_package(metadata: dict[str, object], source: Path) -> dict[str, object] | None:
-    for package in metadata["packages"]:
-        for target in package["targets"]:
-            if "lib" in target["kind"] and Path(target["src_path"]).resolve() == source:
-                return package
-    return None
-
-
-def active_library_packages(metadata: dict[str, object]) -> list[dict[str, object]]:
-    workspace_members = metadata.get("workspace_members")
-    if not isinstance(workspace_members, list):
-        return []
-    workspace_ids = {member for member in workspace_members if isinstance(member, str)}
-    packages: list[dict[str, object]] = []
-    for package in metadata["packages"]:
-        if package.get("id") in workspace_ids and any(
-            "lib" in target["kind"] for target in package["targets"]
-        ):
-            packages.append(package)
-    return packages
-
-
-def editor_types_package(
-    metadata: dict[str, object], audited_package: dict[str, object]
-) -> dict[str, object] | None:
-    audited_id = audited_package.get("id")
-    resolve = metadata.get("resolve")
-    if not isinstance(audited_id, str) or not isinstance(resolve, dict):
-        return None
-    nodes = resolve.get("nodes")
-    if not isinstance(nodes, list):
-        return None
-    node = next((node for node in nodes if node.get("id") == audited_id), None)
-    if not isinstance(node, dict):
-        return None
-    dependencies = node.get("deps")
-    if not isinstance(dependencies, list):
-        return None
-    package_ids = {
-        dependency.get("pkg")
-        for dependency in dependencies
-        if isinstance(dependency.get("pkg"), str)
-    }
-    return next(
-        (
-            package
-            for package in metadata["packages"]
-            if package.get("id") in package_ids
-            and package.get("name") == "katana-language-editor"
-        ),
-        None,
-    )
-
-
-def write_consumer(
-    root: Path,
-    package: dict[str, object],
-    editor_types: dict[str, object],
-    required_apis: list[tuple[str, str]],
-) -> Path:
-    manifest = Path(package["manifest_path"])
-    package_name = json.dumps(package["name"])
-    dependency_path = json.dumps(str(manifest.parent))
-    editor_types_dependency = editor_types_dependency_spec(editor_types)
-    (root / "Cargo.toml").write_text(
-        "[package]\nname = \"kle-kdv-api-audit\"\nversion = \"0.0.0\"\nedition = \"2024\"\n"
-        "\n[dependencies]\nkdv_audit_target = { package = "
-        f"{package_name}, path = {dependency_path} }}\n"
-        "kle_preset_types = { package = \"katana-language-editor\", "
-        f"{editor_types_dependency} }}\n",
-        encoding="utf-8",
-    )
-    source = root / "src"
-    source.mkdir()
-    expected_types = {
-        "strings": "kle_preset_types::Strings",
-        "locale": "kle_preset_types::Locale",
-        "settings": "kdv_audit_target::ViewerSettingsState",
-    }
-    assertions = "\n".join(
-        f"let _: {expected_types[module]} = kdv_audit_target::{module}::{function}();"
-        for module, function in required_apis
-    )
-    (source / "main.rs").write_text(
-        f"fn main() {{ {assertions} }}\n",
-        encoding="utf-8",
-    )
-    return root / "Cargo.toml"
-
-
-def check_consumer(manifest: Path) -> subprocess.CompletedProcess[str]:
-    # 呼び出し元の共有targetを使うと別のprobeの診断が再利用される。
-    return subprocess.run(
-        ["cargo", "check", "--quiet", "--manifest-path", str(manifest),
-         "--target-dir", str(manifest.parent / "target")],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-
-def editor_types_dependency_spec(editor_types: dict[str, object]) -> str:
-    source = editor_types.get("source")
-    if source is None:
-        manifest = Path(editor_types["manifest_path"])
-        return f"path = {json.dumps(str(manifest.parent))}"
-    if source == "registry+https://github.com/rust-lang/crates.io-index":
-        return f'version = {json.dumps("=" + editor_types["version"])}'
-    raise ValueError("KLE package source is neither a local path nor a registry package")
+from verify_kdv_public_api_support import (
+    active_library_package,
+    active_library_packages,
+    check_consumer,
+    editor_types_package,
+    write_consumer,
+)
 
 
 def parse_required_api(value: str) -> tuple[str, str]:

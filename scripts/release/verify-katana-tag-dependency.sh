@@ -5,7 +5,7 @@ version_output="$(bash "$(dirname "$0")/verify-version.sh" "${1:-}")"
 version="$(awk -F= '$1 == "version" { print $2 }' <<<"${version_output}")"
 katana_repo="${2:-${KATANA_REPO:-../katana}}"
 kuc_repo="${3:-${KUC_REPO:-../katana-ui-core}}"
-kle_repo_url="${4:-${KLE_REPO_URL:-https://github.com/HiroyukiFuruno/katana-language-editor}}"
+kle_repo_url="${4:-${KLE_REPO_URL:-https://github.com/yukiyukiyukihiro/katana-language-editor}}"
 
 if [[ "${kle_repo_url}" != *"://"* && "${kle_repo_url}" != git@* ]]; then
   kle_repo_url="https://github.com/${kle_repo_url}"

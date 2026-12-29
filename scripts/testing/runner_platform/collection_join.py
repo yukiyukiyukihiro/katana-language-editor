@@ -2,11 +2,12 @@
 
 from pathlib import PurePosixPath
 
+from .definition_paths import source_id
 from .common import InventoryError
 
 
 def candidate_source(rows, child, observed):
-    source = observed["definition_file"] + "::" + observed["definition_qualname"]
+    source = source_id(observed["definition_file"], observed["definition_qualname"])
     row = rows.get(source)
     if row is None or observed["definition_hash"] != row["definition_hash"]:
         raise InventoryError(f"unknown runtime definition: {source}")
