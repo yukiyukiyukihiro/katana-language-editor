@@ -11,6 +11,47 @@ use crate::{
 pub(crate) struct KleEvidenceValidator;
 
 impl KleEvidenceValidator {
+    pub(crate) fn describe_actual_input(
+        workspace_root: &Path,
+        evidence: &KleActualInputEvidence,
+    ) -> String {
+        let selector = match Self::locate_selector(workspace_root, evidence) {
+            Ok(selector) => selector,
+            Err(error) => return error,
+        };
+        match HarnessResolver::resolve(workspace_root, evidence, selector) {
+            Ok(chain) => HarnessResolver::format_chain(evidence.harness.symbol, &chain),
+            Err(error) => format!("unresolved: {error}"),
+        }
+    }
+
+    fn locate_selector(
+        workspace_root: &Path,
+        evidence: &KleActualInputEvidence,
+    ) -> Result<syn::ItemFn, String> {
+        let source = SourceInventoryRepo::read_file(&workspace_root.join(evidence.source_path))
+            .map_err(|error| {
+                format!(
+                    "unresolved KLE actual-input source: {}: {error}",
+                    evidence.source_path
+                )
+            })?;
+        super::input_syntax::Kind::Harness
+            .select(&source, evidence.selector)
+            .map_err(|error| {
+                format!(
+                    "invalid KLE actual-input source {}: {error}",
+                    evidence.source_path
+                )
+            })?
+            .ok_or_else(|| {
+                format!(
+                    "unresolved KLE actual-input selector: {}::{}",
+                    evidence.source_path, evidence.selector
+                )
+            })
+    }
+
     pub(crate) fn validate(evidence: &KleActualInputEvidence) -> Result<(), String> {
         let workspace_root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
@@ -32,37 +73,18 @@ impl KleEvidenceValidator {
             Some(source) => source,
             None => return Err(failures.join("; ")),
         };
-        let Some(test) = Self::find_test_function(&source, evidence.selector) else {
-            add_missing_selector_failures(&mut failures, evidence);
-            return Err(failures.join("; "));
+        let test = match select_actual_input_test(&source, evidence, &mut failures) {
+            Some(test) => test,
+            None => return Err(failures.join("; ")),
         };
         CapabilityManifestAudit::collect_failure(
             &mut failures,
-            HarnessResolver::resolve(workspace_root, evidence, test).map(|_| ()),
+            resolve_actual_input(workspace_root, evidence, test),
         );
         failures
             .is_empty()
             .then_some(())
             .ok_or_else(|| failures.join("; "))
-    }
-
-    pub(crate) fn find_test_function(source: &str, expected_function: &str) -> Option<syn::ItemFn> {
-        syn::parse_file(source)
-            .ok()?
-            .items
-            .into_iter()
-            .find_map(|item| {
-                let syn::Item::Fn(function) = item else {
-                    return None;
-                };
-                (function.sig.ident == expected_function
-                    && (function
-                        .attrs
-                        .iter()
-                        .any(|attribute| attribute.path().is_ident("test"))
-                        || expected_function == "run_frame"))
-                    .then_some(function)
-            })
     }
 
     pub(crate) fn validate_frame_harness(
@@ -91,6 +113,36 @@ impl KleEvidenceValidator {
             .is_empty()
             .then_some(())
             .ok_or_else(|| failures.join("; "))
+    }
+}
+fn select_actual_input_test(
+    source: &str,
+    evidence: &KleActualInputEvidence,
+    failures: &mut Vec<String>,
+) -> Option<syn::ItemFn> {
+    match super::input_syntax::Kind::Harness.select(source, evidence.selector) {
+        Ok(Some(test)) => Some(test),
+        Ok(None) => {
+            add_missing_selector_failures(failures, evidence);
+            None
+        }
+        Err(error) => {
+            failures.push(format!(
+                "invalid KLE input source {}: {error}",
+                evidence.source_path
+            ));
+            None
+        }
+    }
+}
+fn resolve_actual_input(
+    workspace_root: &Path,
+    evidence: &KleActualInputEvidence,
+    test: syn::ItemFn,
+) -> Result<(), String> {
+    match HarnessResolver::resolve(workspace_root, evidence, test) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(error),
     }
 }
 

@@ -110,13 +110,13 @@ impl HarnessResolver {
                     locator.source_path
                 )
             })?;
-        method_chain::find_scenario_implementation(&source, evidence.harness.symbol).ok_or_else(
-            || {
+        method_chain::find_scenario_implementation(&source, evidence.harness.symbol)
+            .map_err(|error| format!("invalid scenario source {}: {error}", locator.source_path))?
+            .ok_or_else(|| {
                 format!(
                     "missing KLE actual-frame scenario implementation: {} in {}",
                     evidence.harness.symbol, locator.source_path
                 )
-            },
-        )
+            })
     }
 }

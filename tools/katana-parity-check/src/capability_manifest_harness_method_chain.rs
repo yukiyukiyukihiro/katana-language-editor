@@ -45,23 +45,22 @@ fn unresolved_root_error(evidence: &KleActualInputEvidence, unresolved: &[String
     )
 }
 
-pub(super) fn find_scenario_implementation(source: &str, symbol: &str) -> Option<syn::ItemImpl> {
-    syn::parse_file(source)
-        .ok()?
-        .items
-        .into_iter()
-        .find_map(|item| {
-            let syn::Item::Impl(implementation) = item else {
-                return None;
-            };
-            let syn::Type::Path(path) = implementation.self_ty.as_ref() else {
-                return None;
-            };
-            (path.qself.is_none()
-                && path.path.segments.len() == 1
-                && path.path.segments[0].ident == symbol)
-                .then_some(implementation)
-        })
+pub(super) fn find_scenario_implementation(
+    source: &str,
+    symbol: &str,
+) -> syn::Result<Option<syn::ItemImpl>> {
+    Ok(syn::parse_file(source)?.items.into_iter().find_map(|item| {
+        let syn::Item::Impl(implementation) = item else {
+            return None;
+        };
+        let syn::Type::Path(path) = implementation.self_ty.as_ref() else {
+            return None;
+        };
+        (path.qself.is_none()
+            && path.path.segments.len() == 1
+            && path.path.segments[0].ident == symbol)
+            .then_some(implementation)
+    }))
 }
 
 fn scenario_path_to_run(

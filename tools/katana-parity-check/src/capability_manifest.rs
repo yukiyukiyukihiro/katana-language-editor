@@ -36,12 +36,13 @@ mod capability_manifest_test_harness;
 #[path = "capability_manifest_test_validation.rs"]
 mod capability_manifest_test_validation;
 
+#[path = "capability_input_syntax.rs"]
+pub(crate) mod input_syntax;
+
 use std::path::Path;
 
 use crate::matrix::FeatureVerification;
-use crate::source_inventory_repo::SourceInventoryRepo;
 use capability_manifest_declaration::DeclarationValidator;
-use capability_manifest_harness::HarnessResolver;
 use capability_manifest_host_e2e_evidence::HostE2eEvidenceValidator;
 use capability_manifest_host_e2e_execution::HostE2eExecutionAudit;
 use capability_manifest_katana_evidence::KatanaEvidenceValidator;
@@ -97,27 +98,7 @@ impl CapabilityManifestAudit {
             Ok(root) => root,
             Err(error) => return format!("unresolved KLE workspace root: {error}"),
         };
-        let source =
-            match SourceInventoryRepo::read_file(&workspace_root.join(evidence.source_path)) {
-                Ok(source) => source,
-                Err(_) => {
-                    return format!(
-                        "unresolved KLE actual-input source: {}",
-                        evidence.source_path
-                    );
-                }
-            };
-        let Some(selector) = KleEvidenceValidator::find_test_function(&source, evidence.selector)
-        else {
-            return format!(
-                "unresolved KLE actual-input selector: {}::{}",
-                evidence.source_path, evidence.selector
-            );
-        };
-        match HarnessResolver::resolve(&workspace_root, evidence, selector) {
-            Ok(chain) => HarnessResolver::format_chain(evidence.harness.symbol, &chain),
-            Err(error) => format!("unresolved: {error}"),
-        }
+        KleEvidenceValidator::describe_actual_input(&workspace_root, evidence)
     }
 
     pub(crate) fn validate_actual_input_at(

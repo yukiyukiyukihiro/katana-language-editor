@@ -3,9 +3,14 @@ use std::{
     path::Path,
 };
 
+#[path = "source_inventory_doc_parsing.rs"]
+mod source_inventory_doc_parsing;
+use source_inventory_doc_parsing::{
+    normalize_path, parse_backticked_tokens, parse_inventory_columns, validate_requirement_rows,
+};
+
 const INVENTORY_SECTION: &str = "## Source Inventory";
 const INVENTORY_FEATURE_ID_SECTION: &str = "## Source Inventory Feature IDs";
-const MIN_SOURCE_INVENTORY_COLUMNS: usize = 4;
 const SOURCE_FILE_COLUMN: usize = 0;
 const REQUIREMENT_ROWS_COLUMN: usize = 1;
 const INTEGRATION_FUNCTIONS_COLUMN: usize = 2;
@@ -121,119 +126,6 @@ fn parse_inventory_row(
     }))
 }
 
-fn parse_inventory_columns(trimmed: &str) -> Result<Vec<&str>, String> {
-    let columns: Vec<&str> = trimmed
-        .trim_matches('|')
-        .split('|')
-        .map(str::trim)
-        .collect();
-    if columns.len() < MIN_SOURCE_INVENTORY_COLUMNS {
-        return Err(format!(
-            "invalid source inventory row, expected >=4 columns: {trimmed}"
-        ));
-    }
-    Ok(columns)
-}
-
-fn validate_requirement_rows(
-    requirement_rows: &[String],
-    status: &str,
-    file: &str,
-    matrix_feature_ids: &HashSet<String>,
-) -> Result<(), String> {
-    if requirement_rows.is_empty() && !status.contains("historical planned path is not evidence") {
-        return Err(format!(
-            "source inventory row has no mapped requirement rows: {file}"
-        ));
-    }
-
-    if let Some(unknown_id) = requirement_rows
-        .iter()
-        .find(|row_id| !matrix_feature_ids.contains(*row_id))
-    {
-        return Err(format!(
-            "mapped requirement rows contain undefined feature id '{unknown_id}' in {file}"
-        ));
-    }
-
-    Ok(())
-}
-
-fn normalize_path(raw: &str, repo_root: &Path) -> String {
-    let trimmed = raw.trim().trim_matches('`');
-    let path = Path::new(trimmed);
-
-    if !path.is_absolute() {
-        return normalized(path);
-    }
-
-    path.strip_prefix(repo_root)
-        .map_or_else(|_| normalized(path), normalized)
-}
-
-fn normalized(path: impl AsRef<Path>) -> String {
-    path.as_ref()
-        .to_string_lossy()
-        .replace('\\', "/")
-        .trim_start_matches("./")
-        .to_string()
-}
-
-fn parse_backticked_tokens(text: &str) -> Vec<String> {
-    let mut tokens = Vec::new();
-    let mut current = text;
-    while let Some(start) = current.find('`') {
-        current = &current[start + 1..];
-        let Some(end) = current.find('`') else {
-            break;
-        };
-
-        let token = current[..end].trim();
-        if !token.is_empty() {
-            tokens.push(token.to_string());
-        }
-        current = &current[end + 1..];
-    }
-    tokens
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parse_backticked_tokens_works() {
-        let values = parse_backticked_tokens("`test_a`, `test_b` and `test_c`");
-        assert_eq!(values, vec!["test_a", "test_b", "test_c"]);
-    }
-
-    #[test]
-    fn parse_source_inventory_requires_data() -> Result<(), String> {
-        let doc = "## Source Inventory Feature IDs\n- `text-editing`\n\n## Source Inventory\n| File | Requirement rows | Integration function(s) | Notes |\n| --- | --- | --- | --- |\n| `a.rs` | `text-editing` | `test_a` | ok |\n";
-        let ids = SourceInventoryDocument::parse_source_inventory_feature_ids(doc)?;
-        let parsed = SourceInventoryDocument::parse_source_inventory(doc, Path::new("/"), &ids)?;
-        assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed["a.rs"].integration_functions, ["test_a".to_string()]);
-        assert_eq!(parsed["a.rs"].feature_ids, ["text-editing".to_string()]);
-        Ok(())
-    }
-
-    #[test]
-    fn parse_source_inventory_rejects_unknown_feature_mapping() -> Result<(), String> {
-        let matrix_ids: HashSet<String> = ["text-editing"].into_iter().map(String::from).collect();
-        let doc = "## Source Inventory Feature IDs\n- `text-editing`\n\n## Source Inventory\n| File | Requirement rows | Integration function(s) | Notes |\n| --- | --- | --- | --- |\n| `a.rs` | `unknown-id` | `test_a` | ok |\n";
-
-        let error =
-            match SourceInventoryDocument::parse_source_inventory(doc, Path::new("/"), &matrix_ids)
-            {
-                Ok(_) => return Err("unknown feature mapping should fail".to_string()),
-                Err(error) => error,
-            };
-        assert!(
-            error.contains(
-                "mapped requirement rows contain undefined feature id 'unknown-id' in a.rs"
-            )
-        );
-        Ok(())
-    }
-}
+#[path = "source_inventory_doc_tests.rs"]
+mod tests;
