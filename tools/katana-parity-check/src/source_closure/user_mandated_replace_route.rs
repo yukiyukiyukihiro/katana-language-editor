@@ -1,4 +1,10 @@
-use super::{fingerprint::sha256_hex, fixed_reference::SdkSourceRoot};
+use super::fixed_reference::SdkSourceRoot;
+
+#[path = "user_mandated_replace_route_inventory.rs"]
+mod inventory;
+use super::fingerprint::sha256_hex;
+pub(super) use inventory::inventory_sha256;
+use inventory::is_ui_source;
 
 pub(super) const REVIEWED_TREE_SHA256: &str =
     "sha256:0890fa788d5d6ea673762fe557f177726073beccb68956439a2e266bbfa063a1";
@@ -154,70 +160,36 @@ impl ReplaceRouteSources {
     }
 }
 
-pub(super) fn inventory_sha256<'a>(files: impl Iterator<Item = (&'a str, &'a str)>) -> String {
-    let mut inventory = String::new();
-    for (path, hash) in files.filter(|(path, _)| is_ui_source(path)) {
-        inventory.push_str(path);
-        inventory.push('\0');
-        inventory.push_str(hash);
-        inventory.push('\n');
-    }
-    sha256_hex(inventory.as_bytes())
-}
-
-fn is_ui_source(path: &str) -> bool {
-    path.strip_prefix(UI_ROOT)
-        .is_some_and(|relative| relative.starts_with('/') && relative.ends_with(".rs"))
-}
+#[cfg(test)]
+#[path = "user_mandated_replace_route_test_support.rs"]
+mod tests_support;
 
 #[cfg(test)]
 mod tests {
-    use super::{ACTION_DISPATCH, ReplaceRouteSources};
+    use super::tests_support;
 
     #[test]
     fn fixed_checkout_contains_only_the_single_span_resolver() -> Result<(), String> {
-        super::UserMandatedReplaceRouteAudit::validate()
-    }
-
-    fn sources() -> ReplaceRouteSources {
-        ReplaceRouteSources {
-            action_types: "ReplaceText { span: Range<usize>, replacement: String }".into(),
-            action_dispatch: "AppAction::ReplaceText { span, replacement } self.handle_replace_text(ctx, span, replacement)".into(),
-            document_edit: "span: std::ops::Range<usize> updated.replace_range(span, &replacement)".into(),
-            document_search: "DocSearchNext DocSearchPrev".into(),
-            qualified_replace_mentions: vec![ACTION_DISPATCH.into()],
-            replace_struct_mentions: vec![ACTION_DISPATCH.into(), super::ACTION_TYPES.into()],
-            replace_all_mentions: Vec::new(),
-        }
+        tests_support::fixed_checkout_contains_only_the_single_span_resolver()
     }
 
     #[test]
     fn accepts_a_single_span_resolver_without_a_ui_origin() -> Result<(), String> {
-        sources().validate()
+        tests_support::accepts_a_single_span_resolver_without_a_ui_origin()
     }
 
     #[test]
     fn rejects_a_general_replace_all_action() {
-        let mut sources = sources();
-        sources.replace_all_mentions.push("views/search.rs".into());
-        assert!(sources.validate().is_err());
+        tests_support::rejects_a_general_replace_all_action()
     }
 
     #[test]
     fn rejects_a_replace_control_origin() {
-        let mut sources = sources();
-        sources
-            .qualified_replace_mentions
-            .push("views/search.rs".into());
-        assert!(sources.validate().is_err());
+        tests_support::rejects_a_replace_control_origin()
     }
 
     #[test]
     fn rejects_an_unqualified_replace_constructor() {
-        let mut sources = sources();
-        sources
-            .replace_struct_mentions
-            .push("views/search.rs".into());
-        assert!(sources.validate().is_err());
+        tests_support::rejects_an_unqualified_replace_constructor()
     }
 }

@@ -21,10 +21,18 @@ impl RequirementBindingResult {
     }
 }
 
-pub(super) fn matches_source_branch(entry: &AliasEntry, branch: &BranchRecord) -> bool {
-    branch.file == entry.source_path
-        && (branch.kind != ControlFlowKind::CommandRegistration.as_str()
-            || supports_requirement(&branch.condition, &entry.requirement_id))
+pub(super) fn matches_source_branch(
+    entry: &AliasEntry,
+    branch: &BranchRecord,
+) -> Result<bool, String> {
+    if branch.file != entry.source_path {
+        return Ok(false);
+    }
+    if branch.kind != ControlFlowKind::CommandRegistration.as_str() {
+        return Ok(true);
+    }
+    supports_requirement(&branch.condition, &entry.requirement_id)
+        .map_err(|error| format!("invalid command registration {}: {error}", branch.branch_id))
 }
 
 pub(super) fn binding(

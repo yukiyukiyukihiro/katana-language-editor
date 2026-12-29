@@ -80,20 +80,18 @@ impl BindingAccumulator {
         file: &super::super::super::edge_model::SourceClosureFile,
         branches: &BranchCatalogArtifact,
     ) -> Result<(), String> {
-        let matching = branches
-            .branches
-            .iter()
-            .filter(|branch| matches_source_branch(entry, branch))
-            .collect::<Vec<_>>();
-        if matching.is_empty() {
+        let mut matched = false;
+        for branch in &branches.branches {
+            if matches_source_branch(entry, branch)? {
+                self.bind_branch(entry, file, branch)?;
+                matched = true;
+            }
+        }
+        if !matched {
             self.unresolved.push(unresolved_entry(
                 entry,
                 "no branch found in source file".into(),
             ));
-            return Ok(());
-        }
-        for branch in matching {
-            self.bind_branch(entry, file, branch)?;
         }
         Ok(())
     }

@@ -2,11 +2,9 @@ use syn::{Expr, ExprStruct, Lit, Member, Pat};
 
 const COMMAND_FIELDS: usize = 7;
 
-pub(super) fn supports_requirement(excerpt: &str, requirement: &str) -> bool {
-    let Ok(registration) = syn::parse_str::<ExprStruct>(excerpt) else {
-        return false;
-    };
-    match layout_command(&registration) {
+pub(super) fn supports_requirement(excerpt: &str, requirement: &str) -> syn::Result<bool> {
+    let registration = syn::parse_str::<ExprStruct>(excerpt)?;
+    Ok(match layout_command(&registration) {
         Some("view.toggle_split_mode") => matches!(
             requirement,
             "shortcut.command-inventory-family" | "view.command-toggle-split"
@@ -19,7 +17,7 @@ pub(super) fn supports_requirement(excerpt: &str, requirement: &str) -> bool {
                 | "view.command-toggle-code-preview.from-code"
         ),
         _ => false,
-    }
+    })
 }
 
 pub(super) fn layout_command(node: &ExprStruct) -> Option<&'static str> {
@@ -117,7 +115,7 @@ mod tests {
     use super::{layout_command, supports_requirement};
 
     #[test]
-    fn the_same_file_cannot_authorize_a_different_command_requirement() {
+    fn the_same_file_cannot_authorize_a_different_command_requirement() -> syn::Result<()> {
         let preview = r#"
             CommandInventoryItem {
                 id: "view.toggle_code_preview", action: AppAction::ToggleCodePreview,
@@ -129,23 +127,42 @@ mod tests {
             .replace("view.toggle_code_preview", "view.toggle_split_mode")
             .replace("ToggleCodePreview", "ToggleSplitMode")
             .replace("primary+", "primary+Shift+");
-        assert!(supports_requirement(&split, "view.command-toggle-split"));
-        assert!(!supports_requirement(preview, "view.command-toggle-split"));
-        for command in [split.as_str(), preview] {
+        assert_split_requirement(&split, preview)?;
+        assert_command_family_requirements([split.as_str(), preview])?;
+        assert_preview_requirements(preview, &split)?;
+        assert!(
+            supports_requirement("CommandInventoryItem {", "view.command-toggle-split").is_err()
+        );
+        Ok(())
+    }
+
+    fn assert_split_requirement(split: &str, preview: &str) -> syn::Result<()> {
+        assert!(supports_requirement(split, "view.command-toggle-split")?);
+        assert!(!supports_requirement(preview, "view.command-toggle-split")?);
+        Ok(())
+    }
+
+    fn assert_command_family_requirements(commands: [&str; 2]) -> syn::Result<()> {
+        for command in commands {
             assert!(supports_requirement(
                 command,
                 "shortcut.command-inventory-family"
-            ));
+            )?);
             assert!(!supports_requirement(
                 command,
                 "preview.slideshow.open.windowed"
-            ));
+            )?);
         }
+        Ok(())
+    }
+
+    fn assert_preview_requirements(preview: &str, split: &str) -> syn::Result<()> {
         for mode in ["split", "preview", "code"] {
             let requirement = format!("view.command-toggle-code-preview.from-{mode}");
-            assert!(supports_requirement(preview, &requirement));
-            assert!(!supports_requirement(&split, &requirement));
+            assert!(supports_requirement(preview, &requirement)?);
+            assert!(!supports_requirement(split, &requirement)?);
         }
+        Ok(())
     }
 
     #[test]
