@@ -9,6 +9,9 @@ use crate::source_closure::{
     source_requirement_alias_ledger::{ALIAS_LEDGER, REQUIREMENTS},
 };
 
+#[path = "sdk_support.rs"]
+mod support;
+
 #[test]
 fn fixed_sdk_catalog_covers_all_145_rows_and_binds_actual_input_bytes() -> Result<(), String> {
     let fixture = Fixture::load()?;
@@ -16,7 +19,6 @@ fn fixed_sdk_catalog_covers_all_145_rows_and_binds_actual_input_bytes() -> Resul
     assert_catalog_rebuilds_identically(&fixture)?;
     Ok(())
 }
-
 #[test]
 fn layout_abbreviation_binds_the_fixed_integration_source() -> Result<(), String> {
     let relative = "tests/integration/editor/layout_persistence.rs";
@@ -120,23 +122,7 @@ fn assert_known_local_reference(fixture: &Fixture, id: &str, name: &str) -> Resu
             .iter()
             .any(|candidate| candidate.kind == DeclarationKind::ImplMethod)
     );
-    assert_local_candidates_are_authenticated(fixture, item)?;
-    Ok(())
-}
-
-fn assert_local_candidates_are_authenticated(
-    fixture: &Fixture,
-    item: &super::super::model::Occurrence,
-) -> Result<(), String> {
-    for candidate in &item.candidates {
-        let sdk = fixture.sdk.read(&candidate.path)?;
-        assert_eq!(
-            sdk.get(candidate.span.start..candidate.span.end),
-            Some(candidate.raw.as_bytes())
-        );
-        assert_eq!(candidate.file_sha256, sha256_hex(&sdk));
-        assert!(!candidate.unresolved.is_empty());
-    }
+    support::assert_local_candidates_are_authenticated(fixture, item)?;
     Ok(())
 }
 
@@ -171,7 +157,7 @@ fn assert_replace_lines(fixture: &Fixture, id: &str) -> Result<(), String> {
     assert_eq!(item.candidates.len(), 2);
     let mut lines = Vec::new();
     for candidate in &item.candidates {
-        lines.push(candidate_start_line(fixture, candidate)?);
+        lines.push(support::candidate_start_line(fixture, candidate)?);
     }
     lines.sort();
     assert_eq!(lines, [6, 25]);
@@ -196,15 +182,4 @@ fn authenticated_bytes_do_not_hide_hash_utf8_or_ast_failures() {
         assert!(sources::authenticate("file.rs", bytes, &sha256_hex(bytes)).is_err());
     }
     assert!(sources::authenticate("file.rs", b"fn valid() {}", "different").is_err());
-}
-
-fn candidate_start_line(
-    fixture: &Fixture,
-    candidate: &super::super::model::Candidate,
-) -> Result<usize, String> {
-    let bytes = fixture.sdk.read(&candidate.path)?;
-    let prefix = bytes
-        .get(..candidate.span.start)
-        .ok_or("candidate outside SDK source")?;
-    Ok(prefix.iter().filter(|byte| **byte == b'\n').count() + 1)
 }
