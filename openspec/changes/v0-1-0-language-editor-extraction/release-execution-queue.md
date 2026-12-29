@@ -1,7 +1,32 @@
 # KLE v0.1.0 公開作業一覧・再開地点
 
-2026-12-29 JST。ユーザー指示「kleの作業続けて」で再開。既存の `release/v0.1.0` で作業。
-**C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。B4のmacOS再現は成功。D2の同一入力内Undoを修正し、公開KUC 0.9.2の固定回帰24件成功。次はC4・C5の認証済み経路への結合。** B5の比較用lock、B6、三OS実入力は別ゲート。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
+2026-12-30 JST。既存の `release/v0.1.0` で続行。12/30のログは `tmp/acceptance/resume-20261120/kle-1230/`。
+**比較用3 lockの許可待ちは解消。次はC4・C5の同一実行の経路と証跡の結合。** C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
+
+- `72a0a143`: 許可された3 lockと主KMLを更新。`lockedSets.log`、`oracleVerify.log` で3件のlocked treeと履歴・整形・固定KatanA比較175件が成功。manifestの未使用依存警告は残る。比較元のKatanA・KDV・egui・旧KMLは据え置き。
+- `1fb0f332`: 公開KUC 0.9.3・KAL 0.7.1の配布物、タグSHA、変更前後のソースを照合。`inventory093.log` のmacOS実収集は6プロセス正常終了、候補1,974、対象1,959、別OS割当3,278。同じ集合でsource・inventory・planの各digestを再導出。`admissionHead093.log` はコミット済み995入力と承認1件が一致。三OSの実行証明ではない。
+- `cases093.log` で履歴・Undoの固定24件を同じ順に実行し、各run内のソース・lock・実行体不変。`verifyRetry.log` の限定1件、関連40件、コア165件、egui 36+1+18件も成功。KAL 1,774件、ガバナンス177件、行数3,968件超過0。`consumerTests.log` は119件、`d2selected.log` は実名指定の公開条件負例11件成功。
+- `c80ef2be`: cfg所有範囲と分岐のvec復元を共通化。`verifyRetry.log` のPC選択76件に分割前22件と追加2件を含む（`splitRan.log`）。診断の空profileを実行対象なしとは扱わない。PC全件、C4・C5、D2受領、B6は別判定。
+- `eabadfd`・`e46111b`: `hostSurface.log` のapp 25・host 37は、標準出力に診断が挟まる2件も含め `surfaceIDs.log` で全ID一致。追加のhost 78は `hostExtras.log`。確定前の改名、同一フレームの色変更、検索フォーカス、未読込文書、診断失敗を検証。コミットの13件は `surfaceCommit.log` でSHA一致。
+- `ace5d50`・`22cc891`: `gateIds.log` で公開条件の全173 ID（1＋11＋161）一致。D2の環境、フレーム、入力の検査8件と同一バイナリの残る30件は `nativePolicy.log`・`workspaceCandidate.log`。旧名の拒否を含む。実IME受領書の発行ではない。
+- `verifyRetry.log` の中立API・下流・KUC契約・機能検査は終了0。13シナリオ、app 18、functional_editor 23、行番号の対照3件が成功。比較用lockの更新後、Linux推移依存4件の更新前。
+- `4b5e7940`: 主lockのLinux AccessKit経由4件だけを更新。`zbusTOMLFinal.log` は727パッケージの版・checksum以外の変更0。`zbusMetadata.log` はMSRV・配布元・両公開グラフを照合。`zHead.log` は995入力＋承認がGitと一致。`zbusJoin.log` はmacOSで候補1,974とOS割当5,237が不変。実行結果ではない。
+- `56ce997`・`0059b1c`: `finalZ.log` でLinux対象のaccesskit_unix、fmt・KAL、フレーム74、公開判定173、ファイル送信2、両crateのpackageが成功。`casesZ.log` は依存変更前後の24 IDと順序が一致、各実行中のsource・lock・app・hostが不変。
+- `prReviewMap.log` はDraft #16の未解決8件とテストを対応付けた。KDVの1件は12/29の結果。リモートのHEADは `3af8d35` のまま、返信・resolveは修正をpushした後。`poolZ.log` は専用登録0、driver SHA名0/3。`releaseInputsZ.log` の対象版とOpenSpec strictは終了0、現runのD2受領書がなく終了1。
+- `finalZ.log` は本体の公開dry-run・未公開検査まで終了0。正式な `release-blocker-audit` は終了1。タグ・GitHub Release・両crate未公開の4件に加え、KUC consumerのsource-closure原本不足とB6。全公開前検査の成功ではない。 `timingZ.log` の監査は266.443秒。
+- `07c10c6`: macOSの座標取得モジュールと再読取を修正。 `hostZ.log` は限定7件成功後、計測側が実行体パスを誤認。 `hostRetry.log` でCargoの実出力を採用し、限定7件と全lib 91件が同じ実行体で成功。 `admittedCommitZ.log` は承認込み996件をGitと照合。実窓やKatanA #336の検証とは別。
+- `5fe11b1`: 固定SDK照合後の分岐判定を `inspect-source-candidates` に追加。 `pcZ.log` は原本から構築したテスト用profileで全7,659件のID・並びを照合。実行義務23、テスト補助1、根拠未確定7,635。入替・埋込だけの検証結果を拒否。未解決の内容は不変。正式な同一runの分類および実行を代替しない。
+- `e98c8a4`・`20f4772`: `pcZ.log` は固定eguiと現行版の削除操作46件、入力と要件表57件に成功。 `liveIDsZ.log` で各ファイルのテスト名も比較。 `sizePC.log` は3,970件で200行超過0。旧静的一覧を現行の合格経路に戻さない。
+- `e997cdc`・`9295811`・`63d40fa`・`6222b9e`・`30f1979`: `pcJoinEnd.log` で1,346件から選んだ名前解決・登録・操作候補等168件成功、要収録1件、要件診断79件成功。`proofInventory.log` の要件一覧10件は既実行の内数。`pcZ.log` の8工程は終了0、外側は読取専用コピーの回収で終了1。 `cleanupPC.log`・`cleanupProof.log` で専用領域の回収と最小再現を確認。`rust-verify` のTMPDIRを上書きせず、RUNNER_TEMPを同じTMPDIRにする。
+- `48d23d9`: 分岐検査の1テスト内だけで検証済み参照を共有し、SDK不足時の拒否理由も検査。 `cmpPC.log` は同一コマンド・全1,346 ID・分岐3分類一致で301.212秒から257.188秒。
+- `7a115706`・`f2a23c01`・`f187ee51`: 添字と行番号の不正表記を拒否し、旧タスク・旧一覧を分離。`idProof.log` で従来1,346 IDの削除0、添字の負例1件を追加、関連23件成功。`archivedTask.log` は独立した旧タスクの11件。旧一覧7件は静的照合だけで、実行数に含めない。
+- D8 `pcReplay.log` の一括クローズ4操作で各16原本を取得。最初の結合は固定ソースとの対応が未生成で終了101。同一原本で `pcBinding.log` のemitとverifyを順に行い、同一IDの明示実行が成功。`mediaVerify.log`・`bulkProof.log` で12画像・8保存原本、16箇所、4候補、別操作12組の拒否を照合。正式な実IME・host証跡とは別。
+- `47e8588`・`8c1a592`・`79b1866`・`a6160e5`・`51b0e98`・`ba8dac1` で残り64ファイルを責務別に収録。`pcProof.log` はfmt・KAL、選択124＋27＋7件、旧失敗2件の限定再現に成功。`proof158.log` で分割前後のID照合、`committedProof.log` で検査時とGitの1,066ファイル（収集995＋承認を含む）が一致。作業ツリーの行数検査は3,971件、違反0。
+- `tmp/verification/parity/6751fd8eb6c44596ac5c571fafbbc4f4/` に検査時の入力と列挙、2件の再現原本と判定を保持。`f187ee51`＋当時の作業ツリー、lock `2b65c77d`、PC実行体 `3bf2e701`。全1,347＋46件は列挙であり全件実行ではない。正式検査では最終候補に対して再現から開始する。
+- C4 [file_openの25箇所](branch-execution-support.md#L175) は `route25Aligned.log` で固定Gitと照合。旧診断を三OSの正規入力に昇格させない。`osProbeNice.log` は現行CLIで不正UTF-8、別OS名、空文字を全件拒否し、出力ファイルなし。Justfileから参照する4レシピが追跡対象で、内容も検査時点と一致。
+- F3 `trailerPrefix.log` は `3af8d350..f187ee51` の397件中、`85933d7c`・`ac31dd3c` に `Downstream-Issue` なし。さらに `be313bf4..f791bdc3` の公開済みmaster 8件に `Issue` がなく、既存枝へのpush時に再検査される。`issuesNow.log` は13件すべてOPEN、必要な5件の依存情報あり。既存履歴やDraftの変更、別作業25ファイルの取り込みは未承認。検査を迂回しない。
+- `remoteFinal.log` は12/30 06:40 JSTに登録0・3 OSともready 0、driver SHA変数0、Floem #1086はOPEN。Draft #16のHEADは未反映で競合、タグ・GitHub Release・両crateは404。
+- `runners.log` と `stationVars.log` はKLE専用登録0台、リポジトリ変数のdriver SHA名0/3。手配は[KLE #11](https://github.com/yukiyukiyukihiro/katana-language-editor/issues/11#issuecomment-8121634524)で依頼済み。`issues093.log` のFloem HEAD 9e777069はwgpu 27.0。`sparsePublic.log` はタグ・Release・両crateの公開索引404。
 
 ## 分割・収集の再開地点
 
@@ -110,7 +135,7 @@ KRR のプロセス、ジョブ、target、キャッシュは触らない。ビ�
 - [x] B2 パス名共有後の通常・中間リンク・壊れたリンク・未登録・同長改変・親外・別OSパス、前profileの全イベント保存を検査。B1成功後にreadiness/process全18件、実収集と通常実行を同条件で通す。
 - [x] B3 A後の全変更の静的テスト定義、通常/専用main、OS正負割当、subTest、動的観測、コールバック、追加・削除・重複、初期化を独立レビュー。旧1,968件は照合記録であり固定閾値にしない。policy・schema・文書・補助原本を同期し、承認対象のみ `collection-admission.json` に反映。実行時の自動再生成は禁止。
 - [ ] B4 `collector-contract-preflight` → `isolated-runner-test` はmacOSで成功（旧 `governance-351.log`、更新後 `recheck.log` 終了0・711.168秒、実Git44件成功）。残りは三OSのnativeレポートとunion。必須ID×OS×入力の差分0、欠落・不正skip・別SHA・失敗を拒否。正式ログと実exitを保存。
-- [ ] B5 主workspace直接依存39件の最新安定版を照合（`afterDeps.log`）。公開KUC 0.9.2・KML 0.21.1・KAL 0.7.0。比較用のKatanA・egui・KDV・旧KMLを固定。oracle・history・history-lockedの `cargo tree --locked` が101（`oracle-351.log`、`oracle-353.log`）。`dryMainComp.log`、`dryComp.log`、`dryLocked.log` でKML、regex系3件、履歴用2件で各27追加を確認。親oracleのregexは比較元KatanAと共有（`comparison-impact-360.json`）。変更許可後は3 lockと収集対象を再審査し、独立manifest・JS・制約内推移依存、MSRV・機能・公開crate集合を再検証。通常更新はKATANA_REPO未設定。
+- [ ] B5 `registryFinal.log` は11 manifestのregistry直接依存39件とnpm 2件で差分0（KML 0.21.2）。`actionsLive.log` で外部7種の固定SHAを照合し `actionlint.log` 成功。`depAudit093.log` は独立host・整形のlocked tree成功。主lockのzbus系4件の更新と収集承認を反映。最終候補で全体検査・受入を行う。通常更新はKATANA_REPO未設定。
 - [ ] B6 Floem経由の旧 `block 0.1.6` 将来互換警告を現lockで解消・ゼロ証明。[Floem #1086](https://github.com/lapce/floem/issues/1086) は未解決。旧KLE #15の記録だけで判定しない。他repo変更は要求と受入条件のIssue経由だけ。
 - [ ] B7 9 workflowとローカルactionの全参照が対象。checkout 7.0.1、upload-artifact 7.0.2、download-artifact 8.0.2、setup-python 7.1.0、rust-cache 2.9.3、install-action 2.91.12、rust-toolchainの固定SHAを採用し7種照合、actionlint成功（`actNew.log`、`actionlint.log`）。最終版との対応、権限、複合処理の実体、条件、artifact名/上書き、固定参照、同一run、失敗伝播をactionlint・契約負例・実CIで保証。
 

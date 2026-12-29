@@ -11,8 +11,8 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <a href="https://github.com/HiroyukiFuruno/katana-language-editor/actions/workflows/test-and-build.yml"><img src="https://github.com/HiroyukiFuruno/katana-language-editor/actions/workflows/test-and-build.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/HiroyukiFuruno/katana-language-editor/releases/latest"><img src="https://img.shields.io/github/v/release/HiroyukiFuruno/katana-language-editor" alt="Latest Release"></a>
+  <a href="https://github.com/yukiyukiyukihiro/katana-language-editor/actions/workflows/test-and-build.yml"><img src="https://github.com/yukiyukiyukihiro/katana-language-editor/actions/workflows/test-and-build.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/yukiyukiyukihiro/katana-language-editor/releases/latest"><img src="https://img.shields.io/github/v/release/yukiyukiyukihiro/katana-language-editor" alt="Latest Release"></a>
   <a href="https://crates.io/crates/katana-language-editor"><img src="https://img.shields.io/crates/v/katana-language-editor.svg" alt="crates.io"></a>
 </p>
 
@@ -60,7 +60,7 @@ just storybook
 通常の依存更新に`KATANA_REPO`は不要です。KatanA checkoutを実際に検査する専用コマンドだけが要求します。
 Storybookは独立hostの専用demo文書を使用します。正式受入には自動検証と三OSの実入力証跡が必要です。
 
-全件parity検証を再開するときは、`just parity-verify-status` で前回の状態を確認し、
+全件parity検証を再開するときは、`just parity-status` で前回の状態を確認し、
 `just parity-verify-local` を使用します。既知の失敗を同じバイナリで先に再現する手順と、
 中断済み実行・旧ログの引き継ぎは [ローカル全件検証](scripts/diagnostics/README.md) を参照してください。
 

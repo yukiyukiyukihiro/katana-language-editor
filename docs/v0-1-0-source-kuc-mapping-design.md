@@ -257,6 +257,19 @@ does not gate KLE publication.
 保存原本のハッシュを独立に照合する。残る同じ文書の本文や選択・履歴観測を
 別のファイルから補完しない。出力済みの結合は上書きせず、検証時は原本から再計算する。
 
+ローカルでの収録順序（同一のソース、lock、固定SDK、専用の検査領域を使用）:
+
+1. 空のディレクトリを作り、正規化した絶対パスを `KLE_BULK_CLOSE_CAPTURE_ROOT` に設定する。
+   `KLE_BULK_CLOSE_{OTHERS,ALL,RIGHT,LEFT}_EVIDENCE_DIR` の4変数には、それぞれ配下の
+   `close-others`、`close-all`、`close-right`、`close-left` を設定する。子ディレクトリは作らない。
+2. `kle-storybook` の `storybook_actual_kuc_bulk_close_emits_four_independent_three_stage_media_cases`
+   を1件実行する。各操作に入力・適用・安定の3段階と状態記録の計16ファイルを必要とする。
+3. `katana-parity-check source-closure bind-bulk-close-diagnostic` に各操作の
+   `--case` と `--artifact-dir` を渡し、4操作とも `--operation emit` を実行した後、
+   同じ原本で `--operation verify` を実行する。一部でも失敗したら候補の検査へ進まない。
+4. 4つの結合ファイルを含む同じルートで、下記の候補結合テストを明示実行する。
+   収録直後に候補結合だけを実行しても、固定ソースとの結合がないため受理されない。
+
 `bulk-close-source-binding.json` は固定ソースとの整合を示す診断であり、実行元の認証、
 canonical leaf ID、三OS実IMEまたは正式な実行記録ではない。通常のfunctional intakeは
 この診断を受け付けない。閉じたプレビューの処理をローカルのタブ結果から推定しない。

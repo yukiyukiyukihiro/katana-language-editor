@@ -1,5 +1,11 @@
 # KLE v0.1.0 再開手順
 
+**2026-12-30: [公開作業一覧](../openspec/changes/v0-1-0-language-editor-extraction/release-execution-queue.md) のC4・C5から継続。**
+既存の `release/v0.1.0` で同一候補の分岐・流入辺・profileから実行義務と補助根拠を区別する。
+旧診断の空profileは対象外の証明にならない。A1の分割と比較用3 lockの更新は完了済み。
+全件parity検査はソースとlockを固定して `rtk proxy just parity-verify-local` を使い、
+登録済みの失敗を同じ実行ファイルで先に再現する。下記の中断記録は過去の経緯。
+
 2026-11-21、ユーザー指示により `release/v0.1.0` で中断。これはローカルの保存地点であり、
 v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](../openspec/changes/v0-1-0-language-editor-extraction/tasks.md) と
 [公開準備状況](v0-1-0-release-readiness.md) を参照。古い記録の KatanA 実ホスト E2E は、最新指示に従い公開後の #336 とする。
@@ -205,7 +211,7 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
   修正後の全件走行は別工程。古い成否と混ぜない。
 - [ローカル全件検証の入口](../scripts/diagnostics/README.md) を追加した。旧実行・中断・既知失敗を引き継ぎ、
   同じソース・lock・バイナリでのexact再現が前提。旧実行を登録し、重複起動の拒否も実行して確認した。
-  `just parity-verify-status` の `legacy-collected` は旧receiptが揃ったという意味で、全件合格ではない。
+  `just parity-status` の `legacy-collected` は旧receiptが揃ったという意味で、全件合格ではない。
 
 ## 検証済みと未検証
 
@@ -254,7 +260,7 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
 
    ```sh
    cd /Users/hiroyuki_furuno/works/private/katana-language-editor
-   rtk proxy just parity-verify-status
+   rtk proxy just parity-status
    rtk proxy just parity-verify-local
    ```
 
