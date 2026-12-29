@@ -83,6 +83,7 @@ mod qualified_action_binding;
 mod qualified_action_resolution;
 #[cfg(test)]
 mod qualified_action_tests;
+mod reference_number;
 pub(crate) mod requirement_binding;
 mod requirement_diagnostic;
 mod requirement_reference_catalog;

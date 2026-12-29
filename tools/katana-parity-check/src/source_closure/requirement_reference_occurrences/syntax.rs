@@ -1,4 +1,5 @@
 use super::CandidateKind;
+use crate::source_closure::reference_number::canonical_index;
 
 pub(super) fn classify(source: &str) -> CandidateKind {
     if let Some(directory) = source
@@ -79,10 +80,7 @@ fn plain_relative_path(value: &str) -> bool {
 }
 
 fn parse_line(value: &str) -> Option<usize> {
-    if value.starts_with('0') || !value.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    value.parse().ok()
+    canonical_index(value).filter(|line| *line != 0)
 }
 
 fn classify_file_symbol(source: &str, file_end: usize) -> CandidateKind {

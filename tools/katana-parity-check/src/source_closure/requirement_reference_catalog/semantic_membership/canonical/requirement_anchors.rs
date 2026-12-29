@@ -4,6 +4,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::validation_context::ValidationContext;
+use crate::source_closure::reference_number::canonical_index;
 use crate::source_closure::requirement_reference_catalog::{
     model::{Catalog, RequirementRow},
     semantic_membership::retention::Record,
@@ -93,7 +94,7 @@ impl<'a> CurrentRequirements<'a> {
 }
 
 fn pointer_index(pointer: &str, prefix: &str) -> Option<usize> {
-    pointer.strip_prefix(prefix)?.parse().ok()
+    canonical_index(pointer.strip_prefix(prefix)?)
 }
 
 fn unique_file_occurrence(row: &RequirementRow, path: &str, sha256: &str) -> Option<usize> {
@@ -108,4 +109,27 @@ fn unique_file_occurrence(row: &RequirementRow, path: &str, sha256: &str) -> Opt
         });
     let (ordinal, _) = matching.next()?;
     matching.next().is_none().then_some(ordinal)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ENTRIES, ROWS, pointer_index};
+
+    #[test]
+    fn retained_pointers_use_only_canonical_indices_in_the_expected_collection() {
+        for prefix in [ROWS, ENTRIES] {
+            for index in [0, 9, 10, usize::MAX] {
+                assert_eq!(
+                    pointer_index(&format!("{prefix}{index}"), prefix),
+                    Some(index)
+                );
+            }
+            for suffix in ["", "-1", "+1", "00", "01", " 1", "1/", "1.0", "x", ":"] {
+                assert_eq!(pointer_index(&format!("{prefix}{suffix}"), prefix), None);
+            }
+            let overflow = format!("{prefix}{}0", usize::MAX);
+            assert_eq!(pointer_index(&overflow, prefix), None);
+        }
+        assert_eq!(pointer_index(&format!("{ROWS}0"), ENTRIES), None);
+    }
 }
