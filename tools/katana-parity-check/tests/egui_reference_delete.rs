@@ -27,9 +27,9 @@ const EDIT_ID_SOURCE: &str = "fixed-egui-reference-delete";
 const REFERENCE_EGUI_VERSION: &str = "0.36.1";
 const REFERENCE_EGUI_CHECKSUM: &str =
     "c977ac91dfaa651633fd9722e4ce9ccb32cda4c748b89a5cb57e504036e37c13";
-const RUNTIME_EGUI_VERSION: &str = "0.38.0";
+const RUNTIME_EGUI_VERSION: &str = "0.38.1";
 const RUNTIME_EGUI_CHECKSUM: &str =
-    "e31ec8afef9124ff0d878187fc02023e61af8823e328bbefd4a4c2b112ca438b";
+    "45edb9465240e7d8b3837bacfeb690bce8bf9d8a63a02de7e6c1f8ae7285db26";
 const EGUI_SOURCE: &str = "registry+https://github.com/rust-lang/crates.io-index";
 
 fn key_event(key: Key) -> Event {

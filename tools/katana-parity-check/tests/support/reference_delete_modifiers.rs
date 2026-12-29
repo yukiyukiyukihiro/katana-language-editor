@@ -11,7 +11,6 @@ fn key_event(key: Key, modifiers: Modifiers) -> Event {
         modifiers,
     }
 }
-
 fn modifiers_with(alt: bool, ctrl: bool, mac_cmd: bool) -> Modifiers {
     Modifiers {
         alt,
@@ -21,6 +20,8 @@ fn modifiers_with(alt: bool, ctrl: bool, mac_cmd: bool) -> Modifiers {
         ..Modifiers::NONE
     }
 }
+
+include!("reference_delete_modifiers_absent.rs");
 
 #[test]
 fn alt_backspace_deletes_previous_word() -> Result<(), Box<dyn std::error::Error>> {
@@ -38,7 +39,6 @@ fn alt_backspace_deletes_previous_word() -> Result<(), Box<dyn std::error::Error
     assert!(result.changed);
     Ok(())
 }
-
 #[test]
 fn ctrl_delete_deletes_next_word() -> Result<(), Box<dyn std::error::Error>> {
     let result = observation(
@@ -183,21 +183,5 @@ fn ctrl_w_deletes_selection() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(result.text, "one  three");
     assert_eq!(result.cursor, cursor(4));
     assert!(result.changed);
-    Ok(())
-}
-
-#[test]
-fn modifier_absent_does_not_mutate_control_keys() -> Result<(), Box<dyn std::error::Error>> {
-    for key in [Key::H, Key::K, Key::U, Key::W] {
-        let result = observation(
-            "one two\nthree",
-            cursor(5),
-            Some(key_event(key, Modifiers::NONE)),
-            true,
-        )?;
-        assert_eq!(result.text, "one two\nthree");
-        assert_eq!(result.cursor, cursor(5));
-        assert!(!result.changed);
-    }
     Ok(())
 }
