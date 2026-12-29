@@ -2,6 +2,7 @@ use crate::consumer_artifact::consumer_artifact_execution::execute_all_stages;
 use crate::consumer_artifact::consumer_artifact_model::{
     ConsumerArtifactStageRequest, EVIDENCE_MANIFEST, EVIDENCE_SCHEMA, SourceLeafArtifactEvidence,
     SourceLeafArtifactEvidenceStage, SourceLeafArtifactPlan, validate_plan,
+    validate_v1_interaction,
 };
 use katana_ui_core::egui::text_command_surface::{
     ConsumerArtifactLeafId, ConsumerArtifactPlanIssuer, ConsumerArtifactPlanV2,
@@ -121,6 +122,7 @@ impl ConsumerArtifactRunner {
             .iter()
             .zip(leases)
             .map(|(stage, lease)| {
+                validate_v1_interaction(stage.interaction)?;
                 Ok(ConsumerArtifactStageBinding::from_host_projection_lease(
                     ConsumerArtifactLeafId::new(stage.leaf_id.clone())?,
                     KUC_ACTION_TARGET,

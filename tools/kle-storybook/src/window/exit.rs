@@ -58,10 +58,8 @@ pub(super) fn record_first(
 }
 
 pub(super) fn has_failure(slot: &Mutex<Option<WindowLifecycleFailure>>) -> bool {
-    match slot.lock() {
-        Ok(slot) => slot.is_some(),
-        Err(_) => true,
-    }
+    /* WHY: poison 時も失敗扱いとし、詳細は finish_native で回収する。 */
+    !matches!(slot.lock(), Ok(guard) if guard.is_none())
 }
 
 #[cfg(test)]

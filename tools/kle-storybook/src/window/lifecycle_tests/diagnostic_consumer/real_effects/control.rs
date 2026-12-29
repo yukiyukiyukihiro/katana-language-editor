@@ -154,7 +154,7 @@ fn observe_step(
             report.final_advance_closed = step == SELECTION_TRACE_FINAL_STEP && next.is_none();
             Ok(next)
         }
-        Err(_) => Ok(None),
+        Err(error) => Err(error.into()),
     }
 }
 

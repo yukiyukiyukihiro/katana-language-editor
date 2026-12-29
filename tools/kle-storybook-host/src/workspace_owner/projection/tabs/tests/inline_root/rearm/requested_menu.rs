@@ -19,7 +19,8 @@ fn inline_start_replaces_existing_tab_menu_and_clears_request_once() -> TestResu
     let before = capture(&scenario)?;
     open_tab_menu(&mut scenario)?;
     let requested = request_inline_rename(&scenario);
-    assert_pending_phase(&mut scenario, true, false)?;
+    // KUC の計測済み領域は初回から入力可能だが、開始通知は表示確定後。
+    assert_pending_phase(&mut scenario, false, true)?;
     assert_pending_phase(&mut scenario, false, true)?;
     assert_committed(&mut scenario, requested)?;
     assert_eq!(capture(&scenario)?, before);

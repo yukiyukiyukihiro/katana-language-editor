@@ -4,8 +4,9 @@ use super::relay::{DispatchGuard, RelayFailure};
 use crate::{TabDragAdmission, WorkspaceTabDragCheckpoint};
 use crate::{WorkspaceAppOwner, WorkspaceTabRejection};
 use katana_ui_core::egui::text_command_surface::{
-    TabStripInlineRenameStarted, TabStripProposal, TabStripProposalOperation,
-    TabStripProposalOrigin, TabStripProposalPort, TabStripProposalPortError,
+    TabStripInlineRenameStarted, TabStripProposal, TabStripProposalBatch,
+    TabStripProposalOperation, TabStripProposalOrigin, TabStripProposalPort,
+    TabStripProposalPortError,
 };
 use std::{cell::Cell, rc::Rc};
 
@@ -98,6 +99,35 @@ impl LeasePort {
 }
 
 impl TabStripProposalPort for LeasePort {
+    fn accepts_proposal_batches(&self) -> bool {
+        true
+    }
+
+    fn forward_proposal_batch(
+        &mut self,
+        batch: TabStripProposalBatch,
+    ) -> Result<(), TabStripProposalPortError> {
+        if let Some(activity) = &self.activity {
+            activity.set(true);
+        }
+        let session = Rc::clone(&self.session);
+        let _guard = DispatchGuard::enter(&session.dispatching)
+            .map_err(|error| self.record_delivery_fault(error))?;
+        self.validate_delivery(true)
+            .map_err(|error| self.record_validation_failure(error))?;
+        let proposals = batch
+            .into_proposals()
+            .into_iter()
+            .map(|proposal| {
+                session.relay(proposal).map_err(|error| match error {
+                    RelayFailure::Rejected(error) => error,
+                    RelayFailure::Fault(error) => self.record_delivery_fault(error),
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        self.with_current_port(|port| super::super::batch::forward(port, proposals))
+    }
+
     fn inline_rename_started(
         &mut self,
         receipt: TabStripInlineRenameStarted,

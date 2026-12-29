@@ -17,7 +17,7 @@ impl WorkspaceTabPort {
         Ok(queue_popup_action(owner, action))
     }
 
-    fn rename_candidate(
+    pub(super) fn rename_candidate(
         &self,
         owner: &WorkspaceAppOwner,
         target: &TabStripGroupTarget,
@@ -96,7 +96,7 @@ impl WorkspaceTabPort {
         Ok(queue_popup_action(owner, action))
     }
 
-    fn recolor_candidate(
+    pub(super) fn recolor_candidate(
         &self,
         owner: &WorkspaceAppOwner,
         target: &TabStripGroupTarget,

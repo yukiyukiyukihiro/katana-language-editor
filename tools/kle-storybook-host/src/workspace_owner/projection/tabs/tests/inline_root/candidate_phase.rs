@@ -33,8 +33,12 @@ fn assert_phase(
         .iter()
         .filter(|(_, node)| is_editor(node))
         .collect::<Vec<_>>();
-    assert!(matches!(editors.as_slice(), [(id, node)]
-        if node.value() == Some(name) && node.is_disabled() == disabled && (*id == tree.focus) == focused));
+    assert!(
+        matches!(editors.as_slice(), [(id, node)]
+        if node.value() == Some(name) && node.is_disabled() == disabled && (*id == tree.focus) == focused),
+        "expected disabled={disabled}, focused={focused}; editors={editors:?}, focus={:?}",
+        tree.focus
+    );
     Ok(())
 }
 
@@ -53,9 +57,17 @@ fn is_editor(node: &egui::accesskit::Node) -> bool {
 }
 
 pub(super) fn enabled_candidate(scenario: &mut Scenario, name: &str) -> TestResult {
-    let sizing = candidate_frame(scenario)?;
-    assert_phase(&sizing, name, true, false)?;
+    let initial = candidate_frame(scenario)?;
+    assert_phase(&initial, name, false, true)?;
+    assert_eq!(
+        scenario.owner.borrow().pending_inline_rename_group(),
+        Some("g")
+    );
     let enabled = candidate_frame(scenario)?;
+    assert_eq!(
+        scenario.owner.borrow().pending_inline_rename_group(),
+        Some("g")
+    );
     assert_phase(&enabled, name, false, true)
 }
 

@@ -153,24 +153,41 @@ pub(super) fn interaction_name(interaction: GenericInteractionClass) -> &'static
         GenericInteractionClass::Search => "search",
         GenericInteractionClass::ContextMenu => "context_menu",
         GenericInteractionClass::AccessibilityActivation => "accessibility_activation",
+        GenericInteractionClass::DiagnosticsScopeActivation => "diagnostics_scope_activation",
         GenericInteractionClass::ViewportResize => "viewport_resize",
         GenericInteractionClass::Clipboard => "clipboard",
     }
 }
 
 fn parse_interaction(value: &str) -> Result<GenericInteractionClass, Box<dyn std::error::Error>> {
-    match value {
-        "text_input" => Ok(GenericInteractionClass::TextInput),
-        "ime_commit" => Ok(GenericInteractionClass::ImeCommit),
-        "selection" => Ok(GenericInteractionClass::Selection),
-        "scroll" => Ok(GenericInteractionClass::Scroll),
-        "toolbar_activation" => Ok(GenericInteractionClass::ToolbarActivation),
-        "floating_toolbar" => Ok(GenericInteractionClass::FloatingToolbar),
-        "search" => Ok(GenericInteractionClass::Search),
-        "context_menu" => Ok(GenericInteractionClass::ContextMenu),
-        "accessibility_activation" => Ok(GenericInteractionClass::AccessibilityActivation),
-        "viewport_resize" => Ok(GenericInteractionClass::ViewportResize),
-        "clipboard" => Ok(GenericInteractionClass::Clipboard),
-        _ => Err(format!("unknown KUC generic interaction: {value}").into()),
+    use GenericInteractionClass as Interaction;
+    const INTERACTIONS: [Interaction; 12] = [
+        Interaction::TextInput,
+        Interaction::ImeCommit,
+        Interaction::Selection,
+        Interaction::Scroll,
+        Interaction::ToolbarActivation,
+        Interaction::FloatingToolbar,
+        Interaction::Search,
+        Interaction::ContextMenu,
+        Interaction::AccessibilityActivation,
+        Interaction::ViewportResize,
+        Interaction::Clipboard,
+        Interaction::DiagnosticsScopeActivation,
+    ];
+    let interaction = INTERACTIONS
+        .into_iter()
+        .find(|&interaction| interaction_name(interaction) == value)
+        .ok_or_else(|| format!("unknown KUC generic interaction: {value}"))?;
+    validate_v1_interaction(interaction)?;
+    Ok(interaction)
+}
+
+pub(super) fn validate_v1_interaction(
+    interaction: GenericInteractionClass,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if interaction == GenericInteractionClass::DiagnosticsScopeActivation {
+        return Err("diagnostics_scope_activation requires a scope target absent from v1".into());
     }
+    Ok(())
 }

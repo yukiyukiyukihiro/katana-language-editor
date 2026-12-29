@@ -53,6 +53,12 @@ fn acknowledged_request_can_be_rearmed_on_the_same_retained_root() -> TestResult
     scenario.owner.borrow_mut().pending_inline_rename_group = Some("g".into());
     let rearmed = project_and_show(&mut scenario)?;
     assert_editor(&rearmed, "Group", true)?;
+    assert_eq!(
+        scenario.owner.borrow().pending_inline_rename_group(),
+        Some("g")
+    );
+    let receipt = drive(&scenario.context, &mut scenario.root, Vec::new())?;
+    assert_editor(&receipt, "Group", true)?;
     assert_eq!(scenario.owner.borrow().pending_inline_rename_group(), None);
     assert!(scenario.log.drain().is_empty());
     assert_eq!(std::fs::read(&scenario.path)?, scenario.bytes);

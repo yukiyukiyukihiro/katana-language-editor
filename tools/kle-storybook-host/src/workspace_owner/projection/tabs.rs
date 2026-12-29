@@ -4,14 +4,16 @@ pub(in crate::workspace_owner::projection) use catalog::TabCatalog;
 #[cfg(test)]
 use katana_ui_core::egui::text_command_surface::TabStripProjectionLease;
 use katana_ui_core::egui::text_command_surface::{
-    TabStripCorrelation, TabStripInlineRenameStarted, TabStripProposal, TabStripProposalOperation,
-    TabStripProposalOrigin, TabStripProposalPort, TabStripProposalPortError,
+    TabStripCorrelation, TabStripInlineRenameStarted, TabStripProposal, TabStripProposalBatch,
+    TabStripProposalOperation, TabStripProposalOrigin, TabStripProposalPort,
+    TabStripProposalPortError,
 };
 #[cfg(test)]
 use std::rc::Rc;
 use std::{cell::RefCell, rc::Weak};
 
 mod arbitration;
+mod batch;
 mod catalog;
 mod creation;
 mod dispatch;
@@ -105,6 +107,17 @@ impl WorkspaceTabPort {
 }
 
 impl TabStripProposalPort for WorkspaceTabPort {
+    fn accepts_proposal_batches(&self) -> bool {
+        true
+    }
+
+    fn forward_proposal_batch(
+        &mut self,
+        batch: TabStripProposalBatch,
+    ) -> Result<(), TabStripProposalPortError> {
+        batch::forward(self, batch.into_proposals())
+    }
+
     fn inline_rename_started(
         &mut self,
         receipt: TabStripInlineRenameStarted,

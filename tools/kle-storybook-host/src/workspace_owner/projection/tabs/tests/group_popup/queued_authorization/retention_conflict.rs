@@ -36,6 +36,8 @@ fn own_recolor_keeps_popup_on_same_root_after_normal_synchronization() -> TestRe
 fn text_and_palette_release_in_one_frame_only_apply_recolor() -> TestResult {
     let mut scenario = Scenario::new()?;
     support::text_and_palette_release(&mut scenario)?;
+    assert_no_unconfirmed_proposal(&scenario);
+    drive(&scenario.context, &mut scenario.root, Vec::new())?;
     support::assert_queued(&scenario, &support::recolor());
     support::advance_applied(&scenario)?;
     for _ in 0..6 {
@@ -122,4 +124,16 @@ fn editor_value(node: &egui::accesskit::Node) -> Option<&str> {
     } else {
         None
     }
+}
+
+fn assert_no_unconfirmed_proposal(scenario: &Scenario) {
+    /* WHY: 確定前にどちらの候補も配送しない。次のフレームで一度だけ仲裁する。 */
+    assert!(scenario.log.drain().is_empty());
+    assert!(
+        scenario
+            .owner
+            .borrow()
+            .pending_group_popup_action()
+            .is_none()
+    );
 }

@@ -26,6 +26,27 @@ fn source_leaf_plan_rejects_invalid_bindings() -> Result<(), Box<dyn std::error:
     }
     Ok(())
 }
+
+#[test]
+fn v1_rejects_diagnostics_without_a_scope_target() -> Result<(), Box<dyn std::error::Error>> {
+    let name = super::consumer_artifact_model::interaction_name(
+        GenericInteractionClass::DiagnosticsScopeActivation,
+    );
+    assert_eq!(name, "diagnostics_scope_activation");
+    let result = validate_plan(source_plan(vec![stage("leaf-scope", name)])?);
+    assert!(matches!(result, Err(error) if error.to_string().contains("scope target")));
+    Ok(())
+}
+
+#[test]
+fn v1_round_trips_contract_interactions() -> Result<(), Box<dyn std::error::Error>> {
+    for interaction in GenericInteractionClass::FULL_EDITOR_SEQUENCE {
+        let name = super::consumer_artifact_model::interaction_name(interaction);
+        let validated = validate_plan(source_plan(vec![stage("leaf-roundtrip", name)])?)?;
+        assert_eq!(validated.stages[0].interaction, interaction);
+    }
+    Ok(())
+}
 fn duplicate_plan() -> Result<SourceLeafArtifactPlan, Box<dyn std::error::Error>> {
     source_plan(vec![
         stage("leaf-a", "text_input"),
