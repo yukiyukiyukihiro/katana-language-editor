@@ -1,5 +1,4 @@
 use super::requirement_reference_catalog::semantic_membership::canonical as semantic;
-use std::io::Write;
 use std::path::Path;
 
 use super::artifact_model::{BranchCatalogArtifact, LeafManifestArtifact, SourceClosureArtifact};
@@ -13,6 +12,8 @@ mod consumer_join;
 pub(super) mod host_effect_plan;
 #[path = "operational_generic_mapping/host_workflow_total.rs"]
 pub(super) mod host_workflow_total;
+mod output;
+use output::{canonical_json_bytes, write_json};
 
 pub(super) fn join_consumer_artifacts(options: &CliOptions) -> Result<(), String> {
     consumer_join::publish(options)
@@ -176,24 +177,6 @@ fn publish_enriched_manifest(
 fn read_json<T: serde::de::DeserializeOwned>(path: &Path, name: &str) -> Result<T, String> {
     let bytes = std::fs::read(path).map_err(|error| format!("failed to read {name}: {error}"))?;
     serde_json::from_slice(&bytes).map_err(|error| format!("failed to parse {name}: {error}"))
-}
-
-fn canonical_json_bytes<T: serde::Serialize>(value: &T, name: &str) -> Result<Vec<u8>, String> {
-    let mut bytes = serde_json::to_vec_pretty(value)
-        .map_err(|error| format!("failed to serialize {name}: {error}"))?;
-    bytes.push(b'\n');
-    Ok(bytes)
-}
-
-fn write_json<T: serde::Serialize>(path: &Path, value: &T, name: &str) -> Result<(), String> {
-    let bytes = canonical_json_bytes(value, name)?;
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(|error| format!("failed to create {name}: {error}"))?;
-    file.write_all(&bytes)
-        .map_err(|error| format!("failed to write {name}: {error}"))
 }
 
 #[cfg(test)]
