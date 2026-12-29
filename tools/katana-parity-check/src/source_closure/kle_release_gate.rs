@@ -23,7 +23,7 @@ pub(super) fn validate(
         evidence_bytes,
         source_closure_bytes,
     } = read_gate_inputs(artifacts, errors)?;
-    if is_consumer_evidence(&evidence_bytes) {
+    if is_consumer_evidence(&evidence_bytes, errors)? {
         return validate_consumer_evidence(
             &artifact_root,
             &evidence_bytes,
@@ -96,17 +96,17 @@ fn read_required_gate_file(
     }
 }
 
-fn is_consumer_evidence(evidence_bytes: &[u8]) -> bool {
-    serde_json::from_slice::<serde_json::Value>(evidence_bytes)
-        .ok()
-        .and_then(|value| {
-            value
-                .get("schema")
-                .and_then(serde_json::Value::as_str)
-                .map(str::to_owned)
-        })
-        .as_deref()
-        == Some("kle.consumer-release-evidence.v1")
+fn is_consumer_evidence(evidence_bytes: &[u8], errors: &mut Vec<String>) -> Option<bool> {
+    match serde_json::from_slice::<serde_json::Value>(evidence_bytes) {
+        Ok(value) => Some(
+            value.get("schema").and_then(serde_json::Value::as_str)
+                == Some("kle.consumer-release-evidence.v1"),
+        ),
+        Err(error) => {
+            errors.push(format!("invalid release evidence JSON: {error}"));
+            None
+        }
+    }
 }
 
 fn validate_consumer_evidence(

@@ -77,6 +77,21 @@ fn validate_schema_version(value: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Hash, Eq, PartialEq)]
+struct RootFingerprint {
+    schema_version: String,
+    katana_revision: String,
+    katana_tree_fingerprint: String,
+    katana_external_ui_fingerprint: String,
+    user_mandated_extensions_fingerprint: String,
+    source_universe_fingerprint: String,
+    requirement_source_aliases_fingerprint: String,
+    kle_tree_fingerprint: String,
+    kuc_tree_fingerprint: String,
+    release_profile_matrix_fingerprint: String,
+    generator_fingerprint: String,
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -100,19 +115,4 @@ mod tests {
             ));
         }
     }
-}
-
-#[derive(Hash, Eq, PartialEq)]
-struct RootFingerprint {
-    schema_version: String,
-    katana_revision: String,
-    katana_tree_fingerprint: String,
-    katana_external_ui_fingerprint: String,
-    user_mandated_extensions_fingerprint: String,
-    source_universe_fingerprint: String,
-    requirement_source_aliases_fingerprint: String,
-    kle_tree_fingerprint: String,
-    kuc_tree_fingerprint: String,
-    release_profile_matrix_fingerprint: String,
-    generator_fingerprint: String,
 }
