@@ -21,16 +21,10 @@ use selection_mutations::{
 };
 #[path = "tests/owner_wire.rs"]
 mod owner_wire;
+#[path = "tests/support.rs"]
+mod support;
 
-const INVENTORY_PRODUCER_COUNT: usize = 5;
-const INVENTORY_COMMAND_COUNT: usize = 47;
-const COMMAND_FIELD_COUNT: usize = 7;
-
-fn fixed() -> Result<VerifiedSourceBytes, String> {
-    let sdk = SdkSourceRoot::open(fixed_reference_root()?)?;
-    VerifiedSourceBytes::load(|path| sdk.read(path)).map_err(|error| error.to_string())
-}
-
+use support::{COMMAND_FIELD_COUNT, INVENTORY_COMMAND_COUNT, INVENTORY_PRODUCER_COUNT, fixed};
 #[test]
 fn pinned_raw_blob_rejects_forged_bytes_even_if_their_digest_is_known() -> Result<(), String> {
     let sdk = SdkSourceRoot::open(fixed_reference_root()?)?;

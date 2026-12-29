@@ -1,4 +1,7 @@
+#[path = "source_requirement_alias_ledger_tests_support.rs"]
+mod support;
 use super::source_requirement_alias_ledger::{AliasEntry, RequirementSourceAliasLedger};
+use support::*;
 
 const REQUIREMENTS: &str = "## Editor Parity Requirements\n| ID | Status | KatanA decisive branch |\n| --- | --- | --- |\n| `editor.one` | C/M | `text_edit.rs`, `ui.rs` |\n### Non-Aggregate Authoring Leaf Catalog\n";
 const UNIVERSE: &str = "crates/katana-ui/src/views/panels/editor/**\n";
@@ -26,41 +29,6 @@ fn aliases_require_exact_requirement_classification_and_source_root_coverage()
     Ok(())
 }
 
-fn assert_missing_source_classification_rejected() -> Result<(), Box<dyn std::error::Error>> {
-    let mut missing: serde_json::Value = serde_json::from_str(VALID)?;
-    missing["entries"]
-        .as_array_mut()
-        .ok_or("entries must be an array")?
-        .retain(|entry| entry["short_reference"] != "ui.rs");
-    assert!(matches!(
-        RequirementSourceAliasLedger::validate_coverage(
-            REQUIREMENTS,
-            UNIVERSE,
-            MANIFEST,
-            &serde_json::to_string(&missing)?,
-        ),
-        Err(error) if error.contains("unclassified requirement source: editor.one:ui.rs")
-    ));
-    Ok(())
-}
-
-fn assert_omitted_source_root_rejected() {
-    let direct_universe = "crates/katana-ui/src/views/panels/editor/text_edit.rs\ncrates/katana-ui/src/views/panels/editor/ui.rs\n";
-    let omitted_root = MANIFEST.replace(
-        "crates/katana-ui/src/views/panels/editor",
-        "crates/katana-ui/src/views/panels/problems",
-    );
-    assert!(matches!(
-        RequirementSourceAliasLedger::validate_coverage(
-            REQUIREMENTS,
-            direct_universe,
-            &omitted_root,
-            VALID,
-        ),
-        Err(error) if error.contains("absent from source-root manifest")
-    ));
-}
-
 #[test]
 fn checked_in_alias_ledger_classifies_every_short_requirement_reference()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -79,39 +47,6 @@ fn checked_in_alias_entries_are_structured_and_deterministic()
     Ok(())
 }
 
-fn assert_checked_in_entry_endpoints(entries: &[AliasEntry]) {
-    assert_eq!(
-        entries.first(),
-        Some(&AliasEntry {
-            requirement_id: "clipboard.text-copy-empty-selection".into(),
-            short_reference: "text_edit.rs".into(),
-            source_path: "crates/katana-ui/src/views/panels/editor/text_edit.rs".into(),
-        })
-    );
-    assert_eq!(
-        entries.last(),
-        Some(&AliasEntry {
-            requirement_id: "toolbar.viewport-clamp".into(),
-            short_reference: "toolbar_popup.rs".into(),
-            source_path: "crates/katana-ui/src/views/panels/editor/toolbar_popup.rs".into(),
-        })
-    );
-}
-
-fn assert_alias_entries_sorted(entries: &[AliasEntry]) {
-    assert!(entries.windows(2).all(|window| {
-        (
-            &window[0].requirement_id,
-            &window[0].short_reference,
-            &window[0].source_path,
-        ) <= (
-            &window[1].requirement_id,
-            &window[1].short_reference,
-            &window[1].source_path,
-        )
-    }));
-}
-
 #[test]
 fn fixture_alias_entries_are_independent_of_input_order_and_exclude_external_references()
 -> Result<(), Box<dyn std::error::Error>> {
@@ -128,51 +63,6 @@ fn fixture_alias_entries_are_independent_of_input_order_and_exclude_external_ref
     let entries = fixture_validated_entries(&requirements, &input)?;
     assert_fixture_alias_results(&entries, &original_entries);
     Ok(())
-}
-
-fn fixture_with_external_reference() -> Result<serde_json::Value, serde_json::Error> {
-    let mut input: serde_json::Value = serde_json::from_str(VALID)?;
-    input["non_katana_references"] = serde_json::json!([{
-        "requirement_id": "editor.one",
-        "short_reference": "external.rs",
-        "owner": "KUC",
-        "reason": "owned outside KatanA"
-    }]);
-    Ok(input)
-}
-
-fn fixture_validated_entries(
-    requirements: &str,
-    input: &serde_json::Value,
-) -> Result<Vec<AliasEntry>, Box<dyn std::error::Error>> {
-    RequirementSourceAliasLedger::validated_entries(
-        requirements,
-        UNIVERSE,
-        MANIFEST,
-        &serde_json::to_string(&input)?,
-    )
-    .map_err(|error| Box::<dyn std::error::Error>::from(std::io::Error::other(error)))
-}
-
-fn assert_fixture_alias_results(entries: &[AliasEntry], original_entries: &[AliasEntry]) {
-    assert_eq!(entries, original_entries);
-    assert_eq!(entries.len(), 2);
-    assert!(
-        entries
-            .iter()
-            .all(|entry| entry.short_reference != "external.rs")
-    );
-    assert!(entries.windows(2).all(|window| {
-        (
-            &window[0].requirement_id,
-            &window[0].short_reference,
-            &window[0].source_path,
-        ) <= (
-            &window[1].requirement_id,
-            &window[1].short_reference,
-            &window[1].source_path,
-        )
-    }));
 }
 
 #[test]
@@ -208,49 +98,6 @@ fn aliases_reject_duplicate_entries_and_cross_collection_classifications()
 -> Result<(), Box<dyn std::error::Error>> {
     assert_duplicate_alias_rejected()?;
     assert_cross_collection_alias_rejected()?;
-    Ok(())
-}
-
-fn assert_duplicate_alias_rejected() -> Result<(), Box<dyn std::error::Error>> {
-    let mut duplicate: serde_json::Value = serde_json::from_str(VALID)?;
-    let first_entry = duplicate["entries"]
-        .as_array()
-        .and_then(|entries| entries.first())
-        .cloned()
-        .ok_or("first entry missing")?;
-    duplicate["entries"]
-        .as_array_mut()
-        .ok_or("entries must be an array")?
-        .push(first_entry.clone());
-    assert!(matches!(
-        RequirementSourceAliasLedger::validate_coverage(
-            REQUIREMENTS,
-            UNIVERSE,
-            MANIFEST,
-            &serde_json::to_string(&duplicate)?,
-        ),
-        Err(error) if error.contains("duplicate alias classification")
-    ));
-    Ok(())
-}
-
-fn assert_cross_collection_alias_rejected() -> Result<(), Box<dyn std::error::Error>> {
-    let mut cross_collection_duplicate: serde_json::Value = serde_json::from_str(VALID)?;
-    cross_collection_duplicate["non_katana_references"] = serde_json::json!([{
-        "requirement_id": "editor.one",
-        "short_reference": "text_edit.rs",
-        "owner": "KUC",
-        "reason": "test"
-    }]);
-    assert!(matches!(
-        RequirementSourceAliasLedger::validate_coverage(
-            REQUIREMENTS,
-            UNIVERSE,
-            MANIFEST,
-            &serde_json::to_string(&cross_collection_duplicate)?,
-        ),
-        Err(error) if error.contains("duplicate alias classification")
-    ));
     Ok(())
 }
 

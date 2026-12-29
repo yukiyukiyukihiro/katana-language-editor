@@ -7,7 +7,8 @@ use crate::source_closure::source_anchor::spans::make_unresolved;
 
 impl<'ast> Visit<'ast> for AnchorScanner<'_> {
     fn visit_item(&mut self, item: &'ast Item) {
-        if enter_typed_item(self, item).is_err() {
+        if let Err(error) = enter_typed_item(self, item) {
+            self.span_error = Some(error);
             return;
         }
         visit_item_contents(self, item);
@@ -103,7 +104,7 @@ impl<'ast> Visit<'ast> for AnchorScanner<'_> {
     }
 }
 
-fn enter_typed_item(scanner: &mut AnchorScanner<'_>, item: &Item) -> Result<(), ()> {
+fn enter_typed_item(scanner: &mut AnchorScanner<'_>, item: &Item) -> Result<(), String> {
     let Some(typed) = &mut scanner.typed else {
         return Ok(());
     };
@@ -112,16 +113,12 @@ fn enter_typed_item(scanner: &mut AnchorScanner<'_>, item: &Item) -> Result<(), 
         Item::Impl(node) => Some(node),
         _ => None,
     };
-    if let Err(error) = typed.enter(
+    typed.enter(
         kind,
         name,
         crate::source_closure::source_anchor::typed_context::item_span(item),
         node,
-    ) {
-        scanner.span_error = Some(error);
-        return Err(());
-    }
-    Ok(())
+    )
 }
 
 fn leave_typed_item(scanner: &mut AnchorScanner<'_>) {

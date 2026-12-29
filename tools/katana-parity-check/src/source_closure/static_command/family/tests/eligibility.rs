@@ -26,28 +26,43 @@ fn source_derived_predicates_cover_all_48_independent_boolean_inputs() -> Result
     let commands = collect(&source, source.text(pins::FILE_COMMANDS)?)?;
     let mut checked = 0;
     for command in commands {
-        for workspace in [false, true] {
-            for active in [false, true] {
-                for recently_closed in [false, true] {
-                    let state = EligibilityInput {
-                        workspace,
-                        active,
-                        recently_closed,
-                    };
-                    let expected = match command.key {
-                        FileCommandKey::OpenWorkspace | FileCommandKey::OpenFileCurrent => true,
-                        FileCommandKey::CloseWorkspace => workspace,
-                        FileCommandKey::Save | FileCommandKey::CloseDocument => active,
-                        FileCommandKey::RestoreClosed => recently_closed,
-                    };
-                    assert_eq!(command.eligibility.accepts(state), expected);
-                    checked += 1;
-                }
-            }
-        }
+        checked += check_command_inputs(command);
     }
     assert_eq!(checked, 48);
     Ok(())
+}
+
+fn check_command_inputs(command: super::super::model::CommandEligibility) -> usize {
+    let mut checked = 0;
+    for (workspace, active, recently_closed) in boolean_inputs() {
+        let state = EligibilityInput {
+            workspace,
+            active,
+            recently_closed,
+        };
+        let expected = match command.key {
+            FileCommandKey::OpenWorkspace | FileCommandKey::OpenFileCurrent => true,
+            FileCommandKey::CloseWorkspace => workspace,
+            FileCommandKey::Save | FileCommandKey::CloseDocument => active,
+            FileCommandKey::RestoreClosed => recently_closed,
+        };
+        assert_eq!(command.eligibility.accepts(state), expected);
+        checked += 1;
+    }
+    checked
+}
+
+fn boolean_inputs() -> [(bool, bool, bool); 8] {
+    [
+        (false, false, false),
+        (false, false, true),
+        (false, true, false),
+        (false, true, true),
+        (true, false, false),
+        (true, false, true),
+        (true, true, false),
+        (true, true, true),
+    ]
 }
 
 #[test]
