@@ -11,6 +11,13 @@ fn lint(source: &str) -> Result<Vec<Violation>, syn::Error> {
 }
 
 #[test]
+fn inspects_nested_macro_tokens_even_if_not_an_expression_list() -> syn::Result<()> {
+    let source = r#"fn sample() { ui.label(concat!(name => ("hidden"))); }"#;
+    assert_eq!(lint(source)?.len(), 1);
+    Ok(())
+}
+
+#[test]
 fn detects_visible_strings() -> Result<(), syn::Error> {
     let violations = lint(
         r#"

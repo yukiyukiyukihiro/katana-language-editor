@@ -1,3 +1,5 @@
+use proc_macro2::TokenTree;
+
 pub struct AttributeOps;
 
 impl AttributeOps {
@@ -26,9 +28,10 @@ impl AttributeOps {
             return false;
         }
 
-        let Ok(syn::Meta::Path(path)) = attr.parse_args::<syn::Meta>() else {
+        let syn::Meta::List(list) = &attr.meta else {
             return false;
         };
-        path.is_ident("test")
+        let mut args = list.tokens.clone().into_iter();
+        matches!((args.next(), args.next()), (Some(TokenTree::Ident(name)), None) if name == "test")
     }
 }

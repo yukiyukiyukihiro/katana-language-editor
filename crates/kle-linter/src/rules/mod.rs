@@ -64,6 +64,11 @@ const RULE_COUNT: usize = 24;
 
 pub struct RuleRunner;
 
+#[cfg(test)]
+pub(crate) fn parse_fixture(source: &str) -> syn::Result<syn::File> {
+    syn::parse_file(source)
+}
+
 impl RuleRunner {
     pub fn check(workspace: &WorkspaceModel) -> Result<Vec<Violation>, KleLintError> {
         let mut violations = Vec::new();

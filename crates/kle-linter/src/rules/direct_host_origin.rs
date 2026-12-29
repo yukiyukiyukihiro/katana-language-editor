@@ -23,7 +23,12 @@ impl DirectHostOriginRule {
     pub(super) fn check(workspace: &WorkspaceModel) -> Result<Vec<Violation>, KleLintError> {
         let mut violations = Vec::new();
         for file in workspace.rust_files() {
-            if !is_target(workspace.root(), file.path()) {
+            let relative = file.path().strip_prefix(workspace.root()).map_err(|_| {
+                KleLintError::WorkspaceRoot {
+                    path: file.path().to_path_buf(),
+                }
+            })?;
+            if !is_target(relative) {
                 continue;
             }
             let mut visitor = Visitor::new(
@@ -37,12 +42,9 @@ impl DirectHostOriginRule {
     }
 }
 
-fn is_target(root: &Path, path: &Path) -> bool {
-    let Ok(relative) = path.strip_prefix(root) else {
-        return false;
-    };
-    let relative = relative.to_string_lossy();
-    UI_ROOTS.iter().any(|scope| relative.starts_with(scope)) && !is_test_file(relative.as_ref())
+fn is_target(relative: &Path) -> bool {
+    UI_ROOTS.iter().any(|scope| relative.starts_with(scope))
+        && !is_test_file(&relative.to_string_lossy().replace('\\', "/"))
 }
 
 fn is_test_file(relative: &str) -> bool {

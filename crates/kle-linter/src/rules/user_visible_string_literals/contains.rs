@@ -1,4 +1,4 @@
-use syn::parse::Parser;
+use proc_macro2::{TokenStream, TokenTree};
 use syn::visit::Visit;
 
 pub(super) fn contains_string_literal(expression: &syn::Expr) -> bool {
@@ -27,14 +27,15 @@ impl<'ast> Visit<'ast> for StringLiteralVisitor {
         ) {
             return;
         }
-        let Ok(arguments) =
-            syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated
-                .parse2(mac.tokens.clone())
-        else {
-            return;
-        };
-        for argument in &arguments {
-            self.visit_expr(argument);
-        }
+        self.found |= contains_literal_token(mac.tokens.clone());
     }
+}
+
+/* WHY: マクロ入力は式リストとは限らない。入れ子のトークンから表示文字列を調べる。 */
+fn contains_literal_token(tokens: TokenStream) -> bool {
+    tokens.into_iter().any(|token| match token {
+        TokenTree::Literal(literal) => matches!(syn::Lit::new(literal), syn::Lit::Str(_)),
+        TokenTree::Group(group) => contains_literal_token(group.stream()),
+        _ => false,
+    })
 }

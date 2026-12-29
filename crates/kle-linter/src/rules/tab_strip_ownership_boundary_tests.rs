@@ -2,21 +2,19 @@ use super::*;
 use std::path::Path;
 use syn::visit::Visit;
 
-fn lint(source: &str) -> Vec<Violation> {
-    let Ok(file) = syn::parse_file(source) else {
-        return Vec::new();
-    };
+fn lint(source: &str) -> syn::Result<Vec<Violation>> {
+    let file = crate::rules::parse_fixture(source)?;
     if patterns::is_cfg_test_file(&file.attrs) {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let mut visitor = Visitor::new("crates/katana-language-editor/src/fixture.rs".into());
     visitor.visit_file(&file);
-    visitor.violations
+    Ok(visitor.violations)
 }
 
 #[test]
-fn only_compile_time_test_only_files_are_test_scoped() {
-    assert!(lint("#![cfg(test)]\nuse host::WorkspaceTabOutcome;").is_empty());
+fn only_compile_time_test_only_files_are_test_scoped() -> syn::Result<()> {
+    assert!(lint("#![cfg(test)]\nuse host::WorkspaceTabOutcome;")?.is_empty());
     for condition in [
         "#![cfg(not(test))]",
         "#![cfg(any(test, feature = \"runtime\"))]",
@@ -26,16 +24,15 @@ fn only_compile_time_test_only_files_are_test_scoped() {
     ] {
         let source = format!("{condition}\nuse host::WorkspaceTabOutcome;");
         assert!(
-            !lint(&source).is_empty(),
+            !lint(&source)?.is_empty(),
             "runtime source accepted: {source}"
         );
     }
-    assert!(!lint("#[cfg(test)] fn fixture() {} use host::WorkspaceTabOutcome;").is_empty());
+    assert!(!lint("#[cfg(test)] fn fixture() {} use host::WorkspaceTabOutcome;")?.is_empty());
+    Ok(())
 }
 
-#[test]
-fn accepts_opaque_projection_scenario_and_closed_receipt_transit() {
-    let source = r#"
+const OPAQUE_TRANSIT: &str = r#"
         use katana_ui_core::text_command_surface::{
             EguiTextCommandSurfaceHostProjectionLease,
             EguiTextCommandSurfaceRootEventDispatchReceipt,
@@ -58,20 +55,25 @@ fn accepts_opaque_projection_scenario_and_closed_receipt_transit() {
             FullTextCommandSurfaceScenarioId::WorkspaceTabs
         }
     "#;
+
+#[test]
+fn accepts_opaque_projection_scenario_and_closed_receipt_transit() -> syn::Result<()> {
+    let violations = lint(OPAQUE_TRANSIT)?;
     assert!(
-        lint(source).is_empty(),
-        "unexpected violations: {:?}",
-        lint(source)
+        violations.is_empty(),
+        "unexpected violations: {violations:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn accepts_unrelated_workspace_search_names() {
-    assert!(lint("enum WorkspaceSearchOpen { Available } fn search() {}").is_empty());
+fn accepts_unrelated_workspace_search_names() -> syn::Result<()> {
+    assert!(lint("enum WorkspaceSearchOpen { Available } fn search() {}")?.is_empty());
+    Ok(())
 }
 
 #[test]
-fn rejects_tab_and_group_internals() {
+fn rejects_tab_and_group_internals() -> syn::Result<()> {
     for source in [
         "struct WorkspaceTabState { tab_id: String, group_index: usize }",
         "struct CloseableTabAdapter;",
@@ -83,29 +85,32 @@ fn rejects_tab_and_group_internals() {
         "use katana_ui_core::egui::text_command_surface::TabStripMenuOperation;",
         "fn group_name_input(value: String) { let _ = value; }",
     ] {
-        assert!(!lint(source).is_empty(), "accepted: {source}");
+        assert!(!lint(source)?.is_empty(), "accepted: {source}");
     }
+    Ok(())
 }
 
 #[test]
-fn rejects_direct_egui_tab_rendering_and_raw_colors() {
+fn rejects_direct_egui_tab_rendering_and_raw_colors() -> syn::Result<()> {
     for source in [
         "fn render_tabs(ui: &mut egui::Ui) { ui.button(\"Tab\"); }",
         "fn tab_view(ui: &mut egui::Ui) { ui.horizontal(|ui| { ui.label(\"x\"); }); }",
         "fn tab_colors() { let _ = \"#ff00aa\"; }",
     ] {
-        assert!(!lint(source).is_empty(), "accepted: {source}");
+        assert!(!lint(source)?.is_empty(), "accepted: {source}");
     }
+    Ok(())
 }
 
 #[test]
-fn does_not_inspect_cfg_test_modules() {
+fn does_not_inspect_cfg_test_modules() -> syn::Result<()> {
     let source = "#[cfg(test)] mod tests { struct WorkspaceTabState { tab_id: usize } }";
+    let violations = lint(source)?;
     assert!(
-        lint(source).is_empty(),
-        "unexpected violations: {:?}",
-        lint(source)
+        violations.is_empty(),
+        "unexpected violations: {violations:?}"
     );
+    Ok(())
 }
 
 #[test]

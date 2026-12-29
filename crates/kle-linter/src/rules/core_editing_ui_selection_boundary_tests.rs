@@ -1,7 +1,7 @@
 use super::tests::lint;
 
 #[test]
-fn opaque_kuc_selection_state_cannot_enter_neutral_semantics() {
+fn opaque_kuc_selection_state_cannot_enter_neutral_semantics() -> syn::Result<()> {
     let rejected = [
         "use katana_ui_core::egui::text_command_surface::KucUiSelectionSnapshot;",
         "struct EditingHistory { saved: Option<KucUiSelectionSnapshot> }",
@@ -15,10 +15,11 @@ fn opaque_kuc_selection_state_cannot_enter_neutral_semantics() {
                 format!("crates/katana-language-editor/src/{root}/module.rs"),
             ] {
                 assert!(
-                    !lint(&path, source).is_empty(),
+                    !lint(&path, source)?.is_empty(),
                     "accepted in {path}: {source}"
                 );
             }
         }
     }
+    Ok(())
 }

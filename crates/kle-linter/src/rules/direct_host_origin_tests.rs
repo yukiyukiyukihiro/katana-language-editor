@@ -6,8 +6,11 @@ const PROJECTION: &str = "/fixture/tools/kle-storybook-host/src/projection/route
 const HISTORY_TEST: &str = "/fixture/tools/kle-storybook-host/src/history_input/tests.rs";
 
 fn lint(source: &str, path: &str) -> syn::Result<Vec<Violation>> {
-    let file = syn::parse_file(source)?;
-    if !is_target(Path::new(ROOT), Path::new(path)) {
+    let file = crate::rules::parse_fixture(source)?;
+    let relative = Path::new(path)
+        .strip_prefix(ROOT)
+        .map_err(|error| syn::Error::new(proc_macro2::Span::call_site(), error))?;
+    if !is_target(relative) {
         return Ok(Vec::new());
     }
     let mut visitor = Visitor::new(path.into(), origins::Origins::from_file(&file));

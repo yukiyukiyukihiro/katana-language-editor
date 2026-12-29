@@ -1,32 +1,31 @@
 use super::*;
 use syn::visit::Visit;
 
-fn lint(source: &str) -> Vec<Violation> {
-    let Ok(file) = syn::parse_file(source) else {
-        return Vec::new();
-    };
+fn lint(source: &str) -> syn::Result<Vec<Violation>> {
+    let file = crate::rules::parse_fixture(source)?;
     let mut visitor = Visitor::new("fixture.rs".into());
     visitor.visit_file(&file);
-    visitor.violations
+    Ok(visitor.violations)
 }
 
 #[test]
-fn accepts_opaque_host_projection_lease_forwarding() {
+fn accepts_opaque_host_projection_lease_forwarding() -> syn::Result<()> {
     let source = r#"
         use katana_ui_core::text_command_surface::EguiTextCommandSurfaceHostProjectionLease;
         fn attach(lease: EguiTextCommandSurfaceHostProjectionLease) {
             host.attach_projection_lease(lease);
         }
     "#;
+    let violations = lint(source)?;
     assert!(
-        lint(source).is_empty(),
-        "unexpected violations: {:?}",
-        lint(source)
+        violations.is_empty(),
+        "unexpected violations: {violations:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn rejects_fully_qualified_source_address_symbols() {
+fn rejects_fully_qualified_source_address_symbols() -> syn::Result<()> {
     for source in [
         "fn f() { let _ = katana_ui_core::text_command_surface::SourceAddressProjectionLease::new(); }",
         "fn f(value: katana_ui_core::text_command_surface::SourceAddressSubmission) { let _ = value; }",
@@ -34,23 +33,25 @@ fn rejects_fully_qualified_source_address_symbols() {
         "enum SourceAddressEvent { Submitted }",
         "impl katana_ui_core::text_command_surface::SourceAddressStrip { fn render(&self) {} }",
     ] {
-        assert!(!lint(source).is_empty(), "accepted: {source}");
+        assert!(!lint(source)?.is_empty(), "accepted: {source}");
     }
+    Ok(())
 }
 
 #[test]
-fn rejects_imported_and_renamed_source_address_symbols() {
+fn rejects_imported_and_renamed_source_address_symbols() -> syn::Result<()> {
     for source in [
         "use katana_ui_core::text_command_surface::{SourceAddressStrip, SourceAddressEntry};",
         "use katana_ui_core::text_command_surface::SourceAddressSubmissionPort as Port;",
         "use katana_ui_core::text_command_surface::SourceAddressAction;",
     ] {
-        assert!(!lint(source).is_empty(), "accepted: {source}");
+        assert!(!lint(source)?.is_empty(), "accepted: {source}");
     }
+    Ok(())
 }
 
 #[test]
-fn rejects_url_action_and_file_path_construction() {
+fn rejects_url_action_and_file_path_construction() -> syn::Result<()> {
     for source in [
         "use url::Url; fn f(value: Url) { let _ = value; }",
         "fn f(value: Url) { let _ = value.join(\"child\"); }",
@@ -61,22 +62,24 @@ fn rejects_url_action_and_file_path_construction() {
         "fn parse_file_url(value: &str) { let _ = value; }",
         "fn f() { let _ = \"file:///tmp/a.md\"; }",
     ] {
-        assert!(!lint(source).is_empty(), "accepted: {source}");
+        assert!(!lint(source)?.is_empty(), "accepted: {source}");
     }
+    Ok(())
 }
 
 #[test]
-fn rejects_direct_egui_source_address_construction() {
+fn rejects_direct_egui_source_address_construction() -> syn::Result<()> {
     for source in [
         "fn render_source_address(ui: &mut egui::Ui) { ui.add(egui::TextEdit::singleline(&mut String::new())); }",
         "fn source_address_controls(ui: &mut egui::Ui) { ui.button(\"Open\"); }",
     ] {
-        assert!(!lint(source).is_empty(), "accepted: {source}");
+        assert!(!lint(source)?.is_empty(), "accepted: {source}");
     }
+    Ok(())
 }
 
 #[test]
-fn accepts_generic_egui_and_opaque_source_words_outside_forbidden_contracts() {
+fn accepts_generic_egui_and_opaque_source_words_outside_forbidden_contracts() -> syn::Result<()> {
     let source = r#"
         fn render(ui: &mut egui::Ui) {
             ui.button("Generic");
@@ -85,11 +88,12 @@ fn accepts_generic_egui_and_opaque_source_words_outside_forbidden_contracts() {
             host.forward(lease);
         }
     "#;
+    let violations = lint(source)?;
     assert!(
-        lint(source).is_empty(),
-        "unexpected violations: {:?}",
-        lint(source)
+        violations.is_empty(),
+        "unexpected violations: {violations:?}"
     );
+    Ok(())
 }
 
 #[test]
