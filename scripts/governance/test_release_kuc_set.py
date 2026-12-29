@@ -62,7 +62,11 @@ class KucReleaseSetTests(unittest.TestCase):
             )
 
     def test_rejects_old_and_unapproved_exact_versions(self):
-        for version in ("=0.4.2", "=0.4.4", "=0.4.5", "=0.5.0", "=0.5.1", "0.4.4", "0.5.1", "=0.6.0", "=0.6.1", "0.6.1", "=0.7.8", "0.7.8", "=0.8.2", "0.8.2"):
+        for version in (
+            "=0.4.2", "=0.4.4", "=0.4.5", "=0.5.0", "=0.5.1", "0.4.4", "0.5.1",
+            "=0.6.0", "=0.6.1", "0.6.1", "=0.7.8", "0.7.8", "=0.8.2", "0.8.2",
+            "=0.8.4", "0.8.4", "=0.9.0", "0.9.0", "=0.9.1", "0.9.1", "0.9.2",
+        ):
             with self.subTest(version=version), self.assertRaises(kuc_release_set.PolicyError):
                 kuc_release_set.validate_manifest(manifest(version))
 

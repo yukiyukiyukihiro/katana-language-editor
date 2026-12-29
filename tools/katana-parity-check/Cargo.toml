@@ -10,7 +10,7 @@ description = "Release blocker check for KatanA editor parity verification cover
 publish = false
 
 [dependencies]
-flate2 = "1.1.11"
+flate2 = "1.2.0"
 gix-hash = { version = "=0.29.0", default-features = false, features = ["sha1"] }
 gix-object = { version = "=0.67.0", default-features = false, features = ["sha1"] }
 gix-odb = { version = "=0.88.0", default-features = false, features = ["sha1"] }
