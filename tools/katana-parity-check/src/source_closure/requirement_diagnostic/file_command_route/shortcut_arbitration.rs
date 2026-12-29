@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use proc_macro2::TokenStream;
+pub(in crate::source_closure) use super::super::route_syntax::tokens;
 use serde::Serialize;
 use syn::{Block, File, spanned::Spanned};
 
@@ -175,12 +175,6 @@ fn verify_statements(
         }
     }
     Ok(())
-}
-
-pub(in crate::source_closure) fn tokens(text: &str) -> Result<String, String> {
-    text.parse::<TokenStream>()
-        .map(|tokens| tokens.to_string())
-        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

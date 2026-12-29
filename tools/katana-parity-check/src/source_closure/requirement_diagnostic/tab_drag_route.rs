@@ -1,6 +1,7 @@
 #[path = "tab_drag_route/ast.rs"]
 mod ast;
-use ast::{find_if, find_statement, method};
+use super::route_syntax::{matches_tokens, method};
+use ast::{find_if, find_statement};
 
 const CALLER: &str = "crates/katana-ui/src/views/top_bar/tab_bar/tab_item/mod.rs";
 const WRAPPER: &str = "crates/katana-ui/src/views/top_bar/tab_bar/tab_item/drag.rs";
@@ -44,16 +45,6 @@ fn span(path: &'static str, distinction: &'static str, span: proc_macro2::Span) 
         end_line: end.line,
         end_column: end.column + 1,
     }
-}
-
-fn matches_tokens(span: proc_macro2::Span, expected: &str) -> bool {
-    let actual = span
-        .source_text()
-        .and_then(|value| value.parse::<proc_macro2::TokenStream>().ok());
-    let Ok(expected) = expected.parse::<proc_macro2::TokenStream>() else {
-        return false;
-    };
-    actual.is_some_and(|value| value.to_string() == expected.to_string())
 }
 
 fn verify(caller: &str, wrapper: &str, route: &str) -> Result<Vec<RouteSpan>, String> {

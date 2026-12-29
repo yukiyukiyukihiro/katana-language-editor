@@ -1,3 +1,4 @@
+use super::super::route_syntax::{source_tokens, tokens};
 use syn::spanned::Spanned;
 
 use super::{FILE_COMMANDS, INVENTORY, SHORTCUTS, UPDATE};
@@ -27,11 +28,8 @@ fn anchor(path: &'static str, distinction: &'static str, span: proc_macro2::Span
 
 fn contains_tokens(source: &str, expected: &str) -> Result<proc_macro2::Span, String> {
     let file = syn::parse_file(source).map_err(|error| error.to_string())?;
-    let expected = expected
-        .parse::<proc_macro2::TokenStream>()
-        .map_err(|error| error.to_string())?
-        .to_string();
-    let matches = source_blocks_containing(&file, &expected);
+    let expected = tokens(expected)?;
+    let matches = source_blocks_containing(&file, &expected)?;
     match matches.as_slice() {
         [span] => Ok(*span),
         _ => Err(format!(
@@ -41,27 +39,29 @@ fn contains_tokens(source: &str, expected: &str) -> Result<proc_macro2::Span, St
     }
 }
 
-fn source_blocks_containing(file: &syn::File, expected: &str) -> Vec<proc_macro2::Span> {
-    file.items
-        .iter()
-        .flat_map(|item| match item {
-            syn::Item::Impl(item) => item
-                .items
-                .iter()
-                .filter_map(|member| match member {
-                    syn::ImplItem::Fn(method) => Some(method.block.span()),
-                    _ => None,
-                })
-                .collect::<Vec<_>>(),
-            syn::Item::Fn(function) => vec![function.block.span()],
-            _ => Vec::new(),
-        })
-        .filter(|span| {
-            span.source_text()
-                .and_then(|text| text.parse::<proc_macro2::TokenStream>().ok())
-                .is_some_and(|tokens| tokens.to_string().contains(expected))
-        })
-        .collect()
+fn source_blocks_containing(
+    file: &syn::File,
+    expected: &str,
+) -> Result<Vec<proc_macro2::Span>, String> {
+    let blocks = file.items.iter().flat_map(|item| match item {
+        syn::Item::Impl(item) => item
+            .items
+            .iter()
+            .filter_map(|member| match member {
+                syn::ImplItem::Fn(method) => Some(method.block.span()),
+                _ => None,
+            })
+            .collect::<Vec<_>>(),
+        syn::Item::Fn(function) => vec![function.block.span()],
+        _ => Vec::new(),
+    });
+    let mut matches = Vec::new();
+    for span in blocks {
+        if source_tokens(span)?.contains(expected) {
+            matches.push(span);
+        }
+    }
+    Ok(matches)
 }
 
 pub(super) fn verify(

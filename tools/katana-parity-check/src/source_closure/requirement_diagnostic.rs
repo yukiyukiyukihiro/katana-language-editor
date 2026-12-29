@@ -20,6 +20,7 @@ mod preview_side_rail;
 mod problems_panel;
 mod reviewed_source;
 mod root;
+mod route_syntax;
 mod scroll_lifecycle;
 mod source_address_route;
 mod source_scan;

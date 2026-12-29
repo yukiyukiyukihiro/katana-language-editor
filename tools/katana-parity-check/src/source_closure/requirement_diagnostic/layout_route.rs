@@ -50,68 +50,27 @@ fn anchor(path: &'static str, distinction: &'static str, span: proc_macro2::Span
     }
 }
 
-fn method<'a>(file: &'a syn::File, name: &str) -> Result<&'a syn::ImplItemFn, String> {
-    let found = file
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            syn::Item::Impl(item) => Some(item),
-            _ => None,
-        })
-        .flat_map(|item| item.items.iter())
-        .filter_map(|item| match item {
-            syn::ImplItem::Fn(method) if method.sig.ident == name => Some(method),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    match found.as_slice() {
-        [method] => Ok(method),
-        _ => Err(format!("expected one method {name}, found {}", found.len())),
-    }
-}
+use super::route_syntax::{matches_tokens, method};
 
 fn statement(block: &syn::Block, expected: &str) -> Result<proc_macro2::Span, String> {
-    let expected = expected
-        .parse::<proc_macro2::TokenStream>()
-        .map_err(|e| e.to_string())?
-        .to_string();
-    block
-        .stmts
-        .iter()
-        .find(|stmt| {
-            stmt.span()
-                .source_text()
-                .and_then(|s| s.parse::<proc_macro2::TokenStream>().ok())
-                .is_some_and(|tokens| tokens.to_string() == expected)
-        })
-        .map(Spanned::span)
-        .ok_or_else(|| format!("required AST statement missing: {expected}"))
+    for statement in &block.stmts {
+        if matches_tokens(statement.span(), expected)? {
+            return Ok(statement.span());
+        }
+    }
+    Err(format!("required AST statement missing: {expected}"))
 }
 
 fn then_block<'a>(method: &'a syn::ImplItemFn, expected: &str) -> Result<&'a syn::Block, String> {
-    let expected = expected
-        .parse::<proc_macro2::TokenStream>()
-        .map_err(|error| error.to_string())?;
-    method
-        .block
-        .stmts
-        .iter()
-        .filter_map(|stmt| match stmt {
-            syn::Stmt::Expr(syn::Expr::If(branch), _) if branch.else_branch.is_some() => {
-                Some(branch)
-            }
-            _ => None,
-        })
-        .find(|branch| {
-            branch
-                .cond
-                .span()
-                .source_text()
-                .and_then(|text| text.parse::<proc_macro2::TokenStream>().ok())
-                .is_some_and(|tokens| tokens.to_string() == expected.to_string())
-        })
-        .map(|branch| &branch.then_branch)
-        .ok_or_else(|| format!("required layout condition missing: {expected}"))
+    for statement in &method.block.stmts {
+        let syn::Stmt::Expr(syn::Expr::If(branch), _) = statement else {
+            continue;
+        };
+        if branch.else_branch.is_some() && matches_tokens(branch.cond.span(), expected)? {
+            return Ok(&branch.then_branch);
+        }
+    }
+    Err(format!("required layout condition missing: {expected}"))
 }
 
 fn verify(state: &str, mutation: &str, reopen: &str, reset: &str) -> Result<Vec<Anchor>, String> {

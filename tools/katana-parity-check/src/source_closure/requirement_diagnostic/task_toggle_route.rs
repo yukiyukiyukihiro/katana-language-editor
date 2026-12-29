@@ -33,49 +33,20 @@ fn span(path: &'static str, distinction: &'static str, span: proc_macro2::Span) 
     }
 }
 
-fn matches_tokens(span: proc_macro2::Span, expected: &str) -> bool {
-    let actual = span
-        .source_text()
-        .and_then(|value| value.parse::<proc_macro2::TokenStream>().ok());
-    let Ok(expected) = expected.parse::<proc_macro2::TokenStream>() else {
-        return false;
-    };
-    actual.is_some_and(|value| value.to_string() == expected.to_string())
-}
+use super::route_syntax::{TokenScan, method};
 
-fn method<'a>(file: &'a syn::File, name: &str) -> Result<&'a syn::ImplItemFn, String> {
-    let methods = file
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            syn::Item::Impl(item) => Some(item),
-            _ => None,
-        })
-        .flat_map(|item| item.items.iter())
-        .filter_map(|item| match item {
-            syn::ImplItem::Fn(method) if method.sig.ident == name => Some(method),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    match methods.as_slice() {
-        [method] => Ok(method),
-        _ => Err(format!(
-            "expected one method {name}, found {}",
-            methods.len()
-        )),
-    }
-}
-
+#[derive(Default)]
 struct ToggleArmFinder {
+    scan: TokenScan,
     matches: Vec<proc_macro2::Span>,
 }
 
 impl<'ast> Visit<'ast> for ToggleArmFinder {
     fn visit_arm(&mut self, arm: &'ast syn::Arm) {
-        if matches_tokens(
+        if self.scan.matches(
             arm.pat.span(),
             "AppAction::ToggleTaskList { global_index, new_state, }",
-        ) && matches_tokens(
+        ) && self.scan.matches(
             arm.body.span(),
             "self.handle_toggle_task_list(global_index, new_state)",
         ) {
@@ -85,48 +56,39 @@ impl<'ast> Visit<'ast> for ToggleArmFinder {
     }
 }
 
+#[derive(Default)]
 struct HandlerRoutes {
+    scan: TokenScan,
     active_doc_missing: Vec<proc_macro2::Span>,
     span_missing: Vec<proc_macro2::Span>,
     invalid_range: Vec<proc_macro2::Span>,
     replace_range: Vec<proc_macro2::Span>,
 }
 
-impl HandlerRoutes {
-    fn new() -> Self {
-        Self {
-            active_doc_missing: Vec::new(),
-            span_missing: Vec::new(),
-            invalid_range: Vec::new(),
-            replace_range: Vec::new(),
-        }
-    }
-}
-
 impl<'ast> Visit<'ast> for HandlerRoutes {
     fn visit_expr_if(&mut self, branch: &'ast syn::ExprIf) {
-        if matches_tokens(
+        if self.scan.matches(
             branch.cond.span(),
             "let Some(doc) = self.state.active_document_mut()",
         ) && branch
             .else_branch
             .as_ref()
-            .is_some_and(|(_, expr)| matches_tokens(expr.span(), "{ return; }"))
+            .is_some_and(|(_, expr)| self.scan.matches(expr.span(), "{ return; }"))
         {
             self.active_doc_missing.push(branch.span());
         }
-        if matches_tokens(
+        if self.scan.matches(
             branch.cond.span(),
             "let Some(span) = spans.get(global_index)",
         ) && branch.else_branch.is_some()
         {
             self.span_missing.push(branch.span());
         }
-        if matches_tokens(
+        if self.scan.matches(
             branch.cond.span(),
             "span.start <= span.end && span.end <= doc.buffer.len()",
         ) && branch.else_branch.is_none()
-            && matches_tokens(
+            && self.scan.matches(
                 branch.then_branch.span(),
                 "{ doc.buffer.replace_range(span.clone(), &replacement); doc.is_dirty = true; }",
             )
@@ -138,7 +100,7 @@ impl<'ast> Visit<'ast> for HandlerRoutes {
 
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         if call.method == "replace_range"
-            && matches_tokens(
+            && self.scan.matches(
                 call.span(),
                 "doc.buffer.replace_range(span.clone(), &replacement)",
             )
@@ -162,15 +124,15 @@ fn unique_span(
 fn verify(dispatch: &str, handler: &str) -> Result<Vec<RouteSpan>, String> {
     let dispatch = syn::parse_file(dispatch).map_err(|error| error.to_string())?;
     let handler = syn::parse_file(handler).map_err(|error| error.to_string())?;
-    let mut dispatch_finder = ToggleArmFinder {
-        matches: Vec::new(),
-    };
+    let mut dispatch_finder = ToggleArmFinder::default();
     dispatch_finder.visit_file(&dispatch);
+    dispatch_finder.scan.finish()?;
     let dispatch_span = unique_span(dispatch_finder.matches, "ToggleTaskList dispatch")?;
 
     let toggle = method(&handler, "handle_toggle_task_list")?;
-    let mut routes = HandlerRoutes::new();
+    let mut routes = HandlerRoutes::default();
     routes.visit_block(&toggle.block);
+    routes.scan.finish()?;
     let active_doc_missing = unique_span(routes.active_doc_missing, "active-document missing")?;
     let span_missing = unique_span(routes.span_missing, "task-span missing")?;
     let invalid_range = unique_span(routes.invalid_range, "invalid-range guard")?;

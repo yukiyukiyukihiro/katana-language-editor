@@ -35,16 +35,15 @@ mod tests {
     fn bulk_close_outer_cleanup_is_required_after_dispatch() -> Result<(), String> {
         let sdk = SdkSourceRoot::open_default()?;
         verify(|path| sdk.read(path))?;
-        let error = verify(|path| {
+        let result = verify(|path| {
             assert_eq!(path, ACTION);
             let bytes = sdk.read(path)?;
             let source = std::str::from_utf8(&bytes).map_err(|error| error.to_string())?;
             Ok(source
                 .replace("self.cleanup_closed_tab_previews();", "")
                 .into_bytes())
-        })
-        .expect_err("missing outer cleanup must reject source");
-        assert_eq!(error, format!("reviewed source differs: {ACTION}"));
+        });
+        assert_eq!(result, Err(format!("reviewed source differs: {ACTION}")));
         Ok(())
     }
 }

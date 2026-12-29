@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::checkout::{read_and_verify, verify_checkout, verify_fixed_blob};
+use super::checkout::{VerifiedCheckout, read_and_verify, verify_checkout};
 use super::inputs::DiagnosticInputs;
 use super::root::diagnostic_root;
 use crate::source_closure::{
@@ -84,14 +84,11 @@ impl DiagnosticCapture {
     }
 
     pub(super) fn verify_unchanged(&self, katana_root: &Path) -> Result<(), String> {
+        let checkout = VerifiedCheckout::open(katana_root)?;
         for (path, file) in &self.state.files {
-            verify_fixed_blob(katana_root, path, Some(&file.sha256))?;
+            checkout.verify_digest(path, &file.sha256)?;
         }
-        verify_fixed_blob(
-            katana_root,
-            "Cargo.lock",
-            Some(&sha256_hex(&self.lock_bytes)),
-        )?;
+        checkout.verify_digest("Cargo.lock", &sha256_hex(&self.lock_bytes))?;
         verify_checkout(katana_root)
     }
 }

@@ -1,24 +1,22 @@
-use super::checkout::{checked_path, read_and_verify, verify_fixed_blob};
+use super::checkout::{VerifiedCheckout, checked_path};
 use crate::source_closure::{
     scan_state::ScanState,
     source_scan_queue::{self, QueueAuthority, QueueCapture},
 };
 use std::path::{Path, PathBuf};
 
-pub(super) struct DiagnosticAuthority<'a>(pub(super) &'a Path);
-
-impl QueueAuthority for DiagnosticAuthority<'_> {
+impl QueueAuthority for VerifiedCheckout<'_> {
     fn root(&self) -> &Path {
-        self.0
+        self.checkout_root()
     }
     fn checked(&self, path: &Path) -> Result<PathBuf, String> {
-        checked_path(self.0, path)
+        checked_path(self.checkout_root(), path)
     }
     fn read(&self, relative: &str) -> Result<Vec<u8>, String> {
-        read_and_verify(self.0, relative)
+        self.read_checked(relative)
     }
     fn verify(&self, relative: &str, sha: &str) -> Result<(), String> {
-        verify_fixed_blob(self.0, relative, Some(sha))
+        self.verify_digest(relative, sha)
     }
     fn missing_child(
         &self,
@@ -26,7 +24,8 @@ impl QueueAuthority for DiagnosticAuthority<'_> {
         error: String,
         state: &mut ScanState,
     ) -> Result<(), String> {
-        let relative = crate::source_closure::path_resolution::relative_path(self.0, path);
+        let relative =
+            crate::source_closure::path_resolution::relative_path(self.checkout_root(), path);
         state.mark_target_unresolved(&relative, &std::io::Error::other(error));
         Ok(())
     }
@@ -34,7 +33,7 @@ impl QueueAuthority for DiagnosticAuthority<'_> {
 
 pub(super) fn capture(root: &Path, paths: Vec<String>) -> Result<QueueCapture, String> {
     source_scan_queue::run(
-        &DiagnosticAuthority(root),
+        &VerifiedCheckout::open(root)?,
         paths.iter().map(|path| root.join(path)).collect(),
     )
 }

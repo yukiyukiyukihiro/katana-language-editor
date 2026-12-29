@@ -41,31 +41,31 @@ fn verify_same_position_route(method: &syn::ImplItemFn) -> Result<proc_macro2::S
         return Err("same-position route is not preceded by movement branch".into());
     };
     if branch.else_branch.is_some()
-        || !matches_tokens(branch.cond.span(), MOVEMENT_CONDITION)
-        || !matches_tokens(branch.then_branch.span(), MOVEMENT_BODY)
+        || !matches_tokens(branch.cond.span(), MOVEMENT_CONDITION)?
+        || !matches_tokens(branch.then_branch.span(), MOVEMENT_BODY)?
     {
         return Err("movement branch condition or body changed".into());
     }
     let syn::Stmt::Expr(expression, semi) = tail else {
         return Err("same-position route tail is not a direct expression".into());
     };
-    if semi.is_some() || !is_direct_group_change_call(expression) {
+    if semi.is_some() || !is_direct_group_change_call(expression)? {
         return Err("same-position route tail changed".into());
     }
     Ok(expression.span())
 }
 
-fn is_direct_group_change_call(expression: &syn::Expr) -> bool {
+fn is_direct_group_change_call(expression: &syn::Expr) -> Result<bool, String> {
     let syn::Expr::MethodCall(call) = expression else {
-        return false;
+        return Ok(false);
     };
-    call.method == "maybe_group_change_action"
-        && matches_tokens(call.receiver.span(), "self")
+    let Some(argument) = call.args.first() else {
+        return Ok(false);
+    };
+    Ok(call.method == "maybe_group_change_action"
         && call.args.len() == 1
-        && call
-            .args
-            .first()
-            .is_some_and(|argument| matches_tokens(argument.span(), "new_group_id"))
+        && matches_tokens(call.receiver.span(), "self")?
+        && matches_tokens(argument.span(), "new_group_id")?)
 }
 
 fn verify_membership_match(
@@ -75,7 +75,7 @@ fn verify_membership_match(
     else {
         return Err("expected a direct membership match as the return expression".into());
     };
-    if !matches_tokens(expression.expr.span(), "&new_group_id") {
+    if !matches_tokens(expression.expr.span(), "&new_group_id")? {
         return Err("membership match selector changed".into());
     }
     let [member, ungrouped, unresolved] = expression.arms.as_slice() else {
@@ -84,7 +84,7 @@ fn verify_membership_match(
     verify_arm(member, "Some(Some(g_id))")?;
     verify_arm(ungrouped, "Some(None)")?;
     verify_arm(unresolved, "None")?;
-    if !matches_tokens(unresolved.body.span(), "None") {
+    if !matches_tokens(unresolved.body.span(), "None")? {
         return Err("unresolved membership arm body changed".into());
     }
     Ok((
@@ -97,7 +97,7 @@ fn verify_membership_match(
 fn verify_arm(arm: &syn::Arm, pattern: &str) -> Result<(), String> {
     if !arm.attrs.is_empty()
         || matches!(&arm.pat, syn::Pat::Guard(_))
-        || !matches_tokens(arm.pat.span(), pattern)
+        || !matches_tokens(arm.pat.span(), pattern)?
     {
         return Err(format!(
             "expected an unconditional membership arm: {pattern}"
@@ -121,18 +121,18 @@ fn verify_no_action_arm(
     else {
         return Err("membership action arm must contain one lookup and one if".into());
     };
-    if !matches_tokens(local.span(), lookup) {
+    if !matches_tokens(local.span(), lookup)? {
         return Err("membership lookup changed".into());
     }
-    if !matches_tokens(branch.cond.span(), condition)
-        || !matches_tokens(branch.then_branch.span(), GROUP_ACTION)
+    if !matches_tokens(branch.cond.span(), condition)?
+        || !matches_tokens(branch.then_branch.span(), GROUP_ACTION)?
     {
         return Err("membership action condition or body changed".into());
     }
     let Some((_, else_expression)) = branch.else_branch.as_ref() else {
         return Err("membership action must have an else branch".into());
     };
-    if !matches_tokens(else_expression.span(), "{ None }") {
+    if !matches_tokens(else_expression.span(), "{ None }")? {
         return Err("membership no-action else body changed".into());
     }
     Ok(else_expression.span())

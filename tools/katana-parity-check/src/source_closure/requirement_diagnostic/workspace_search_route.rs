@@ -41,12 +41,7 @@ fn anchor(path: &'static str, distinction: &'static str, span: proc_macro2::Span
     }
 }
 
-fn token_span(span: proc_macro2::Span, expected: &str) -> bool {
-    span.source_text()
-        .and_then(|text| text.parse::<proc_macro2::TokenStream>().ok())
-        .zip(expected.parse::<proc_macro2::TokenStream>().ok())
-        .is_some_and(|(actual, expected)| actual.to_string() == expected.to_string())
-}
+use super::route_syntax::{TokenScan, matches_tokens, method};
 
 fn unique(spans: Vec<proc_macro2::Span>, label: &str) -> Result<proc_macro2::Span, String> {
     if spans.len() != 1 {
@@ -58,7 +53,9 @@ fn unique(spans: Vec<proc_macro2::Span>, label: &str) -> Result<proc_macro2::Spa
     Ok(spans[0])
 }
 
+#[derive(Default)]
 struct Calls {
+    scan: TokenScan,
     search: Vec<proc_macro2::Span>,
     push: Vec<proc_macro2::Span>,
     remove: Vec<proc_macro2::Span>,
@@ -66,13 +63,13 @@ struct Calls {
 
 impl<'ast> syn::visit::Visit<'ast> for Calls {
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
-        if token_span(
+        if self.scan.matches(
             call.func.span(),
             "katana_core::search::WorkspaceSearchOps::search_workspace",
         ) && call
             .args
             .first()
-            .is_some_and(|arg| token_span(arg.span(), "workspace"))
+            .is_some_and(|arg| self.scan.matches(arg.span(), "workspace"))
         {
             self.search.push(call.span());
         }
@@ -82,14 +79,14 @@ impl<'ast> syn::visit::Visit<'ast> for Calls {
     fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
         match call.method.to_string().as_str() {
             "push_term"
-                if token_span(
+                if self.scan.matches(
                     call.span(),
                     "search.md_history.push_term(search.md_search.query.clone(), MD_SEARCH_HISTORY_LIMIT)",
                 ) =>
             {
                 self.push.push(call.span())
             }
-            "remove_term" if token_span(call.span(), "search.md_history.remove_term(&term)") => {
+            "remove_term" if self.scan.matches(call.span(), "search.md_history.remove_term(&term)") => {
                 self.remove.push(call.span())
             }
             _ => {}
@@ -101,7 +98,7 @@ impl<'ast> syn::visit::Visit<'ast> for Calls {
 fn verify(ui: &str, workspace: &str) -> Result<Vec<Anchor>, String> {
     let ui_ast = syn::parse_file(ui).map_err(|e| e.to_string())?;
     let workspace_ast = syn::parse_file(workspace).map_err(|e| e.to_string())?;
-    let refresh = refresh_method(&ui_ast)?;
+    let refresh = method(&ui_ast, "refresh_results")?;
     require_workspace_input(refresh)?;
     let (search_call, push_call) = search_history_calls(refresh)?;
     let remove_call = history_remove_call(&ui_ast)?;
@@ -118,62 +115,33 @@ fn verify(ui: &str, workspace: &str) -> Result<Vec<Anchor>, String> {
     ])
 }
 
-fn refresh_method(file: &syn::File) -> Result<&syn::ImplItemFn, String> {
-    let refresh = file
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            syn::Item::Impl(item) => Some(item),
-            _ => None,
-        })
-        .flat_map(|item| item.items.iter())
-        .filter_map(|item| match item {
-            syn::ImplItem::Fn(method) if method.sig.ident == "refresh_results" => Some(method),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    match refresh.as_slice() {
-        [method] => Ok(method),
-        _ => Err(format!(
-            "expected one refresh_results, found {}",
-            refresh.len()
-        )),
-    }
-}
-
 fn require_workspace_input(refresh: &syn::ImplItemFn) -> Result<(), String> {
-    if !refresh.sig.inputs.iter().any(|input| {
-        token_span(
+    for input in &refresh.sig.inputs {
+        if matches_tokens(
             input.span(),
             "workspace: Option<&katana_core::workspace::Workspace>",
-        )
-    }) {
-        return Err("refresh_results no longer accepts typed Workspace input".into());
+        )? {
+            return Ok(());
+        }
     }
-    Ok(())
+    Err("refresh_results no longer accepts typed Workspace input".into())
 }
 
 fn search_history_calls(
     refresh: &syn::ImplItemFn,
 ) -> Result<(proc_macro2::Span, proc_macro2::Span), String> {
-    let mut calls = Calls {
-        search: Vec::new(),
-        push: Vec::new(),
-        remove: Vec::new(),
-    };
+    let mut calls = Calls::default();
     syn::visit::Visit::visit_block(&mut calls, &refresh.block);
+    calls.scan.finish()?;
     let search_call = unique(calls.search, "typed workspace search")?;
     let push_call = unique(calls.push, "search history insertion")?;
     Ok((search_call, push_call))
 }
 
 fn history_remove_call(file: &syn::File) -> Result<proc_macro2::Span, String> {
-    let mut calls = Calls {
-        search: Vec::new(),
-        push: Vec::new(),
-        remove: Vec::new(),
-    };
+    let mut calls = Calls::default();
     syn::visit::Visit::visit_file(&mut calls, file);
+    calls.scan.finish()?;
     unique(calls.remove, "independent search history removal")
 }
 

@@ -24,38 +24,7 @@ fn span(path: &'static str, distinction: &'static str, span: proc_macro2::Span) 
     }
 }
 
-fn method<'a>(file: &'a syn::File, name: &str) -> Result<&'a syn::ImplItemFn, String> {
-    let methods = file
-        .items
-        .iter()
-        .filter_map(|item| match item {
-            syn::Item::Impl(item) => Some(item),
-            _ => None,
-        })
-        .flat_map(|item| item.items.iter())
-        .filter_map(|item| match item {
-            syn::ImplItem::Fn(method) if method.sig.ident == name => Some(method),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    match methods.as_slice() {
-        [method] => Ok(method),
-        _ => Err(format!(
-            "expected one method {name}, found {}",
-            methods.len()
-        )),
-    }
-}
-
-fn matches_tokens(span: proc_macro2::Span, expected: &str) -> bool {
-    let actual = span
-        .source_text()
-        .and_then(|value| value.parse::<proc_macro2::TokenStream>().ok());
-    let Ok(expected) = expected.parse::<proc_macro2::TokenStream>() else {
-        return false;
-    };
-    actual.is_some_and(|value| value.to_string() == expected.to_string())
-}
+use super::route_syntax::{matches_tokens, method};
 
 pub(in crate::source_closure) fn verify(
     dispatch: &str,
@@ -89,23 +58,22 @@ fn verify_dispatch(method: &syn::ImplItemFn) -> Result<proc_macro2::Span, String
     let [syn::Stmt::Expr(syn::Expr::Match(action_match), _)] = method.block.stmts.as_slice() else {
         return Err("dispatch is not a single match".into());
     };
-    let arms = action_match
-        .arms
-        .iter()
-        .filter(|arm| {
-            matches_tokens(
-                arm.pat.span(),
-                "AppAction::ToggleCollapseTabGroup(group_id)",
-            )
-        })
-        .collect::<Vec<_>>();
+    let mut arms = Vec::new();
+    for arm in &action_match.arms {
+        if matches_tokens(
+            arm.pat.span(),
+            "AppAction::ToggleCollapseTabGroup(group_id)",
+        )? {
+            arms.push(arm);
+        }
+    }
     let [arm] = arms.as_slice() else {
         return Err("toggle dispatch is not unique".into());
     };
     if !matches_tokens(
         arm.body.span(),
         "{self.handle_action_toggle_collapse_tab_group(group_id)}",
-    ) {
+    )? {
         return Err("toggle dispatch target changed".into());
     }
     Ok(arm.span())
@@ -114,16 +82,15 @@ fn verify_dispatch(method: &syn::ImplItemFn) -> Result<proc_macro2::Span, String
 fn verify_toggle(
     toggle: &syn::ImplItemFn,
 ) -> Result<(proc_macro2::Span, proc_macro2::Span), String> {
-    let calls = toggle
-        .block
-        .stmts
-        .iter()
-        .filter_map(|stmt| match stmt {
-            syn::Stmt::Expr(syn::Expr::If(branch), _) => Some(branch),
-            _ => None,
-        })
-        .filter(|branch| matches_tokens(branch.cond.span(), "collapsed"))
-        .collect::<Vec<_>>();
+    let mut calls = Vec::new();
+    for statement in &toggle.block.stmts {
+        let syn::Stmt::Expr(syn::Expr::If(branch), _) = statement else {
+            continue;
+        };
+        if matches_tokens(branch.cond.span(), "collapsed")? {
+            calls.push(branch);
+        }
+    }
     let [branch] = calls.as_slice() else {
         return Err("collapsed guard is not unique".into());
     };
@@ -132,8 +99,8 @@ fn verify_toggle(
         || !matches_tokens(
             branch.then_branch.span(),
             "{self.apply_collapse_active_doc(&group_members);}",
-        )
-        || !matches_tokens(save.span(), "self.save_workspace_state();")
+        )?
+        || !matches_tokens(save.span(), "self.save_workspace_state();")?
     {
         return Err("collapsed continuation changed".into());
     }
@@ -150,7 +117,7 @@ fn verify_continuation(method: &syn::ImplItemFn) -> Result<proc_macro2::Span, St
             .position(|d| !group_members.contains(&d.path.to_string_lossy().to_string()));
         self.state.document.active_doc_idx = new_idx;
     }";
-    if !matches_tokens(method.block.span(), expected) {
+    if !matches_tokens(method.block.span(), expected)? {
         return Err("continuation guards or terminal effect changed".into());
     }
     Ok(method.span())

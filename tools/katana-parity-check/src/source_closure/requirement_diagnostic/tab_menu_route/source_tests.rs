@@ -25,7 +25,9 @@ fn reviewed_catalog_rejects_missing_or_altered_outer_source() -> Result<(), Stri
     Ok(())
 }
 
-fn fixed_sources() -> Result<Vec<(&'static str, &'static str, String)>, String> {
+type FixedSource = (&'static str, &'static str, String);
+
+fn fixed_sources() -> Result<Vec<FixedSource>, String> {
     let sdk = SdkSourceRoot::open_default()?;
     SOURCES
         .iter()

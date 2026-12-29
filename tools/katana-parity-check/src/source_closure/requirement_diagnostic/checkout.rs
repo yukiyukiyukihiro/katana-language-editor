@@ -1,41 +1,52 @@
 use std::path::{Component, Path, PathBuf};
 
 use super::super::fingerprint::sha256_hex;
-use super::super::operational_input::FIXED_KATANA_REVISION;
+use super::super::fixed_reference::SdkSourceRoot;
 use super::super::operational_process::git_output;
 
-pub(super) fn read_and_verify(root: &Path, relative: &str) -> Result<Vec<u8>, String> {
-    let path = checked_path(root, &root.join(relative))?;
-    let bytes = std::fs::read(&path)
-        .map_err(|error| format!("failed to read source {relative}: {error}"))?;
-    let blob = git_output(
-        root,
-        &[
-            "cat-file",
-            "blob",
-            &format!("{FIXED_KATANA_REVISION}:{relative}"),
-        ],
-    )?;
-    if bytes != blob {
-        return Err(format!(
-            "source mutation or fixed blob mismatch: {relative}"
-        ));
-    }
-    Ok(bytes)
+pub(super) struct VerifiedCheckout<'a> {
+    root: &'a Path,
+    pinned: SdkSourceRoot,
 }
 
-pub(super) fn verify_fixed_blob(
-    root: &Path,
-    relative: &str,
-    scanned: Option<&str>,
-) -> Result<(), String> {
-    let bytes = read_and_verify(root, relative)?;
-    if scanned.is_some_and(|expected| expected != sha256_hex(&bytes)) {
-        return Err(format!(
-            "scanned source changed after verification: {relative}"
-        ));
+impl<'a> VerifiedCheckout<'a> {
+    pub(super) fn open(root: &'a Path) -> Result<Self, String> {
+        Ok(Self {
+            root,
+            pinned: SdkSourceRoot::open(root)?,
+        })
     }
-    Ok(())
+
+    pub(super) fn checkout_root(&self) -> &Path {
+        self.root
+    }
+
+    /* WHY: 走査中に共有するのは固定オブジェクトの読み取り口だけ。作業ファイルは毎回照合する。 */
+    pub(super) fn read_checked(&self, relative: &str) -> Result<Vec<u8>, String> {
+        let path = checked_path(self.root, &self.root.join(relative))?;
+        let blob = self.pinned.read(relative)?;
+        let bytes = std::fs::read(&path)
+            .map_err(|error| format!("failed to read source {relative}: {error}"))?;
+        if bytes != blob {
+            return Err(format!(
+                "source mutation or fixed blob mismatch: {relative}"
+            ));
+        }
+        Ok(bytes)
+    }
+
+    pub(super) fn verify_digest(&self, relative: &str, expected: &str) -> Result<(), String> {
+        if expected != sha256_hex(&self.read_checked(relative)?) {
+            return Err(format!(
+                "scanned source changed after verification: {relative}"
+            ));
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn read_and_verify(root: &Path, relative: &str) -> Result<Vec<u8>, String> {
+    VerifiedCheckout::open(root)?.read_checked(relative)
 }
 
 pub(super) fn checked_path(root: &Path, path: &Path) -> Result<PathBuf, String> {
@@ -150,3 +161,6 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod fixed_blob_tests;
