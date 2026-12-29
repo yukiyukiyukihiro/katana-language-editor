@@ -1,5 +1,6 @@
 mod captured;
 mod cfg_scope;
+mod macro_recovery;
 pub(super) use captured::materialize_captured_branch_catalog;
 #[cfg(test)]
 pub(super) use captured::materialize_captured_branch_catalog_with_profiles;

@@ -189,67 +189,11 @@ fn assert_catalog_control_flow_conditions(catalog: &BranchCatalogArtifact) {
     }));
 }
 
-#[test]
-fn branch_catalog_keeps_duplicate_source_spans_as_individual_unclassified_candidates() -> TestResult
-{
-    let catalog = catalog_for_source(
-        "branch-catalog-duplicate-spans",
-        "fn run(value: bool) { if value {} if value {} }",
-    )?;
-    let conditions = catalog
-        .branches
-        .iter()
-        .filter(|branch| branch.kind == "if" && branch.condition == "value")
-        .collect::<Vec<_>>();
-
-    assert_eq!(conditions.len(), 2);
-    assert_ne!(conditions[0].branch_id, conditions[1].branch_id);
-    assert!(
-        conditions
-            .iter()
-            .all(|branch| { catalog.unclassified_branch_ids.contains(&branch.branch_id) })
-    );
-    Ok(())
-}
-
-#[test]
-fn branch_catalog_source_errors_identify_the_edge_and_span() -> TestResult {
-    let (mut state, _discovered, root) = scan_source_fixture(
-        "branch-catalog-source-error-context",
-        &[("src/lib.rs", "fn run(value: bool) { if value {} }")],
-        "src/lib.rs",
-    )?;
-    let edge = state
-        .edges
-        .iter_mut()
-        .find(|edge| edge.kind == "if")
-        .ok_or_else(|| test_error("if branch edge missing from source-error fixture"))?;
-    edge.span = "katana:src/lib.rs:1:999-1:999".to_string();
-
-    let error = crate::source_closure::branch_catalog::materialize_branch_catalog(
-        test_manifest_root(),
-        &state,
-        &test_profiles(),
-        &root,
-    )
-    .err()
-    .ok_or_else(|| test_error("invalid branch span unexpectedly materialized"))?;
-    assert_branch_source_error_context(&error);
-    cleanup_dir(root)?;
-    Ok(())
-}
-
-fn assert_branch_source_error_context(error: &str) {
-    for expected in [
-        "branch catalog source extraction failed",
-        "file=src/lib.rs",
-        "edge_id=edge:",
-        "kind=if",
-        "span=katana:src/lib.rs:1:999-1:999",
-    ] {
-        assert!(error.contains(expected), "missing {expected}: {error}");
-    }
-}
-
 #[path = "branch_catalog_tests_identity.rs"]
 mod identity;
+
+#[path = "branch_catalog/branch_catalog_source_error_tests.rs"]
+mod source_error;
+
+#[path = "branch_catalog/branch_catalog_duplicate_tests.rs"]
+mod duplicate;

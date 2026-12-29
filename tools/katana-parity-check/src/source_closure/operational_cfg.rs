@@ -4,7 +4,7 @@ use syn::{
     Attribute, Meta, MetaList, Token, punctuated::Punctuated, spanned::Spanned, visit::Visit,
 };
 
-use super::ast_resolution::normalize_rust_tokens;
+use super::ast_resolution::normalize_stream;
 use super::fingerprint::sha256_hex;
 use super::operational_cfg_predicate::eval_cfg;
 
@@ -71,8 +71,7 @@ fn cfg_edge(
 pub(super) fn normalized_condition(attribute: &Attribute) -> Result<String, String> {
     let (condition, tokens) = attribute_condition(attribute)?;
     validate_condition(&condition)?;
-    let predicate = normalize_rust_tokens(&tokens.to_string())
-        .ok_or_else(|| "invalid cfg token stream".to_string())?;
+    let predicate = normalize_stream(tokens);
     /* WHY: 空cfg集合で構文/演算子arityだけを検査し、この真偽値をOS除外には使わない。 */
     eval_cfg(&predicate, &BTreeSet::new())?;
     Ok(predicate)

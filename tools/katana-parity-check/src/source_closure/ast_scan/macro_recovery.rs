@@ -51,6 +51,17 @@ impl VecMacroInput {
     pub(crate) fn parse_macro(node: &Macro, bare_name_ambiguous: bool) -> Result<Self, String> {
         parse_vec_macro(node, bare_name_ambiguous)
     }
+
+    pub(crate) fn parse_supported(node: &Macro, ambiguous: bool) -> Result<Option<Self>, String> {
+        if !is_supported_vec_path(&node.path, ambiguous) {
+            return Ok(None);
+        }
+        syn::parse2::<Self>(node.tokens.clone())
+            .map(Some)
+            .map_err(|error| {
+                format!("vec macro tokens are malformed and remain unresolved: {error}")
+            })
+    }
 }
 
 pub(super) fn file_has_bare_vec_ambiguity(file: &File) -> bool {
@@ -95,11 +106,8 @@ fn is_supported_vec_path(path: &syn::Path, bare_name_ambiguous: bool) -> bool {
 }
 
 fn parse_vec_macro(node: &Macro, bare_name_ambiguous: bool) -> Result<VecMacroInput, String> {
-    if !is_supported_vec_path(&node.path, bare_name_ambiguous) {
-        return Err("macro path is not a supported coherent vec factory".to_string());
-    }
-    syn::parse2::<VecMacroInput>(node.tokens.clone())
-        .map_err(|error| format!("vec macro tokens are malformed and remain unresolved: {error}"))
+    VecMacroInput::parse_supported(node, bare_name_ambiguous)?
+        .ok_or_else(|| "macro path is not a supported coherent vec factory".to_string())
 }
 
 impl<'a> SourceClosureVisitor<'a> {

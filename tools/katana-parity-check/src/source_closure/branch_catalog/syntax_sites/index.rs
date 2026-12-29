@@ -1,11 +1,9 @@
 use proc_macro2::Span;
 use std::collections::BTreeSet;
-use syn::visit::Visit;
 
-use super::SiteVisitor;
+use super::visitor::SiteVisitor;
 use crate::source_closure::{
-    ast_scan::VecMacroInput, branch_catalog::source::ParsedSpan, edge_model::ClosureEdge,
-    scan_state::ControlFlowKind,
+    branch_catalog::source::ParsedSpan, edge_model::ClosureEdge, scan_state::ControlFlowKind,
 };
 
 #[derive(Clone, Debug, Default)]
@@ -31,13 +29,7 @@ pub(crate) struct SourceSiteKey {
 
 impl BranchSyntaxIndex {
     pub(crate) fn from_file(file: &syn::File) -> Result<Self, String> {
-        let mut visitor = SiteVisitor {
-            index: Self::default(),
-            bare_vec_ambiguous: VecMacroInput::file_has_bare_vec_ambiguity(file),
-            symbols: Vec::new(),
-        };
-        visitor.visit_file(file);
-        Ok(visitor.index)
+        SiteVisitor::collect(file)
     }
 
     pub(super) fn push(

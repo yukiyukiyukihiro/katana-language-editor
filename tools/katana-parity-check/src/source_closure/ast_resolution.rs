@@ -68,16 +68,19 @@ pub(super) fn cfg_predicate(attr: &Attribute) -> Option<String> {
         return None;
     }
     match &attr.meta {
-        syn::Meta::List(list) => normalize_rust_tokens(&list.tokens.to_string()),
+        syn::Meta::List(list) => Some(normalize_stream(list.tokens.clone())),
         _ => None,
     }
 }
 
-pub(super) fn normalize_rust_tokens(tokens: &str) -> Option<String> {
-    let stream = tokens.parse::<TokenStream>().ok()?;
+pub(super) fn normalize_rust_tokens(tokens: &str) -> Result<String, proc_macro2::LexError> {
+    tokens.parse::<TokenStream>().map(normalize_stream)
+}
+
+pub(super) fn normalize_stream(stream: TokenStream) -> String {
     let mut normalized = String::new();
     append_stream(stream, &mut normalized);
-    Some(normalized)
+    normalized
 }
 
 fn append_stream(stream: TokenStream, output: &mut String) {
