@@ -174,9 +174,11 @@ fn publish_crates_rejects_omitted_kuc_version() -> Result<(), String> {
         "versioned crates.io check",
     )?;
 
-    for version in ["0.4.2", "0.4.5", "0.5.0", "0.5.1", "0.5.2"] {
+    for version in [
+        "0.4.2", "0.4.5", "0.5.0", "0.5.1", "0.5.2", "0.8.4", "0.9.0", "0.9.1", "0.9.2",
+    ] {
         let helper = crate::release_gate_sources::KUC_RELEASE_SET_HELPER.replace(
-            "APPROVED_VERSION = \"0.8.4\"",
+            "APPROVED_VERSION = \"0.9.3\"",
             &format!("APPROVED_VERSION = \"{version}\""),
         );
         assert_helper_mutation_rejected(&helper, "does not match workspace pin")?;

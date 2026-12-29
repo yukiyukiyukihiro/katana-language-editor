@@ -10,49 +10,29 @@ pub(super) const PREFLIGHT_QUALITY: &str = r#"  quality:
         working-directory: ${{ github.workspace }}
 
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: katana-language-editor
           ref: ${{ github.sha }}
 
       - name: Checkout fixed KatanA reference
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: HiroyukiFuruno/KatanA
           ref: 4f6a6287c650a38633c7baeb544a92e739c68567
           path: katana
 
       - name: Checkout katana-ui-core
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: HiroyukiFuruno/katana-ui-core
-          ref: v0.8.4
+          repository: yukiyukiyukihiro/katana-ui-core
+          ref: v0.9.3
           path: katana-ui-core
 
-      - name: Install Linux native dependencies
-        run: |
-          bash .github/scripts/install-linux-editor-dependencies.sh
-          sudo apt-get install --yes ffmpeg xvfb xauth
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
+      - name: Install release toolchain
+        uses: ./katana-language-editor/.github/actions/release-toolchain
         with:
-          toolchain: stable
-          components: clippy, rustfmt
-
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: release-preflight-ubuntu-stable-all-features
-
-      - name: Install just
-        uses: taiki-e/install-action@just
-
-      - name: Install Lefthook for governance validation
-        run: npm install --global lefthook@2.2.0
-
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@cargo-llvm-cov
+          cache-key: release-preflight-ubuntu-stable-all-features
 
       - name: Resolve version
         id: version
