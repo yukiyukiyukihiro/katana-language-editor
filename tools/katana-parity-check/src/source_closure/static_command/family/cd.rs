@@ -8,6 +8,7 @@ mod dispatch;
 mod handlers;
 mod links;
 mod model;
+mod obligations;
 mod owners;
 mod program;
 mod source;

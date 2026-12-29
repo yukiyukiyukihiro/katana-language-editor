@@ -48,6 +48,7 @@ fn check(case: &Case<'_>) -> Result<(), String> {
         changed.condition.push(' ');
         assert!(site.bind(&changed, edge).is_err());
     }
+    super::handlers::check(case)?;
     check_other_document(case)?;
     reject_incomplete_or_foreign(case)?;
     assert_eq!(observed, expected_outcomes());

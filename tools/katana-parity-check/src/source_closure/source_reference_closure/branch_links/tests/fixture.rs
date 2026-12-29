@@ -45,6 +45,10 @@ pub(super) fn with_positive(
         reference.branch_links.command_sites,
         embedded.source_reference()?.branch_links.command_sites
     );
+    assert_eq!(
+        reference.branch_links.bound_handlers,
+        embedded.source_reference()?.branch_links.bound_handlers
+    );
     let case = Case {
         fixture: &fixture,
         context: &context,
@@ -82,7 +86,11 @@ pub(super) fn baseline(case: &Case<'_>) -> Result<(), String> {
     assert_eq!(case.fixture.binding.structured.candidates.len(), CANDIDATES);
     assert_eq!(
         rows.iter()
-            .filter(|row| matches!(row.qualification, Qualification::ExecutionRequired { .. }))
+            .filter(
+                |row| matches!(row.qualification, Qualification::ExecutionRequired { .. })
+                    && case.fixture.binding.t2.unbound_branches[row.ordinal].file
+                        == super::super::test_support::PATH
+            )
             .count(),
         FILE_CURRENT_SITES + DIALOG_SITES + TEMPORARY_SITES
     );
@@ -106,6 +114,8 @@ pub(super) fn execution(case: &Case<'_>) -> Result<usize, String> {
     unique(&case.reference.branch_links.rows, |row| {
         matches!(row.qualification, Qualification::ExecutionRequired { .. })
             && row.kind == "if"
+            && case.fixture.binding.t2.unbound_branches[row.ordinal].file
+                == super::super::test_support::PATH
             && case.fixture.binding.t2.unbound_branches[row.ordinal].span_start_line
                 == FILE_CURRENT_INVALID_LINE
     })

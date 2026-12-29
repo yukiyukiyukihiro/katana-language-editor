@@ -1,4 +1,6 @@
-use super::{InvalidEvidence, Qualification, Relation, SourceParents, dispatch, hash};
+use super::{
+    InvalidEvidence, Qualification, Relation, SourceParents, dispatch, handlers::HandlerScope, hash,
+};
 use crate::source_closure::{
     artifact_model::BranchRecord, edge_model::ClosureEdge, requirement_binding::UnboundBranch,
     static_command::ValidatedFamilyCd,
@@ -15,10 +17,16 @@ pub(super) struct BranchInput {
     pub(super) edge: ClosureEdge,
 }
 
+pub(super) struct Scope {
+    pub(super) inputs: Vec<BranchInput>,
+    pub(super) dispatch: dispatch::DispatchScope,
+    pub(super) handlers: HandlerScope,
+}
+
 pub(super) fn capture(
     p: &SourceParents<'_>,
     checked: &ValidatedFamilyCd,
-) -> Result<(Vec<BranchInput>, dispatch::DispatchScope), InvalidEvidence> {
+) -> Result<Scope, InvalidEvidence> {
     p.scope_view
         .require_inputs(p.scopes, p.source, p.source_bytes, p.branches)?;
     let mut index = BTreeMap::new();
@@ -40,7 +48,12 @@ pub(super) fn capture(
             .enumerate()
             .map(|(ordinal, raw)| capture_one(ordinal, raw, &branches, &index))
             .collect::<Result<_, _>>()?;
-    Ok((inputs, dispatch))
+    let handlers = HandlerScope::capture(checked, &branches, &index)?;
+    Ok(Scope {
+        inputs,
+        dispatch,
+        handlers,
+    })
 }
 
 fn capture_one(

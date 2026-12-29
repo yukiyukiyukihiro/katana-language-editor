@@ -60,6 +60,9 @@ pub(super) struct ProgramNode {
     pub(super) parent: Option<usize>,
     pub(super) kind: NodeKind,
     pub(super) site: FixedAstSite,
+    /* WHY: scope照合にはsynの元座標を使い、公開済みの文字列座標とは混ぜない。 */
+    #[serde(skip)]
+    pub(super) locator: String,
     pub(super) raw: String,
     pub(super) expression: Option<ExpressionKind>,
 }

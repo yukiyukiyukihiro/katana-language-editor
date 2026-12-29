@@ -113,7 +113,7 @@ fn require_bound<'a>(
     Ok(())
 }
 
-fn require_binding(
+pub(super) fn require_binding(
     row: &crate::source_closure::requirement_binding::RequirementBinding,
     branch: &BranchRecord,
 ) -> Result<(), String> {
@@ -122,7 +122,7 @@ fn require_binding(
         || row.span_end_line != branch.span.end_line
         || row.source_excerpt_sha256 != branch.source_excerpt_sha256
     {
-        return Err("dispatch branch differs from its T2 binding".into());
+        return Err("command branch differs from its T2 binding".into());
     }
     Ok(())
 }

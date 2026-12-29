@@ -7,6 +7,7 @@ use crate::source_closure::{
 use std::sync::Arc;
 
 mod dispatch;
+mod handlers;
 mod parsed;
 mod source;
 mod test_support;
@@ -41,6 +42,8 @@ pub(super) struct BranchRelations {
     projection: source::PreparedProjection,
     dispatch: dispatch::DispatchScope,
     command_sites: dispatch::CommandSites,
+    handlers: handlers::HandlerScope,
+    bound_handlers: dispatch::CommandSites,
     rows: Vec<Relation>,
 }
 
@@ -49,11 +52,16 @@ pub(super) fn derive(
     checked: &family::ValidatedFamily,
     view: &semantic::ReferenceCatalogView,
 ) -> Result<BranchRelations, InvalidEvidence> {
-    let (inputs, dispatch) = source::capture(p, &checked.checked)?;
+    let source::Scope {
+        inputs,
+        dispatch,
+        handlers,
+    } = source::capture(p, &checked.checked)?;
     let occurrence = hash(&family::key::subject(view)?)?;
     let command_sites = dispatch.project(&checked.checked, &occurrence)?;
     let projection = source::PreparedProjection::new(&checked.checked)?;
-    let rows = projection.project(&inputs, &checked.checked, &occurrence)?;
+    let mut rows = projection.project(&inputs, &checked.checked, &occurrence)?;
+    let bound_handlers = handlers.project(&checked.checked, p.t2, &occurrence, &mut rows)?;
     Ok(BranchRelations {
         parents: hash(&(p.inventory, p.t2, p.t3, p.structured, p.scopes, p.semantic))?,
         inputs,
@@ -61,6 +69,8 @@ pub(super) fn derive(
         projection,
         dispatch,
         command_sites,
+        handlers,
+        bound_handlers,
         rows,
     })
 }
@@ -97,10 +107,16 @@ impl BranchRelations {
             occurrence(&binding.semantic_memberships).map_err(|error| error.to_string())?;
         self.dispatch
             .require(&self.checked, &subject, &self.command_sites)?;
-        let expected = self
+        let mut expected = self
             .projection
             .project(&self.inputs, &self.checked, &subject)
             .map_err(|error| error.to_string())?;
+        let bound = self
+            .handlers
+            .project(&self.checked, &binding.t2, &subject, &mut expected)?;
+        if bound != self.bound_handlers {
+            return Err("bound handler claims differ from verified occurrence".into());
+        }
         Self::require_claims(claims, &expected)
     }
 

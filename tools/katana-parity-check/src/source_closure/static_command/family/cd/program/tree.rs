@@ -55,6 +55,7 @@ impl Tree<'_, '_> {
                     id,
                     parent: self.stack.last().copied(),
                     kind,
+                    locator: crate::source_closure::ast_resolution::span_to_text(&site.path, &span),
                     site,
                     raw,
                     expression: None,
