@@ -1,7 +1,7 @@
 #[cfg(target_os = "macos")]
 use crate::{
-    physical_bootstrap_types::{AxApplicationElement, KatanAChild},
     AxObserverError,
+    physical_bootstrap_types::{AxApplicationElement, KatanAChild},
 };
 #[cfg(target_os = "macos")]
 #[path = "physical_ax_observer/notification.rs"]
@@ -10,7 +10,7 @@ mod notification;
 #[path = "physical_ax_observer/registration.rs"]
 mod registration;
 #[cfg(target_os = "macos")]
-use notification::{window_created_callback, AxWindowExpectation, CallbackState};
+use notification::{AxWindowExpectation, CallbackState, window_created_callback};
 #[cfg(target_os = "macos")]
 use registration::{attach_to_current_run_loop, create_ax_observer, register_ax_notification};
 

@@ -1,8 +1,8 @@
 #![cfg(target_os = "macos")]
 
 use katana_host_e2e_fixed::{
-    AxPreflight, AxTargetLocator, AxWindowCreatedObserver, KatanAChild, KatanACommand,
-    FixedSourceHarnessBuilder, NativePhysicalRunLayout,
+    AxPreflight, AxTargetLocator, AxWindowCreatedObserver, FixedSourceHarnessBuilder, KatanAChild,
+    KatanACommand, NativePhysicalRunLayout,
 };
 use std::time::{Duration, Instant};
 

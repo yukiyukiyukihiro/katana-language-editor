@@ -47,8 +47,14 @@ mod tests {
     fn native_dialog_attributes_require_a_dialog_role_or_subrole() {
         assert!(has_native_dialog_attributes(Some("AXSheet"), None));
         assert!(has_native_dialog_attributes(Some("AXDialog"), None));
-        assert!(has_native_dialog_attributes(Some("AXWindow"), Some("AXDialog")));
+        assert!(has_native_dialog_attributes(
+            Some("AXWindow"),
+            Some("AXDialog")
+        ));
         assert!(!has_native_dialog_attributes(Some("AXWindow"), None));
-        assert!(!has_native_dialog_attributes(Some("AXPopover"), Some("AXDialog")));
+        assert!(!has_native_dialog_attributes(
+            Some("AXPopover"),
+            Some("AXDialog")
+        ));
     }
 }

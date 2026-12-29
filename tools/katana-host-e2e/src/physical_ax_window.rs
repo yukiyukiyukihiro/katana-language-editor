@@ -26,12 +26,14 @@ mod platform {
         if status != AXError::Success {
             return Err(AxApplicationElementError::Unreachable);
         }
-        let raw = NonNull::new(raw as *mut CFType).ok_or(AxApplicationElementError::SystemFailure)?;
+        let raw =
+            NonNull::new(raw as *mut CFType).ok_or(AxApplicationElementError::SystemFailure)?;
         let value = unsafe { CFRetained::from_raw(raw) };
         let windows: CFRetained<CFArray> = value
             .downcast()
             .map_err(|_| AxApplicationElementError::SystemFailure)?;
-        let windows: CFRetained<CFArray<AXUIElement>> = unsafe { CFRetained::cast_unchecked(windows) };
+        let windows: CFRetained<CFArray<AXUIElement>> =
+            unsafe { CFRetained::cast_unchecked(windows) };
         Ok(!windows.is_empty())
     }
 }

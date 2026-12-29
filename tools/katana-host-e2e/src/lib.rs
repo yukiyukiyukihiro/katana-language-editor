@@ -51,11 +51,11 @@ pub use native_ax_observation::{
     NativeAxEditorCandidate, NativeAxObservationError, NativeAxRole, NativeAxSourceContract,
     NativeAxWorkspaceObservation,
 };
-pub use physical_ax_observer_types::AxObserverError;
 #[cfg(target_os = "macos")]
 pub use physical_ax_observer::AxWindowCreatedObserver;
 #[cfg(not(target_os = "macos"))]
 pub use physical_ax_observer_nonmac::AxWindowCreatedObserver;
+pub use physical_ax_observer_types::AxObserverError;
 pub use physical_bootstrap_types::{
     AxClickError, AxPreflight, AxPreflightError, ChildLaunchError, KatanAChild, KatanACommand,
     LaunchRequest, RequestValidationError,
