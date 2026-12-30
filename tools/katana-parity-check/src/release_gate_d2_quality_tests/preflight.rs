@@ -6,7 +6,8 @@ fn d2_quality_rejects_preflight_release_condition_and_command_weakening() -> Res
     reject_release_checkout_mutation()
 }
 
-fn reject_preflight_command_mutations() -> Result<(), String> {
+#[test]
+fn d2_quality_rejects_ordinary_pr_gate_mutations() -> Result<(), String> {
     for (before, after) in [
         (
             "run: xvfb-run --auto-servernum --server-args=\"-screen 0 1280x1024x24 -nolisten tcp\" just pre-push-check",
@@ -16,6 +17,18 @@ fn reject_preflight_command_mutations() -> Result<(), String> {
             "      - name: Quality gate\n",
             "      - name: Removed quality gate\n",
         ),
+        (
+            "if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/v')",
+            "if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/v')",
+        ),
+    ] {
+        rejected(TEST_AND_BUILD_WORKFLOW, &mutate(PREFLIGHT, before, after)?);
+    }
+    Ok(())
+}
+
+fn reject_preflight_command_mutations() -> Result<(), String> {
+    for (before, after) in [
         (
             "      - name: Release preflight\n        if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/v')",
             "      - name: Release preflight\n        if: false",

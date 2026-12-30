@@ -77,7 +77,9 @@ jobs:
           RELEASE_HEAD_REF: ${{ github.head_ref }}
         run: bash scripts/release/resolve-release-version.sh "$GITHUB_EVENT_NAME" "" "$RELEASE_HEAD_REF"
 
+      # リリース時は release-preflight-check の依存で同じ全件検査を実行する。
       - name: Quality gate
+        if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/v')
         run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -nolisten tcp" just pre-push-check
 
       - name: Release preflight
