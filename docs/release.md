@@ -3,6 +3,8 @@
 ## 方針
 
 `release/vX.Y.Z` ブランチから `master` へ取り込み依頼（Pull Request）を作る。
+初版は旧Draft #16を保持し、`release/v0.1.0-candidate` を使う。この枝名に限り
+`release/v0.1.0` と同じ版として扱い、Cargo.toml との一致を公開前と取り込み後の両方で検査する。
 その取り込み依頼（Pull Request）では通常の品質ゲート（quality gate）とリリース前検査を必須にする。
 取り込み（merge）後は自動実行基盤（GitHub Actions）がタグ（tag）、GitHub リリース（GitHub Release）、crates.io 公開を実行する。
 

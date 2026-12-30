@@ -1,7 +1,8 @@
 # KLE v0.1.0 再開手順
 
 **2026-12-30: [公開作業一覧](../openspec/changes/v0-1-0-language-editor-extraction/release-execution-queue.md) のC4・C5から継続。**
-既存の `release/v0.1.0` で同一候補の分岐・流入辺・profileから実行義務と補助根拠を区別する。
+`release/v0.1.0-candidate` で同一候補の分岐・流入辺・profileから実行義務と補助根拠を区別する。
+旧枝とDraft #16は保存し、新しいDraftで公開前検査とレビューを実施する。
 旧診断の空profileは対象外の証明にならない。A1の分割と比較用3 lockの更新は完了済み。
 全件parity検査はソースとlockを固定して `rtk proxy just parity-verify-local` を使い、
 登録済みの失敗を同じ実行ファイルで先に再現する。下記の中断記録は過去の経緯。

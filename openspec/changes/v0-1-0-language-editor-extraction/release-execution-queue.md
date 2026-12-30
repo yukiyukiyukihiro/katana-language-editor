@@ -1,6 +1,6 @@
 # KLE v0.1.0 公開作業一覧・再開地点
 
-2026-12-30 JST。既存の `release/v0.1.0` で続行。12/30のログは `tmp/acceptance/resume-20261120/kle-1230/`。
+2026-12-30 JST。`release/v0.1.0-candidate` で続行。12/30のログは `tmp/acceptance/resume-20261120/kle-1230/`。
 **比較用3 lockの許可待ちは解消。次はC4・C5の同一実行の経路と証跡の結合。** C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
 
 - `72a0a143`: 許可された3 lockと主KMLを更新。`lockedSets.log`、`oracleVerify.log` で3件のlocked treeと履歴・整形・固定KatanA比較175件が成功。manifestの未使用依存警告は残る。比較元のKatanA・KDV・egui・旧KMLは据え置き。
@@ -12,7 +12,7 @@
 - `verifyRetry.log` の中立API・下流・KUC契約・機能検査は終了0。13シナリオ、app 18、functional_editor 23、行番号の対照3件が成功。比較用lockの更新後、Linux推移依存4件の更新前。
 - `4b5e7940`: 主lockのLinux AccessKit経由4件だけを更新。`zbusTOMLFinal.log` は727パッケージの版・checksum以外の変更0。`zbusMetadata.log` はMSRV・配布元・両公開グラフを照合。`zHead.log` は995入力＋承認がGitと一致。`zbusJoin.log` はmacOSで候補1,974とOS割当5,237が不変。実行結果ではない。
 - `56ce997`・`0059b1c`: `finalZ.log` でLinux対象のaccesskit_unix、fmt・KAL、フレーム74、公開判定173、ファイル送信2、両crateのpackageが成功。`casesZ.log` は依存変更前後の24 IDと順序が一致、各実行中のsource・lock・app・hostが不変。
-- `prReviewMap.log` はDraft #16の未解決8件とテストを対応付けた。KDVの1件は12/29の結果。リモートのHEADは `3af8d35` のまま、返信・resolveは修正をpushした後。`poolZ.log` は専用登録0、driver SHA名0/3。`releaseInputsZ.log` の対象版とOpenSpec strictは終了0、現runのD2受領書がなく終了1。
+- `prReviewMap.log` はDraft #16の未解決8件とテストを対応付けた。KDVの1件は12/29の結果。リモートのHEADは `3af8d35` のまま、旧Draftは保存し、新Draftのレビューでも回帰を照合。`poolZ.log` は専用登録0、driver SHA名0/3。`releaseInputsZ.log` の対象版とOpenSpec strictは終了0、現runのD2受領書がなく終了1。
 - `finalZ.log` は本体の公開dry-run・未公開検査まで終了0。正式な `release-blocker-audit` は終了1。タグ・GitHub Release・両crate未公開の4件に加え、KUC consumerのsource-closure原本不足とB6。全公開前検査の成功ではない。 `timingZ.log` の監査は266.443秒。
 - `07c10c6`: macOSの座標取得モジュールと再読取を修正。 `hostZ.log` は限定7件成功後、計測側が実行体パスを誤認。 `hostRetry.log` でCargoの実出力を採用し、限定7件と全lib 91件が同じ実行体で成功。 `admittedCommitZ.log` は承認込み996件をGitと照合。実窓やKatanA #336の検証とは別。
 - `5fe11b1`: 固定SDK照合後の分岐判定を `inspect-source-candidates` に追加。 `pcZ.log` は原本から構築したテスト用profileで全7,659件のID・並びを照合。実行義務23、テスト補助1、根拠未確定7,635。入替・埋込だけの検証結果を拒否。未解決の内容は不変。正式な同一runの分類および実行を代替しない。
@@ -24,7 +24,8 @@
 - `47e8588`・`8c1a592`・`79b1866`・`a6160e5`・`51b0e98`・`ba8dac1` で残り64ファイルを責務別に収録。`pcProof.log` はfmt・KAL、選択124＋27＋7件、旧失敗2件の限定再現に成功。`proof158.log` で分割前後のID照合、`committedProof.log` で検査時とGitの1,066ファイル（収集995＋承認を含む）が一致。作業ツリーの行数検査は3,971件、違反0。
 - `tmp/verification/parity/6751fd8eb6c44596ac5c571fafbbc4f4/` に検査時の入力と列挙、2件の再現原本と判定を保持。`f187ee51`＋当時の作業ツリー、lock `2b65c77d`、PC実行体 `3bf2e701`。全1,347＋46件は列挙であり全件実行ではない。正式検査では最終候補に対して再現から開始する。
 - C4 [file_openの25箇所](branch-execution-support.md#L175) は `route25Aligned.log` で固定Gitと照合。旧診断を三OSの正規入力に昇格させない。`osProbeNice.log` は現行CLIで不正UTF-8、別OS名、空文字を全件拒否し、出力ファイルなし。Justfileから参照する4レシピが追跡対象で、内容も検査時点と一致。
-- F3 `trailerPrefix.log` は `3af8d350..f187ee51` の397件中、`85933d7c`・`ac31dd3c` に `Downstream-Issue` なし。さらに `be313bf4..f791bdc3` の公開済みmaster 8件に `Issue` がなく、既存枝へのpush時に再検査される。`issuesNow.log` は13件すべてOPEN、必要な5件の依存情報あり。既存履歴やDraftの変更、別作業25ファイルの取り込みは未承認。検査を迂回しない。
+- F3 `trailerPrefix.log` は `3af8d350..f187ee51` の397件中、`85933d7c`・`ac31dd3c` に `Downstream-Issue` なし。さらに `be313bf4..f791bdc3` の公開済みmaster 8件に `Issue` がなく、既存枝へのpush時に再検査される。`issuesNow.log` は13件すべてOPEN、必要な5件の依存情報あり。旧枝とDraftを保存する新候補、別作業25件の独立コミットとも承認済み。
+- `historySigned.log`: 旧枝 `6389f222` と新候補 `826e327f` は同一ツリー。97件で署名・各ツリー・親の対応と順序・作成者・日時を照合し、本文差分は上記2件の `Downstream-Issue: #8` 追記のみ。旧SHAはこのログで候補に対応付ける。`7d7b06c7` は重複19件を照合した上でスキルとDraft手順の25件を分離。
 - `remoteFinal.log` は12/30 06:40 JSTに登録0・3 OSともready 0、driver SHA変数0、Floem #1086はOPEN。Draft #16のHEADは未反映で競合、タグ・GitHub Release・両crateは404。
 - `runners.log` と `stationVars.log` はKLE専用登録0台、リポジトリ変数のdriver SHA名0/3。手配は[KLE #11](https://github.com/yukiyukiyukihiro/katana-language-editor/issues/11#issuecomment-8121634524)で依頼済み。`issues093.log` のFloem HEAD 9e777069はwgpu 27.0。`sparsePublic.log` はタグ・Release・両crateの公開索引404。
 
@@ -52,8 +53,8 @@ KRR のプロセス、ジョブ、target、キャッシュは触らない。ビ�
 ## 作業の基準
 
 - 実装基準 `4639920dfd53947fa6832179f40d63e9631a9863` ＋未コミットの作業ツリーが実体。HEAD単体は候補ではない。stash 0。masterは未使用・追跡先より8コミット後方。旧文書worktreeの管理情報2件はprunable。新規worktreeは禁止。
-- この一覧の追加前は変更285・削除19・未追跡229ファイル。既存の `.agents` / `.codex` の変更6・削除19を勝手に戻さず、今回のコミットにも混ぜない。未採用の診断用文書、別ブランチ、tmpのパッチを公開物にしない。
-- [KLE #41](https://github.com/yukiyukiyukihiro/katana-language-editor/issues/41) と既存 [Draft #16](https://github.com/yukiyukiyukihiro/katana-language-editor/pull/16) を使用。先行コミットあり。公開、merge、pushは未実施。上流KUC待ちを理由にA〜Eを止めない。
+- この一覧の追加前は変更285・削除19・未追跡229ファイル。既存の `.agents` / `.codex` の変更6・削除19を独立コミットとし、製品・検査の変更に混ぜない。未採用の診断用文書、別ブランチ、tmpのパッチを公開物にしない。
+- [KLE #41](https://github.com/yukiyukiyukihiro/katana-language-editor/issues/41) を使用し、既存 [Draft #16](https://github.com/yukiyukiyukihiro/katana-language-editor/pull/16) は保存。新候補で別のDraftを作る。公開、merge、pushは未実施。上流KUC待ちを理由にA〜Eを止めない。
 - [境界と設計](release-quality-boundaries.md)を維持。KLE本体はUI非依存の編集・検索・置換・履歴、アダプターは変換、独立hostは文書・I/O・永続化。共通UI、入力、文字計測、絵文字、AccessKit、合成は公開KUC。別repoの実装は行わない。
 - 全件の元指示は [tasks.md](tasks.md)。過去の判定ではなく、下記の実行順と最新ユーザー指示を優先。合格は対象source・lock・実行体・OS・run・attemptに限る。
 
@@ -191,7 +192,7 @@ E1はA〜Dと独立。未登録時もKLE側の作業は継続する。E2以降�
 - [ ] F2 `rtk proxy just parity-verify-local` でPC全targetを打切りなしで実行し、実列挙IDと結果・source SHA・失敗原本を `tmp/verification/parity/` に保持。対象限定の188件や79件を全PC合格にしない。全workspace、oracle、KUC functional/contract、interface、downstream、Storybook、`unit-test`、`check`、`coverage`（既定64%以上）を通す。
 - [ ] F3 登録済み依存関係のIssue、バージョン、[CHANGELOG](../../../CHANGELOG.md)、README/API、移行手順、公開内容、差分の自己レビュー。作業由来の変更のみ関心事ごとにstageし、indexそのものを検査。承認範囲内で `git commit -m`、依存変更は `Issue: #41` と `Downstream-Issue: #41` を付ける。hook迂回なし。無関係な差分は所有者と分離し、clean条件を偽らない。
 - [ ] F4 旧 `packages-315.log` と `case5.log` の配布工程 で内部版照合・両crateのpackage検証（本体90、egui版39ファイル）・本体の公開dry-run・未公開確認は個別成功。`pre-push-check`、`release-preflight-check` で対象版・両crateのLICENSE/同梱物・内部依存・package・dry-run・未公開状態を照合。候補をrelease枝へ通常push。再検証対象は変更によって無効化された結果と必須の全体ゲート。RCは公開判定ではない。`releaseEndpoints.log` はタグ指定GitHub Release・両crateのHTTP 404。
-- [ ] F5 既存Draftへ反映し `@codex review` と自己レビュー、指摘取得、修正、各threadへのreply/resolve、P0/P1ゼロ再確認。P2/P3採否根拠を残す。最新SHAの必要CI・三OS正例・証跡を揃え、Ready化、required checks・レビュー再照合後に通常merge。未完の実行、skip、旧SHA緑を採用しない。 `remoteCandidate.log` の競合は旧3af8d350。ローカルは `baseAncestry.log` でorigin/masterを包含。
+- [ ] F5 候補枝から新Draftを作成し `@codex review` と自己レビュー、指摘取得、修正、各threadへのreply/resolve、P0/P1ゼロ再確認。P2/P3採否根拠を残す。最新SHAの必要CI・三OS正例・証跡を揃え、Ready化、required checks・レビュー再照合後に通常merge。未完の実行、skip、旧SHA緑を採用しない。 `remoteCandidate.log` の競合は旧3af8d350。ローカルは `baseAncestry.log` でorigin/masterを包含。
 
 ## G. 公開・完了・公開後
 
