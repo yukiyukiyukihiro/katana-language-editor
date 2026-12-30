@@ -1,7 +1,7 @@
 # KLE v0.1.0 公開作業一覧・再開地点
 
 2026-12-30 JST。`release/v0.1.0-candidate` で続行。12/30のログは `tmp/acceptance/resume-20261120/kle-1230/`。
-**当面は公開KUC 0.9.3でのKLE動作まで。公開作業は保留。** 比較用3 lockの許可待ちは解消。公開再開時は下記の送信前検査と、C4・C5の同一実行の経路と証跡の結合が残る。C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
+**正式公開まで再開。KUCでの動作確認は通過点。** 比較用3 lockの許可待ちは解消。既知失敗の同一層での解消後に通常pushの全件検査を通し、候補SHAでC4・C5の経路と証跡を結合する。三OSのsource-closureとD2 Native CopyはGitHub標準環境、実IMEだけは専用環境で行う。C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
 
 - `72a0a143`: 許可された3 lockと主KMLを更新。`lockedSets.log`、`oracleVerify.log` で3件のlocked treeと履歴・整形・固定KatanA比較175件が成功。manifestの未使用依存警告は残る。比較元のKatanA・KDV・egui・旧KMLは据え置き。
 - `1fb0f332`: 公開KUC 0.9.3・KAL 0.7.1の配布物、タグSHA、変更前後のソースを照合。`inventory093.log` のmacOS実収集は6プロセス正常終了、候補1,974、対象1,959、別OS割当3,278。同じ集合でsource・inventory・planの各digestを再導出。`admissionHead093.log` はコミット済み995入力と承認1件が一致。三OSの実行証明ではない。
