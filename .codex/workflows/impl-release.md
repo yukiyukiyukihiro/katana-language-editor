@@ -71,8 +71,9 @@ git diff --check
 
 1. commit 前に `git status --short --branch` と `git diff --cached --stat` を確認する。
 2. release branch を push する。
-3. `master` 向け PR を作る。
-4. PR に `@codex review` を投稿する。
+3. `master` 向けの Draft PR を作り、対象の head と base を確認する。
+4. Draft のまま `@codex review` と自己レビューを実施する。全指摘を取得し、修正・検証・push 後に各スレッドへ返信して解決する。
+5. 最新 HEAD で未対応指摘と P0/P1 がゼロであることを再確認してから Ready にする。
 
 推奨 PR body:
 
@@ -93,7 +94,7 @@ git diff --check
 4. `--admin` は使わない。
 
 ```bash
-gh pr merge --merge --delete-branch <PR番号またはURL>
+rtk proxy gh pr merge --merge <PR番号またはURL>
 ```
 
 ## Phase 6: 自動 release 確認
