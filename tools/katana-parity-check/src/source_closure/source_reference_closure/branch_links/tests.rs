@@ -8,6 +8,7 @@ mod claims;
 mod dialog;
 mod dispatch;
 mod fixture;
+mod guards;
 mod handlers;
 mod inspection;
 mod oracle;

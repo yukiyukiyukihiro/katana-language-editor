@@ -113,6 +113,7 @@ impl<'ast> Visit<'ast> for Sites<'_, '_> {
     }
     fn visit_expr_for_loop(&mut self, node: &'ast syn::ExprForLoop) {
         self.add("for", node.expr.span());
+        self.add("for_body", node.body.span());
         visit::visit_expr_for_loop(self, node);
     }
 }

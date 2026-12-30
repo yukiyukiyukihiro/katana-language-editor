@@ -7,6 +7,7 @@ use crate::source_closure::{
 };
 use std::collections::BTreeMap;
 pub(super) mod byte_site;
+mod guards;
 mod projection;
 pub(super) use projection::PreparedProjection;
 

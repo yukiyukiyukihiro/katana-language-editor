@@ -68,7 +68,7 @@ pub(super) fn derive(
     } = source::capture(p, &checked.checked)?;
     let occurrence = hash(&family::key::subject(view)?)?;
     let command_sites = dispatch.project(&checked.checked, &occurrence)?;
-    let projection = source::PreparedProjection::new(&checked.checked)?;
+    let projection = source::PreparedProjection::new(&checked.checked, p, &inputs)?;
     let mut rows = projection.project(&inputs, &checked.checked, &occurrence)?;
     let bound_handlers = handlers.project(&checked.checked, p.t2, &occurrence, &mut rows)?;
     Ok(BranchRelations {

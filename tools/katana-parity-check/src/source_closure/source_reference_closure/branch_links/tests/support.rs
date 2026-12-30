@@ -9,6 +9,18 @@ pub(super) fn markers(case: &Case<'_>) -> Result<(), String> {
     let changes = [
         ("#[cfg(test)]", "#[cfg(any(test))]", 1, "cfg(test) owner"),
         (
+            "assert!(extensions.iter().any(|value| value == extension));",
+            "assert!(extensions.iter().any(|value| value != extension));",
+            1,
+            "extension loop differs",
+        ),
+        (
+            r#"for extension in ["pdf", "docx", "xlsx", "pptx"]"#,
+            r#"for extension in ["pdf", "docx", "xlsx"]"#,
+            1,
+            "extension loop differs",
+        ),
+        (
             "#[test]\n    fn supported_extensions_include_html_and_binary_documents",
             "fn supported_extensions_include_html_and_binary_documents",
             1,

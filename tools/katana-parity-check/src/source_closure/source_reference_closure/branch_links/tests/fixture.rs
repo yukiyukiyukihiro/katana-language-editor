@@ -14,7 +14,8 @@ pub(super) const CANDIDATES: usize = 182;
 const FILE_CURRENT_SITES: usize = 6;
 const TEMPORARY_SITES: usize = 6;
 const DIALOG_SITES: usize = 11;
-const SUPPORT_SITES: usize = 1;
+pub(super) const CFG_GUARDS: usize = 114;
+pub(super) const SUPPORT_SITES: usize = CFG_GUARDS + 2;
 const FILE_CURRENT_INVALID_LINE: usize = 45;
 
 pub(super) struct Case<'a> {
@@ -125,10 +126,11 @@ pub(super) fn execution(case: &Case<'_>) -> Result<usize, String> {
 
 pub(super) fn support(case: &Case<'_>) -> Result<usize, String> {
     unique(&case.reference.branch_links.rows, |row| {
-        matches!(
-            row.qualification,
-            Qualification::TestSourceSupportOpen { .. }
-        )
+        row.kind == "for"
+            && matches!(
+                row.qualification,
+                Qualification::TestSourceSupportOpen { .. }
+            )
     })
 }
 

@@ -3,25 +3,30 @@ use super::super::{
     test_support::{self, SupportSite},
 };
 use super::{
-    BranchInput, InvalidEvidence, Qualification, Relation, byte_site::ByteSites, relation,
+    BranchInput, InvalidEvidence, Qualification, Relation, SourceParents, byte_site::ByteSites,
+    guards::TestGuards, relation,
 };
 use crate::source_closure::static_command::ValidatedFamilyCd;
 
 pub(in crate::source_closure::source_reference_closure::branch_links) struct PreparedProjection {
     source: Box<str>,
-    support: SupportSite,
+    support: [SupportSite; 2],
     sites: ByteSites,
+    guards: TestGuards,
 }
 
 fn qualification(
     input: &BranchInput,
-    support: &SupportSite,
+    support: &[SupportSite],
     site: Option<&crate::source_closure::requirement_reference_catalog::model::SyntaxEvidence>,
     execution: Option<(String, String)>,
 ) -> Qualification {
     if let Some((proof, outcome)) = execution {
         Qualification::ExecutionRequired { proof, outcome }
-    } else if support.matches(&input.branch, &input.edge, site) {
+    } else if let Some(support) = support
+        .iter()
+        .find(|item| item.matches(&input.branch, &input.edge, site))
+    {
         Qualification::TestSourceSupportOpen {
             proof: support.proof.clone(),
         }
@@ -33,6 +38,8 @@ fn qualification(
 impl PreparedProjection {
     pub(in crate::source_closure::source_reference_closure::branch_links) fn new(
         checked: &ValidatedFamilyCd,
+        parents: &SourceParents<'_>,
+        inputs: &[BranchInput],
     ) -> Result<Self, InvalidEvidence> {
         let source = checked.file_current_source()?;
         let parsed = ParsedSource::parse(source)?;
@@ -42,6 +49,7 @@ impl PreparedProjection {
             source: source.into(),
             support,
             sites,
+            guards: TestGuards::capture(parents, inputs)?,
         })
     }
 
@@ -75,7 +83,15 @@ impl PreparedProjection {
                 let site = self.sites.get(&input.edge);
                 let source = &self.sites.source_sha256;
                 let execution = matcher.identity(&input.branch, &input.edge, site, source)?;
-                let qualification = qualification(input, &self.support, site, execution);
+                let qualification = match (self.guards.proof(input)?, execution) {
+                    (Some(_), Some(_)) => {
+                        return Err("test guard overlaps execution".to_owned().into());
+                    }
+                    (Some(proof), None) => Qualification::TestSourceSupportOpen {
+                        proof: proof.into(),
+                    },
+                    (None, execution) => qualification(input, &self.support, site, execution),
+                };
                 relation(input, occurrence, qualification)
             })
             .collect::<Result<Vec<_>, _>>()?;

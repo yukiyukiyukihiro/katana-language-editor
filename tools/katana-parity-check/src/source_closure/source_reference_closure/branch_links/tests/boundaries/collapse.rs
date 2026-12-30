@@ -90,8 +90,13 @@ fn support_guard(
         .get(&original.edge)
         .ok_or("actual support byte site missing")?;
     let support = test_support::derive(source).map_err(|error| error.to_string())?;
-    assert!(support.matches(&original.branch, &original.edge, Some(byte_site)));
-    assert!(!support.matches(branch, edge, Some(byte_site)));
+    assert!(support[0].matches(&original.branch, &original.edge, Some(byte_site)));
+    assert!(!support[1].matches(&original.branch, &original.edge, Some(byte_site)));
+    assert!(
+        !support
+            .iter()
+            .any(|site| site.matches(branch, edge, Some(byte_site)))
+    );
     Ok(())
 }
 

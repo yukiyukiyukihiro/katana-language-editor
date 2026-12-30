@@ -23,6 +23,7 @@ fn check(case: &Case<'_>) -> Result<(), String> {
         binding.structured.fingerprint
     );
     assert_rows(case, &json)?;
+    super::guards::check(case)?;
     let links = &case.reference.branch_links;
     for (name, sites) in [
         ("bound_commands", &links.command_sites),
@@ -74,7 +75,7 @@ fn assert_rows(case: &Case<'_>, json: &Value) -> Result<(), String> {
         );
     }
     assert_eq!(counts.len(), 3);
-    assert_eq!(counts["test_source_support_open"], 1);
+    assert_eq!(counts["test_source_support_open"], fixture::SUPPORT_SITES);
     assert!(counts["unresolved_no_reviewed_relation"] > 0);
     assert_eq!(
         rows[fixture::execution(case)?]["qualification"]["status"],

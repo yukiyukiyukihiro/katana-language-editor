@@ -1,58 +1,26 @@
 use super::{InvalidEvidence, hash};
 use crate::source_closure::{
-    artifact_model::BranchRecord, edge_model::ClosureEdge, fingerprint::sha256_hex,
-    requirement_reference_catalog::source_text::SourceText, source_anchor::typed_context,
+    fingerprint::sha256_hex, requirement_reference_catalog::source_text::SourceText,
+    source_anchor::typed_context,
 };
 use syn::spanned::Spanned;
 
 mod calls;
+mod loop_sites;
+pub(super) use loop_sites::SupportSite;
 
 pub(super) const PATH: &str = "crates/katana-ui/src/app/action/file_open.rs";
 pub(super) const TEST: &str = "supported_extensions_include_html_and_binary_documents";
 const SYMBOL: &str = "tests::supported_extensions_include_html_and_binary_documents";
 
-pub(super) struct SupportSite {
-    span: String,
-    raw: String,
-    bytes: crate::source_closure::requirement_reference_catalog::model::Span,
-    pub(super) proof: String,
-}
-
-impl SupportSite {
-    pub(super) fn matches(
-        &self,
-        branch: &BranchRecord,
-        edge: &ClosureEdge,
-        byte_site: Option<
-            &crate::source_closure::requirement_reference_catalog::model::SyntaxEvidence,
-        >,
-    ) -> bool {
-        let Some(byte_site) = byte_site else {
-            return false;
-        };
-        edge.from_file == PATH
-            && edge.from_symbol == SYMBOL
-            && edge.kind == "for"
-            && edge.span == self.span
-            && branch.file == PATH
-            && branch.symbol == SYMBOL
-            && branch.kind == "for"
-            && branch.condition == self.raw.trim()
-            && branch.source_excerpt_sha256 == sha256_hex(branch.condition.as_bytes())
-            && byte_site.span == self.bytes
-            && byte_site.raw == self.raw
-            && byte_site.sha256 == sha256_hex(self.raw.as_bytes())
-    }
-}
-
 #[cfg(test)]
-pub(super) fn derive(source: &str) -> Result<SupportSite, InvalidEvidence> {
+pub(super) fn derive(source: &str) -> Result<[SupportSite; 2], InvalidEvidence> {
     from_parsed(&super::parsed::ParsedSource::parse(source)?)
 }
 
 pub(super) fn from_parsed(
     parsed: &super::parsed::ParsedSource<'_>,
-) -> Result<SupportSite, InvalidEvidence> {
+) -> Result<[SupportSite; 2], InvalidEvidence> {
     let source = parsed.text();
     let ast = parsed.syntax();
     let module = exact_module(ast)?;
@@ -70,21 +38,7 @@ pub(super) fn from_parsed(
         &evidence,
         calls,
     ))?;
-    Ok(SupportSite {
-        span: native_span(loop_.expr.span()),
-        raw: evidence.raw,
-        bytes: evidence.span,
-        proof,
-    })
-}
-
-fn native_span(span: proc_macro2::Span) -> String {
-    let start = span.start();
-    let end = span.end();
-    format!(
-        "katana:{PATH}:{}:{}-{}:{}",
-        start.line, start.column, end.line, end.column
-    )
+    loop_sites::checked_sites(loop_, &text, evidence, proof)
 }
 
 fn exact_module(ast: &syn::File) -> Result<&syn::ItemMod, String> {
