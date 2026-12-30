@@ -3292,6 +3292,7 @@ name = "katana-language-editor-floem"
 version = "0.1.0"
 dependencies = [
  "floem",
+ "fontique 0.14.0",
  "katana-language-editor",
 ]
 

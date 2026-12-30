@@ -15,3 +15,7 @@ path = "src/lib.rs"
 [dependencies]
 katana-language-editor = { path = "../katana-language-editor", version = "0.1.0" }
 floem = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# eguiのフォント供給と同一のFontconfig FFIを共有するため、Floem側も動的ロードに揃える。
+fontique = { workspace = true, features = ["fontconfig-dlopen"] }

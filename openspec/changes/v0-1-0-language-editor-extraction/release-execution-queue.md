@@ -29,6 +29,12 @@
 - `remoteFinal.log` は12/30 06:40 JSTに登録0・3 OSともready 0、driver SHA変数0、Floem #1086はOPEN。Draft #16のHEADは未反映で競合、タグ・GitHub Release・両crateは404。
 - `runners.log` と `stationVars.log` はKLE専用登録0台、リポジトリ変数のdriver SHA名0/3。手配は[KLE #11](https://github.com/yukiyukiyukihiro/katana-language-editor/issues/11#issuecomment-8121634524)で依頼済み。`issues093.log` のFloem HEAD 9e777069はwgpu 27.0。`sparsePublic.log` はタグ・Release・両crateの公開索引404。
 
+## 初版候補の送信前検査
+
+- `64e5966a` は候補名を初版に限定して解決。初回は履歴398件を通過後、Darwinの所有権検査で起動前に125（`pushCandidate.log`）。`b78fd4f` はpush単位で親子のGit入力が一致する場合のみ依存判定を共有。固定12件の差分0、32.719秒→13.490秒（`pushBefore.log` / `pushAfter.log`）。全398件中変更13件、指定漏れ0。毎回のIssueとlocked metadataは維持する。
+- `b73f7d4` は起動済みColimaの同一作業ツリー上でLinuxの所有権検査を実行。別checkout・別HEAD・欠落・古い記録は拒否。固定KatanAでvalidate成功、参照なしで実失敗、いずれも回収確認（`ownedCandidate.log` / `linuxTransportReject.log`）。テスト用の実コンテナはネットワークなし、両ソース読取専用（`isolatedMounts.log`）。
+- `pushLinux.log` はLinux arm64、image `0fd533af`、lock `2b65c77d` で `cargo check --workspace --locked` が101。eguiとFloemでFontconfigの動的ロードが不一致。最小再現 `cargo check --locked -p egui_system_font_provider -p fontique@0.14.0` は同じE0432。非公開のFloem接続部だけでLinuxの機能を揃え、lock `bd25250a` で同じ再現成功（`fontRepro.log` / `fontFixed.log`）。`just check-fontconfig` も実Linuxで成功。全workspace検査を置き換えず、B6のmacOS警告とは別に判定する。
+
 ## 分割・収集の再開地点
 
 - `3a91befd` で入口・SHA・対応テスト4件をコミット。旧38件と追加検出した配布用原本1件を分割。`governance-351.log` で3,956件・ガバナンス177件成功。`a9c27b19` 時点の全3,957件・ステージ33件も200行超過0。最終候補・公開SHAは別途検査。 `sizeFinal.log` は3,962件・`indexSize.log` はC3の14件で超過0。

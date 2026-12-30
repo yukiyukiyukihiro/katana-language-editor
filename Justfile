@@ -50,8 +50,12 @@ fmt:
 fmt-check:
     {{CARGO}} fmt --all -- --check
 
+# Linuxでは両描画系が共有するFontconfigのリンク方式を先に検査する。
+check-fontconfig:
+    if [[ "$(uname -s)" == Linux ]]; then {{CARGO}} check --locked -p egui_system_font_provider -p fontique@0.14; fi
+
 # Check workspace type safety
-check-types:
+check-types: check-fontconfig
     {{CARGO}} check --workspace --locked
 
 # Run strict Clippy checks
