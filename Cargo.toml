@@ -59,3 +59,16 @@ opt-level = 3
 # 同じ大規模な原本を両入口で繰り返し照合するため、検査器内の直列化と構文走査を最適化する。
 [profile.test.package.katana-parity-check]
 opt-level = 1
+
+# 大規模な原本を反復処理するテストに限り、構文解析・JSON・ハッシュ計算の実装も最適化する。
+[profile.test.package."syn@3"]
+opt-level = 2
+
+[profile.test.package.proc-macro2]
+opt-level = 2
+
+[profile.test.package.serde_json]
+opt-level = 2
+
+[profile.test.package."sha2@0.11"]
+opt-level = 2

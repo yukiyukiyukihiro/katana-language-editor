@@ -54,8 +54,12 @@ fmt-check:
 check-fontconfig:
     if [[ "$(uname -s)" == Linux ]]; then {{CARGO}} check --locked -p egui_system_font_provider -p fontique@0.14; fi
 
+# 要件と承認済み参照の不一致を、重い全件検査より先に検出する。
+check-reviewed-references:
+    python3 -B scripts/governance/reviewed_references.py
+
 # Check workspace type safety
-check-types: check-fontconfig
+check-types: check-reviewed-references check-fontconfig
     {{CARGO}} check --workspace --locked
 
 # Run strict Clippy checks
@@ -121,7 +125,7 @@ diagnostic-probe-test:
     PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/diagnostics -p 'test_*.py' -v
 
 # Check the registered test IDs and archived workflow contract before a full collection.
-collector-contract-preflight:
+collector-contract-preflight: check-reviewed-references
     PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=scripts/testing python3 -m unittest test_runner_platform_inventory.RunnerInventoryTests.test_current_repository_policy_covers_every_static_body test_d2_native_vtwo_proof.NativeProofTests.test_workflow_and_golden
 
 # Verify invalid isolated-runner arguments without starting Docker.

@@ -1,5 +1,5 @@
 # Run the local parity suite only after source-bound replays of prior failures.
-parity-verify-local:
+parity-verify-local: check-reviewed-references
     env CARGO_BUILD_JOBS=1 JOBS=1 RUSTFLAGS=-Dwarnings nice -n 19 just --justfile ../Justfile --working-directory .. rust-verify "{{justfile_directory()}}" rtk proxy python3 -B scripts/diagnostics/parity_run.py run
 
 # Show the last local parity phase and pending exact replays without building.

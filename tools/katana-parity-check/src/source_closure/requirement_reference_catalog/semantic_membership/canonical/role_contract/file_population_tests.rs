@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 const PINS: &str = include_str!("../reviewed_file_references.json");
-const PIN_SHA: &str = "sha256:82934825b92a7aaeac2501bdbbf796ed8975696bc81b3e6d5d53d21684fe21ed";
+const PIN_SHA: &str = include_str!("reviewed_file_references.sha256");
 const LEGACY_FILES: usize = 210;
 const FULL_FILES: usize = 230;
 const ADDED_FILES: usize = 20;
@@ -85,7 +85,7 @@ fn key(references: &Catalog, entry: &RoleEntry) -> Result<Key, String> {
 }
 
 fn pinned_keys(references: &Catalog) -> Result<BTreeSet<Key>, String> {
-    assert_eq!(sha256_hex(PINS.as_bytes()), PIN_SHA);
+    assert_eq!(format!("{}\n", sha256_hex(PINS.as_bytes())), PIN_SHA);
     let pins: Vec<PinRow> = serde_json::from_str(PINS).map_err(|e| e.to_string())?;
     let mut result = BTreeSet::new();
     for pin in pins {
