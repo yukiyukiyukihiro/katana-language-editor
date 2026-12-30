@@ -1,8 +1,12 @@
 # KLE v0.1.0 公開作業一覧・再開地点
 
-2026-12-30 JST。`release/v0.1.0-candidate` で続行。12/30のログは `tmp/acceptance/resume-20261120/kle-1230/`。
+2026-12-31 JST。`release/v0.1.0-candidate` で続行。12/30〜31のログは `tmp/acceptance/resume-20261120/kle-1230/`。
 **正式公開まで再開。KUCでの動作確認は通過点。** 比較用3 lockの許可待ちは解消。既知失敗の同一層での解消後に通常pushの全件検査を通し、候補SHAでC4・C5の経路と証跡を結合する。三OSのsource-closureとD2 Native CopyはGitHub標準環境、実IMEだけは専用環境で行う。C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
 
+- `6f7d3241` の通常pushは隔離Linuxで失敗、送信なし。`pcComparison1231.log` は同一1,347 IDで1,346成功・一括クローズ結合1件は別収録。Storybook 481成功・3失敗。`resume-linux.md` にイメージ・lock・最小再現を記載。
+- `7fba1e9`: `linuxRepro.log` → `linuxConfirmed.log` で3件失敗→3件成功。全選択から末尾改行後22を確定して検索し、KUC #160以降の確定選択・focus復帰と二重復元の拒否を検査。`finalAstChecked.log` はRust全1,775件と整形成功。`finalGovernance.log` は収集前2件、ガバナンス188件、200行検査3,982件で違反なし。
+- `5b9ab9d`: Action固定4箇所とLLVM計測を更新。`resumeGateEquivalence.log` で一般PR 26→26、公開PRとdispatchは重複分だけ除き61→35、固有コマンド減少0。公開前検査自体の合格とは区別する。
+- `041aaa8`: C4の旧診断7,659分岐は `preAdoptC.log` で実行義務23、テスト補助116、未確定7,520。補助は実行に算入しない。正式三OSのprofileから再導出してC5を結合する。公開ゲート174件とClippyは個別成功。
 - `72a0a143`: 許可された3 lockと主KMLを更新。`lockedSets.log`、`oracleVerify.log` で3件のlocked treeと履歴・整形・固定KatanA比較175件が成功。manifestの未使用依存警告は残る。比較元のKatanA・KDV・egui・旧KMLは据え置き。
 - `1fb0f332`: 公開KUC 0.9.3・KAL 0.7.1の配布物、タグSHA、変更前後のソースを照合。`inventory093.log` のmacOS実収集は6プロセス正常終了、候補1,974、対象1,959、別OS割当3,278。同じ集合でsource・inventory・planの各digestを再導出。`admissionHead093.log` はコミット済み995入力と承認1件が一致。三OSの実行証明ではない。
 - `cases093.log` で履歴・Undoの固定24件を同じ順に実行し、各run内のソース・lock・実行体不変。`verifyRetry.log` の限定1件、関連40件、コア165件、egui 36+1+18件も成功。KAL 1,774件、ガバナンス177件、行数3,968件超過0。`consumerTests.log` は119件、`d2selected.log` は実名指定の公開条件負例11件成功。
