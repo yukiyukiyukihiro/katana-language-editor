@@ -5,7 +5,7 @@ use super::paint_contract::{
 use katana_ui_core::render_model::UiRect;
 use katana_ui_core::text_surface::{
     TextSurface, TextSurfaceAnnotation, TextSurfaceAnnotationStyle,
-    TextSurfaceAutomaticGutterPresentation, TextSurfacePresentation,
+    TextSurfaceAutomaticGutterPresentation, TextSurfaceFrameRecord, TextSurfacePresentation,
 };
 
 const PROBE: &str = "selection-range";
@@ -15,19 +15,8 @@ pub(super) fn assert_right_edge_clipping(
     surface: &mut TextSurface,
     original: &RenderedFrame,
 ) -> TestResult {
-    // 公開選択矩形は既にクリップ済み。同じ範囲の注釈から同一レイアウトの切り取り前を得る。
     let record = &original.record;
-    let mut presentation = TextSurfacePresentation::from_props(surface.props());
-    presentation.automatic_gutter = Some(TextSurfaceAutomaticGutterPresentation::new());
-    presentation.selection_start = record.selection_start;
-    presentation.selection_end = record.selection_end;
-    presentation.annotations.push(TextSurfaceAnnotation::new(
-        PROBE,
-        record.selection.range,
-        PROBE,
-        TextSurfaceAnnotationStyle::Underline,
-    ));
-    surface.synchronize_presentation(presentation);
+    present_selection_probe(surface, record);
     let probe = render_frame(surface)?;
     assert_eq!(probe.record.layout_identity, record.layout_identity);
     assert_eq!(probe.record.viewport_bounds, record.viewport_bounds);
@@ -43,6 +32,21 @@ pub(super) fn assert_right_edge_clipping(
         &probe.record.selection.rects,
     )?;
     assert_selection_paint_contract(name, &probe)
+}
+
+fn present_selection_probe(surface: &mut TextSurface, record: &TextSurfaceFrameRecord) {
+    /* WHY: 公開選択矩形は既にクリップ済み。同じ範囲の注釈から同一レイアウトの切り取り前を得る。 */
+    let mut presentation = TextSurfacePresentation::from_props(surface.props());
+    presentation.automatic_gutter = Some(TextSurfaceAutomaticGutterPresentation::new());
+    presentation.selection_start = record.selection_start;
+    presentation.selection_end = record.selection_end;
+    presentation.annotations.push(TextSurfaceAnnotation::new(
+        PROBE,
+        record.selection.range,
+        PROBE,
+        TextSurfaceAnnotationStyle::Underline,
+    ));
+    surface.synchronize_presentation(presentation);
 }
 
 fn right_edge(bounds: UiRect) -> i64 {
