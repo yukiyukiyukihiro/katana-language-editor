@@ -27,8 +27,14 @@ pub(super) fn press(fixture: &mut CaseFixture, key: Key, modifiers: Modifiers) -
 
 pub(super) fn focus_editor_at_end(fixture: &mut CaseFixture) -> TestResult {
     fixture.host.input_focus_text()?;
-    // KUCのフォーカス用ドラッグで変わった選択を、検索の前に文末へ戻す。
-    press(fixture, Key::ArrowDown, primary())?;
+    /* WHY: 下矢印は表示行を移動するため、末尾改行の後ろは全選択の終端から確定する。 */
+    press(fixture, Key::A, primary())?;
+    fixture.host.expect_document(
+        "select through the final newline before search",
+        &fixture.root,
+        ExpectedDocument::SELECTED,
+    )?;
+    press(fixture, Key::ArrowRight, Modifiers::NONE)?;
     expect_unchanged(fixture)
 }
 

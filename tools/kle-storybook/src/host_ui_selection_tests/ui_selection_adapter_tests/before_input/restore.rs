@@ -44,18 +44,32 @@ pub(super) fn restore_observed(
             KucUiSelectionRestoreError::DifferentDocument
         ))
     ));
-    let result = editor.restore_ui_selection_once(&snapshot.restore_request());
-    match frame.ui_selection_after_input().availability() {
-        KucUiSelectionAvailability::FocusedEditable => {
-            result.map_err(|error| format!("{error:?}"))?
-        }
-        KucUiSelectionAvailability::Unfocused => assert!(matches!(
-            result,
-            Err(HostUiSelectionRestoreError::Restore(
-                KucUiSelectionRestoreError::Unavailable(KucUiSelectionAvailability::Unfocused)
-            ))
-        )),
+    let after = frame.ui_selection_after_input();
+    let focused = match after.availability() {
+        KucUiSelectionAvailability::FocusedEditable => true,
+        KucUiSelectionAvailability::Unfocused => false,
         availability => return Err(format!("unexpected availability: {availability:?}").into()),
-    }
+    };
+    assert_eq!(after.snapshot().is_some(), focused);
+    restore_current_once(editor, snapshot)
+}
+
+fn restore_current_once(editor: &mut Editor, snapshot: &KucUiSelectionSnapshot) -> TestResult {
+    let request = snapshot.restore_request();
+    editor
+        .restore_ui_selection_once(&request)
+        .map_err(super::debug_error)?;
+    let restored = editor.ui_selection_before_input();
+    assert_eq!(
+        restored.availability(),
+        KucUiSelectionAvailability::FocusedEditable
+    );
+    assert_eq!(restored.snapshot(), Some(snapshot));
+    assert!(matches!(
+        editor.restore_ui_selection_once(&request),
+        Err(HostUiSelectionRestoreError::Restore(
+            KucUiSelectionRestoreError::DuplicateRequest
+        ))
+    ));
     Ok(())
 }

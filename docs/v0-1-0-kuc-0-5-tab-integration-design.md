@@ -307,8 +307,13 @@ active_tab_idxはraw index、V2.active_pathはvirtualも含むraw pathを保持�
 原本の根拠を欠く。本文同期の回帰は既存toolbarの実変換を保持し、旧snapshotの
 DifferentDocument拒否と、新しいBeforeInput snapshotの文書照合を分ける。
 現公開hostに外部変換commandがないため、検査専用APIや偽TextSurfaceEventは追加しない。
-afterがUnfocusedなら新snapshotの復元は正確なUnavailable(Unfocused)を要求する。
-KUCの検証順が文書照合→availabilityであることを根拠とし、任意の失敗を成功へ変換しない。
+当時のKUC 0.6.0ではafterがUnfocusedなら復元はUnavailable(Unfocused)だった。
+2026-12-31更新: [KUC #160](https://github.com/yukiyukiyukihiro/katana-ui-core/issues/160)
+の修正（0.7.0のcdfe18a0以降、採用版0.9.3のHostRootProcess::restore_selection）に従い、
+新規観測と確定済み選択の復元を区別する。Unfocusedでは新規snapshotはなく、
+同じ文書の確定済みBeforeInput要求は一度だけ成功し、再利用はDuplicateRequest。
+KUCのrestore_selection_surfaceが本文focusを戻すため、復元後は常にFocusedEditableと
+保存した選択の一致を要求する。旧文書はfocusによらずDifferentDocumentで拒否する。
 その後に実入力で本文focusを取得し、新しい確定snapshotの復元成功と本文不変を検査する。
 focusを直接操作する商用コードは追加しない。
 
