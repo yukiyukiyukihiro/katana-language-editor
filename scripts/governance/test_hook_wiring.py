@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,6 +24,7 @@ HOOK_FILES = (
 )
 ISOLATED_LINUX_FILES = (
     "scripts/testing/run-isolated-linux.sh",
+    "scripts/testing/isolated-linux/colima-pre-push.sh",
     "scripts/testing/isolated-linux/Dockerfile",
     "scripts/testing/isolated-linux/entrypoint.sh",
     "scripts/testing/isolated-linux/runner-support.sh",
@@ -144,6 +146,39 @@ class HookWiringIntegrationTests(unittest.TestCase):
 
     def _origin_tip(self) -> str:
         return run(self.root, "git", "rev-parse", "refs/remotes/origin/main").stdout.strip()
+
+
+class ColimaCheckoutTests(unittest.TestCase):
+    def test_colima_requires_fresh_shared_checkout_and_same_head(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        run(self.root, "git", "init", "-q").check_returncode()
+        run(self.root, "git", "-c", "user.name=Hook", "-c", "user.email=hook@example.invalid",
+            "-c", "commit.gpgSign=false", "commit", "--allow-empty", "-qm", "fixture").check_returncode()
+        request = ".git/kle-pre-push.123456789ABC"
+        folder = self.root / request
+        folder.mkdir()
+        script = "scripts/testing/isolated-linux/colima-pre-push.sh"
+        for case, reason in (
+            ("missing", "missing or stale pre-push request"),
+            ("other checkout", "host and Linux checkout differ"),
+            ("other commit", "checkout changed during pre-push"),
+            ("stale", "missing or stale pre-push request"),
+        ):
+            with self.subTest(case=case):
+                if case != "missing":
+                    path = "/other" if case == "other checkout" else str(self.root.resolve())
+                    (folder / "input").write_text(f"{path}\n{'0' * 40}\n/katana\n1\n\n")
+                if case == "stale":
+                    (folder / "complete").write_text("stale\n")
+                result = run(self.root, "bash", str(ROOT / script), request)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn("isolated-linux:", result.stderr)
+                if sys.platform == "linux":
+                    self.assertIn(reason, result.stderr)
+                if case != "stale":
+                    self.assertFalse((folder / "complete").exists())
 
 
 if __name__ == "__main__":

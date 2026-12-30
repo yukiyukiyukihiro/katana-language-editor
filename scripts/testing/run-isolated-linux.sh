@@ -29,12 +29,16 @@ context_dir="$repo_root/scripts/testing/isolated-linux"
 reference_manifest="$repo_root/docs/v0-1-0-source-closure-roots.json"
 reference_source=${KATANA_REPO:-$repo_root/../katana}
 cd "$repo_root"
+if [[ "$mode" == pre-push && "$(uname -s)" == Darwin ]]; then
+    exec bash "$context_dir/colima-pre-push.sh"
+fi
 source scripts/testing/isolated-linux/runner-support.sh
 runner_lock=$(target_lock_dir) || fail 'cannot locate isolated Linux runner lock'
 initialize_runner_state "$mode" "$runner_lock"
 trap 'cleanup "$?"' EXIT
 trap 'handle_interrupt 130' INT
 trap 'handle_interrupt 143' TERM
+trap 'handle_interrupt 143' HUP
 validate_bind_path "$repo_root"
 [[ -f "$repo_root/Cargo.toml" && -f "$context_dir/Dockerfile" && -f "$context_dir/entrypoint.sh" ]] \
     || fail 'required repository or build-context path is missing'
@@ -45,7 +49,7 @@ run_owned_phase validate python3 -B "$context_dir/reference_seed.py" validate \
 
 output_dir="$repo_root/target/isolated-linux"
 cache_dir="$output_dir/cargo-home"
-acquire_runner_lock || fail "cannot acquire isolated Linux runner lock: $lock_dir"
+acquire_runner_lock || fail "cannot acquire isolated Linux runner lock: $runner_lock"
 make_output_dir "$repo_root/target"
 make_output_dir "$repo_root/tmp"
 make_output_dir "$output_dir"
