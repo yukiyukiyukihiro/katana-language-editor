@@ -4,13 +4,14 @@ use katana_ui_core::text_surface::{
     TextSurface, TextSurfaceAutomaticGutterPresentation, TextSurfaceFrameRecord,
     TextSurfacePresentation, TextSurfaceProps, TextSurfaceViewport,
 };
-use paint_contract::{assert_right_edge_clipping, assert_selection_paint_contract, render_frame};
+use paint_contract::{assert_selection_paint_contract, render_frame};
 use std::error::Error;
 
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
 const WIDTH: u32 = 144;
 
+mod clipping;
 mod observation;
 mod paint_contract;
 
@@ -51,7 +52,7 @@ fn verify_case(name: &str, source: &str) -> TestResult {
     );
     assert_selection_paint_contract(name, &frame)?;
     if name == "two-ascii-paragraphs" {
-        assert_right_edge_clipping(name, &frame)?;
+        clipping::assert_right_edge_clipping(name, &mut surface, &frame)?;
     }
     assert!(
         y_bands.len() > source_rows,

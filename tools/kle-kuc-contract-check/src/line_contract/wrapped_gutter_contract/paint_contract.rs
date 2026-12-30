@@ -62,17 +62,17 @@ fn selection_fills(
 }
 
 pub(super) fn assert_selection_paint_contract(name: &str, frame: &RenderedFrame) -> TestResult {
-    let raw_rects = &frame.record.selection.rects;
-    if raw_rects.is_empty() || frame.selection_fills.len() != raw_rects.len() {
+    let rects = &frame.record.selection.rects;
+    if rects.is_empty() || frame.selection_fills.len() != rects.len() {
         return Err(format!(
-            "{name}: expected one nonempty selection fill per raw rectangle, got {} fills for {} rectangles",
+            "{name}: expected one nonempty selection fill per visible rectangle, got {} fills for {} rectangles",
             frame.selection_fills.len(),
-            raw_rects.len()
+            rects.len()
         )
         .into());
     }
-    for (index, (raw, fill)) in raw_rects.iter().zip(&frame.selection_fills).enumerate() {
-        assert_one_selection_fill(name, index, *raw, *fill, frame)?;
+    for (index, (rect, fill)) in rects.iter().zip(&frame.selection_fills).enumerate() {
+        assert_one_selection_fill(name, index, *rect, *fill, frame)?;
     }
     Ok(())
 }
@@ -80,13 +80,13 @@ pub(super) fn assert_selection_paint_contract(name: &str, frame: &RenderedFrame)
 fn assert_one_selection_fill(
     name: &str,
     index: usize,
-    raw: UiRect,
+    rect: UiRect,
     fill: SelectionFill,
     frame: &RenderedFrame,
 ) -> TestResult {
     let viewport = frame.record.viewport_bounds;
-    let expected = visible_intersection(name, index, raw, viewport)?;
-    if fill.0 != expected || fill.1 != viewport {
+    let expected = visible_intersection(name, index, rect, viewport)?;
+    if rect != expected || fill.0 != expected || fill.1 != viewport {
         return Err(format!(
             "{name}: selection fill {index} differs from clipped geometry or viewport clip"
         )
@@ -95,7 +95,7 @@ fn assert_one_selection_fill(
     assert_emitted_selection_shape(name, index, expected, viewport, fill.2, frame)
 }
 
-fn visible_intersection(
+pub(super) fn visible_intersection(
     name: &str,
     index: usize,
     raw: UiRect,
@@ -171,26 +171,4 @@ fn has_emitted_shape(
             == egui::epaint::Shape::Rect(egui::epaint::RectShape::filled(rect, 0.0, color))
             && clipped.clip_rect == clip
     })
-}
-
-pub(super) fn assert_right_edge_clipping(name: &str, frame: &RenderedFrame) -> TestResult {
-    let viewport = frame.record.viewport_bounds;
-    let right = i64::from(viewport.x) + i64::from(viewport.width);
-    if !frame
-        .record
-        .selection
-        .rects
-        .iter()
-        .any(|rect| i64::from(rect.x) + i64::from(rect.width) > right)
-    {
-        return Err(format!("{name}: fixture did not exercise raw selection overflow").into());
-    }
-    if frame
-        .selection_fills
-        .iter()
-        .any(|(bounds, _, _)| i64::from(bounds.x) + i64::from(bounds.width) > right)
-    {
-        return Err(format!("{name}: clipped selection fill exceeds viewport").into());
-    }
-    Ok(())
 }
