@@ -12,6 +12,7 @@ GOVERNANCE_FILES = (
     "dependency.py",
     "git_io.py",
     "policy.py",
+    "push_dependencies.py",
     "validate-commit-message.sh",
     "validate-push.sh",
 )

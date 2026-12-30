@@ -120,6 +120,21 @@ class DependencyCommitCliUnitTests(unittest.TestCase):
         self.assert_issue_requested(api)
         self.assert_cargo_requested(cargo)
 
+    def test_repeated_adoption_still_checks_each_trailer_issue_and_locked_metadata(self):
+        api, cargo = self.external_boundaries(issue_json())
+        history = cli.PushDependencies(self.root)
+        trailers = Trailers(issue=9, downstream_issue=ISSUE)
+        for _ in range(2):
+            cli.verify_dependency_commit(self.root, self.commit, trailers, history=history)
+        self.assertEqual(2, api.call_count)
+        self.assertEqual(2, cargo.call_count)
+        with self.assertRaisesRegex(PolicyError, "without Downstream-Issue"):
+            cli.verify_dependency_commit(self.root, self.commit, Trailers(9, None), history=history)
+        api.return_value = issue_json(state="closed")
+        with self.assertRaisesRegex(PolicyError, "GitHub issue is not open"):
+            cli.verify_dependency_commit(self.root, self.commit, trailers, history=history)
+        self.assertEqual(2, cargo.call_count)
+
     def test_lock_only_locked_metadata_failure_rejects(self):
         api, cargo = self.external_boundaries(issue_json(), returncode=1)
         with self.assertRaisesRegex(

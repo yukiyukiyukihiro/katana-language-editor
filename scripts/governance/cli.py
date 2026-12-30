@@ -9,9 +9,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from dependency import dependency_changed, locked_katana_dependencies_changed, manifest_package_name
-from git_io import blob, changed_manifests, default_branch, github_api, origin_identity, parse_git_trailers, run_git, tracked_manifests
+from git_io import default_branch, github_api, origin_identity, parse_git_trailers, run_git
 from policy import OID_RE, PolicyError, Trailers, require_open_issue, validate_ref, validate_ref_name
+from push_dependencies import PushDependencies, dependency_changed_in_commit
 
 
 def die(message: str) -> int:
@@ -30,10 +30,6 @@ def validate_message(path: Path) -> None:
     parse_git_trailers(Path.cwd(), path.read_text(encoding="utf-8"))
 
 
-def commit_parents(root: Path, commit: str) -> list[str]:
-    return run_git(root, "rev-list", "--parents", "-n", "1", commit).split()[1:]
-
-
 def commit_list(root: Path, old_oid: str, new_oid: str) -> list[str]:
     if re.fullmatch(r"0{40}|0{64}", old_oid):
         return run_git(root, "rev-list", new_oid, "--not", "--remotes=origin").splitlines()
@@ -47,33 +43,6 @@ def require_clean_worktree(root: Path) -> None:
         raise PolicyError("push validation requires an empty stash")
 
 
-def repository_package_names(root: Path, revision: str) -> set[str]:
-    names = set()
-    for path in sorted(tracked_manifests(root, revision)):
-        raw = blob(root, revision, path)
-        if raw is None:
-            raise PolicyError(f"tracked package manifest is missing: {revision}:{path}")
-        name = manifest_package_name(raw)
-        if name is not None:
-            names.add(name)
-    return names
-
-
-def dependency_changed_in_commit(root: Path, commit: str) -> bool:
-    parents = commit_parents(root, commit)
-    manifests_changed = changed_manifests(root, parents[0], commit) if parents else any(
-        dependency_changed(None, blob(root, commit, path), after_workspace=blob(root, commit, "Cargo.toml"))
-        for path in sorted(tracked_manifests(root, commit))
-    )
-    lockfile_changed = locked_katana_dependencies_changed(
-        blob(root, parents[0], "Cargo.lock") if parents else None,
-        blob(root, commit, "Cargo.lock"),
-        before_local_packages=repository_package_names(root, parents[0]) if parents else set(),
-        after_local_packages=repository_package_names(root, commit),
-    )
-    return manifests_changed or lockfile_changed
-
-
 def current_tip_matches(root: Path, ref: str, new_oid: str) -> None:
     head = run_git(root, "rev-parse", "HEAD").strip()
     if ref.startswith("refs/tags/"):
@@ -84,8 +53,10 @@ def current_tip_matches(root: Path, ref: str, new_oid: str) -> None:
         raise PolicyError(f"{ref} is not the immutable current HEAD")
 
 
-def verify_dependency_commit(root: Path, commit: str, trailers: Trailers) -> None:
-    changed = dependency_changed_in_commit(root, commit)
+def verify_dependency_commit(
+    root: Path, commit: str, trailers: Trailers, *, history: PushDependencies | None = None,
+) -> None:
+    changed = history.changed(commit) if history is not None else dependency_changed_in_commit(root, commit)
     repo = origin_identity(root)
     if trailers.downstream_issue is not None:
         require_open_issue(github_api(repo, f"issues/{trailers.downstream_issue}"), expected_number=trailers.downstream_issue, expected_repo=repo, metadata=True)
@@ -123,6 +94,7 @@ def validate_push(root: Path) -> None:
     require_clean_worktree(root)
     repo = origin_identity(root)
     branch = default_branch(root, repo)
+    history = PushDependencies(root)
     for local_ref, local_oid, remote_ref, remote_oid in parse_push_lines(sys.stdin.read()):
         if local_ref != "(delete)":
             validate_ref_name(local_ref)
@@ -140,7 +112,7 @@ def validate_push(root: Path) -> None:
         for commit in commits:
             trailers = parse_git_trailers(root, run_git(root, "show", "-s", "--format=%B", commit))
             verify_issue(root, trailers.issue)
-            verify_dependency_commit(root, commit, trailers)
+            verify_dependency_commit(root, commit, trailers, history=history)
 
 
 def main(argv: list[str] | None = None) -> int:
