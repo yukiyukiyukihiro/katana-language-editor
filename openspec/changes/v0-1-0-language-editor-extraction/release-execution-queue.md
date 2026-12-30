@@ -1,7 +1,7 @@
 # KLE v0.1.0 公開作業一覧・再開地点
 
 2026-12-30 JST。`release/v0.1.0-candidate` で続行。12/30のログは `tmp/acceptance/resume-20261120/kle-1230/`。
-**比較用3 lockの許可待ちは解消。次はC4・C5の同一実行の経路と証跡の結合。** C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
+**当面は公開KUC 0.9.3でのKLE動作まで。公開作業は保留。** 比較用3 lockの許可待ちは解消。公開再開時は下記の送信前検査と、C4・C5の同一実行の経路と証跡の結合が残る。C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
 
 - `72a0a143`: 許可された3 lockと主KMLを更新。`lockedSets.log`、`oracleVerify.log` で3件のlocked treeと履歴・整形・固定KatanA比較175件が成功。manifestの未使用依存警告は残る。比較元のKatanA・KDV・egui・旧KMLは据え置き。
 - `1fb0f332`: 公開KUC 0.9.3・KAL 0.7.1の配布物、タグSHA、変更前後のソースを照合。`inventory093.log` のmacOS実収集は6プロセス正常終了、候補1,974、対象1,959、別OS割当3,278。同じ集合でsource・inventory・planの各digestを再導出。`admissionHead093.log` はコミット済み995入力と承認1件が一致。三OSの実行証明ではない。
@@ -34,6 +34,14 @@
 - `64e5966a` は候補名を初版に限定して解決。初回は履歴398件を通過後、Darwinの所有権検査で起動前に125（`pushCandidate.log`）。`b78fd4f` はpush単位で親子のGit入力が一致する場合のみ依存判定を共有。固定12件の差分0、32.719秒→13.490秒（`pushBefore.log` / `pushAfter.log`）。全398件中変更13件、指定漏れ0。毎回のIssueとlocked metadataは維持する。
 - `b73f7d4` は起動済みColimaの同一作業ツリー上でLinuxの所有権検査を実行。別checkout・別HEAD・欠落・古い記録は拒否。固定KatanAでvalidate成功、参照なしで実失敗、いずれも回収確認（`ownedCandidate.log` / `linuxTransportReject.log`）。テスト用の実コンテナはネットワークなし、両ソース読取専用（`isolatedMounts.log`）。
 - `pushLinux.log` はLinux arm64、image `0fd533af`、lock `2b65c77d` で `cargo check --workspace --locked` が101。eguiとFloemでFontconfigの動的ロードが不一致。最小再現 `cargo check --locked -p egui_system_font_provider -p fontique@0.14.0` は同じE0432。非公開のFloem接続部だけでLinuxの機能を揃え、lock `bd25250a` で同じ再現成功（`fontRepro.log` / `fontFixed.log`）。`just check-fontconfig` も実Linuxで成功。全workspace検査を置き換えず、B6のmacOS警告とは別に判定する。
+
+- `4e5ee4c` の送信前検査はLinuxの参照照合で失敗し、送信前に終了1（`pushFonts.log`、`verification-timing.md`）。該当バイナリは成功1,345・失敗1・無視1。変更済みの `diagnostic.docs-request` と230参照を照合し、古いテスト用SHAを修正した。Rustと事前検査は同じ固定値を使う。正例2・負例6は `pinLive.log`、全域の200行検査3,978件違反0は `pinGov.log`。
+- 同一Linux arm64イメージ `4b8b0781`・固定KatanA `4f6a6287`・lock `bd25250a` で失敗を再現後、同じ `reviewed_file_and_symbol_references_bind_without_claiming_execution` が成功（`roleRepro.log` / `pinLinux.log`）。テスト用4依存の最適化前後の試験本体は108.28秒→63.66秒（ビルド別、`profile-timing.md`）。全件再検査・送信は未実施。
+
+- `699b9576` は折返し時の選択矩形を、切り取り前と後を区別して実描画と照合する。公開KUC 0.9.3・lock `bd25250a` で `kcFinalRoot.log` の入力1,760件不変、13シナリオ、Rust試験132回（重複除外127件）、macOS実窓2フレームすべて成功。起動は `just storybook`。三OSの実IME・D2受領書や公開判定ではない。
+- 21:05 JSTの `kucReleaseStatus.log` ではKLE専用runner登録0、IMEドライバーのSHA変数0/3、Floem #1086 open、旧Draft #16のみ。候補の送信・レビュー、v0.1.0のタグとReleaseは未実施。
+
+- `b3efa7b` に参照の事前検査とテスト用最適化、`67b771b` にKAL指摘後の注釈設定と描画判定の分離を記録。後者は検査器のみの変更。`kucAstFixed.log` はfmt・KAL全域（1,775件）、折返し実例（矩形127個、うち右端超過2個）、KUC契約15件、同パッケージの厳格Clippy、行番号・浮動操作の機能検査が終了0。変更後の再検査はこの範囲で、上の127件に加算しない。
 
 ## 分割・収集の再開地点
 
