@@ -60,7 +60,10 @@
         "test_two_wrong_ids_or_missing_one_rejected",
         "test_ignored_or_failed_doc_raw_rejected",
         "test_native_does_not_claim_doc_execution",
-        "test_other_doctests_are_preserved"
+        "test_other_doctests_are_preserved",
+        "test_merged_and_individual_sections_keep_both_ids",
+        "test_split_inventory_rejects_malformed_sections",
+        "test_split_execution_rejects_malformed_sections"
       ],
       "module": "test_d2_native_vtwo_docs"
     },

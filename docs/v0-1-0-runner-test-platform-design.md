@@ -1255,13 +1255,16 @@ D2 synthetic parser/validator units。CI/native OS成功を証明しない。各
 
 | method (cases) | class | required OS |
 | --- | --- | --- |
-| test_two_fingerprints_owner_and_raw_ids (11) | P | LMW |
-| test_one_or_both_fences_deleted (18) | P | LMW |
-| test_regular_doc_or_wrong_owner_not_replacement (27) | P | LMW |
-| test_two_wrong_ids_or_missing_one_rejected (34) | P | LMW |
-| test_ignored_or_failed_doc_raw_rejected (42) | P | LMW |
-| test_native_does_not_claim_doc_execution (52) | P | LMW |
-| test_other_doctests_are_preserved (59) | P | LMW |
+| test_merged_and_individual_sections_keep_both_ids (22) | P | LMW |
+| test_split_inventory_rejects_malformed_sections (29) | P | LMW |
+| test_split_execution_rejects_malformed_sections (38) | P | LMW |
+| test_two_fingerprints_owner_and_raw_ids (48) | P | LMW |
+| test_one_or_both_fences_deleted (55) | P | LMW |
+| test_regular_doc_or_wrong_owner_not_replacement (64) | P | LMW |
+| test_two_wrong_ids_or_missing_one_rejected (71) | P | LMW |
+| test_ignored_or_failed_doc_raw_rejected (79) | P | LMW |
+| test_native_does_not_claim_doc_execution (89) | P | LMW |
+| test_other_doctests_are_preserved (96) | P | LMW |
 
 ### scripts/testing/test_d2_native_vtwo_schema.py::ReceiptSchemaTests
 

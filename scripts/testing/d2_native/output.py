@@ -13,11 +13,12 @@ SUMMARY = re.compile(
 TEST = re.compile(r"^test (.+) \.\.\. (ok|FAILED|ignored(?:, .*)?)$")
 LIST = re.compile(r"^(.+): (test|benchmark)$")
 COUNT = re.compile(r"^(\d+) tests?, (\d+) benchmarks?$")
+MERGED = re.compile(r"all doctests ran in \d+(?:\.\d+)?s; merged doctests compilation took \d+(?:\.\d+)?s")
 
 
 def canonical_id(target, name):
     if target.startswith("doc:"):
-        return re.sub(r" - (?:compile fail|should panic)$", "", name)
+        return re.sub(r" - (?:compile(?: fail)?|should panic)$", "", name)
     return name
 
 
@@ -60,9 +61,47 @@ def blocks(raw, exit_code):
     return result
 
 
+def merged_suites(lines, listing):
+    # rustdoc の結合実行と個別実行は別集計。片側の過不足を合計で相殺させない。
+    end = COUNT if listing else SUMMARY
+    item = LIST if listing else TEST
+    suites, pending = [], []
+    for line in lines:
+        summary = end.fullmatch(line)
+        if summary:
+            require(pending and len(suites) < 2, "empty or extra doctest summary")
+            if not listing:
+                count = len(pending) - 1
+                label = "test" if count == 1 else "tests"
+                require(count > 0 and pending[0] == f"running {count} {label}", "doctest run count mismatch")
+                require(int(summary[5]) == 0, "filtered doctest run")
+            suites.append(pending + [line])
+            pending = []
+        else:
+            header = not listing and not pending and re.fullmatch(r"running \d+ tests?", line)
+            require(header or item.fullmatch(line), "malformed merged doctest output")
+            pending.append(line)
+    require(suites and not pending, "missing doctest summary")
+    return suites
+
+
+def suites(raw, exit_code, *, listing):
+    for target, lines in blocks(raw, exit_code):
+        if not target.startswith("doc:"):
+            yield target, lines
+            continue
+        content = [line for line in lines if line]
+        if any(line.startswith("all doctests ran") for line in content):
+            require(MERGED.fullmatch(content[-1]), "invalid merged doctest footer")
+            for group in merged_suites(content[:-1], listing):
+                yield target, group
+        else:
+            yield target, lines
+
+
 def inventory(raw, exit_code):
     result = []
-    for target, lines in blocks(raw, exit_code):
+    for target, lines in suites(raw, exit_code, listing=True):
         ids, counts = [], []
         for line in lines:
             item, count = LIST.fullmatch(line), COUNT.fullmatch(line)
@@ -74,13 +113,13 @@ def inventory(raw, exit_code):
         require(len(ids) == len(set(ids)), "duplicate test in target")
         require(counts == [(len(ids), 0)], "missing/duplicate/mismatched list summary")
         result.extend((target, name) for name in ids)
-    require(result, "zero inventory")
+    require(result and len(result) == len(set(result)), "zero inventory or duplicate test across suites")
     return result
 
 
 def passed(raw, exit_code, expected, *, exact_native=False):
     actual, summaries = [], []
-    for target, lines in blocks(raw, exit_code):
+    for target, lines in suites(raw, exit_code, listing=False):
         ids, summary = [], []
         for line in lines:
             item, result = TEST.fullmatch(line), SUMMARY.fullmatch(line)

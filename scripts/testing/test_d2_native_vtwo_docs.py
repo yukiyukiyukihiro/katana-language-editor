@@ -3,11 +3,48 @@
 import unittest
 
 from d2_native.docs import mapping, observed, receipt_rows
-from d2_native.output import passed
+from d2_native.output import inventory, passed
 from d2_native.vtwo_test_support import docs_fixture
 
 
+HEADER = b"   Doc-tests kle_storybook_host\n"
+FOOTER = b"all doctests ran in 2.12s; merged doctests compilation took 0.68s\n"
+SUMMARY = b"test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.1s\n"
+ONE = b"src/one.rs - item (line 1)"
+TWO = b"src/two.rs - item (line 2)"
+LISTS = HEADER + ONE + b": test\n1 test, 0 benchmarks\n" + TWO + b": test\n1 test, 0 benchmarks\n" + FOOTER
+FIRST = b"running 1 test\ntest " + ONE + b" - compile ... ok\n" + SUMMARY
+SECOND = b"running 1 test\ntest " + TWO + b" - compile fail ... ok\n" + SUMMARY
+RUNS = HEADER + FIRST + SECOND + FOOTER
+
+
 class DocsContractTests(unittest.TestCase):
+    def test_merged_and_individual_sections_keep_both_ids(self):
+        expected = {("doc:kle_storybook_host", name.decode()) for name in (ONE, TWO)}
+        self.assertEqual(set(inventory(LISTS, 0)), expected)
+        self.assertEqual(passed(RUNS, 0, expected), expected)
+        self.assertEqual(passed(HEADER + SECOND, 0, {("doc:kle_storybook_host", TWO.decode())}),
+                         {("doc:kle_storybook_host", TWO.decode())})
+
+    def test_split_inventory_rejects_malformed_sections(self):
+        shifted = LISTS.replace(b"1 test", b"0 tests", 1).replace(b"1 test,", b"2 tests,")
+        for raw in (shifted, LISTS.replace(TWO, ONE), LISTS.replace(FOOTER, b""),
+                    LISTS.replace(b"0 benchmarks", b"1 benchmark", 1), LISTS + FOOTER,
+                    LISTS.replace(HEADER, b"     Running tests (target/test)\n"),
+                    LISTS.replace(FOOTER, b"0 tests, 0 benchmarks\n" + FOOTER)):
+            with self.assertRaises(ValueError):
+                inventory(raw, 0)
+
+    def test_split_execution_rejects_malformed_sections(self):
+        expected = set(inventory(LISTS, 0))
+        shifted = RUNS.replace(b"1 passed", b"0 passed", 1).replace(b"1 passed", b"2 passed")
+        for raw in (shifted, RUNS.replace(TWO, ONE), RUNS.replace(FIRST, b""),
+                    RUNS.replace(FOOTER, b""), RUNS.replace(b"running 1 test", b"running 2 tests"),
+                    RUNS.replace(b"0 filtered", b"1 filtered"), RUNS.replace(b"ok\n", b"ignored\n"),
+                    RUNS + SECOND, RUNS.replace(SECOND, SECOND + SECOND), RUNS.replace(SUMMARY, b"", 1)):
+            with self.assertRaises(ValueError):
+                passed(raw, 0, expected)
+
     def test_two_fingerprints_owner_and_raw_ids(self):
         manifest, raw = docs_fixture()
         required = mapping(manifest, raw)
