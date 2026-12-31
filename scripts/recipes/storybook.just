@@ -93,8 +93,15 @@ kuc-functional-release-check:
     {{CARGO}} run --locked -p kle-kuc-contract-check
 
 # Generate a deterministic partial Storybook motion artifact. This is not release evidence.
+[script("bash")]
 storybook-motion-artifact:
-    output_dir="{{STORYBOOK_MOTION_ARTIFACT_OUTPUT}}"; if test -z "$output_dir"; then output_dir="target/acceptance/kle-storybook-motion-artifact-$(date -u +%Y%m%dT%H%M%SZ)-$$"; fi; {{CARGO}} run --locked -p kle-storybook -- --motion-preflight --artifact-output "$output_dir"
+    set -euo pipefail
+    output_dir={{quote(STORYBOOK_MOTION_ARTIFACT_OUTPUT)}}
+    if test -z "$output_dir"; then
+        mkdir -p target/acceptance
+        output_dir="target/acceptance/kle-storybook-motion-artifact-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+    fi
+    {{CARGO}} run --locked -p kle-storybook -- --motion-preflight --artifact-output "$output_dir"
 
 # Verify the partial motion artifact generator. Full release evidence remains source-closure gated.
 storybook-motion-artifact-gate:

@@ -1,6 +1,8 @@
 """隔離Linux検証のキャッシュ境界と実装の行数を検査する。"""
+import hashlib
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -17,6 +19,37 @@ def check_lengths(files):
 
 
 class DependencyCacheTest(unittest.TestCase):
+    def test_oracle_archive_is_bound_to_lock_and_architecture(self):
+        module = runpy.run_path(str(LINUX / "oracle_v8.py"))
+        artifact = module["artifact"]
+        pins = set()
+        for arch in ("aarch64", "x86_64"):
+            url, pin = artifact(module["LOCK"], arch)
+            self.assertTrue(url.endswith(f"/librusty_v8_release_{arch}-unknown-linux-gnu.a.gz"))
+            self.assertRegex(pin, r"^[a-f0-9]{64}$")
+            pins.add(pin)
+        self.assertEqual(len(pins), 2)
+        with self.assertRaises(ValueError):
+            artifact(module["LOCK"], "other")
+        with tempfile.TemporaryDirectory() as directory:
+            lock = Path(directory) / "Cargo.lock"
+            lock.write_text('[[package]]\nname="v8"\nversion="0.0.1"\n')
+            with self.assertRaises(ValueError):
+                artifact(lock, "aarch64")
+
+    def test_oracle_archive_rechecked_before_offline_build(self):
+        verify = runpy.run_path(str(LINUX / "oracle_v8.py"))["verify"]
+        pin = hashlib.sha256(b"expected").hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "archive"
+            with self.assertRaisesRegex(ValueError, "missing"):
+                verify(archive, pin)
+            archive.write_bytes(b"expected")
+            verify(archive, pin)
+            archive.write_bytes(b"replaced")
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                verify(archive, pin)
+
     def test_length(self):
         check_lengths([Path(__file__), LINUX / "Dockerfile", *LINUX.glob("*.sh")])
         with tempfile.TemporaryDirectory() as folder:

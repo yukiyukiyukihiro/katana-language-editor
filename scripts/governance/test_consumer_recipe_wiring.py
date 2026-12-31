@@ -1,6 +1,7 @@
 import os
 import pathlib
 import subprocess
+import tempfile
 import unittest
 
 from test_update_recipe import cargo_arguments
@@ -31,6 +32,28 @@ def invoke(recipe, arguments, run_id=RUN, *, dry_run=True):
 
 
 class ConsumerRecipeWiringTests(unittest.TestCase):
+    def test_motion_recipe_prepares_only_the_default_parent(self):
+        for output in ("", "custom dir/'quoted' $(not-a-command)/new"):
+            with self.subTest(output=output), tempfile.TemporaryDirectory() as directory:
+                root = pathlib.Path(directory)
+                result = subprocess.run(
+                    ["just", "--justfile", str(ROOT / "Justfile"), "--working-directory", directory,
+                     "VERSION=v0.1.0", r"CARGO=printf '%s\n'",
+                     f"STORYBOOK_MOTION_ARTIFACT_OUTPUT={output}", "storybook-motion-artifact"],
+                    text=True, capture_output=True, timeout=30,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                args = result.stdout.splitlines()
+                self.assertEqual(args[-2], "--artifact-output")
+                if output:
+                    self.assertEqual(args[-1], output)
+                    self.assertFalse((root / "target").exists())
+                    self.assertFalse((root / output).parent.exists())
+                else:
+                    self.assertTrue(args[-1].startswith("target/acceptance/kle-storybook-motion-artifact-"))
+                    self.assertTrue((root / args[-1]).parent.is_dir())
+                    self.assertFalse((root / args[-1]).exists())
+
     def commands(self, recipe, arguments):
         result = invoke(recipe, arguments)
         self.assertEqual(result.returncode, 0, result.stderr)

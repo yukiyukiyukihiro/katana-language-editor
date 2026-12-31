@@ -1,6 +1,6 @@
 # KLE v0.1.0 公開作業一覧・再開地点
 
-2026-12-31 JST。`release/v0.1.0-candidate` で続行。12/30〜31のログは `tmp/acceptance/resume-20261120/kle-1230/`。
+2027-01-01 JST。`release/v0.1.0-candidate` で続行。12/30〜1/1のログは `tmp/acceptance/resume-20261120/kle-1230/`。
 **正式公開まで再開。KUCでの動作確認は通過点。** 比較用3 lockの許可待ちは解消。既知失敗の同一層での解消後に通常pushの全件検査を通し、候補SHAでC4・C5の経路と証跡を結合する。三OSのsource-closureとD2 Native CopyはGitHub標準環境、実IMEだけは専用環境で行う。C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
 
 ## 12/31 公開候補の再開手順
@@ -16,6 +16,8 @@
 - [x] `scopeGovernance31.log`：収集前2件、ガバナンス196件、200行検査3,986件で超過なし。`scopeAdmission31.log`：追加3・変更3・削除0、三OS割り当て5,246件は不変。`compatConsumer31.log`：実Cargoの既知警告、直後の正常判定、公開経路での同警告拒否を照合。単体のblockをテスト対象にした `compatProbe31.log` は開発用依存不足のため、利用側から再現した。
 - [x] `5b1794a4` で `just JOBS=1 VERSION=v0.1.0 release-blocker-audit` を再実行、終了1（`kucAudit11.log`）。両crateの梱包と検証ビルド・本体dry-run成功。未公開4項目に加え、KUC利用側証跡の生成に必要な三OSのsource-closure原本がない。KUC版・Floem警告の判定では失敗していない。
 - [x] 同候補の通常pushは送信前に終了1（`kucPush11.log`、`candidate-push-timing.md`）。Linuxの全4,050件成功、無視0。rustdoc 1.99.1 の一覧だけ時間行のない二集計を拒否。`d2ListRed11.log` で再現後、一覧のみソース位置・空行境界・各集計を検証。実行結果の時間行と件数、重複拒否は維持。`linuxProbe11.log` と `docsReplayGreen11.log` は同じLinuxで実行した80件・既存macOSの80件・拒否された一覧が一致（必須2件を含む）。正式な受領書ではない。
+- [x] `57e565f` の通常pushはLinux 4,050件（比較1,348件）、文書80件、Python 204件に成功。次の比較用V8取得で送信前に終了1（`docsPush11.log`、`d2-push-timing.md`）。`v8Red11.log` で再現、準備時にlockの版とLinux CPU別の公式SHAを検証し、通信不可の実行時も再照合。`v8Green11.log` と `v8Oracle11.log` で単体ビルドと整形7＋履歴44＋本文等89件成功。
+- [x] `v8After11.log` では末尾のStorybookで出力親がなく終了1。既定親のみレシピで作成。`motionBound11.log` で同一実行体の親なし拒否・10枚生成・上書き拒否を確認。`v8AfterGreen11.log` はKUC 41件、interface、下流診断、媒体生成と順序検査成功。詳細は `v8-after-timing.md`。収集入力は1,006件から1,007件へ、割当5,246件は不変、事前2件＋ガバナンス199件成功、3,987ファイルで200行超過0（`v8Ad11.log`、`v8Governance11.log`）。
 - [ ] 修正候補の通常push→新Draft→レビュー・三OSのCI→公開前監査を再実行。旧Draft #16の8件はローカル照合のみ（`prReviewMap.log`）。専用IMEは23:32の登録0台・driver SHA名0/3（`imePoolDocs11.log`、`imeVarsDocs11.log`）。収集のみの結果は実行union、D2 Native Copy、#11の専用IME、同一runの証明を代替しない。
 
 - [x] `verifyCompHost31.log` は公開判定174件と固定版Floemの信号経由の文書保持に成功。通常ビルドでの未使用依存警告に対し、シグナルの型と中立文書の接続をコンパイル時にも保証。`scopeFinalRust31.log` の通常ビルドは未使用警告なし、非Floemの全10経路で将来互換警告0件。KUC更新前の記録であり、最終候補のB6とは別。

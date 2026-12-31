@@ -44,6 +44,13 @@ export JOBS=1
 export TMPDIR=/tmp
 git config --global --add safe.directory /workspace
 
+# cargo fetch は比較ツールの build.rs が要求する静的ライブラリを取得しない。
+if [[ "$task" == pre-push-check ]]; then
+    export RUSTY_V8_ARCHIVE="$CARGO_TARGET_DIR/kle-oracle-v8.a.gz"
+    RUSTY_V8_ARCHIVE_SHA256=$(python3 -B /workspace/scripts/testing/isolated-linux/oracle_v8.py "$stage" "$RUSTY_V8_ARCHIVE")
+    export RUSTY_V8_ARCHIVE_SHA256
+fi
+
 if [[ "$stage" == prepare ]]; then
     cargo fetch --locked --manifest-path /workspace/Cargo.toml
     if [[ "$task" == pre-push-check ]]; then
