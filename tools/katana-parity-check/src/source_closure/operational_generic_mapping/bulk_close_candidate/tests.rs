@@ -11,6 +11,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[path = "tests/capture.rs"]
+mod capture;
 #[path = "tests/fixture_inputs.rs"]
 mod fixture_inputs;
 
@@ -24,12 +26,11 @@ const CASES: [BulkCloseCase; 4] = [
 ];
 
 #[test]
-#[ignore = "requires freshly captured Storybook bulk-close media"]
 fn bulk_close_fixed_candidates_bind_captured_storybook() -> Result<(), String> {
-    let capture_root = capture_root()?;
     let context = canonical::ValidationContext::new()?;
     let fixture = canonical::tests::OpenFixture::load(&context)?;
     let input_root = FixtureInputs::new(&fixture)?;
+    let capture_root = capture_root(&input_root)?;
     let inputs = input_root.load(&context)?;
     let bindings = CASES
         .into_iter()
@@ -43,9 +44,10 @@ fn bulk_close_fixed_candidates_bind_captured_storybook() -> Result<(), String> {
     Ok(())
 }
 
-fn capture_root() -> Result<PathBuf, String> {
-    let root = std::env::var_os("KLE_BULK_CLOSE_CAPTURE_ROOT")
-        .ok_or("KLE_BULK_CLOSE_CAPTURE_ROOT is required")?;
+fn capture_root(inputs: &FixtureInputs) -> Result<PathBuf, String> {
+    let Some(root) = std::env::var_os("KLE_BULK_CLOSE_CAPTURE_ROOT") else {
+        return inputs.record_media();
+    };
     let root = PathBuf::from(root);
     if !root.is_dir() {
         return Err(format!(

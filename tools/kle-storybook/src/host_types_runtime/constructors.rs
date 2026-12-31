@@ -24,7 +24,7 @@ impl StorybookHost {
         )
     }
     pub(crate) fn functional() -> Result<Self, StorybookRootError> {
-        let mut diagnostics = WorkspaceDiagnosticConsumer::new(Box::new(std::io::stderr()));
+        let mut diagnostics = default_diagnostics();
         let projection = diagnostics.boundary(Vec::new(), || {
             let host = kle_storybook_host::FunctionalEditorHost::new()
                 .map_err(AppDomainError::FunctionalStartup)?;
@@ -34,7 +34,7 @@ impl StorybookHost {
     }
 
     pub(crate) fn functional_workspace(directory: &Path) -> Result<Self, StorybookRootError> {
-        let mut diagnostics = WorkspaceDiagnosticConsumer::new(Box::new(std::io::stderr()));
+        let mut diagnostics = default_diagnostics();
         let result = WorkspaceLifecycle::demo(directory).map_err(AppDomainError::WorkspaceStartup);
         let workspace = diagnostics.complete(Vec::new(), result)?;
         Self::assemble_workspace(workspace, diagnostics)
@@ -43,7 +43,7 @@ impl StorybookHost {
     pub(crate) fn with_workspace(
         workspace: WorkspaceLifecycle,
     ) -> Result<Self, StorybookRootError> {
-        let diagnostics = WorkspaceDiagnosticConsumer::new(Box::new(std::io::stderr()));
+        let diagnostics = default_diagnostics();
         Self::assemble_workspace(workspace, diagnostics)
     }
 
@@ -98,7 +98,7 @@ impl StorybookHost {
     pub(crate) fn for_scenario(
         scenario_id: FullTextCommandSurfaceScenarioId,
     ) -> Result<Self, StorybookRootError> {
-        let mut diagnostics = WorkspaceDiagnosticConsumer::new(Box::new(std::io::stderr()));
+        let mut diagnostics = default_diagnostics();
         let (projection, stages) = diagnostics.boundary(Vec::new(), || {
             let (provider, stages) = StorybookProjectionProvider::for_scenario(scenario_id)
                 .map_err(AppDomainError::ScenarioStartup)?;
@@ -111,4 +111,30 @@ impl StorybookHost {
         let _ = stages;
         Ok(host)
     }
+}
+
+#[cfg(not(test))]
+fn default_diagnostics() -> WorkspaceDiagnosticConsumer {
+    WorkspaceDiagnosticConsumer::new(Box::new(std::io::stderr()))
+}
+
+#[cfg(test)]
+fn default_diagnostics() -> WorkspaceDiagnosticConsumer {
+    /* WHY: stderr直書きはlibtestの結果行へ割り込む。診断を同じテストの出力として捕捉させる。 */
+    struct CapturedDiagnostics;
+
+    impl Write for CapturedDiagnostics {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            let message = std::str::from_utf8(bytes)
+                .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
+            eprint!("{message}");
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            std::io::stderr().flush()
+        }
+    }
+
+    WorkspaceDiagnosticConsumer::new(Box::new(CapturedDiagnostics))
 }

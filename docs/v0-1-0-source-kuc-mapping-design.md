@@ -257,7 +257,8 @@ does not gate KLE publication.
 保存原本のハッシュを独立に照合する。残る同じ文書の本文や選択・履歴観測を
 別のファイルから補完しない。出力済みの結合は上書きせず、検証時は原本から再計算する。
 
-ローカルでの収録順序（同一のソース、lock、固定SDK、専用の検査領域を使用）:
+一括クローズの結合テストは、通常の全件実行でも専用の一時領域で実Storybookを起動し、
+同一ソース・lock・固定SDKの4操作を収録して結合する。原本を保持して検査する場合の手順:
 
 1. 空のディレクトリを作り、正規化した絶対パスを `KLE_BULK_CLOSE_CAPTURE_ROOT` に設定する。
    `KLE_BULK_CLOSE_{OTHERS,ALL,RIGHT,LEFT}_EVIDENCE_DIR` の4変数には、それぞれ配下の
@@ -280,8 +281,8 @@ source closure・branch catalog を必要とする。正規候補は固定原本
 出力の候補IDは診断用であり、同一実行の認証に代わるものではない。
 ローカル結合検査 `bulk_close_fixed_candidates_bind_captured_storybook` は
 `KLE_BULK_CLOSE_CAPTURE_ROOT` に4操作の採取ディレクトリを持つ絶対パスを指定し、
-`katana-parity-check` の Rust テストとして `--ignored --nocapture` で明示実行する。
-採取物がなければ失敗する。固定 SDK に基づいて一度だけ入力を検証し、
+`katana-parity-check` の Rust テストとして `--exact <完全なテストID> --nocapture` で実行する。
+指定先に採取物がなければ再収録せず失敗する。固定 SDK に基づいて一度だけ入力を検証し、
 各操作の別々の候補と、他操作の候補を使った負例を照合する。
 
 ## Consumer Release Bundle

@@ -9,6 +9,12 @@ use std::{
 pub(super) struct FixtureInputs(PathBuf);
 
 impl FixtureInputs {
+    pub(super) fn record_media(&self) -> Result<PathBuf, String> {
+        let path = self.0.join("media");
+        super::capture::record(&path)?;
+        Ok(path)
+    }
+
     pub(super) fn new(fixture: &canonical::tests::OpenFixture) -> Result<Self, String> {
         let nonce = SystemTime::now()
             .duration_since(UNIX_EPOCH)
