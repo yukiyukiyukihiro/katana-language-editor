@@ -24,6 +24,7 @@ MANIFEST = "docs/v0-1-0-kuc-upgrade-replays.json"
 SCOPES = {
     "host": ("kle-storybook-host", ("--lib",), "lib", "kle_storybook_host"),
     "app": ("kle-storybook", ("--bin", "kle-storybook"), "bin", "kle-storybook"),
+    "editor": ("kle-storybook", ("--test", "functional_editor"), "test", "functional_editor"),
 }
 TEST_ID = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*", re.ASCII)
 
@@ -40,7 +41,7 @@ def unique_object(pairs: list[tuple[str, object]]) -> dict:
 def parse_manifest(raw: bytes) -> dict[str, list[str]]:
     data = json.loads(raw, object_pairs_hook=unique_object)
     if (not isinstance(data, dict) or data.keys() != {"schema_version", *SCOPES}
-            or type(data["schema_version"]) is not int or data["schema_version"] != 1):
+            or type(data["schema_version"]) is not int or data["schema_version"] != 2):
         raise ValueError("invalid replay manifest schema")
     for scope in SCOPES:
         ids = data[scope]

@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "host": [
     "host_history::owner::tests::root_tests::idle::actual_ime_preedit_before_observation_allows_later_undo",
     "host_history::owner::tests::root_tests::idle::actual_ime_sealed_completion_restores_same_root_undo_and_redo",
@@ -27,5 +27,9 @@
     "host_ui_selection_tests::ui_selection_adapter_tests::history_frame_observation::ordering::same_frame_text_undo_text_uses_fixed_source_order",
     "host_ui_selection_tests::ui_selection_adapter_tests::staged_document::discarded_pass::discarded_input_pass_only_commits_the_final_genuine_document_effect",
     "window::lifecycle_tests::diagnostic_consumer::real_effects::control::repeated_pointer_selection_keeps_floating_output_on_both_leases"
+  ],
+  "editor": [
+    "functional_editor::keyboard::shift_enter_is_also_a_document_newline",
+    "functional_editor::keyboard::standard_keyboard_edits_preserve_renderer_semantics"
   ]
 }

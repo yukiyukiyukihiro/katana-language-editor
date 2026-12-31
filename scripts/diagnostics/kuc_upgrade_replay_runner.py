@@ -1,4 +1,5 @@
 from hashlib import sha256
+from itertools import combinations
 import subprocess
 from pathlib import Path
 
@@ -54,8 +55,9 @@ def run(root: Path, output: Path, target: Path, cargo: list[str], lease: int) ->
                 )
             except (OSError, ValueError) as error:
                 errors.append(str(error))
-        if len(binaries) == 2 and binaries["host"].samefile(binaries["app"]):
-            raise ValueError("host and app resolved to the same test executable")
+        for left, right in combinations(binaries, 2):
+            if binaries[left].samefile(binaries[right]):
+                raise ValueError(f"{left} and {right} resolved to the same test executable")
         listed = {}
         package_roots = {scope: root / "tools" / spec[0] for scope, spec in SCOPES.items()}
         for scope, binary in binaries.items():

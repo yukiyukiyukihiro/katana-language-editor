@@ -18,7 +18,7 @@ _NUMBER = rb"(0|[1-9][0-9]*)"
 _RUN = re.compile(rb" *Running (unittests src/main\.rs|tests/egui_reference_delete\.rs) \([^\r\n]+\)")
 _COUNT = re.compile(rb"running " + _NUMBER + rb" (test|tests)")
 _ROW = re.compile(rb"test (" + _ID + rb")(?: - should panic)? \.\.\. (ok|FAILED)")
-_IGNORED = re.compile(rb"test " + _ID + rb"(?: - should panic)? \.\.\. ignored(?:, .+)?")
+_IGNORED = re.compile(rb"test (" + _ID + rb")(?: - should panic)? \.\.\. ignored(?:, .+)?")
 _SLOW = re.compile(rb"test (" + _ID + rb") has been running for over [1-9][0-9]* seconds")
 _SUMMARY = re.compile(
     rb"test result: (ok|FAILED)\. " + _NUMBER + rb" passed; " + _NUMBER
@@ -109,17 +109,25 @@ def _after_details(lines: Iterator[bytes], line: bytes, failed: set[bytes]) -> b
     return _nonblank(lines)
 
 
-def _parse_harness(lines: Iterator[bytes], expected: set[str]) -> list[str]:
+def _parse_harness(lines: Iterator[bytes], expected: set[str], skipped: list[str] | None) -> list[str]:
     count = _COUNT.fullmatch(_nonblank(lines))
     if not count or not _count(count, len(expected)):
         raise ValueError("running test count differs from listing")
     seen: set[str] = set()
     failed: set[bytes] = set()
-    while (line := _nonblank(lines)) and (row := _ROW.fullmatch(line) or _SLOW.fullmatch(line)):
+    while line := _nonblank(lines):
+        row = _ROW.fullmatch(line) or _SLOW.fullmatch(line)
+        if not row and skipped is not None:
+            row = _IGNORED.fullmatch(line)
+        if not row:
+            break
         test_id = row[1].decode("ascii")
         if test_id not in expected or test_id in seen:
             raise ValueError(f"unknown or duplicate test ID: {test_id}")
-        if row.lastindex == 2:
+        if row.re is _IGNORED and skipped is not None:
+            skipped.append(test_id)
+            seen.add(test_id)
+        elif row.re is _ROW:
             seen.add(test_id)
             if row[2] == b"FAILED":
                 failed.add(row[1])
@@ -131,8 +139,10 @@ def _parse_harness(lines: Iterator[bytes], expected: set[str]) -> list[str]:
         line = _failure_index(lines, failed)
     summary = _SUMMARY.fullmatch(line)
     status = b"FAILED" if failed else b"ok"
+    ignored = len(skipped or [])
     if not summary or summary.groups() != (
-        status, str(len(seen) - len(failed)).encode(), str(len(failed)).encode(), b"0", b"0", b"0"
+        status, str(len(seen) - len(failed) - ignored).encode(), str(len(failed)).encode(),
+        str(ignored).encode(), b"0", b"0"
     ):
         raise ValueError("missing or inconsistent test summary")
     return [name.decode("ascii") for name in sorted(failed)]
@@ -155,6 +165,17 @@ def _check_trailer(
 
 def parse_full(log: bytes, expected: dict[str, set[str]]) -> dict[str, list[str]]:
     """Return sorted failed IDs per fixed harness only after both reports reconcile."""
+    return _reports(log, expected, None)
+
+
+def ignored_replays(log: bytes, expected: dict[str, set[str]]) -> dict[str, list[str]]:
+    skipped = {}
+    if any(_reports(log, expected, skipped).values()) or not any(skipped.values()):
+        raise ValueError("expected a complete report with ignored rows and no failures")
+    return {name: rows for name, rows in skipped.items() if rows}
+
+
+def _reports(log, expected, skipped):
     if expected.keys() != _TARGETS.keys():
         raise ValueError("expected listings must name both fixed harnesses")
     lines = _lines(log, strict=True)
@@ -167,7 +188,7 @@ def parse_full(log: bytes, expected: dict[str, set[str]]) -> dict[str, list[str]
         name = match[1].decode("ascii")
         if name in result:
             raise ValueError(f"duplicate harness: {name}")
-        result[name] = _parse_harness(lines, expected[name])
+        result[name] = _parse_harness(lines, expected[name], None if skipped is None else skipped.setdefault(name, []))
         line = _nonblank(lines)
         if result[name] and line == _RERUN + _TARGETS[name]:
             line = _nonblank(lines)

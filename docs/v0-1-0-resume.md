@@ -331,7 +331,10 @@ v0.1.0 の公開候補承認ではない。作業範囲は [OpenSpec タスク](
   `kuc_release_set.py` の承認版とRustの公開・品質CI契約も同時に照合する。
   Git SDKの固定試験原本に含まれる同じ番号は置換対象ではない。
   `rtk proxy just kuc-upgrade-replay tmp/acceptance/kuc-upgrade-<candidate>` で
-  [固定24 ID](v0-1-0-kuc-upgrade-replays.json) を確認する。出力先は毎回未作成の専用ディレクトリにする。
+  [固定26 ID](v0-1-0-kuc-upgrade-replays.json) を確認する。出力先は毎回未作成の専用ディレクトリにする。
+  v2では、従来の24件に実際の `functional_editor` バイナリでのShift+Enterと通常キー編集
+  （Home直後のDeleteを含む）を追加。3バイナリの同一性と各件の終了結果を記録し、
+  未実行・欠落・失敗がある状態で長時間の全件検査やpushを再試行しない。
   Host 10 IDは `host-full-after-notification-1/tests.log` と `boundary-repair-1/host_all.log` の
   和集合（修正済みの旧IMEケースを対照として保持）。App 14 IDは
   `app-full-after-notification-1/tests.log` と `app-after-dependency-1/tests.log` の失敗集合が一致した結果。

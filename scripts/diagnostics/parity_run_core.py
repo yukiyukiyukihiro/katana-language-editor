@@ -11,7 +11,7 @@ import time
 from uuid import uuid4
 
 from parity_run_state import digest, exclusive, source_identity, write_json
-from parity_test_log import interrupted_test, observed_failures, parse_full, parse_listing
+from parity_test_log import ignored_replays, interrupted_test, observed_failures, parse_full, parse_listing
 from parity_timing import capture_timed
 
 
@@ -96,7 +96,18 @@ def load_previous(directory: Path) -> dict[str, list[str]]:
     if prior_log.is_file():
         raw = prior_log.read_bytes()
         observed = observed_failures(raw)
-        if previous["phase"] in {"full", "incomplete"}:
+        if (previous["phase"] == "incomplete" and previous.get("reason") == "missing test results"
+                and type(previous.get("full_exit_code")) is int and previous["full_exit_code"] == 0):
+            # 完走した未実行行は次回の必須再試験にのみ使い、前回の不合格を変更しない。
+            inputs = json.loads((prior_log.parent / "inputs.json").read_bytes())
+            lists = {name: parse_listing((prior_log.parent / f"listing-{index}.log").read_bytes())
+                     for index, name in enumerate(sorted(HARNESSES.values()))}
+            if (inputs["tests"] != {name: sorted(ids) for name, ids in lists.items()}
+                    or set(inputs["binaries"]) != lists.keys() or not all(lists.values())
+                    or inputs["source"] != json.loads((prior_log.parent / "source.json").read_bytes())):
+                raise ValueError("prior replay inputs disagree with recorded listings or source")
+            observed = ignored_replays(raw, lists)
+        elif previous["phase"] in {"full", "incomplete"}:
             harness, name = interrupted_test(raw)
             observed.setdefault(harness, []).append(name)
         for harness, names in observed.items():

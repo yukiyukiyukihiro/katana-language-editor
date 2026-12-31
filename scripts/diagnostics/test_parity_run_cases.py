@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import parity_run
+from parity_test_log import parse_full
 from parity_run_state import digest, exclusive, source_identity, write_json
 from test_parity_run_support import (
     INTEGRATION, KNOWN, OBSERVED, PARTIAL, UNIT, cargo_artifacts, exact_log,
@@ -69,6 +70,32 @@ class ParityRunTests(ParityRunFixture):
         (prior / "full.log").write_bytes(f"     Running {UNIT} (binary)\n\nrunning 1 test\n".encode())
         with self.assertRaisesRegex(ValueError, "no identifiable exact case"):
             parity_run.Run(self.root, self.state, -1)
+
+    def test_ignored_row_requires_exact_replay_not_success(self):
+        prior = self.previous({UNIT: [KNOWN]}, phase="incomplete")
+        state = self.state / "latest.json"
+        write_json(state, dict(json.loads(state.read_bytes()), full_exit_code=0, reason="missing test results"))
+        listed = {UNIT: [PARTIAL], INTEGRATION: ["delete"]}
+        write_json(prior / "source.json", {"head": "prior"})
+        write_json(prior / "inputs.json", dict(source={"head": "prior"}, binaries=dict.fromkeys(listed, "id"),
+                                                tests=listed))
+        for index, harness in enumerate(sorted(listed)):
+            (prior / f"listing-{index}.log").write_text(f"{listed[harness][0]}: test\n\n1 test, 0 benchmarks\n")
+        report = (f"     Running {UNIT} (binary)\n".encode()
+                  + exact_log(PARTIAL, 0).replace(b"... ok", b"... ignored, requires capture")
+                  .replace(b"1 passed", b"0 passed").replace(b"0 ignored", b"1 ignored")
+                  + f"     Running {INTEGRATION} (binary)\n".encode() + exact_log("delete", 0))
+        with self.assertRaisesRegex(ValueError, "missing test results"):
+            parse_full(report, {key: set(names) for key, names in listed.items()})
+        path = prior / "full.log"
+        path.write_bytes(report)
+        self.assertEqual(parity_run.load_previous(self.state), {UNIT: [KNOWN, PARTIAL]})
+        self.assertEqual(json.loads(state.read_bytes())["phase"], "incomplete")
+        for bad in (report[:-1], report.replace(b"1 ignored", b"0 ignored"),
+                    report.replace(PARTIAL.encode(), b"other"), report + report):
+            path.write_bytes(bad)
+            with self.assertRaises(ValueError):
+                parity_run.load_previous(self.state)
 
     def test_failure_details_are_not_an_interrupted_test(self):
         prior = self.previous({}, phase="incomplete")

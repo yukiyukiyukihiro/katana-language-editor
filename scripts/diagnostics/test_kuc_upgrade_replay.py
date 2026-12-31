@@ -33,15 +33,20 @@ def artifact(root, binary, scope):
 class ManifestTest(unittest.TestCase):
     def test_retained_manifest_scope_counts(self):
         selected = replay.parse_manifest((replay.ROOT / replay.MANIFEST).read_bytes())
-        self.assertEqual({scope: len(ids) for scope, ids in selected.items()}, {"host": 10, "app": 14})
+        self.assertEqual({scope: len(ids) for scope, ids in selected.items()}, {"host": 10, "app": 14, "editor": 2})
+        self.assertEqual(selected["editor"], [
+            "functional_editor::keyboard::shift_enter_is_also_a_document_newline",
+            "functional_editor::keyboard::standard_keyboard_edits_preserve_renderer_semantics",
+        ])
 
     def test_rejects_duplicate_missing_unsorted_and_invalid_ids(self):
         for ids in ([], ["a", "a"], ["b", "a"], [""], ["a*"], ["a\n"], [None], "a"):
             with self.subTest(ids=ids), self.assertRaises(ValueError):
-                replay.parse_manifest(json.dumps(dict(schema_version=1, host=ids, app=["b"])).encode())
-        for raw in (b'{"schema_version":1,"host":["a"]}',
-                    b'{"schema_version":true,"host":["a"],"app":["b"]}',
-                    b'{"schema_version":1,"host":["a"],"host":["b"],"app":["c"]}'):
+                replay.parse_manifest(json.dumps(dict(schema_version=2, host=ids, app=["b"], editor=["c"])).encode())
+        for raw in (b'{"schema_version":1,"host":["a"],"app":["b"]}',
+                    b'{"schema_version":2,"host":["a"],"app":["b"]}',
+                    b'{"schema_version":true,"host":["a"],"app":["b"],"editor":["c"]}',
+                    b'{"schema_version":2,"host":["a"],"host":["b"],"app":["c"],"editor":["d"]}'):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
                 replay.parse_manifest(raw)
 
@@ -100,7 +105,8 @@ class RunnerTest(unittest.TestCase):
             self.binaries[scope] = binary
         manifest = self.root / replay.MANIFEST
         manifest.parent.mkdir()
-        raw = json.dumps(dict(schema_version=1, host=["first", "missing", "second"], app=["third"])).encode()
+        raw = json.dumps(dict(schema_version=2, host=["first", "missing", "second"], app=["third"],
+                              editor=["fourth"])).encode()
         manifest.write_bytes(raw)
         self.source = {"head": "head", "files": {"Cargo.lock": "lock", replay.MANIFEST: sha256(raw).hexdigest()}}
 
@@ -130,6 +136,8 @@ class RunnerTest(unittest.TestCase):
                 data, stderr, status = b"first: test\nsecond: test\n\n2 tests, 0 benchmarks\n", b"", 0
             elif stem == "list-app":
                 data, stderr, status = b"other: test\nthird: test\n\n2 tests, 0 benchmarks\n", b"", 0
+            elif stem == "list-editor":
+                data, stderr, status = b"fourth: test\nother: test\n\n2 tests, 0 benchmarks\n", b"", 0
             else:
                 name = command[2].encode()
                 data, stderr, status = success(name), b"note\xff\n", -9 if name == b"first" else 0
@@ -149,10 +157,10 @@ class RunnerTest(unittest.TestCase):
         result = json.loads((self.output / "result.json").read_bytes())
         self.assertEqual([(r["id"], r["status"], r["exit_code"]) for r in result["tests"]], [
             ("first", "failed", -9), ("missing", "missing", None),
-            ("second", "passed", 0), ("third", "passed", 0),
+            ("second", "passed", 0), ("third", "passed", 0), ("fourth", "passed", 0),
         ])
-        self.assertEqual([cmd[2] for _, cmd in commands if "--exact" in cmd], ["first", "second", "third"])
-        for cwd, command in commands[2:]:
+        self.assertEqual([cmd[2] for _, cmd in commands if "--exact" in cmd], ["first", "second", "third", "fourth"])
+        for cwd, command in commands[len(replay.SCOPES):]:
             scope = Path(command[0]).name
             self.assertEqual(cwd, self.root / "tools" / replay.SCOPES[scope][0])
         self.assertEqual((self.output / result["tests"][0]["stderr"]).read_bytes(), b"note\xff\n")
