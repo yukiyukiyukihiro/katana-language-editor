@@ -3,6 +3,17 @@
 2026-12-31 JST。`release/v0.1.0-candidate` で続行。12/30〜31のログは `tmp/acceptance/resume-20261120/kle-1230/`。
 **正式公開まで再開。KUCでの動作確認は通過点。** 比較用3 lockの許可待ちは解消。既知失敗の同一層での解消後に通常pushの全件検査を通し、候補SHAでC4・C5の経路と証跡を結合する。三OSのsource-closureとD2 Native CopyはGitHub標準環境、実IMEだけは専用環境で行う。C3の[134箇所](branch-execution-support.md#L103)は現行T2に存在。12/29の記録は `tmp/acceptance/resume-20261120/kle-1229/`。
 
+## 12/31 公開候補の再開手順
+
+- [x] `961b6966` 一括クローズを実収録し、`345cf602` で再試験の欠落判定を修正。`just parity-verify-local` は同じ1,394 ID（1,348＋46）、無視0、先行再試験3件も成功。原本 `tmp/verification/parity/f5e0a2b2d4b249c2afc609abafe78a38/`、`parityComparisonFinal.log`。これは lock `bd25250a` の結果で新lockや正式三OSの合格ではない。
+- [x] `22fd1b9` D2のrustdoc結合・個別集計を分けて検証し、重複、欠落、別集計での相殺を拒否。Python 3.11で204件成功。`3aae6a6` は起動時の監視で同じコードの取得を削減。cold起動・既存profileへの全イベント転送・0.5秒内のframe/EOF・実回収を維持。失敗と再現条件は `timing1231.md`。
+- [x] `6083815` 主lock `d6f1cd85` は15件更新、727件の依存辺は不変。直接40件中39件とCI用npm 2件は公開最新版。外部Action 7種62参照（install-action 2.91.13含む）を照合、actionlint成功。`boundedGov31.log` はガバナンス188、行数3,983違反0、診断115、通常1,639失敗・無視0、後続4実行も成功。
+- [x] `candidate31.log` は同じ3ファイルのSHAを前後で固定。fmt、型、Clippy、KAL、core 165、egui 36、interface、下流診断、KUC契約41が成功。両package（90/39ファイル）、本体dry-run、文書80件、描画10枚成功。原本の再照合は `candidateReplay31.log`。17工程中、次のキーボードと公開阻害監査は失敗。
+- [ ] [KUC #276](https://github.com/yukiyukiyukihiro/katana-ui-core/pull/276) の正式版がregistryに出たらタグと配布物を照合。0.9.3と0.10.0は [前方削除](https://github.com/yukiyukiyukihiro/katana-ui-core/issues/274) と [Shift+Enter](https://github.com/yukiyukiyukihiro/katana-ui-core/issues/275) がmacOS・Linuxで失敗（`kbLinuxRepro.log`、`k10macActual.log`、`k10LinuxRepro.log`）。文書入力の `tools/kle-storybook-host/src/projection.rs` だけで送信無効と `EnterOrShiftEnter` を組み合わせる。選択を推測しない。Cargo、公開ポリシー、4参照、旧版拒否、収集承認を同期し、`just kuc-upgrade-replay <新規出力先>` の26件と隔離Linuxの同じ2件から進める。未公開版のpath/git採用禁止。
+- [ ] `just VERSION=v0.1.0 release-blocker-audit` は未公開4項目のほか三OSのsource-closure原本なし、Floem由来の `block 0.1.6` を報告。後者の上流修正は [Floem #1086](https://github.com/lapce/floem/issues/1086)。送信前検査→新Draft→レビューと三OSのCIへ。旧Draft #16の8件はローカル照合のみ（`prReviewMap.log`）。`nativeFinal.log`、`linuxFinalProof.log`、`twoNativeFinal.log` は収集確認専用で、Windows、実行union、D2 Native Copy、#11の専用IME、同一runの証明を代替しない。
+
+## 過去の検証記録
+
 - `6f7d3241` の通常pushは隔離Linuxで失敗、送信なし。`pcComparison1231.log` は同一1,347 IDで1,346成功・一括クローズ結合1件は別収録。Storybook 481成功・3失敗。`resume-linux.md` にイメージ・lock・最小再現を記載。
 - `7fba1e9`: `linuxRepro.log` → `linuxConfirmed.log` で3件失敗→3件成功。全選択から末尾改行後22を確定して検索し、KUC #160以降の確定選択・focus復帰と二重復元の拒否を検査。`finalAstChecked.log` はRust全1,775件と整形成功。`finalGovernance.log` は収集前2件、ガバナンス188件、200行検査3,982件で違反なし。
 - `5b9ab9d`: Action固定4箇所とLLVM計測を更新。`resumeGateEquivalence.log` で一般PR 26→26、公開PRとdispatchは重複分だけ除き61→35、固有コマンド減少0。公開前検査自体の合格とは区別する。
