@@ -135,7 +135,7 @@ impl<'a> LeaseFactory<'a> {
             TextArea::new(ROOT_ID)
                 .value(snapshot.text().to_owned())
                 .submit_key(TextAreaSubmitKey::Disabled)
-                .newline_key(TextAreaNewlineKey::Enter),
+                .newline_key(TextAreaNewlineKey::EnterOrShiftEnter),
             Vec::new(),
             TextSurfaceViewport::new(0, 0, VIEWPORT_WIDTH, VIEWPORT_HEIGHT),
         )

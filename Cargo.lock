@@ -3344,9 +3344,9 @@ version = "0.1.0"
 
 [[package]]
 name = "katana-ui-core"
-version = "0.9.3"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79cd9eb3be21a0513ba7afaa57ecc7ea8f67931642c62d1136020b741bb160e0"
+checksum = "292794c511b10768b92ce57d54078e424f438a00e3e1d4272a85d8d8feacd979"
 dependencies = [
  "cap-fs-ext",
  "cap-std",

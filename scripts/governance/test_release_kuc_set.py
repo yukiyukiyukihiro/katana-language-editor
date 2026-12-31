@@ -66,7 +66,7 @@ class KucReleaseSetTests(unittest.TestCase):
             "=0.4.2", "=0.4.4", "=0.4.5", "=0.5.0", "=0.5.1", "0.4.4", "0.5.1",
             "=0.6.0", "=0.6.1", "0.6.1", "=0.7.8", "0.7.8", "=0.8.2", "0.8.2",
             "=0.8.4", "0.8.4", "=0.9.0", "0.9.0", "=0.9.1", "0.9.1",
-            "=0.9.2", "0.9.2", "0.9.3",
+            "=0.9.2", "0.9.2", "=0.9.3", "0.9.3", "=0.10.0", "0.10.0", "0.11.0",
         ):
             with self.subTest(version=version), self.assertRaises(kuc_release_set.PolicyError):
                 kuc_release_set.validate_manifest(manifest(version))

@@ -26,7 +26,7 @@ pub(super) const PREFLIGHT_QUALITY: &str = r#"  quality:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: yukiyukiyukihiro/katana-ui-core
-          ref: v0.9.3
+          ref: v0.11.0
           path: katana-ui-core
 
       - name: Install release toolchain

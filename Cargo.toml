@@ -51,7 +51,7 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 syn = { version = "3", features = ["full", "visit"] }
 toml = "1.2.3"
 katana-ast-lint = "=0.7.1"
-katana-ui-core = { version = "=0.9.3", features = ["egui", "text-raster"] }
+katana-ui-core = { version = "=0.11.0", features = ["egui", "text-raster"] }
 
 [profile.dev.package.color_quant]
 opt-level = 3
