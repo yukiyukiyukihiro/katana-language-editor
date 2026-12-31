@@ -214,6 +214,22 @@ config全体の責務解消と見なしてはならない。未接続の旧Story
 - **THEN** `floem` の source は `git+https://github.com/lapce/floem` を指す
 - **THEN** `crates.io-index` 由来の `floem` は依存ツリーに現れない
 
+### Requirement: 初版の配布経路と非公開 Floem の将来互換性を分けて検証する
+
+v0.1.0 の公開対象は `katana-language-editor` と `katana-language-editor-egui` のみとする（MUST）。
+Floem は非推奨かつ `publish = false` とし、workspace の検査から外してはならない（MUST NOT）。
+
+#### Scenario: 非公開 Floem にのみ既知の警告がある
+
+- **WHEN** macOS で固定 Floem だけが crates.io の `block 0.1.6` に到達し、全体検査で同版の `static of uninhabited type` だけを報告する
+- **THEN** 警告原文を残し Floem #1086 の未解消事項として扱い、Floem を合格・公開扱いにしない
+- **THEN** 公開2クレート・KUC・検証ツールを含む他の全メンバーの将来互換警告はゼロでなければならない
+
+#### Scenario: 依存境界や検査結果が未確定
+
+- **WHEN** 公開範囲が変わる、他の経路に当該依存が混入する、未知の警告がある、または今回の検査結果を特定できない
+- **THEN** 公開を拒否する。過去の報告、機能の無効化、他のOSの成功で代替しない
+
 ### Requirement: Neutral interface は host 制御 API を公開しなければならない
 
 `katana-language-editor` neutral crate は、host が editor を外部制御するための trait 群を公開しなければならない（MUST）。最低限以下を含む：`EditorScrollControl`、`EditorWriteAccess`、`EditorViewControl`（read-only / focus）、`EditorHistoryControl`、`EditorSelectionControl`、`EditorSearchControl`、`EditorClipboardControl`、`EditorDiagnosticsSink`、`EditorDecorationsSink`、`EditorAccessibility`。

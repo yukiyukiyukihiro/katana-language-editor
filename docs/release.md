@@ -38,6 +38,9 @@ GitHub のブランチ保護（branch protection）では、KML と同じ形で�
 - 対象版番号（version）が crates.io に未公開であること
 - 両パッケージの `LICENSE` と固定ロックを使った梱包・検証ビルド
 - `katana-language-editor` の公開事前実行（publish dry-run）
+- 公開対象（`katana-language-editor` と `katana-language-editor-egui`）および全非Floem経路の
+  `just release-compatibility-check`。workspace全体を対象にし、Floem単独の既知警告だけを
+  非公開のまま別途追跡する。未知の警告や検証失敗があれば不合格とする
 
 梱包検証は2パッケージを同時に指定してローカルで行う。crates.io へは先に
 `katana-language-editor` を公開し、取得できることを確認してから egui パッケージを公開する。
@@ -45,11 +48,18 @@ GitHub のブランチ保護（branch protection）では、KML と同じ形で�
 ## 公開順序
 
 KUC release setの検証は`publish-crates.sh`と`verify-release-blockers.sh`から
-`scripts/release/kuc_release_set.py`へ共通化する。承認済み公開版 `0.6.1` への exact pin、必要な
+`scripts/release/kuc_release_set.py`へ共通化する。承認済み公開版は
+`scripts/release/kuc_release_policy.py` の `APPROVED_VERSION` を参照し、そこへの exact pin、必要な
 `egui`/`text-raster` feature、crates.io sourceと各workspace consumerのexact requirementを
 検証し、指定manifestを実Cargo metadataへ明示する。任意のexact版を自動承認しない。
 次のKUC版を採用する場合はこの承認値とmanifest/lock/contract/CI参照を一緒に更新し再検証する。
 このpolicyの成功だけでKUC実挙動や三OS受入を合格にはしない。
+
+`katana-language-editor-floem` は既に `publish = false` であり、公開順序・公開crate数には含めない。
+macOSでFloem固定依存から `wgpu27`、`wgpu-hal`、`block0.1.6` に至る static of uninhabited type の
+将来互換性警告があるため非推奨・非公開とする。この単独警告は [Floem #1086](https://github.com/lapce/floem/issues/1086)
+で追跡し、解消後に別途再評価する。全workspace検査と警告報告は保持し、公開対象および全非Floem経路に
+同様の警告、未知の警告、検証失敗があれば公開不可とする。実IME、D2、レビューの条件は変更しない。
 
 `release/vX.Y.Z` の取り込み（merge）後に `Release` ワークフロー（workflow）が動く。
 手動実行（workflow_dispatch）でも `publish_crates=false` の部分 release は許可しない。

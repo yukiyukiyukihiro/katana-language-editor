@@ -48,7 +48,11 @@ egui bindingはKUCの入力・効果を一度だけ中継します。
 - [未完了タスク](openspec/changes/v0-1-0-language-editor-extraction/tasks.md)
 
 KatanAへの採用と実host E2Eは、KLE公開後の別工程です。Floemは現在固定Git版を使用しており、
-公開対象はneutral crateとegui bindingです。
+公開対象は`katana-language-editor`本体と`katana-language-editor-egui`（KUC経路）です。
+`katana-language-editor-floem`は`publish = false`の開発用crateとして保持します。macOSで
+Floemから`wgpu27`、`wgpu-hal`、`block0.1.6`へ至るstatic of uninhabited typeの将来互換性警告が
+残るため、Floemは非推奨・非公開です。警告は[Floem #1086](https://github.com/lapce/floem/issues/1086)
+で追跡し、解消後に別途再評価します。過去のFloem検査記録と実装は保持しますが、公開合格とは扱いません。
 
 ## Development
 

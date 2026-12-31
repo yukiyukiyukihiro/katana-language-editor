@@ -59,7 +59,7 @@ check-reviewed-references:
     python3 -B scripts/governance/reviewed_references.py
 
 # Check workspace type safety
-check-types: check-reviewed-references check-fontconfig
+check-types: check-reviewed-references check-fontconfig release-compatibility-check
     {{CARGO}} check --workspace --locked
 
 # Run strict Clippy checks

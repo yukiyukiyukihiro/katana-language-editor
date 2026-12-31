@@ -89,15 +89,12 @@ if ! kuc_consumer_artifact_output="$(cargo run --locked -p katana-parity-check -
 ${kuc_consumer_artifact_output}"
 fi
 
-if ! future_check_output="$(cargo check --workspace --all-targets --locked 2>&1)"; then
-  add_blocker "dependency-check" "Cargo locked workspace check failed before dependency compatibility audit.
-${future_check_output}"
-fi
-
-if future_incompatibility_output="$(cargo report future-incompatibilities 2>&1)" \
-  && grep -Fq "currently triggers the following future incompatibility lints" <<< "${future_incompatibility_output}"; then
-  add_blocker "future-incompatibility" "Cargo dependency graph contains future-incompatible packages.
-${future_incompatibility_output}"
+if compatibility="$(python3 -B "${SCRIPT_DIR}/release_compatibility.py" 2>&1)"; then
+  printf '%s\n' "${compatibility}"
+elif [[ $? == 1 ]]; then
+  add_blocker "future-incompatibility" "${compatibility}"
+else
+  add_blocker "dependency-check" "${compatibility}"
 fi
 
 if (( ${#blocker_labels[@]} == 0 )); then

@@ -6,6 +6,10 @@ release-completion-audit:
 release-blocker-audit:
     RELEASE_REPO="{{RELEASE_REPO}}" bash scripts/release/verify-release-blockers.sh "{{VERSION}}"
 
+# 三OSの型検査と公開前の検査で同一の依存境界を強制する。
+release-compatibility-check:
+    python3 -B scripts/release/release_compatibility.py
+
 # Synchronize the clean local default and remove only verified published release branches.
 release-cleanup-local:
     bash scripts/governance/release-cleanup.sh local --tag "{{VERSION}}"

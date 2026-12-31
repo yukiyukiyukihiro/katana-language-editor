@@ -1,5 +1,21 @@
 # KLE v0.1.0 Release Readiness
 
+## 2026-12-31 現行の公開対象と互換性判定
+
+**v0.1.0は未公開です。** 公開対象は `katana-language-editor` 本体と
+`katana-language-editor-egui`（KUC経路）の2クレートです。`katana-language-editor-floem` は
+既に `publish = false` の開発用crateで、非推奨・公開対象外として別途追跡します。
+
+Floem単独では、macOSの固定依存で `wgpu27` → `wgpu-hal` → `block0.1.6` に至る
+static of uninhabited type の将来互換性警告があり、[Floem #1086](https://github.com/lapce/floem/issues/1086)
+で追跡中です。過去の記録と実装は保持しますが、Floemの警告を合格扱いにはしません。
+上流解消後にFloemを別途再評価します。
+
+公開前の `just release-compatibility-check` は全workspaceを対象に実行し、公開対象と全非Floem経路に
+当該依存の警告がないことを確認します。Floem単独のこの既知警告以外に、未知の警告または検証失敗が
+あれば不合格です。全体検査とFloemの警告報告は残し、実IME、D2、レビューおよびその他の公開ゲートは
+変更しません。
+
 ## 2026-11-20の再開検証
 
 **未公開。部分検査の成功を全機能・三OS受入の成功に置き換えない。**

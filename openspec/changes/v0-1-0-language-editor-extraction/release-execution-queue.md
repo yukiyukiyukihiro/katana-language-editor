@@ -9,8 +9,13 @@
 - [x] `22fd1b9` D2のrustdoc結合・個別集計を分けて検証し、重複、欠落、別集計での相殺を拒否。Python 3.11で204件成功。`3aae6a6` は起動時の監視で同じコードの取得を削減。cold起動・既存profileへの全イベント転送・0.5秒内のframe/EOF・実回収を維持。失敗と再現条件は `timing1231.md`。
 - [x] `6083815` 主lock `d6f1cd85` は15件更新、727件の依存辺は不変。直接40件中39件とCI用npm 2件は公開最新版。外部Action 7種62参照（install-action 2.91.13含む）を照合、actionlint成功。`boundedGov31.log` はガバナンス188、行数3,983違反0、診断115、通常1,639失敗・無視0、後続4実行も成功。
 - [x] `candidate31.log` は同じ3ファイルのSHAを前後で固定。fmt、型、Clippy、KAL、core 165、egui 36、interface、下流診断、KUC契約41が成功。両package（90/39ファイル）、本体dry-run、文書80件、描画10枚成功。原本の再照合は `candidateReplay31.log`。17工程中、次のキーボードと公開阻害監査は失敗。
-- [ ] [KUC #276](https://github.com/yukiyukiyukihiro/katana-ui-core/pull/276) の正式版がregistryに出たらタグと配布物を照合。0.9.3と0.10.0は [前方削除](https://github.com/yukiyukiyukihiro/katana-ui-core/issues/274) と [Shift+Enter](https://github.com/yukiyukiyukihiro/katana-ui-core/issues/275) がmacOS・Linuxで失敗（`kbLinuxRepro.log`、`k10macActual.log`、`k10LinuxRepro.log`）。文書入力の `tools/kle-storybook-host/src/projection.rs` だけで送信無効と `EnterOrShiftEnter` を組み合わせる。選択を推測しない。Cargo、公開ポリシー、4参照、旧版拒否、収集承認を同期し、`just kuc-upgrade-replay <新規出力先>` の26件と隔離Linuxの同じ2件から進める。未公開版のpath/git採用禁止。
-- [ ] `just VERSION=v0.1.0 release-blocker-audit` は未公開4項目のほか三OSのsource-closure原本なし、Floem由来の `block 0.1.6` を報告。後者の上流修正は [Floem #1086](https://github.com/lapce/floem/issues/1086)。送信前検査→新Draft→レビューと三OSのCIへ。旧Draft #16の8件はローカル照合のみ（`prReviewMap.log`）。`nativeFinal.log`、`linuxFinalProof.log`、`twoNativeFinal.log` は収集確認専用で、Windows、実行union、D2 Native Copy、#11の専用IME、同一runの証明を代替しない。
+- [x] [KUC #276](https://github.com/yukiyukiyukihiro/katana-ui-core/pull/276) は必須7件成功でマージ。[v0.11.0](https://github.com/yukiyukiyukihiro/katana-ui-core/releases/tag/v0.11.0) のタグ・配布元 `758cd4e0`、非yank、checksumを照合。独立したregistry利用側でEnter・Shift+Enterが各1変更、送信なし（`kucFinalScope31.log`、`kucRealConsumer31.log`）。KLEの選択位置と実IMEは別検査。
+- [ ] 公開版をKLEへ移行。0.9.3と0.10.0は [前方削除](https://github.com/yukiyukiyukihiro/katana-ui-core/issues/274) と [Shift+Enter](https://github.com/yukiyukiyukihiro/katana-ui-core/issues/275) がmacOS・Linuxで失敗（`kbLinuxRepro.log`、`k10macActual.log`、`k10LinuxRepro.log`）。文書入力の `tools/kle-storybook-host/src/projection.rs` だけで送信無効と `EnterOrShiftEnter` を組み合わせる。選択を推測しない。Cargo、公開ポリシー、4参照、旧版拒否、収集承認を同期し、`just kuc-upgrade-replay <新規出力先>` の26件と隔離Linuxの同じ2件から進める。未公開版のpath/git採用禁止。
+- [x] 本人承認の配布境界は本体・eguiの2件。非公開Floemの将来互換警告はB6に分離。全体と全非Floem経路を同じ入口で検査する。`distribution31.log`：梱包・検証ビルド成功、同梱lock 67/229件にFloem・block・Git依存なし。`scopeCross31.log`：4ターゲット×3構成の全機能依存グラフ12件。macOSの全体だけblockあり。OS実行証明とは区別する。
+- [x] `scopeGovernance31.log`：収集前2件、ガバナンス196件、200行検査3,986件で超過なし。`scopeAdmission31.log`：追加3・変更3・削除0、三OS割り当て5,246件は不変。`compatConsumer31.log`：実Cargoの既知警告、直後の正常判定、公開経路での同警告拒否を照合。単体のblockをテスト対象にした `compatProbe31.log` は開発用依存不足のため、利用側から再現した。
+- [ ] `just VERSION=v0.1.0 release-blocker-audit` を新候補で再実行。旧 `candidate31.log` は未公開4項目、三OSのsource-closure原本なし、変更前の全体警告を報告。送信前検査→新Draft→レビューと三OSのCIへ。旧Draft #16の8件はローカル照合のみ（`prReviewMap.log`）。`nativeFinal.log`、`linuxFinalProof.log`、`twoNativeFinal.log` は収集確認専用で、Windows、実行union、D2 Native Copy、#11の専用IME、同一runの証明を代替しない。
+
+- [x] `verifyCompHost31.log` は公開判定174件と固定版Floemの信号経由の文書保持に成功。通常ビルドでの未使用依存警告に対し、シグナルの型と中立文書の接続をコンパイル時にも保証。`scopeFinalRust31.log` の通常ビルドは未使用警告なし、非Floemの全10経路で将来互換警告0件。KUC更新前の記録であり、最終候補のB6とは別。
 
 ## 過去の検証記録
 
@@ -166,7 +171,7 @@ KRR のプロセス、ジョブ、target、キャッシュは触らない。ビ�
 - [x] B3 A後の全変更の静的テスト定義、通常/専用main、OS正負割当、subTest、動的観測、コールバック、追加・削除・重複、初期化を独立レビュー。旧1,968件は照合記録であり固定閾値にしない。policy・schema・文書・補助原本を同期し、承認対象のみ `collection-admission.json` に反映。実行時の自動再生成は禁止。
 - [ ] B4 `collector-contract-preflight` → `isolated-runner-test` はmacOSで成功（旧 `governance-351.log`、更新後 `recheck.log` 終了0・711.168秒、実Git44件成功）。残りは三OSのnativeレポートとunion。必須ID×OS×入力の差分0、欠落・不正skip・別SHA・失敗を拒否。正式ログと実exitを保存。
 - [ ] B5 `registryFinal.log` は11 manifestのregistry直接依存39件とnpm 2件で差分0（KML 0.21.2）。`actionsLive.log` で外部7種の固定SHAを照合し `actionlint.log` 成功。`depAudit093.log` は独立host・整形のlocked tree成功。主lockのzbus系4件の更新と収集承認を反映。最終候補で全体検査・受入を行う。通常更新はKATANA_REPO未設定。
-- [ ] B6 Floem経由の旧 `block 0.1.6` 将来互換警告を現lockで解消・ゼロ証明。[Floem #1086](https://github.com/lapce/floem/issues/1086) は未解決。旧KLE #15の記録だけで判定しない。他repo変更は要求と受入条件のIssue経由だけ。
+- [ ] B6 公開候補ごとに `just release-compatibility-check`。全workspaceと全非Floemメンバー（KUC・ホストを含む）を検査し、後者は将来互換警告ゼロ。2026-12-31本人承認により、非公開Floemのみに由来するmacOSの `block 0.1.6` の既知警告だけは原文を記録し [Floem #1086](https://github.com/lapce/floem/issues/1086) で別途追跡。未解決・非推奨であり公開可としない。承認対象外の警告・依存混入・報告識別不能は公開拒否。
 - [ ] B7 9 workflowとローカルactionの全参照が対象。checkout 7.0.1、upload-artifact 7.0.2、download-artifact 8.0.2、setup-python 7.1.0、rust-cache 2.9.3、install-action 2.91.12、rust-toolchainの固定SHAを採用し7種照合、actionlint成功（`actNew.log`、`actionlint.log`）。最終版との対応、権限、複合処理の実体、条件、artifact名/上書き、固定参照、同一run、失敗伝播をactionlint・契約負例・実CIで保証。
 
 ```sh
@@ -217,7 +222,7 @@ E1はA〜Dと独立。未登録時もKLE側の作業は継続する。E2以降�
 
 ## F. 公開前検査・レビュー
 
-- [ ] F1 A〜Dの既知失敗を同一層で解消後、変更前後のsource/lockを固定。`fmt-check`、`check-types`、`lint`、`ast-lint`、`governance-test`。KAL標準＋KLE境界・色・エラー伝播・深さ・長さ、Rust警告と将来互換性、OpenSpec・文書・ライセンスを全域で検査。例外や閾値緩和なし。
+- [ ] F1 A〜Dの既知失敗を同一層で解消後、変更前後のsource/lockを固定。`fmt-check`、`check-types`、`lint`、`ast-lint`、`governance-test`。KAL標準＋KLE境界・色・エラー伝播・深さ・長さ、Rust警告と将来互換性、OpenSpec・文書・ライセンスを全域で検査。B6の本人承認範囲外の例外や閾値緩和なし。
 - [ ] F2 `rtk proxy just parity-verify-local` でPC全targetを打切りなしで実行し、実列挙IDと結果・source SHA・失敗原本を `tmp/verification/parity/` に保持。対象限定の188件や79件を全PC合格にしない。全workspace、oracle、KUC functional/contract、interface、downstream、Storybook、`unit-test`、`check`、`coverage`（既定64%以上）を通す。
 - [ ] F3 登録済み依存関係のIssue、バージョン、[CHANGELOG](../../../CHANGELOG.md)、README/API、移行手順、公開内容、差分の自己レビュー。作業由来の変更のみ関心事ごとにstageし、indexそのものを検査。承認範囲内で `git commit -m`、依存変更は `Issue: #41` と `Downstream-Issue: #41` を付ける。hook迂回なし。無関係な差分は所有者と分離し、clean条件を偽らない。
 - [ ] F4 旧 `packages-315.log` と `case5.log` の配布工程 で内部版照合・両crateのpackage検証（本体90、egui版39ファイル）・本体の公開dry-run・未公開確認は個別成功。`pre-push-check`、`release-preflight-check` で対象版・両crateのLICENSE/同梱物・内部依存・package・dry-run・未公開状態を照合。候補をrelease枝へ通常push。再検証対象は変更によって無効化された結果と必須の全体ゲート。RCは公開判定ではない。`releaseEndpoints.log` はタグ指定GitHub Release・両crateのHTTP 404。

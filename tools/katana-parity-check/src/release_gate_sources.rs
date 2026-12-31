@@ -39,6 +39,8 @@ pub(crate) const RELEASE_READINESS_DOC: &str =
     include_str!("../../../docs/v0-1-0-release-readiness.md");
 
 pub(crate) const RELEASE_GATE_EVIDENCE: &[&str] = &[
+    "check-types: check-reviewed-references check-fontconfig release-compatibility-check",
+    "release-compatibility-check:\n    python3 -B scripts/release/release_compatibility.py",
     "release-check-clean-generated-artifacts:",
     "release-check: release-target-check release-check-clean-generated-artifacts",
     "    just release-verify",
@@ -107,7 +109,7 @@ pub(crate) const RELEASE_BLOCKER_AUDIT_EVIDENCE: &[&str] = &[
     "add_blocker \"kuc-functional-contract\"",
     "cargo run --locked -p katana-parity-check -- --mode kle-release",
     "add_blocker \"kuc-consumer-artifact\"",
-    "cargo check --workspace --all-targets --locked",
+    "if compatibility=\"$(python3 -B \"${SCRIPT_DIR}/release_compatibility.py\" 2>&1)\"; then",
     "add_blocker \"dependency-check\"",
     "add_blocker \"future-incompatibility\"",
     "PASS: no release blockers detected for ${version}",
