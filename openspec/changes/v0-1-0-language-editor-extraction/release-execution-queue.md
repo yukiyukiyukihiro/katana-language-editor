@@ -14,7 +14,9 @@
 - [x] 版・機能の検証、旧版拒否19件、4参照更新、actionlint 9件、収集前2件、ガバナンス196件が成功。収集入力は9件更新、追加・削除なし。KUC更新後も4ターゲット×3構成で配布経路にFloemなし（`kucRealSet31.log`、`kucPolicyAfter31.log`、`kucActionsAll11.log`、`kucGovernance11.log`、`kucAd11.log`、`kucTrees11.log`）。正式CI・実IME・D2の証明には数えない。
 - [x] 本人承認の配布境界は本体・eguiの2件。非公開Floemの将来互換警告はB6に分離。全体と全非Floem経路を同じ入口で検査する。`distribution31.log`：梱包・検証ビルド成功、同梱lock 67/229件にFloem・block・Git依存なし。`scopeCross31.log`：4ターゲット×3構成の全機能依存グラフ12件。macOSの全体だけblockあり。OS実行証明とは区別する。
 - [x] `scopeGovernance31.log`：収集前2件、ガバナンス196件、200行検査3,986件で超過なし。`scopeAdmission31.log`：追加3・変更3・削除0、三OS割り当て5,246件は不変。`compatConsumer31.log`：実Cargoの既知警告、直後の正常判定、公開経路での同警告拒否を照合。単体のblockをテスト対象にした `compatProbe31.log` は開発用依存不足のため、利用側から再現した。
-- [ ] `just VERSION=v0.1.0 release-blocker-audit` を新候補で再実行。旧 `candidate31.log` は未公開4項目、三OSのsource-closure原本なし、変更前の全体警告を報告。送信前検査→新Draft→レビューと三OSのCIへ。旧Draft #16の8件はローカル照合のみ（`prReviewMap.log`）。`nativeFinal.log`、`linuxFinalProof.log`、`twoNativeFinal.log` は収集確認専用で、Windows、実行union、D2 Native Copy、#11の専用IME、同一runの証明を代替しない。
+- [x] `5b1794a4` で `just JOBS=1 VERSION=v0.1.0 release-blocker-audit` を再実行、終了1（`kucAudit11.log`）。両crateの梱包と検証ビルド・本体dry-run成功。未公開4項目に加え、KUC利用側証跡の生成に必要な三OSのsource-closure原本がない。KUC版・Floem警告の判定では失敗していない。
+- [x] 同候補の通常pushは送信前に終了1（`kucPush11.log`、`candidate-push-timing.md`）。Linuxの全4,050件成功、無視0。rustdoc 1.99.1 の一覧だけ時間行のない二集計を拒否。`d2ListRed11.log` で再現後、一覧のみソース位置・空行境界・各集計を検証。実行結果の時間行と件数、重複拒否は維持。`linuxProbe11.log` と `docsReplayGreen11.log` は同じLinuxで実行した80件・既存macOSの80件・拒否された一覧が一致（必須2件を含む）。正式な受領書ではない。
+- [ ] 修正候補の通常push→新Draft→レビュー・三OSのCI→公開前監査を再実行。旧Draft #16の8件はローカル照合のみ（`prReviewMap.log`）。専用IMEは23:32の登録0台・driver SHA名0/3（`imePoolDocs11.log`、`imeVarsDocs11.log`）。収集のみの結果は実行union、D2 Native Copy、#11の専用IME、同一runの証明を代替しない。
 
 - [x] `verifyCompHost31.log` は公開判定174件と固定版Floemの信号経由の文書保持に成功。通常ビルドでの未使用依存警告に対し、シグナルの型と中立文書の接続をコンパイル時にも保証。`scopeFinalRust31.log` の通常ビルドは未使用警告なし、非Floemの全10経路で将来互換警告0件。KUC更新前の記録であり、最終候補のB6とは別。
 

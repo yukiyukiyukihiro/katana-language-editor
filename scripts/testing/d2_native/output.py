@@ -85,6 +85,20 @@ def merged_suites(lines, listing):
     return suites
 
 
+def untimed_doc_listing(lines, content):
+    # rustdoc 1.99.1 の --list は時間行なしでも、各集計直前に空行を出す。
+    groups = merged_suites(content, listing=True)
+    require(len(groups) == 2, "expected two untimed doctest sections")
+    pretty = []
+    for group in groups:
+        for entry in group[:-1]:
+            require(re.fullmatch(r".+\.rs - (?:.+ )?\(line [1-9][0-9]*\): test", entry),
+                    "invalid untimed doctest source location")
+        pretty.extend([*group[:-1], "", group[-1]])
+    require(pretty == lines, "invalid untimed doctest list layout")
+    return groups
+
+
 def suites(raw, exit_code, *, listing):
     for target, lines in blocks(raw, exit_code):
         if not target.startswith("doc:"):
@@ -93,10 +107,13 @@ def suites(raw, exit_code, *, listing):
         content = [line for line in lines if line]
         if any(line.startswith("all doctests ran") for line in content):
             require(MERGED.fullmatch(content[-1]), "invalid merged doctest footer")
-            for group in merged_suites(content[:-1], listing):
-                yield target, group
+            groups = merged_suites(content[:-1], listing)
+        elif listing and sum(1 for line in content if COUNT.fullmatch(line)) > 1:
+            groups = untimed_doc_listing(lines, content)
         else:
-            yield target, lines
+            groups = [lines]
+        for group in groups:
+            yield target, group
 
 
 def inventory(raw, exit_code):
