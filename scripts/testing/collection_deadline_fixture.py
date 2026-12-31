@@ -99,11 +99,13 @@ class DeadlineObservation:
         prepared = self.prepare_launch(path)
         previous, events, probe_events = sys.getprofile(), {}, []
         active = False
+        probe_globals, probe_code = profile_probe.__globals__, profile_probe.__code__
 
         def observe_previous(frame, event, value):
             if active:
                 events[event] = events.get(event, 0) + 1
-                if frame.f_code is profile_probe.__code__:
+                # 全イベントを数え、コード参照の監査はプローブと同じ名前空間だけに限る。
+                if frame.f_globals is probe_globals and frame.f_code is probe_code:
                     probe_events.append((event, value))
             if previous is not None:
                 previous(frame, event, value)

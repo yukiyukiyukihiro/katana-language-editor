@@ -36,6 +36,7 @@ class ProcessObservation:
         self.primary = self.exception_at = self.recovered_at = self.deadline = None
         self.checkpoint_seen = False
         self.previous_profile = None
+        self.leaf_globals, self.leaf_code = run_leaf.__globals__, run_leaf.__code__
         self.popen_entered_at = self.popen_returned_at = None
 
     def profile(self, frame, event, value):
@@ -43,21 +44,16 @@ class ProcessObservation:
             if event not in ("call", "return"):
                 return
             caller = frame.f_back
-            if caller is None or caller.f_code is not run_leaf.__code__:
+            if caller is None or caller.f_globals is not self.leaf_globals or caller.f_code is not self.leaf_code:
                 return
-            if event == "return" and frame.f_code is not subprocess.Popen.__init__.__code__:
-                return
-            self.observe(frame, event)
+            self.observe(caller, frame, event)
         except BaseException as error:
             self.errors.append(error)
         finally:
             if self.previous_profile is not None:
                 self.previous_profile(frame, event, value)
 
-    def observe(self, frame, event):
-        caller = frame.f_back
-        if caller is None or caller.f_code is not run_leaf.__code__:
-            return
+    def observe(self, caller, frame, event):
         if event == "return" and frame.f_code is subprocess.Popen.__init__.__code__:
             self.processes.append(frame.f_locals["self"])
             self.popen_returned_at = time.monotonic()
