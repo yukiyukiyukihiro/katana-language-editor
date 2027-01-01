@@ -1,5 +1,5 @@
 use crate::release_gate::ReleaseGateAudit;
-use crate::release_gate_sources::JUSTFILE;
+use crate::release_gate_sources::{JUSTFILE, MOTION, MOTION_GATE};
 
 impl ReleaseGateAudit {
     pub(crate) fn validate_kle_release_gate() -> Result<(), String> {
@@ -13,17 +13,8 @@ impl ReleaseGateAudit {
             "{{CARGO}} run --locked -p kle-storybook -- --contract-preflight",
             "kuc-contract-check",
         )?;
-        let motion = Self::recipe_body_lines(lines, "storybook-motion-artifact-gate")?;
-        require_recipe_command(
-            &motion,
-            "{{CARGO}} test -p kle-storybook --locked storybook_motion_artifact_uses_the_exact_kuc_plan_without_idle_frames -- --test-threads=1",
-            "storybook-motion-artifact-gate",
-        )?;
-        require_recipe_command(
-            &Self::recipe_body_lines(lines, "storybook-motion-artifact")?,
-            "output_dir=\"{{STORYBOOK_MOTION_ARTIFACT_OUTPUT}}\"; if test -z \"$output_dir\"; then output_dir=\"target/acceptance/kle-storybook-motion-artifact-$(date -u +%Y%m%dT%H%M%SZ)-$$\"; fi; {{CARGO}} run --locked -p kle-storybook -- --motion-preflight --artifact-output \"$output_dir\"",
-            "storybook-motion-artifact",
-        )?;
+        require_motion_recipe(lines, "storybook-motion-artifact-gate", MOTION_GATE)?;
+        require_motion_recipe(lines, "storybook-motion-artifact", MOTION)?;
 
         let ast = Self::recipe_body_lines(lines, "ast-lint")?;
         for command in [
@@ -58,6 +49,32 @@ impl ReleaseGateAudit {
             .ok_or_else(|| format!("Justfile {recipe} recipe has no commands"))?;
         Ok(body)
     }
+}
+
+fn require_motion_recipe(lines: &[&str], name: &str, contract: &str) -> Result<(), String> {
+    let header = format!("{name}:");
+    let mut headers = lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| **line == header);
+    let body = ReleaseGateAudit::recipe_body_lines(lines, name)?;
+    let expected = contract.lines().collect::<Vec<_>>();
+    let header_offset = expected
+        .iter()
+        .position(|line| *line == header)
+        .ok_or("missing reviewed motion header")?;
+    let aligned = headers
+        .next()
+        .map(|(index, _)| index)
+        .and_then(|index| index.checked_sub(header_offset))
+        .is_some_and(|index| lines[index..].starts_with(&expected));
+    let commands = body.iter().filter(|line| !line.trim().is_empty()).count();
+    if !aligned || headers.next().is_some() || commands != expected.len() - header_offset - 1 {
+        return Err(format!(
+            "Justfile {name} must match reviewed recipe: {contract}"
+        ));
+    }
+    Ok(())
 }
 
 fn require_recipe_command(body: &[&str], command: &str, recipe: &str) -> Result<(), String> {

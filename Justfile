@@ -56,6 +56,7 @@ check-fontconfig:
 
 # 要件と承認済み参照の不一致を、重い全件検査より先に検出する。
 check-reviewed-references:
+    python3 -B scripts/governance/pre_push_contract.py
     python3 -B scripts/governance/reviewed_references.py
 
 # Check workspace type safety

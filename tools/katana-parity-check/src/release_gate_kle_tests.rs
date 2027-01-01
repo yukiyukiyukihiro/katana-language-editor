@@ -81,6 +81,9 @@ fn kle_release_gate_rejects_ast_commands_without_locked() -> Result<(), String> 
 #[test]
 fn preflight_rejects_component_diagnostics_as_a_substitute() -> Result<(), String> {
     for (required, diagnostic) in [
+        ("mkdir -p target/acceptance", "mkdir -p target/other"),
+        ("just storybook-motion-artifact\n", "true\n"),
+        ("{{quote(STORYBOOK_MOTION_ARTIFACT_OUTPUT)}}", "old"),
         ("--contract-preflight", "--component-diagnostic-check"),
         ("--motion-preflight", "--component-diagnostic-motion"),
     ] {

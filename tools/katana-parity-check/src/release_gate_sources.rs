@@ -38,6 +38,11 @@ pub(crate) const RELEASE_DOC: &str = include_str!("../../../docs/release.md");
 pub(crate) const RELEASE_READINESS_DOC: &str =
     include_str!("../../../docs/v0-1-0-release-readiness.md");
 
+pub(crate) const MOTION: &str =
+    include_str!("../../../scripts/governance/contracts/storybook-motion.txt");
+pub(crate) const MOTION_GATE: &str =
+    include_str!("../../../scripts/governance/contracts/storybook-motion-gate.txt");
+
 pub(crate) const RELEASE_GATE_EVIDENCE: &[&str] = &[
     "check-types: check-reviewed-references check-fontconfig release-compatibility-check",
     "release-compatibility-check:\n    python3 -B scripts/release/release_compatibility.py",
@@ -46,7 +51,7 @@ pub(crate) const RELEASE_GATE_EVIDENCE: &[&str] = &[
     "    just release-verify",
     "    just kle-release-parity-check",
     "    RELEASE_REPO=\"{{RELEASE_REPO}}\" bash scripts/release/assert-release-publication-state.sh \"{{VERSION}}\"",
-    "{{CARGO}} test -p kle-storybook --locked storybook_motion_artifact_uses_the_exact_kuc_plan_without_idle_frames -- --test-threads=1",
+    MOTION_GATE,
     "{{CARGO}} test -j {{JOBS}} -p kle-linter ast_linter --locked -- --nocapture",
     "{{CARGO}} test -j {{JOBS}} -p kle-linter --test ast_linter ast_linter_workspace_rules --locked -- --nocapture",
     "release-completion-audit:",
@@ -54,7 +59,7 @@ pub(crate) const RELEASE_GATE_EVIDENCE: &[&str] = &[
     "release-blocker-audit:",
     "    RELEASE_REPO=\"{{RELEASE_REPO}}\" bash scripts/release/verify-release-blockers.sh \"{{VERSION}}\"",
     "STORYBOOK_MOTION_ARTIFACT_OUTPUT := env_var_or_default(\"STORYBOOK_MOTION_ARTIFACT_OUTPUT\", \"\")",
-    "output_dir=\"{{STORYBOOK_MOTION_ARTIFACT_OUTPUT}}\"; if test -z \"$output_dir\"; then output_dir=\"target/acceptance/kle-storybook-motion-artifact-$(date -u +%Y%m%dT%H%M%SZ)-$$\"; fi;",
+    MOTION,
 ];
 
 pub(crate) const RELEASE_WORKFLOW_EVIDENCE: &[&str] = &[

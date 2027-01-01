@@ -15,9 +15,19 @@ pub(super) const PREPARE_MUTATIONS: &[(&str, &str, &str)] = &[
         "canonical locked-history fetch block",
     ),
     (
-        "if [[ \"$task\" == pre-push-check ]]; then",
-        "if [[ \"$task\" == unit-test ]]; then",
+        "    if [[ \"$task\" == pre-push-check ]]; then",
+        "    if [[ \"$task\" == unit-test ]]; then",
         "canonical locked-history fetch block",
+    ),
+    (
+        "export RUSTY_V8_ARCHIVE_SHA256",
+        "",
+        "canonical preparation prefix",
+    ),
+    (
+        "oracle_v8.py \"$stage\"",
+        "oracle_v8.py prepare",
+        "canonical preparation prefix",
     ),
     (
         "if [[ \"$stage\" == prepare ]]; then",
