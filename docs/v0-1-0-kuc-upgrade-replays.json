@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "host": [
+    "host_history::owner::tests::root_tests::idle::actual_ime_preedit_before_observation_allows_later_undo",
+    "host_history::owner::tests::root_tests::idle::actual_ime_sealed_completion_restores_same_root_undo_and_redo",
+    "search_navigation::rendered_root_tests::rendered_gutter_scroll_round_trip_preserves_dirty_file_and_history",
+    "search_navigation::rendered_root_tests::rendered_gutter_scroll_round_trip_preserves_read_only_file_and_notice",
+    "workspace_owner::projection::tabs::tests::root_membership::addition::public_group_submenu_defers_addition_and_preserves_documents",
+    "workspace_owner::projection::tabs::tests::root_membership::create_menu::create_precedes_existing_candidate_and_click_runs_real_owner",
+    "workspace_owner::projection::tabs::tests::root_membership::create_menu::grouped_tab_keeps_create_submenu_even_without_addable_groups",
+    "workspace_owner::projection::tabs::tests::root_membership::group_popup::external_attribute::external_rename_replaces_focused_popup_draft_before_more_input",
+    "workspace_owner::projection::tabs::tests::root_membership::group_popup::queued_authorization::retention_conflict::external_recolor_rejects_old_rename_without_retaining_its_draft",
+    "workspace_owner::projection::tabs::tests::root_membership::group_popup::queued_authorization::retention_conflict::text_and_palette_release_in_one_frame_only_apply_recolor"
+  ],
+  "app": [
+    "functional_cases::tests::authoring::actual_floating_heading1_history",
+    "functional_cases::tests::authoring::actual_floating_heading2_history",
+    "functional_cases::tests::authoring::actual_floating_heading3_history",
+    "functional_cases::tests::format_context::real_context_format_saves_and_keeps_one_undo_entry",
+    "functional_cases::tests::keyboard_search::opening_search_focuses_query_without_extra_focus_input",
+    "functional_cases::tests::keyboard_search::primary_f_opens_then_closes_search",
+    "functional_cases::tests::multipass::discarded_replacement_inspects_final_undo_locator_and_preserves_disk",
+    "functional_cases::tests::real_context_save_and_later_undo_redo_do_not_rewrite_disk",
+    "functional_run_tests::incomplete_functional_checks_never_publish_component_motion_completion",
+    "functional_run_tests::timed_history::same_frame_text_undo_text_ends_in_c",
+    "host_ui_selection_tests::ui_selection_adapter_tests::history_frame_observation::discarded_pass_is_not_committed_and_input_is_applied_once",
+    "host_ui_selection_tests::ui_selection_adapter_tests::history_frame_observation::ordering::same_frame_text_undo_text_uses_fixed_source_order",
+    "host_ui_selection_tests::ui_selection_adapter_tests::staged_document::discarded_pass::discarded_input_pass_only_commits_the_final_genuine_document_effect",
+    "window::lifecycle_tests::diagnostic_consumer::real_effects::control::repeated_pointer_selection_keeps_floating_output_on_both_leases"
+  ],
+  "editor": [
+    "functional_editor::keyboard::shift_enter_is_also_a_document_newline",
+    "functional_editor::keyboard::standard_keyboard_edits_preserve_renderer_semantics"
+  ]
+}

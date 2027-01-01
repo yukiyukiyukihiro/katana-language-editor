@@ -11,9 +11,9 @@ on:
         required: false
         type: string
       publish_crates:
-        description: "Publish workspace crates to crates.io after GitHub Release is created"
+        description: "Publish workspace crates to crates.io and run completion audits. Manual releases with false are rejected before mutation."
         required: false
-        default: false
+        default: true
         type: boolean
 
 concurrency:
@@ -22,73 +22,150 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read
 
 env:
   CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
 
 jobs:
-  release:
+  source-closure:
     if: >
-      github.event_name == 'workflow_dispatch' || (
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected) || (
         github.event.pull_request.merged == true &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         startsWith(github.event.pull_request.head.ref, 'release/v')
       )
+    uses: ./.github/workflows/source-closure.yml
+    permissions:
+      contents: read
+
+  d2-native:
+    if: >
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected) || (
+        github.event.pull_request.merged == true &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.event.pull_request.head.ref, 'release/v')
+      )
+    uses: ./.github/workflows/d2-native-acceptance.yml
+    permissions:
+      contents: read
+      actions: read
+
+  native-ime:
+    if: >
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected && inputs.publish_crates == true) || (
+        github.event.pull_request.merged == true &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.event.pull_request.head.ref, 'release/v')
+      )
+    uses: ./.github/workflows/native-ime-acceptance.yml
+    permissions:
+      contents: read
+
+  release:
+    needs: [source-closure, d2-native, native-ime]
+    if: >
+      always() && (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.ref_protected) || (
+          github.event.pull_request.merged == true &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          startsWith(github.event.pull_request.head.ref, 'release/v')
+        )
+      )
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: katana-language-editor
     steps:
+      - name: Require source closure and native success
+        working-directory: ${{ github.workspace }}
+        env:
+          SOURCE_RESULT: ${{ needs.source-closure.result }}
+          NATIVE_RESULT: ${{ needs.d2-native.result }}
+          IME_RESULT: ${{ needs.native-ime.result }}
+        run: |
+          set -euo pipefail
+          test "$SOURCE_RESULT" = success
+          test "$NATIVE_RESULT" = success
+          test "$IME_RESULT" = success
+
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref || github.ref }}
+          path: katana-language-editor
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
-      - name: Install Linux editor dependencies
-        run: bash .github/scripts/install-linux-editor-dependencies.sh
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9 # master
+      - name: Checkout katana-ui-core
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          toolchain: stable
-          components: clippy, rustfmt
+          repository: yukiyukiyukihiro/katana-ui-core
+          ref: v0.11.0
+          path: katana-ui-core
 
-      - name: Cache cargo
-        uses: Swatinem/rust-cache@v2
+      - name: Checkout fixed KatanA reference
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          shared-key: release-ubuntu-stable-publish
+          repository: HiroyukiFuruno/KatanA
+          ref: 4f6a6287c650a38633c7baeb544a92e739c68567
+          path: katana
 
-      - name: Install just
-        uses: taiki-e/install-action@just
-
-      - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Install release toolchain
+        uses: ./katana-language-editor/.github/actions/release-toolchain
+        with:
+          cache-key: release-ubuntu-stable-publish
 
       - name: Resolve version
         id: version
+        env:
+          RELEASE_INPUT_VERSION: ${{ inputs.version }}
+          RELEASE_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: bash scripts/release/resolve-release-version.sh "$GITHUB_EVENT_NAME" "$RELEASE_INPUT_VERSION" "$RELEASE_HEAD_REF"
+
+      - name: Reject partial manual release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_crates != true
         run: |
-          bash scripts/release/resolve-release-version.sh \
-            "${{ github.event_name }}" \
-            "${{ inputs.version }}" \
-            "${{ github.event.pull_request.head.ref }}"
+          echo "workflow_dispatch releases must publish crates and run completion audits. Use release-preflight for dry runs." >&2
+          exit 1
+
+      - name: Download validated source-closure evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: source-closure-assembled-${{ github.run_id }}-${{ github.run_attempt }}
+          path: katana-language-editor
+
+      - name: Download D2 native evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: kle-d2-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/kle-d2-native-artifact
+
+      - name: Verify D2 native publication proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+          D2_NATIVE_RECEIPT: ${{ runner.temp }}/kle-d2-native-artifact/receipt.json
+        run: python3 scripts/testing/d2_native_acceptance.py verify-receipt --receipt "$D2_NATIVE_RECEIPT" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --expected-sha "$(git rev-parse HEAD)"
+
+      - name: Verify three-OS native IME publication proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KLE_IME_TRIGGER_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python3 -B scripts/testing/native_ime_intake.py "$GITHUB_SHA" "$KLE_IME_TRIGGER_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
 
       - name: Release check
         env:
           GH_TOKEN: ${{ github.token }}
-        run: just VERSION="${{ steps.version.outputs.version }}" release-check
+          D2_NATIVE_RECEIPT: ${{ runner.temp }}/kle-d2-native-artifact/receipt.json
+          KATANA_PARITY_SOURCE_CLOSURE_ARTIFACT_DIR: artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -nolisten tcp" just VERSION="${{ steps.version.outputs.version }}" release-check
 
       - name: Create release tag
         env:
           TAG: ${{ steps.version.outputs.version }}
-        run: |
-          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}" || true
-          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
-            echo "Tag ${TAG} already exists."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "${TAG}" -m "Release ${TAG}"
-          git push origin "refs/tags/${TAG}"
+        run: bash scripts/release/create-tag.sh
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,3 +181,13 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: bash scripts/release/publish-crates.sh "${{ steps.version.outputs.version }}"
+      - name: Verify public release completion
+        if: github.event_name == 'pull_request' || inputs.publish_crates == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: just VERSION="${{ steps.version.outputs.version }}" release-completion-audit
+      - name: Remove published remote release branches
+        if: github.event_name == 'pull_request' || inputs.publish_crates == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: just VERSION="${{ steps.version.outputs.version }}" release-cleanup-remote

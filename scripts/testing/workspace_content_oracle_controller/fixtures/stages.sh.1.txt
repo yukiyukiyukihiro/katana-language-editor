@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=/Users/hiroyuki_furuno/works/private/katana-language-editor
+out=${KLE_GATE_OUTPUT:?Output directory required}
+flags=(-D warnings -D clippy::unwrap_used -D clippy::expect_used -D clippy::todo
+  -D clippy::unimplemented -D clippy::dbg_macro -D clippy::panic -D clippy::wildcard_imports)
+export CARGO_BUILD_JOBS=1 CARGO_NET_OFFLINE=true RUST_TEST_THREADS=1
+export RAYON_NUM_THREADS=1
+export CARGO_TARGET_DIR="$root/target"
+export KATANA_AUTHORING_ORACLE_TARGET="$root/target"
+export KATANA_REPO="$root/../katana"
+export RUNNER_TEMP="$out/reference-cache"
+export RUSTUP_TOOLCHAIN=1.99.1
+mkdir -p "$RUNNER_TEMP"
+
+stage() {
+  local name=$1
+  shift
+  printf 'running\n' > "$out/$name.state"
+  set +e
+  "$@" > "$out/$name.log" 2>&1
+  local result=$?
+  set -e
+  printf '%s\n' "$result" > "$out/$name.exit.txt"
+  if [[ $result -eq 0 ]]; then
+    printf 'done\n' > "$out/$name.state"
+  else
+    printf 'failed\n' > "$out/$name.state"
+  fi
+  tail -n 26 "$out/$name.log"
+  [[ $result -eq 0 ]] || exit "$result"
+}
+
+stage fmt-check env CARGO_BUILD_JOBS=1 CARGO=cargo just JOBS=1 fmt-check
+stage ast-lint env CARGO_BUILD_JOBS=1 CARGO=cargo just JOBS=1 ast-lint
+stage clippy-parity cargo clippy -p katana-parity-check --all-targets --all-features --locked --offline -j1 -- "${flags[@]}"
+stage clippy-host cargo clippy -p kle-storybook-host --all-targets --all-features --locked --offline -j1 -- "${flags[@]}"
+stage core-unit-all cargo test -p katana-language-editor --lib --all-features --locked --offline -j1 -- --test-threads=1
+stage core-doc-all cargo test -p katana-language-editor --doc --all-features --locked --offline -j1 -- --test-threads=1
+stage parity-unit-all cargo test -p katana-parity-check --bin katana-parity-check --locked --offline -j1 -- --test-threads=1
+stage format-preparation cargo test -p kle-storybook-host --lib --locked --offline -j1 format_preparation:: -- --test-threads=1
+stage format-document cargo test -p kle-storybook-host --lib --locked --offline -j1 format_document:: -- --test-threads=1
+stage formatting-reference env CARGO_BUILD_JOBS=1 CARGO=cargo just JOBS=1 katana-formatting-reference-check
+stage host-search-navigation-notice cargo test -p kle-storybook-host --lib --locked --offline -j1 search_navigation_notice -- --test-threads=1

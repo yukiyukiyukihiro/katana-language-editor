@@ -1,0 +1,41 @@
+{
+  "sources": [
+    ["test_collector_raw_binding.py","e0a6381cf797bdcac40121e6e50b5eb17e863de5c78928a69172119b65efb6fa"],
+    ["prefixedsupport/collector_race_files.py","27b786218bf7bcaa85188c8424c4a5cb4ce458b8fed090d46fcb6019443e64f1"],
+    ["prefixedsupport/collector_race_resource.py","42bed800eb1a8c173ae3d02cf6c6543251eb8999152f3bd3bc5c803ffcf10f93"],
+    ["prefixedsupport/collector_race_proof.py","9f36fff3bcad0bf4a94188b7e2ddaa0e1b15987be4230df69d150262a64676cf"]
+  ],
+  "ranges": [
+    "\"\"\"C1 deterministic unit races and real-file races, not live watcher E2E.\"\"\"\nfrom contextlib import contextmanager\n",
+    [0,2,7,0],
+    [3,5,6,0],
+    [0,9,15,0],
+    [0,19,25,0],
+    [1,12,38,0],
+    [0,26,51,0],
+    [3,15,16,4],
+    "        original_load, original_record = F.load, A.bootstrap_record\n",
+    [3,18,33,4],
+    "            with patch.object(F, 'load', load), patch.object(A, 'bootstrap_record', record):\n",
+    [3,35,44,4],
+    [0,54,130,0],
+    [1,40,100,4],
+    [3,45,64,4],
+    [0,142,160,0],
+    [3,118,125,4],
+    "    def test_deadline_stdout_cannot_replace_bootstrap_authority(self):\n",
+    [3,128,132,4],
+    "    def test_missing_sealed_bootstrap_entry_has_no_path_fallback(self):\n",
+    [3,135,142,4],
+    "    def test_later_reverify_missing_seal_never_uses_unsealed_bootstrap(self):\n",
+    [3,145,150,4],
+    "    def test_seal_snapshot_removal_cannot_downgrade_record_authentication(self):\n",
+    [3,67,88,4],
+    [0,175,181,0],
+    [3,153,161,4],
+    [0,183,184,0],
+    [3,91,115,4],
+    [2,11,53,4],
+    [0,186,190,0]
+  ]
+}

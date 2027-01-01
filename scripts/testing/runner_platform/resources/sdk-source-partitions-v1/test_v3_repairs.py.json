@@ -1,0 +1,13 @@
+{
+  "sources": [
+    ["test_v3_repairs.py","451b1e695c8af4ba7c83a84cbb3f845069f80e1cc7e73649f90eef86e1747241"],
+    ["prefixedsupport/retained_controls.py","b564dcd32d77e2c30a8a225de16ae4cf01756a60610bc20528a16ab6b63dbe04"]
+  ],
+  "ranges": [
+    [0,1,7,0],
+    [0,9,177,0],
+    "        spec = importlib.util.spec_from_file_location(\"v2_original_generation\", source)\n",
+    [0,165,166,0],
+    [0,179,188,0]
+  ]
+}

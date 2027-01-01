@@ -1,0 +1,18 @@
+{
+  "gix-odb": {
+    "sparse": "gix-odb-index.jsonl",
+    "archive": "gix-odb-0.86.0.crate"
+  },
+  "gix-object": {
+    "sparse": "gix-object-index.jsonl",
+    "archive": "gix-object-0.66.0.crate"
+  },
+  "gix-hash": {
+    "sparse": "gix-hash-index.jsonl",
+    "archive": "gix-hash-0.28.0.crate"
+  },
+  "gix-pack": {
+    "sparse": "gix-pack-index.jsonl",
+    "archive": "gix-pack-0.76.0.crate"
+  }
+}

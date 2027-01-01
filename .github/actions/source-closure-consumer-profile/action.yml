@@ -1,0 +1,47 @@
+name: Source closure consumer profile
+description: Emit, produce, and validate one source-closure consumer artifact.
+
+inputs:
+  source-artifacts:
+    description: Directory containing the source-closure artifacts.
+    required: true
+  mapping:
+    description: Source mapping input path.
+    required: true
+  profile-id:
+    description: Native runner profile identifier.
+    required: true
+  run-id:
+    description: Source-closure run identifier.
+    required: true
+  plan:
+    description: Consumer plan output path.
+    required: true
+  output:
+    description: Consumer artifact output directory.
+    required: true
+  working-directory:
+    description: Repository working directory for the commands.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Run source-closure consumer profile
+      working-directory: ${{ inputs.working-directory }}
+      shell: bash
+      env:
+        SOURCE_ARTIFACTS: ${{ inputs.source-artifacts }}
+        MAPPING: ${{ inputs.mapping }}
+        PROFILE_ID: ${{ inputs.profile-id }}
+        RUN_ID: ${{ inputs.run-id }}
+        PLAN: ${{ inputs.plan }}
+        OUTPUT: ${{ inputs.output }}
+      run: >-
+        bash "$GITHUB_ACTION_PATH/run.sh"
+        "$SOURCE_ARTIFACTS"
+        "$MAPPING"
+        "$PROFILE_ID"
+        "$RUN_ID"
+        "$PLAN"
+        "$OUTPUT"

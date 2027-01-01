@@ -1,0 +1,56 @@
+{
+  "source": {
+    "job": "Assemble and validate source closure input",
+    "rows": [
+      "Assemble and validate source closure input\tSet up job\t\ufeff2026-11-10T13:07:29.8821495Z Current runner version: '2.338.2'",
+      "Assemble and validate source closure input\tCheckout KLE\t\ufeff2026-11-10T13:07:31.1502540Z ##[group]Run actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd",
+      "Assemble and validate source closure input\tCheckout fixed KatanA reference\t\ufeff2026-11-10T13:07:32.2361865Z ##[group]Run actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd",
+      "Assemble and validate source closure input\tCheckout KUC dependency source\t\ufeff2026-11-10T13:07:33.6225251Z ##[group]Run actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd",
+      "Assemble and validate source closure input\tInstall Rust\t\ufeff2026-11-10T13:07:36.3080648Z ##[group]Run dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9",
+      "Assemble and validate source closure input\tDownload macOS native profile artifact\t\ufeff2026-11-10T13:07:37.0256256Z ##[group]Run actions/download-artifact@v4",
+      "Assemble and validate source closure input\tDownload Windows native profile artifact\t\ufeff2026-11-10T13:07:38.7366168Z ##[group]Run actions/download-artifact@v4",
+      "Assemble and validate source closure input\tDownload Linux native profile artifact\t\ufeff2026-11-10T13:07:40.4482759Z ##[group]Run actions/download-artifact@v4",
+      "Assemble and validate source closure input\tCapture same-run read-only provenance\t\ufeff2026-11-10T13:07:42.1082804Z ##[group]Run cargo run --locked -p katana-parity-check -- source-closure capture-provenance --output-dir target/source-closure --katana-repo ../katana --kle-repo . --kuc-repo ../katana-ui-core --user-input docs/v0-1-0-user-mandated-leaves.json --generator-schema docs/v0-1-0-parity-manifest-schema.md --source-universe docs/v0-1-0-katana-editor-source-universe.md --requirement-source-aliases docs/v0-1-0-editor-requirement-source-aliases.json --run-id \"42821196888\"",
+      "Assemble and validate source closure input\tAssemble canonical input\t\ufeff2026-11-10T13:08:18.0128499Z ##[group]Run cargo fetch --locked --manifest-path ../katana/Cargo.toml",
+      "Assemble and validate source closure input\tValidate canonical input\t\ufeff2026-11-10T13:08:33.9261883Z ##[group]Run cargo run --locked -p katana-parity-check -- source-closure validate-input --input target/source-closure/42821196888/assembled/source-closure-input.json",
+      "Assemble and validate source closure input\tMaterialize source closure\t\ufeff2026-11-10T13:08:46.3545771Z ##[group]Run cargo run --locked -p katana-parity-check -- source-closure materialize-closure --input target/source-closure/42821196888/assembled/source-closure-input.json --katana-repo ../katana --canonical-root artifacts",
+      "Assemble and validate source closure input\tEmit source anchor catalog\t\ufeff2026-11-10T13:10:12.7016112Z ##[group]Run cargo run --locked -p katana-parity-check -- source-closure emit-source-anchors --source-closure artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json --katana-repo ../katana --output target/source-closure/42821196888/source-anchor-catalog.json",
+      "Assemble and validate source closure input\tValidate source anchor catalog\t\ufeff2026-11-10T13:10:13.9396269Z ##[group]Run cargo run --locked -p katana-parity-check -- source-closure validate-source-anchors --source-closure artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json --catalog target/source-closure/42821196888/source-anchor-catalog.json",
+      "Assemble and validate source closure input\tUpload source anchor catalog\t\ufeff2026-11-10T13:10:15.1267051Z ##[group]Run actions/upload-artifact@v4",
+      "Assemble and validate source closure input\tUpload source anchor catalog\t2026-11-10T13:10:16.7112493Z Artifact source-closure-source-anchors-42821196888 has been successfully uploaded! Final size is 65688 bytes. Artifact ID is 13768115977",
+      "Assemble and validate source closure input\tEmit generic interaction annotation catalog\t\ufeff2026-11-10T13:10:16.7296448Z ##[group]Run cargo run --locked -p katana-parity-check -- source-closure emit-generic-annotation-catalog --input artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json --source-closure artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json --branches artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json --output target/source-closure/42821196888/generic-interaction-annotation-catalog.json",
+      "Assemble and validate source closure input\tUpload generic interaction annotation catalog\t\ufeff2026-11-10T13:10:28.6281080Z ##[group]Run actions/upload-artifact@v4",
+      "Assemble and validate source closure input\tUpload generic interaction annotation catalog\t2026-11-10T13:10:30.1843765Z Artifact source-closure-generic-interaction-annotations-42821196888 has been successfully uploaded! Final size is 27694 bytes. Artifact ID is 13766563291",
+      "Assemble and validate source closure input\tUpload source mapping input\t\ufeff2026-11-10T13:10:30.2035080Z ##[group]Run actions/upload-artifact@v4",
+      "Assemble and validate source closure input\tUpload source mapping input\tkatana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/leaf-manifest.json",
+      "Assemble and validate source closure input\tUpload source mapping input\tkatana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/source-closure.json",
+      "Assemble and validate source closure input\tUpload source mapping input\tkatana-language-editor/artifacts/v0-1-0/source-closure-input/4f6a6287c650a38633c7baeb544a92e739c68567/artifacts/branch-catalog.json",
+      "Assemble and validate source closure input\tUpload source mapping input\t",
+      "Assemble and validate source closure input\tUpload source mapping input\t2026-11-10T13:10:33.1046389Z Artifact source-closure-mapping-input-42821196888 has been successfully uploaded! Final size is 8142165 bytes. Artifact ID is 13766902913",
+      "Assemble and validate source closure input\tValidate KLE release parity\t\ufeff2026-11-10T13:10:33.1275841Z ##[group]Run cargo run --locked -p katana-parity-check -- --mode kle-release",
+      "Assemble and validate source closure input\tPost Checkout KUC dependency source\t\ufeff2026-11-10T13:10:34.9697672Z Post job cleanup.",
+      "Assemble and validate source closure input\tPost Checkout fixed KatanA reference\t\ufeff2026-11-10T13:10:35.2302516Z Post job cleanup.",
+      "Assemble and validate source closure input\tPost Checkout KLE\t\ufeff2026-11-10T13:10:35.5001131Z Post job cleanup.",
+      "Assemble and validate source closure input\tComplete job\t\ufeff2026-11-10T13:10:35.7638912Z Cleaning up orphan processes"
+    ]
+  },
+  "linux": {
+    "job": "Capture ubuntu-latest raw evidence",
+    "rows": [
+      "Capture ubuntu-latest raw evidence\tSet up job\t\ufeff2026-11-10T13:04:35.3366550Z Current runner version: '2.338.2'",
+      "Capture ubuntu-latest raw evidence\tDisable Git line-ending conversion\t\ufeff2026-11-10T13:04:36.2540016Z ##[group]Run git config --global core.autocrlf false",
+      "Capture ubuntu-latest raw evidence\tCheckout KLE\t\ufeff2026-11-10T13:04:36.3118074Z ##[group]Run actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd",
+      "Capture ubuntu-latest raw evidence\tCheckout fixed KatanA reference\t\ufeff2026-11-10T13:04:38.1519857Z ##[group]Run actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd",
+      "Capture ubuntu-latest raw evidence\tCheckout KUC dependency source\t\ufeff2026-11-10T13:04:39.3115552Z ##[group]Run actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd",
+      "Capture ubuntu-latest raw evidence\tInstall Rust\t\ufeff2026-11-10T13:04:40.8922398Z ##[group]Run dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9",
+      "Capture ubuntu-latest raw evidence\tFetch fixed KatanA dependencies\t\ufeff2026-11-10T13:04:41.5425219Z ##[group]Run cargo fetch --locked --manifest-path ../katana/Cargo.toml",
+      "Capture ubuntu-latest raw evidence\tCapture native profile\t\ufeff2026-11-10T13:04:48.9366611Z ##[group]Run cargo run --locked -p katana-parity-check -- source-closure capture-profile --profile-id \"ubuntu-latest\" --output-dir target/source-closure --katana-repo ../katana --run-id \"42821196888\"",
+      "Capture ubuntu-latest raw evidence\tUpload profile artifact\t\ufeff2026-11-10T13:05:19.4715105Z ##[group]Run actions/upload-artifact@v4",
+      "Capture ubuntu-latest raw evidence\tUpload profile artifact\t2026-11-10T13:05:21.4931636Z Artifact source-closure-profile-ubuntu-latest has been successfully uploaded! Final size is 2000313 bytes. Artifact ID is 13766826583",
+      "Capture ubuntu-latest raw evidence\tPost Checkout KUC dependency source\t\ufeff2026-11-10T13:05:21.5214610Z Post job cleanup.",
+      "Capture ubuntu-latest raw evidence\tPost Checkout fixed KatanA reference\t\ufeff2026-11-10T13:05:21.7810979Z Post job cleanup.",
+      "Capture ubuntu-latest raw evidence\tPost Checkout KLE\t\ufeff2026-11-10T13:05:22.0655765Z Post job cleanup.",
+      "Capture ubuntu-latest raw evidence\tComplete job\t\ufeff2026-11-10T13:05:22.4856871Z Cleaning up orphan processes"
+    ]
+  }
+}

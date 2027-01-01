@@ -1,0 +1,565 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Runner platform structural diagnostics; never execution receipts",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/policy"
+    },
+    {
+      "$ref": "#/$defs/inventory"
+    },
+    {
+      "$ref": "#/$defs/native_plan"
+    },
+    {
+      "$ref": "#/$defs/diagnostic"
+    }
+  ],
+  "$defs": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^(?!/)(?!.*\\\\)(?!.*:)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)(?!.*[/]$)[^\\x00-\\x1f\\x7f]+$"
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "^scripts/testing/(?:(?!\\.{1,2}/)[^/\\\\:\\x00-\\x1f\\x7f]+/)*[^/\\\\:\\x00-\\x1f\\x7f]+\\.py::[A-Za-z_][A-Za-z0-9_]*\\.test_[A-Za-z0-9_]+$"
+    },
+    "os_list": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "linux",
+          "macos",
+          "windows"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "subtest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "callsite",
+        "context_hash",
+        "cases",
+        "resolution"
+      ],
+      "properties": {
+        "callsite": {
+          "type": "string",
+          "minLength": 1
+        },
+        "context_hash": {
+          "$ref": "#/$defs/hash"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "resolution": {
+          "enum": [
+            "literal",
+            "explicit",
+            "unresolved"
+          ]
+        }
+      }
+    },
+    "policy_subtest": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/subtest"
+        },
+        {
+          "properties": {
+            "cases": {
+              "minItems": 1
+            },
+            "resolution": {
+              "enum": [
+                "literal",
+                "explicit"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "inventory_subtest": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/subtest"
+        },
+        {
+          "properties": {
+            "resolution": {
+              "enum": [
+                "literal",
+                "unresolved"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "assignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_os",
+        "positive_os",
+        "negative_os",
+        "subtest_obligations",
+        "classification"
+      ],
+      "properties": {
+        "required_os": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/os_list"
+            },
+            {
+              "minItems": 1
+            }
+          ]
+        },
+        "positive_os": {
+          "$ref": "#/$defs/os_list"
+        },
+        "negative_os": {
+          "$ref": "#/$defs/os_list"
+        },
+        "subtest_obligations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/policy_subtest"
+          },
+          "uniqueItems": true
+        },
+        "classification": {
+          "enum": [
+            "P",
+            "LW",
+            "X",
+            "G",
+            "M"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "required_os": {
+                "contains": {
+                  "const": "linux"
+                }
+              }
+            }
+          },
+          "then": {
+            "oneOf": [
+              {
+                "properties": {
+                  "positive_os": {
+                    "contains": {
+                      "const": "linux"
+                    }
+                  },
+                  "negative_os": {
+                    "not": {
+                      "contains": {
+                        "const": "linux"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "positive_os": {
+                    "not": {
+                      "contains": {
+                        "const": "linux"
+                      }
+                    }
+                  },
+                  "negative_os": {
+                    "contains": {
+                      "const": "linux"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "properties": {
+              "positive_os": {
+                "not": {
+                  "contains": {
+                    "const": "linux"
+                  }
+                }
+              },
+              "negative_os": {
+                "not": {
+                  "contains": {
+                    "const": "linux"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "required_os": {
+                "contains": {
+                  "const": "macos"
+                }
+              }
+            }
+          },
+          "then": {
+            "oneOf": [
+              {
+                "properties": {
+                  "positive_os": {
+                    "contains": {
+                      "const": "macos"
+                    }
+                  },
+                  "negative_os": {
+                    "not": {
+                      "contains": {
+                        "const": "macos"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "positive_os": {
+                    "not": {
+                      "contains": {
+                        "const": "macos"
+                      }
+                    }
+                  },
+                  "negative_os": {
+                    "contains": {
+                      "const": "macos"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "properties": {
+              "positive_os": {
+                "not": {
+                  "contains": {
+                    "const": "macos"
+                  }
+                }
+              },
+              "negative_os": {
+                "not": {
+                  "contains": {
+                    "const": "macos"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "required_os": {
+                "contains": {
+                  "const": "windows"
+                }
+              }
+            }
+          },
+          "then": {
+            "oneOf": [
+              {
+                "properties": {
+                  "positive_os": {
+                    "contains": {
+                      "const": "windows"
+                    }
+                  },
+                  "negative_os": {
+                    "not": {
+                      "contains": {
+                        "const": "windows"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "positive_os": {
+                    "not": {
+                      "contains": {
+                        "const": "windows"
+                      }
+                    }
+                  },
+                  "negative_os": {
+                    "contains": {
+                      "const": "windows"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "else": {
+            "properties": {
+              "positive_os": {
+                "not": {
+                  "contains": {
+                    "const": "windows"
+                  }
+                }
+              },
+              "negative_os": {
+                "not": {
+                  "contains": {
+                    "const": "windows"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "sources"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/version"
+        },
+        "sources": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/source_id"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/assignment"
+          }
+        }
+      }
+    },
+    "manifestEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/hash"
+        }
+      }
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "definition_hash",
+        "collection_mode",
+        "runtime_aliases",
+        "subtest_obligations"
+      ],
+      "properties": {
+        "source_id": {
+          "$ref": "#/$defs/source_id"
+        },
+        "definition_hash": {
+          "$ref": "#/$defs/hash"
+        },
+        "collection_mode": {
+          "enum": [
+            "discover",
+            "main_only"
+          ]
+        },
+        "runtime_aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "subtest_obligations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inventory_subtest"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "inventory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "source_manifest",
+        "source_digest",
+        "rows"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/version"
+        },
+        "source_manifest": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifestEntry"
+          },
+          "uniqueItems": true
+        },
+        "source_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "violations",
+        "cross_os_complete"
+      ],
+      "properties": {
+        "kind": {
+          "const": "inventory_diagnostic"
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "cross_os_complete": {
+          "const": false
+        }
+      }
+    },
+    "pair": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/source_id"
+        },
+        {
+          "enum": [
+            "linux",
+            "macos",
+            "windows"
+          ]
+        }
+      ],
+      "items": false
+    },
+    "native_plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "kind",
+        "inventory_digest",
+        "policy_digest",
+        "host_os",
+        "required_pairs",
+        "foreign_pairs",
+        "cross_os_complete"
+      ],
+      "properties": {
+        "schema_version": {
+          "$ref": "#/$defs/version"
+        },
+        "kind": {
+          "const": "native_plan"
+        },
+        "inventory_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "policy_digest": {
+          "$ref": "#/$defs/hash"
+        },
+        "host_os": {
+          "enum": [
+            "linux",
+            "macos",
+            "windows"
+          ]
+        },
+        "required_pairs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pair"
+          },
+          "uniqueItems": true,
+          "minItems": 1
+        },
+        "foreign_pairs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pair"
+          },
+          "uniqueItems": true
+        },
+        "cross_os_complete": {
+          "const": false
+        }
+      }
+    }
+  }
+}

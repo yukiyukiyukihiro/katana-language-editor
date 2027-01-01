@@ -1,0 +1,166 @@
+#[path = "input_candidate_tests_support.rs"]
+mod support;
+use super::*;
+use crate::source_closure::action_origins::materialize_action_origins;
+use support::*;
+
+const PRIMARY_CANDIDATE_EXPECTATIONS: &[(&str, &str)] = &[
+    (
+        "AppAction::Clicked",
+        "kind=egui_response_activation_condition;condition=response.clicked",
+    ),
+    (
+        "AppAction::Shortcut",
+        "kind=keyboard_shortcut_consumption_condition;condition=ctx.consume_shortcut",
+    ),
+    (
+        "AppAction::AccessKit",
+        "kind=accesskit_action_condition;condition=node.accesskit_action_requested",
+    ),
+    (
+        "AppAction::Callback",
+        "kind=callback_closure_boundary;condition=closure",
+    ),
+    (
+        "AppAction::HostContinuation",
+        "kind=non_ui_host_continuation;condition=non_ui_host_continuation_symbol",
+    ),
+];
+const UNRESOLVED_CANDIDATE_EXPECTATIONS: &[&str] = &[
+    "AppAction::Multiple",
+    "multiple enclosing input candidates",
+    "AppAction::None",
+    "kind=absent_candidate",
+    "AppAction::MacroUnknown",
+    "macro-generated input condition cannot be proven",
+    "AppAction::UnknownCondition",
+    "if condition is not a structurally recognized input candidate",
+];
+const UNRESOLVED_CONSTRUCTION_EXPECTATIONS: &[&str] = &[
+    "input_origin_candidate_index_unresolved",
+    "action=Alias::Known",
+    "imported AppAction-like construction path",
+    "action=AppAction::Missing",
+    "direct construction has no indexed AppAction variant definition",
+    "kind=egui_response_activation_condition;condition=response.clicked",
+    "kind=callback_closure_boundary;condition=closure",
+    "multiple enclosing input candidates",
+    "action origin remains unproven",
+];
+
+#[test]
+fn input_origin_candidate_index_records_primary_candidate_kinds_unclassified() -> TestResult {
+    let source = r#"
+        enum AppAction { Clicked, Shortcut, AccessKit, Callback, HostContinuation }
+        fn ui(response: Response, ctx: Context, node: AccessNode) {
+            if response.clicked() { let _ = AppAction::Clicked; }
+            if ctx.consume_shortcut(&shortcut) { let _ = AppAction::Shortcut; }
+            if node.accesskit_action_requested() { let _ = AppAction::AccessKit; }
+            let _callback = || { let _ = AppAction::Callback; };
+        }
+        fn handle_pending_continuation() { let _ = AppAction::HostContinuation; }
+    "#;
+    let (state, _discovered, root) = scan_source_fixture(
+        "input-origin-candidate-kinds",
+        &[("src/lib.rs", source)],
+        "src/lib.rs",
+    )?;
+    let artifact = crate::source_closure::action_origins::materialize_action_origins(
+        test_manifest_root(),
+        &state,
+    );
+
+    for (action_id, expected) in PRIMARY_CANDIDATE_EXPECTATIONS {
+        assert_candidate_kind(&artifact, action_id, expected)?;
+    }
+    cleanup_dir(root)?;
+    Ok(())
+}
+
+#[test]
+fn input_origin_candidate_index_keeps_multiple_absent_macro_and_unknown_unresolved() -> TestResult {
+    let source = r#"
+        enum AppAction { Multiple, None, MacroUnknown, UnknownCondition }
+        fn ui(response: Response, value: i32) {
+            if response.clicked() {
+                let _callback = || { let _ = AppAction::Multiple; };
+            }
+            if input_ready!() { let _ = AppAction::MacroUnknown; }
+            if value > 0 { let _ = AppAction::UnknownCondition; }
+        }
+        fn plain() { let _ = AppAction::None; }
+    "#;
+    let (state, _discovered, root) = scan_source_fixture(
+        "input-origin-candidate-unresolved",
+        &[("src/lib.rs", source)],
+        "src/lib.rs",
+    )?;
+    let artifact = crate::source_closure::action_origins::materialize_action_origins(
+        test_manifest_root(),
+        &state,
+    );
+
+    assert_unresolved_entries(
+        &artifact,
+        UNRESOLVED_CANDIDATE_EXPECTATIONS,
+        "missing unresolved evidence",
+    )?;
+    cleanup_dir(root)?;
+    Ok(())
+}
+
+#[test]
+fn unresolved_constructions_retain_input_origin_candidates() -> TestResult {
+    let source = r#"
+        enum AppAction { Known }
+        use crate::AppAction as Alias;
+        fn ui(response: Response) {
+            if response.clicked() {
+                let _callback = || {
+                    let _ = Alias::Known;
+                    let _ = AppAction::Missing;
+                };
+            }
+        }
+    "#;
+    let (state, _discovered, root) = scan_source_fixture(
+        "input-origin-candidate-unresolved-constructions",
+        &[("src/lib.rs", source)],
+        "src/lib.rs",
+    )?;
+    let artifact = materialize_action_origins(test_manifest_root(), &state);
+
+    assert_unresolved_entries(
+        &artifact,
+        UNRESOLVED_CONSTRUCTION_EXPECTATIONS,
+        "missing unresolved construction candidate evidence",
+    )?;
+    assert_all_actions_unresolved(&artifact);
+    cleanup_dir(root)?;
+    Ok(())
+}
+
+#[test]
+fn input_origin_candidate_bytes_are_deterministic_and_track_span_and_syntax_changes() -> TestResult
+{
+    let first = action_origins_bytes_for_source(
+        "input-candidate-stable-a",
+        "enum AppAction { Clicked } fn ui(response: Response) { if response.clicked() { let _ = AppAction::Clicked; } }",
+    )?;
+    let identical = action_origins_bytes_for_source(
+        "input-candidate-stable-b",
+        "enum AppAction { Clicked } fn ui(response: Response) { if response.clicked() { let _ = AppAction::Clicked; } }",
+    )?;
+    let changed_syntax = action_origins_bytes_for_source(
+        "input-candidate-syntax",
+        "enum AppAction { Clicked } fn ui(response: Response) { if response.secondary_clicked() { let _ = AppAction::Clicked; } }",
+    )?;
+    let changed_span = action_origins_bytes_for_source(
+        "input-candidate-span",
+        "\nenum AppAction { Clicked } fn ui(response: Response) { if response.clicked() { let _ = AppAction::Clicked; } }",
+    )?;
+    assert_eq!(first, identical);
+    assert_ne!(first, changed_syntax);
+    assert_ne!(first, changed_span);
+    Ok(())
+}

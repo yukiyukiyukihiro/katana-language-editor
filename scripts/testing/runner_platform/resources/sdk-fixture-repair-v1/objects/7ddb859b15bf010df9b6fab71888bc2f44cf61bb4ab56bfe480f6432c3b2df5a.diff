@@ -1,0 +1,42 @@
+--- a/scripts/testing/git_object_sdk/test_frame_builder.py
++++ b/scripts/testing/git_object_sdk/test_frame_builder.py
+@@ -221,6 +221,11 @@
+         def universe():
+             return {str(g.ROOT / n): dict(kind='file', sha256=g.sha(self.read(g.ROOT / n)))
+                     for n in g.MANIFESTS}
++        original_lexists = B.os.path.lexists
++        def virtual_lexists(path):
++            candidate = str(path)
++            return candidate in self.virtual or any(
++                Path(candidate) in Path(name).parents for name in self.virtual)
+         with contextlib.ExitStack() as stack:
+             for target, name, value in ((g, 'write', write), (g, 'safe', lambda *a: None),
+                     (g, 'mandatory_files', mandatory), (g, 'git_raw', git_raw),
+@@ -230,11 +235,26 @@
+                     (B, 'capacity', lambda guard: None),
+                     (B, 'tools', lambda guard: (binaries, self.review['runtime_tools'])),
+                     (B, 'foreign_gate', lambda guard: {'unit_only': True}),
+-                    (B.os, 'getpriority', lambda *a: 19)):
++                    (B.os, 'getpriority', lambda *a: 19),
++                    (B.os.path, 'lexists', virtual_lexists)):
+                 stack.enter_context(patch.object(target, name, value))
++            self.assertFalse(B.os.path.lexists(g.OUT))
++            self.assertFalse(B.os.path.lexists(g.OUT / 'child'))
++            self.virtual[str(g.OUT)] = b'virtual directory marker'
++            self.assertTrue(B.os.path.lexists(g.OUT))
++            with self.assertRaisesRegex(ValueError, 'fixed attempt already exists'):
++                B.no_attempt(g)
++            del self.virtual[str(g.OUT)]
++            self.virtual[str(g.OUT / 'child')] = b'virtual child file'
++            self.assertTrue(B.os.path.lexists(g.OUT))
++            self.assertTrue(B.os.path.lexists(g.OUT / 'child'))
++            with self.assertRaisesRegex(ValueError, 'fixed attempt already exists'):
++                B.no_attempt(g)
++            del self.virtual[str(g.OUT / 'child')]
+             stack.enter_context(patch.object(Path, 'mkdir'))
+             stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+             B.prepare_parent(g, True)
++        self.assertIs(B.os.path.lexists, original_lexists)
+         self.assertEqual(self.read(g.OUT / 'prepare.complete'), b'prepared-unexecuted\n')
+         self.assertNotIn(str(g.FRAME / 'resolver-consumed.json'), self.virtual)
+         review = g.decode(self.read(g.FRAME / 'resolver-review.json'))

@@ -1,0 +1,38 @@
+{
+  "sources": [
+    ["test_dual_graph.py","9b9126ede4b7fed386b81bd4844c0ca68df6adee7652ef35cde319d31afaed8e"],
+    ["prefixedsupport/audit_cases_dual_graph.py","e59d3d328d968e80b3b8995d831f2c8062ff87180ca14f3fe9b0f0cbd461cc93"]
+  ],
+  "ranges": [
+    [0,1,6,0],
+    "from . import audit as A, evidence as E, generation as G, test_audit as old\n",
+    [0,9,12,0],
+    "        self.fixture = old.FixedSdkAuditTests(methodName=\"test_fixed_saved_input_control_passes_without_running_sdk\")\n        self.fixture.setUp()\n        self.addCleanup(self.fixture.doCleanups)\n        self.frame = self.fixture.frame\n\n    def graph_change(self, role, update):\n        path = self.frame / G.OUTPUTS[role]\n",
+    [1,19,21,4],
+    "        receipt = E.read_json(self.frame / \"generation.json\")\n",
+    [1,23,25,4],
+    "        (self.frame / \"generation.json\").write_text(json.dumps(receipt))\n\n    def run_audit(self):\n        return A.run(self.frame, root=self.fixture.root)\n\n    def reject(self, text):\n        result = self.run_audit()\n        self.assertFalse(result[\"ok\"], result)\n        self.assertTrue(any(text in error for error in result[\"errors\"]), result)\n\n    def record_change(self, update):\n        self.fixture.change_json(\"generation.json\", update)\n\n    @staticmethod\n",
+    [1,43,47,4],
+    [0,21,29,0],
+    "        def remove(value):\n",
+    [1,50,51,8],
+    "        self.graph_change(\"target\", remove)\n",
+    [0,31,33,0],
+    "        def add(value):\n",
+    [1,55,57,8],
+    "        self.graph_change(\"target\", add)\n",
+    [0,35,37,0],
+    "        self.graph_change(\"full\", lambda value: value[\"resolve\"][\"nodes\"].pop())\n",
+    [0,39,43,0],
+    "        self.graph_change(\"full\", lambda value: next(n for n in value[\"resolve\"][\"nodes\"] if n[\"id\"] == omitted).pop(\"features\"))\n",
+    [0,45,47,0],
+    "        self.graph_change(\"target\", lambda value: value[\"resolve\"][\"nodes\"].pop())\n",
+    [0,49,158,0],
+    "        schema = E.read_json(A.ROOT / \"scripts/testing/git_object_sdk/contracts/generation-v2.schema.json\")\n        self.assertEqual(schema[\"properties\"][\"graphs\"][\"required\"], [\"full\", \"target\"])\n        self.assertEqual(schema[\"properties\"][\"graphs\"][\"properties\"][\"full\"][\"properties\"][\"command\"][\"const\"],\n                         G.commands(self.fixture.data[\"targets\"][0])[\"full\"])\n        receipt = E.read_json(self.frame / \"generation.json\")\n        expected = set(schema[\"$defs\"][\"binding\"][\"required\"]) | set(schema[\"required\"])\n        self.assertEqual(set(receipt), expected)\n",
+    [1,92,93,4],
+    "            self.assertEqual(set(receipt[\"graphs\"][role]), expected_record)\n",
+    [0,160,197,0],
+    "            self.fixture.seal()\n            receipt = E.read_json(self.frame / \"generation.json\")\n            selection = E.read_json(self.frame / \"sdk-pin-selection.json\")\n            selection[\"target\"] = target\n            (self.frame / \"sdk-pin-selection.json\").write_text(json.dumps(selection))\n            receipt.update(target=target, command=G.commands(target)[\"target\"], selection_sha256=E.sha(self.frame / \"sdk-pin-selection.json\"))\n            for role in G.OUTPUTS:\n                receipt[\"graphs\"][role].update(target=target, command=G.commands(target)[role], selection_sha256=receipt[\"selection_sha256\"])\n            self.fixture.reseal_cfg_target(receipt)\n            (self.frame / \"generation.json\").write_text(json.dumps(receipt))\n",
+    [0,199,200,0]
+  ]
+}

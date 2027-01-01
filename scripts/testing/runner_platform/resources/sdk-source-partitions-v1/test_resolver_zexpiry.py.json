@@ -1,0 +1,12 @@
+{
+  "sources": [
+    ["test_resolver_zexpiry.py","e2afacc6b75c54929359f8ec99059ab5576b65979b944009ed36011e621ec62d"],
+    ["prefixedsupport/resolver_alarm.py","fc8c4f510e76801499bf889a016b96d3288458bfb574957ff2ff26b9c52325b9"]
+  ],
+  "ranges": [
+    [0,1,8,0],
+    [0,11,13,0],
+    [1,4,44,0],
+    [0,12,189,0]
+  ]
+}

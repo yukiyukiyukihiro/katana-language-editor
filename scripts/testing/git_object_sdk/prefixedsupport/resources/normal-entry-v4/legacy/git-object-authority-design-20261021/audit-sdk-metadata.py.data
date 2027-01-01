@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Audit the locked Git-object SDK and its registry provenance without Cargo."""
+
+import argparse
+import importlib.util
+import json
+import re
+import tomllib
+from pathlib import Path
+
+
+SDK = {
+    "gix-odb": ("0.86.0", "ca444f33f2140876ed6b5313c2b550b4af699008193c96f3bff5023afa9ef4ea"),
+    "gix-object": ("0.66.0", "f0e38f50177e211642af154f9a7f710b7a3a637e635f9b6adb9d51973b0f9209"),
+    "gix-hash": ("0.28.0", "40ca156064e378d8c657084365846cedb8dc498c6ea4500965a64d74f12af2be"),
+}
+REVIEWED_RUNTIME = {
+    "gix-pack": ("0.76.0", "bc5024cc503cd29461a705ae90b9eae772fa8f0e6fafc1c48513877dc374de05"),
+}
+FORBIDDEN = {
+    "gix": "high-level facade", "gix-config": "configuration", "gix-ref": "references",
+    "gix-command": "command execution", "gix-transport": "transport facade",
+    "gix-protocol": "protocol", "gix-credentials": "credentials", "gix-filter": "filters",
+    "gix-worktree": "worktree operations", "gix-worktree-state": "worktree state",
+}
+
+
+def load_helpers():
+    helper_path = Path(__file__).with_name("audit-sdk-metadata-evidence.py")
+    spec = importlib.util.spec_from_file_location("audit_sdk_metadata_evidence", helper_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load audit helpers: {helper_path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+HELPERS = load_helpers()
+
+
+def read_json(path):
+    with Path(path).open(encoding="utf-8") as stream:
+        return json.load(stream)
+
+
+def audit(metadata_path, before_path, after_path, evidence_path):
+    provenance, registry_errors, unknown_msrv = HELPERS.registry_provenance(
+        evidence_path, {**SDK, **REVIEWED_RUNTIME})
+    errors = list(registry_errors)
+    metadata = read_json(metadata_path)
+    packages = {p["id"]: p for p in metadata.get("packages", [])}
+    roots = [p for p in packages.values() if p["name"] == "katana-parity-check"
+             and p["manifest_path"].replace("\\", "/").endswith("/tools/katana-parity-check/Cargo.toml")]
+    if len(roots) != 1:
+        errors.append(f"expected one tools/katana-parity-check root, found {len(roots)}")
+    else:
+        root = roots[0]
+        expected = {"gix-odb": "0.86.0", "gix-object": "0.66.0", "gix-hash": "0.28.0"}
+        declared = {d["name"]: d for d in root.get("dependencies", []) if d.get("kind") in (None, "normal")}
+        nodes = {n["id"]: n for n in (metadata.get("resolve") or {}).get("nodes", [])}
+        root_node = nodes.get(root["id"], {})
+        root_edges = {}
+        for edge in root_node.get("deps", []):
+            if edge["pkg"] not in packages:
+                continue
+            kinds = edge.get("dep_kinds") or [{"kind": None}]
+            if any(kind.get("kind") is None for kind in kinds):
+                root_edges[packages[edge["pkg"]]["name"]] = edge["pkg"]
+        seeds = []
+        for name, version in expected.items():
+            dep = declared.get(name)
+            if (not dep or dep.get("req") != "=" + version
+                    or dep.get("uses_default_features") is not False
+                    or dep.get("features") != ["sha1"]):
+                errors.append(f"{name} must be exact, normal, default-features=false, features=[sha1]")
+            package_id = root_edges.get(name)
+            package = packages.get(package_id)
+            if (not package or package["version"] != version
+                    or package.get("source") != "registry+https://github.com/rust-lang/crates.io-index"):
+                errors.append(f"metadata root normal edge must resolve to crates.io {name}@{version}")
+            else:
+                seeds.append(package_id)
+        visited, todo = set(), list(seeds)
+        while todo:
+            node_id = todo.pop()
+            if node_id in visited:
+                continue
+            visited.add(node_id)
+            node = nodes.get(node_id)
+            if node is None:
+                errors.append(f"resolve node missing: {node_id}")
+                continue
+            for edge in node.get("deps", []):
+                kinds = edge.get("dep_kinds") or [{"kind": None}]
+                if any(kind.get("kind") is None for kind in kinds):
+                    todo.append(edge["pkg"])
+        for name, (version, _) in REVIEWED_RUNTIME.items():
+            matches = [packages[node_id] for node_id in visited
+                       if node_id in packages and packages[node_id]["name"] == name]
+            if (len(matches) != 1 or matches[0]["version"] != version
+                    or matches[0].get("source") != "registry+https://github.com/rust-lang/crates.io-index"):
+                identities = [f"{p['version']} ({p.get('source')})" for p in matches]
+                errors.append(f"SDK normal runtime closure must contain exactly one crates.io {name}@{version}; found {identities}")
+        for node_id in sorted(visited):
+            package = packages.get(node_id)
+            if not package:
+                errors.append(f"runtime resolve node has no metadata package: {node_id}")
+                continue
+            name = package["name"]
+            if name in FORBIDDEN:
+                errors.append(f"disallowed runtime SDK {name}: {FORBIDDEN[name]}")
+            if package.get("rust_version") is None:
+                unknown_msrv.append(f"{name}@{package['version']}")
+            else:
+                nums = tuple(map(int, re.findall(r"\d+", package["rust_version"])[:2]))
+                if len(nums) < 2 or nums > (1, 95):
+                    errors.append(f"runtime package exceeds workspace Rust 1.95: {name}@{package['version']} ({package['rust_version']})")
+    before = HELPERS.lock_packages(before_path)
+    after = HELPERS.lock_packages(after_path)
+    before_names = {p["name"] for p in before.values()}
+    after_names = {p["name"] for p in after.values()}
+    lock_changes = HELPERS.lock_diff(before, after)
+    protected_groups = {"egui": ("katana-language-editor-egui", "egui"),
+                        "KUC": ("katana-ui-core", "kuc"), "KML": ("katana-markdown-linter",)}
+    required = set()
+    for label, markers in protected_groups.items():
+        names = {n for n in before_names if any(m in n.lower() for m in markers)}
+        names.update(p["name"] for p in metadata.get("packages", []) if p["name"] in before_names
+                     and any(m in p.get("manifest_path", "").replace("\\", "/").lower() for m in markers))
+        if not names:
+            errors.append(f"cannot derive existing locked {label} package name")
+        required.update(names)
+    changed_names = set()
+    for change in lock_changes["changed"]:
+        for key in ("identity", "identity_before", "identity_after"):
+            identity = change.get(key)
+            if identity:
+                changed_names.add(identity[0])
+    for name in sorted(required):
+        if name not in after_names or name in changed_names:
+            errors.append(f"protected existing egui/KUC/KML lock package changed or disappeared: {name}")
+    for name, (version, checksum) in {**SDK, **REVIEWED_RUNTIME}.items():
+        matches = [p for p in after.values() if p["name"] == name]
+        if not any(p["version"] == version
+                   and p.get("source") == "registry+https://github.com/rust-lang/crates.io-index"
+                   and p.get("checksum") == checksum for p in matches):
+            errors.append(f"after-lock lacks exact registry package/checksum {name}@{version}")
+    return {"ok": not errors and not unknown_msrv,
+            "status": "fail" if errors else "pending" if unknown_msrv else "pass",
+            "errors": errors, "sdk_provenance": provenance,
+            "lock_diff": lock_changes,
+            "protected_lock_packages": sorted(required),
+            "unknown_msrv": sorted(unknown_msrv),
+            "msrv_status": "pending_unknown" if unknown_msrv else "known_requirements_checked",
+            "note": "Unknown MSRV is pending evidence, not an over-MSRV finding. Unrelated lock changes are reported for parent review."}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--metadata", required=True, help="standard cargo metadata JSON")
+    parser.add_argument("--registry-evidence", required=True, help="JSON of pinned sparse/archive filenames relative to the evidence file")
+    parser.add_argument("--before-lock", required=True, help="saved pre-change Cargo.lock TOML")
+    parser.add_argument("--after-lock", required=True, help="root Cargo.lock TOML")
+    parser.add_argument("--report", required=True, help="output JSON report")
+    args = parser.parse_args()
+    try:
+        result = audit(args.metadata, args.before_lock, args.after_lock, args.registry_evidence)
+    except (OSError, json.JSONDecodeError, tomllib.TOMLDecodeError, KeyError, TypeError, ValueError) as exc:
+        result = {"ok": False, "errors": [f"audit input failure: {exc}"]}
+    Path(args.report).write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    raise SystemExit(0 if result["ok"] else 1)
+
+
+if __name__ == "__main__":
+    main()

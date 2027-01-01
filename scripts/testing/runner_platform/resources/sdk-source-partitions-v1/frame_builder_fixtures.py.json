@@ -1,0 +1,18 @@
+{
+  "sources": [
+    ["prefixedsupport/frame_builder_fixtures.py","1cc4d267c90732194723d6c675ac340223d94df5fe71efdf45c0f3b2421c541a"],
+    ["prefixedsupport/builder_sources.py","e24c7b31b8e5179c626db6701581e3635405607a9600494c86ee38361b74f414"]
+  ],
+  "ranges": [
+    [0,1,3,0],
+    [0,6,8,0],
+    [0,12,19,0],
+    "            expected = pins['installed']['controller/resolver_guard.py']\n",
+    [0,21,33,0],
+    [0,66,67,0],
+    "    loaded = normal.authenticated_guard(sdk / 'resolver_frame_builder.py',\n                                       pins['installed']['resolver_frame_builder.py'],\n                                       package=__package__.rpartition('.')[0])\n",
+    [0,68,68,0],
+    [0,58,64,0],
+    [0,71,80,0]
+  ]
+}

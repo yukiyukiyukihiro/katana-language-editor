@@ -1,0 +1,166 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(in crate::source_closure) enum EvidenceRole {
+    StaticCommandFamilyOrigin,
+    RouteCandidate,
+    DeclarationTestSupport,
+    SharedHostTransport,
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::source_closure) struct EntrySpec {
+    pub(in crate::source_closure) requirement_id: &'static str,
+    pub(in crate::source_closure) short_reference: &'static str,
+    pub(in crate::source_closure) unresolved_source_path: &'static str,
+    pub(in crate::source_closure) source_path: &'static str,
+    pub(in crate::source_closure) reason: &'static str,
+    pub(in crate::source_closure) role: EvidenceRole,
+    pub(in crate::source_closure) symbol: &'static str,
+    pub(in crate::source_closure) file_sha: &'static str,
+    pub(in crate::source_closure) excerpt_sha: &'static str,
+    pub(in crate::source_closure) start: usize,
+    pub(in crate::source_closure) end: usize,
+}
+
+const REPLACE_DISPATCH: EntrySpec = EntrySpec {
+    requirement_id: "replace.current",
+    short_reference: "crates/katana-ui/src/app_action_types.rs",
+    unresolved_source_path: "crates/katana-ui/src/app_action_types.rs",
+    source_path: "crates/katana-ui/src/app/action/dispatch.rs",
+    reason: "no branch found in source file",
+    role: EvidenceRole::SharedHostTransport,
+    symbol: "AppAction::ReplaceText dispatch arm",
+    file_sha: "sha256:24f0a03a6ba9b83b0fd03b0c1b2f7bd5ef5e652c0e4fbe12ac09a0438dc1c5fc",
+    excerpt_sha: "sha256:6452edfe6cac0d89741f46a43f61cc9d7ad8ab55c023c57dd3e777c19f649650",
+    start: 59,
+    end: 61,
+};
+
+const REPLACE_EFFECT: EntrySpec = EntrySpec {
+    source_path: "crates/katana-ui/src/app/document_edit.rs",
+    symbol: "DocumentEditOps::handle_replace_text",
+    file_sha: "sha256:cf90a422c2000a2ab320379a99f0885a39d211290e0ced3d581bebb13546a3b7",
+    excerpt_sha: "sha256:3e13eda47e5bc640ebf43d737512d21b8a018120609e77881f3afc6a9ed1a757",
+    start: 34,
+    end: 40,
+    ..REPLACE_DISPATCH
+};
+
+pub(in crate::source_closure) const ENTRIES: &[EntrySpec] = &[
+    EntrySpec {
+        requirement_id: "document.tab-operation-family",
+        short_reference: "crates/katana-ui/src/views/top_bar/tab_bar/**",
+        unresolved_source_path: "crates/katana-ui/src/views/top_bar/tab_bar/tab_item/drag.rs",
+        source_path: "crates/katana-ui/src/views/top_bar/tab_bar/tab_item/drag.rs",
+        reason: "no branch found in source file",
+        role: EvidenceRole::RouteCandidate,
+        symbol: "TabItem::handle_drag",
+        file_sha: "sha256:5046c8f8cd52783cb9e9181ad420f7bd6c2010c50e435d7a5f33f7f9e9d560d9",
+        excerpt_sha: "sha256:78a7660bb9c18f92a5e800e8a5e0cf8c121bbc17ca0f5c0f2cc0502e29cd981e",
+        start: 9,
+        end: 44,
+    },
+    EntrySpec {
+        requirement_id: "document.tab-operation-family",
+        short_reference: "crates/katana-ui/src/views/top_bar/tab_bar/**",
+        unresolved_source_path: "crates/katana-ui/src/views/top_bar/tab_bar/tab_item_tests.rs",
+        source_path: "crates/katana-ui/src/views/top_bar/tab_bar/tab_item_tests.rs",
+        reason: "no branch found in source file",
+        role: EvidenceRole::DeclarationTestSupport,
+        symbol: "parent_tab_rect_ignores_close_response_height",
+        file_sha: "sha256:83c15e39497f0f48d3f18ec726e2ac6081f166eea646538346de75a8a7878947",
+        excerpt_sha: "sha256:bc76a909cf3c2fdee602aa0852cb72b28e59d5ed2f9fed5e76e49a6e9ff7fd34",
+        start: 38,
+        end: 47,
+    },
+    EntrySpec {
+        requirement_id: "preview.task-toggle-stale-or-missing",
+        short_reference: "crates/katana-ui/src/app_action_types.rs",
+        unresolved_source_path: "crates/katana-ui/src/app_action_types.rs",
+        source_path: "crates/katana-ui/src/app_action_types.rs",
+        reason: "no branch found in source file",
+        role: EvidenceRole::DeclarationTestSupport,
+        symbol: "AppAction::ToggleTaskList",
+        file_sha: "sha256:aa8ba0dd7834c1040c946675d89491262bcafbd2e73756a2eca2d27d1fba78e5",
+        excerpt_sha: "sha256:62b9bed935b0a02ce2fc568df0b1008c0ed74ac34af2e92f96013c02d20f187d",
+        start: 51,
+        end: 54,
+    },
+    EntrySpec {
+        requirement_id: "replace.all",
+        short_reference: "crates/katana-ui/src/app_action_types.rs",
+        unresolved_source_path: "crates/katana-ui/src/app_action_types.rs",
+        source_path: "crates/katana-ui/src/app_action_types.rs",
+        reason: "no branch found in source file",
+        role: EvidenceRole::DeclarationTestSupport,
+        symbol: "AppAction::ReplaceText",
+        file_sha: "sha256:aa8ba0dd7834c1040c946675d89491262bcafbd2e73756a2eca2d27d1fba78e5",
+        excerpt_sha: "sha256:a5a6840419ffcaa9c67cc08c453c64ec5ca3de58e6187b626405fde064b51baf",
+        start: 41,
+        end: 44,
+    },
+    EntrySpec {
+        requirement_id: "replace.current",
+        short_reference: "crates/katana-ui/src/app_action_types.rs",
+        unresolved_source_path: "crates/katana-ui/src/app_action_types.rs",
+        source_path: "crates/katana-ui/src/app_action_types.rs",
+        reason: "no branch found in source file",
+        role: EvidenceRole::DeclarationTestSupport,
+        symbol: "AppAction::ReplaceText",
+        file_sha: "sha256:aa8ba0dd7834c1040c946675d89491262bcafbd2e73756a2eca2d27d1fba78e5",
+        excerpt_sha: "sha256:a5a6840419ffcaa9c67cc08c453c64ec5ca3de58e6187b626405fde064b51baf",
+        start: 41,
+        end: 44,
+    },
+    REPLACE_DISPATCH,
+    REPLACE_EFFECT,
+    EntrySpec {
+        requirement_id: "replace.all",
+        ..REPLACE_DISPATCH
+    },
+    EntrySpec {
+        requirement_id: "replace.all",
+        ..REPLACE_EFFECT
+    },
+    EntrySpec {
+        requirement_id: "shortcut.command-inventory-family",
+        short_reference: "crates/katana-ui/src/state/command_inventory/file_commands.rs",
+        unresolved_source_path: "crates/katana-ui/src/state/command_inventory/file_commands.rs",
+        source_path: "crates/katana-ui/src/state/command_inventory/file_commands.rs",
+        reason: "no branch found in source file",
+        role: EvidenceRole::StaticCommandFamilyOrigin,
+        symbol: "FileCommands::get",
+        file_sha: "sha256:2cde3748ffd1e2228fd4ee45e914a010e795d7ceab1781fdb60b0643e5c6ed18",
+        excerpt_sha: "sha256:7a6e03d12072d9e8a903f3e0403cc0765aafa7bd460c6fbe8152bd8ec7c26379",
+        start: 8,
+        end: 68,
+    },
+    EntrySpec {
+        requirement_id: "view.layout-persistence",
+        short_reference: "crates/katana-ui/tests/integration/editor/layout_persistence.rs",
+        unresolved_source_path: "crates/katana-ui/tests/integration/editor/layout_persistence.rs",
+        source_path: "crates/katana-ui/tests/integration/editor/layout_persistence.rs",
+        reason: "no branch found in source file",
+        role: EvidenceRole::DeclarationTestSupport,
+        symbol: "test_split_direction_setting_toggles_correctly",
+        file_sha: "sha256:0df8cefceac78e2a346e9471c26034bb0df4a0162ad17c6a163b9223d3536307",
+        excerpt_sha: "sha256:12d360160a0d48a91793b0a39b27d7e18f298c2bbc9f77725b719344c51fcc16",
+        start: 77,
+        end: 119,
+    },
+    EntrySpec {
+        requirement_id: "workspace-search.markdown-history-family",
+        short_reference: "crates/katana-core/src/workspace/types.rs",
+        unresolved_source_path: "crates/katana-core/src/workspace/types.rs",
+        source_path: "crates/katana-core/src/workspace/types.rs",
+        reason: "no branch found in source file",
+        role: EvidenceRole::DeclarationTestSupport,
+        symbol: "Workspace",
+        file_sha: "sha256:281a53b39f95a1c847c80993313f8bc1a1251c639e91719f72302a32b672b023",
+        excerpt_sha: "sha256:07e9a34785886dad9f26d39165afe874269a120fcf547a9ffc08616c1a73ebef",
+        start: 15,
+        end: 19,
+    },
+];

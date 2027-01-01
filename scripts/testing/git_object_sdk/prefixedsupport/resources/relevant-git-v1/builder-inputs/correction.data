@@ -1,0 +1,23 @@
+# Parent correction before preparing the resolver frame
+
+The preparation report is not an authority for new prerequisites. The fixed
+attempt-01 path is absent, and there is no observed consumed marker. The first
+exclusive creation of that fixed path is a fresh attempt, not reuse. Do not
+change all authenticated controllers to a new ID just because time elapsed.
+Reject creation if the path appears before exclusive creation. Never clear
+or copy a consumed marker or stale frame.
+
+The normal CI repair independently passed its limited source review:
+dependency-resolver-normal-ci-review-20261024/REVIEW.md. Its exact26-file
+integration is installed, with the separately checked EOF/hash correction.
+The historical normal N1/N2 report is not the latest source disposition.
+Installed child166 passed with independent exactID/subtest/source readback;
+full ordinary tests still expose the separate old exact10-directory assertion
+and unsupported-Darwin Linux ownership contract and remain incomplete.
+
+Keep the two reviewed manifest candidates and existing fixed attempt identity.
+Prepare fresh observations/tool/source/registry/frame bindings only after the
+remaining independent source writers finish, and review the concrete frame.
+No Cargo invocation or manifest mutation is authorized by this correction.
+The current 38+GiB free sample removes the old capacity wait, not the real
+launch-time resource/KRR/ownership gates. KRR is never asked to stop.

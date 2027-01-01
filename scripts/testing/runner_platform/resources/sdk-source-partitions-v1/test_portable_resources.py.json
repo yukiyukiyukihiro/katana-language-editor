@@ -1,0 +1,13 @@
+{
+  "sources": [
+    ["test_portable_resources.py","e53b9650044a8f2eed786dca91d9bef9686091418c91ea8ab414967352aec273"],
+    ["prefixedsupport/retained_controls.py","b564dcd32d77e2c30a8a225de16ae4cf01756a60610bc20528a16ab6b63dbe04"]
+  ],
+  "ranges": [
+    "\"\"\"Package-local saved fixtures and source-freeze rejection units.\"\"\"\n",
+    [0,3,6,0],
+    [0,8,26,0],
+    "                    self.assertEqual(E.sha(path), provenance[relative][\"sha256\"])\n",
+    [0,29,65,0]
+  ]
+}

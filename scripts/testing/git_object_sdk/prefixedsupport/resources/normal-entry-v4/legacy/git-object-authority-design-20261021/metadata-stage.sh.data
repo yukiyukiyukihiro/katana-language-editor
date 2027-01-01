@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=/Users/hiroyuki_furuno/works/private/katana-language-editor
+out=${KLE_METADATA_OUTPUT:?dedicated output directory is required}
+cd "$root"
+[[ ${KLE_COORDINATED_SLOT:-} == granted ]] || exit 2
+[[ -f "$out/Cargo.lock.before" && ! -e "$out/metadata.json" ]] || exit 2
+export CARGO_BUILD_JOBS=1 RUSTUP_TOOLCHAIN=1.99.1
+printf '%s\n' 'stage=sdk-audit-unit'
+unit_result=0
+python3 -B -m unittest discover \
+  -s "$root/tmp/acceptance/git-object-authority-design-20261021" \
+  -p test_sdk_metadata.py -v > "$out/sdk-audit-unit.log" 2>&1 || unit_result=$?
+printf '%s\n' "$unit_result" > "$out/sdk-audit-unit.exit.txt"
+[[ $unit_result -eq 0 ]] || exit "$unit_result"
+printf '%s\n' 'stage=metadata-resolve'
+cargo metadata --format-version 1 > "$out/metadata.json" 2> "$out/metadata.stderr"
+cp Cargo.lock "$out/Cargo.lock.resolved"
+printf '%s\n' 'stage=metadata-locked'
+cargo metadata --locked --format-version 1 > "$out/metadata-locked.json" 2> "$out/metadata-locked.stderr"
+cmp Cargo.lock "$out/Cargo.lock.resolved"
+printf '%s\n' 'stage=sdk-audit'
+python3 -B "$root/tmp/acceptance/git-object-authority-design-20261021/audit-sdk-metadata.py" \
+  --metadata "$out/metadata-locked.json" --before-lock "$out/Cargo.lock.before" \
+  --after-lock "$root/Cargo.lock" --report "$out/sdk-audit.json" \
+  --registry-evidence "$root/tmp/acceptance/git-object-authority-design-20261021/registry-evidence.json"
+printf '%s\n' 'stage=core-package-list'
+cargo package -p katana-language-editor --locked --offline --allow-dirty --list \
+  > "$out/core-package-files.txt" 2> "$out/core-package-files.stderr"
+cmp Cargo.lock "$out/Cargo.lock.resolved"
+rg --line-regexp --fixed-strings THIRD_PARTY_NOTICES.md "$out/core-package-files.txt"

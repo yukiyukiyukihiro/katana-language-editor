@@ -1,5 +1,5 @@
 ---
-name: commit_and_push
+name: kle-commit-and-push
 description: katana-language-editor の変更を、検証、関心分離、自己レビューを済ませてから commit と push する。ユーザーが明示した場合だけ使う。
 ---
 

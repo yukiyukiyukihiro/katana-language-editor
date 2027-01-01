@@ -14,3 +14,6 @@ path = "src/lib.rs"
 [dependencies]
 serde = { workspace = true }
 thiserror = { workspace = true }
+regex = { workspace = true }
+pulldown-cmark = { workspace = true }
+katana-markdown-linter = { workspace = true }

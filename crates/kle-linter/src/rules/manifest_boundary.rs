@@ -1,9 +1,17 @@
 use crate::diagnostics::{KleLintError, Violation};
 use std::path::Path;
 
-use super::architecture::{EGUI_CRATE, FLOEM_CRATE, LIB_CRATE};
+use self::manifest_storybook_host::ManifestStorybookHostBoundary;
+use super::architecture::{EGUI_CRATE, FLOEM_CRATE, LIB_CRATE, STORYBOOK_HOST_CRATE};
 use super::manifest_reader::ManifestReader;
 use super::ui_dependency_policy::UiDependencyPolicy;
+
+#[path = "manifest_neutral_io.rs"]
+mod manifest_neutral_io;
+#[path = "manifest_storybook_host.rs"]
+mod manifest_storybook_host;
+
+use self::manifest_neutral_io::NeutralManifestIoBoundary;
 
 const FLOEM_GIT_URL: &str = "https://github.com/lapce/floem";
 
@@ -20,6 +28,10 @@ impl ManifestBoundaryRule {
         Self::check_editor_manifest(&lib_manifest, &mut violations)?;
         Self::check_egui_manifest(&egui_manifest, &mut violations)?;
         Self::check_floem_manifest(&floem_manifest, &mut violations)?;
+        ManifestStorybookHostBoundary::check(
+            &root.join(STORYBOOK_HOST_CRATE).join("Cargo.toml"),
+            &mut violations,
+        )?;
         Ok(violations)
     }
 
@@ -28,8 +40,10 @@ impl ManifestBoundaryRule {
         violations: &mut Vec<Violation>,
     ) -> Result<(), KleLintError> {
         let manifest = ManifestReader::read(path)?;
-        for dependency in ManifestReader::dependency_names(&manifest) {
-            if !Self::is_editor_boundary_violation(&dependency) {
+        for dependency in NeutralManifestIoBoundary::dependency_names(&manifest) {
+            if !Self::is_editor_boundary_violation(&dependency)
+                && !NeutralManifestIoBoundary::is_forbidden(path, &manifest, &dependency)?
+            {
                 continue;
             }
             violations.push(Self::manifest_violation(path, dependency));
@@ -145,7 +159,9 @@ impl ManifestBoundaryRule {
         Self::simple_violation(
             path,
             "editor-boundary",
-            &format!("language editor crate must not depend on UI or egui crate `{dependency}`."),
+            &format!(
+                "language editor crate must not depend on UI, egui, or OS I/O backend crate `{dependency}`."
+            ),
         )
     }
 
@@ -153,3 +169,7 @@ impl ManifestBoundaryRule {
         Violation::new(path.to_path_buf(), 1, 1, rule, message)
     }
 }
+
+#[cfg(test)]
+#[path = "manifest_boundary_tests.rs"]
+mod tests;

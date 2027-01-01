@@ -6,12 +6,30 @@ output:
 pre-commit:
   parallel: false
   commands:
+    staged-source-size:
+      run: python3 -B scripts/governance/source_size.py --staged
     scope-validation:
       run: python3 scripts/docs_gate.py commit
 
+commit-msg:
+  scripts:
+    issue-trailer.sh:
+      runner: bash
+      args: '"{1}"'
+
 pre-push:
   parallel: false
-  commands:
-    scope-validation:
+  piped: true
+  jobs:
+    - name: issue-and-dependency
+      script: issue-and-dependency.sh
+      runner: bash
       use_stdin: true
-      run: python3 scripts/docs_gate.py push "{1}"
+    - name: check-strict
+      script: check-strict.sh
+      runner: bash
+
+post-merge:
+  scripts:
+    release-cleanup.sh:
+      runner: bash

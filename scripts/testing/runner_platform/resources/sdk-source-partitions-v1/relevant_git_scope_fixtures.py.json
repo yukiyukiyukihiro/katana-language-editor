@@ -1,0 +1,18 @@
+{
+  "sources": [
+    ["prefixedsupport/relevant_git_scope_fixtures.py","5fa856dcebfcb0222ab99ef2bd1215956ec39cda16169ef4c6382d7dacf2ae06"],
+    ["prefixedsupport/relevant_git_history.py","8d03f88e52197d33c28cd62277a19b6017e83ca5fdeeef2e1a89a93200509678"],
+    ["prefixedsupport/resolver_sources.py","236f0dd1420aaa263f967b52da0183f92478e4fdf3326809aa7402245263e56d"]
+  ],
+  "ranges": [
+    [0,1,8,0],
+    [0,11,22,0],
+    "        normal.authenticated_bytes(data / name, expected)\n",
+    [0,24,28,0],
+    [0,34,35,0],
+    "    guard = normal.authenticated_guard(sdk / 'controller/resolver_guard.py',\n                                      pins['installed']['controller/resolver_guard.py'])\n",
+    [0,37,38,0],
+    "    helper = normal.authenticated_guard(sdk / '_resolver_git_scope.py',\n                                       pins['installed']['_resolver_git_scope.py'])\n",
+    [0,41,53,0]
+  ]
+}

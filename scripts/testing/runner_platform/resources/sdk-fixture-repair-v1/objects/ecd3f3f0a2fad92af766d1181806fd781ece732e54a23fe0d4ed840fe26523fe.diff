@@ -1,0 +1,52 @@
+--- a/scripts/testing/git_object_sdk/prefixedsupport/normal_entry_fixtures.py
++++ b/scripts/testing/git_object_sdk/prefixedsupport/normal_entry_fixtures.py
+@@ -9,6 +9,7 @@
+ import unittest
+ 
+ from .msrv_fixtures import RESOURCES, runtime_directory
++from .. import contract as C
+ 
+ PIN_SHA256 = 'a23789130c230be447b0f8eb902de8e2c8185dde56a7430738fb9881978cc52d'
+ DATA = RESOURCES / 'normal-entry-v4'
+@@ -29,6 +30,14 @@
+     if hashlib.sha256(raw).hexdigest() != expected:
+         raise ValueError('fixture controller changed: ' + path.name)
+     return raw
++
++
++def authenticated_manifest17():
++    contract = C.load_contract()
++    retained = RESOURCES / 'relevant-git-v1/builder-inputs/retained/old'
++    # 現checkoutを混ぜず、固定契約の全原本を認証してから呼出側へ渡す。
++    return {relative: authenticated_bytes(retained / relative, expected)
++            for relative, expected in contract['manifest17_after'].items()}
+ 
+ 
+ def authenticated_guard(path, expected, *, name='normal_entry_frame_guard', package='', module=None):
+@@ -172,13 +181,23 @@
+         inputs = set(source_sdk.rglob('*.py'))
+         for directory in ('contracts', 'test_resources'):
+             inputs.update(p for p in (source_sdk / directory).rglob('*') if p.is_file())
+-        contract = json.loads((source_sdk / 'contracts/stack-v3.json').read_bytes())
+-        inputs.update(self.root / p for p in contract['manifest17_after'])
++        contract = C.load_contract()
++        manifests = authenticated_manifest17()
+         for source in sorted(inputs):
+             checksum(source)
+             copy(source, self.guard_root / source.relative_to(self.root))
++        for relative, raw in manifests.items():
++            target = self.guard_root / relative
++            target.parent.mkdir(parents=True, exist_ok=True)
++            target.write_bytes(raw)
+         for relative, item in self.pins['legacy'].items():
+-            source = DATA / item['data'] if 'data' in item else self.root / item['source']
++            if relative == 'Cargo.lock':
++                # 旧graphとlegacyのpin一致を必須とし、現lockの混入を避ける。
++                if item['sha256'] != self.pins['graph']['after.toml']:
++                    raise ValueError('legacy lock and saved graph pins differ')
++                source = RESOURCES / 'after.toml'
++            else:
++                source = DATA / item['data'] if 'data' in item else self.root / item['source']
+             if checksum(source) != item['sha256']:
+                 raise ValueError('original legacy fixture changed: ' + relative)
+             target = self.guard_root / relative

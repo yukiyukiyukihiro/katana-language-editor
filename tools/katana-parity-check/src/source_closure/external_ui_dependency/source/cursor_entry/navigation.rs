@@ -1,0 +1,165 @@
+use super::{CURSOR, CURSOR_SHA256, Pin};
+
+/* WHY: 入力の種類と修飾キーごとに移動先が変わるため、各経路の原文を照合する。 */
+pub(super) const PINS: &[Pin] = &[
+    branch(
+        "cursor_key_event_dispatch",
+        180,
+        185,
+        "sha256:df52030c56428af5f0123b40c6d2cc2674d5bb394842784c4b3514aebddc8c3e",
+    ),
+    branch(
+        "cursor_accesskit_selection_dispatch",
+        187,
+        209,
+        "sha256:f438e2eb7bc1d9d147607e2dba2b8b402bf0183ae109fd40feb9851bdb117c8b",
+    ),
+    branch(
+        "cursor_accesskit_accept_selection",
+        193,
+        206,
+        "sha256:39a31ca915ac04aef37459a13f3187c1fa28ca99a23de6b4b459732ca41223a8",
+    ),
+    branch(
+        "cursor_unhandled_event",
+        212,
+        212,
+        "sha256:e2d9611d69ca8c9668243533a7b726cf704eb76619edf030302a5ed604746fcb",
+    ),
+    branch(
+        "cursor_select_all_key",
+        116,
+        119,
+        "sha256:3086f232282374c58771aac0adea10c748152f36aea76244d81b67968c6be6f2",
+    ),
+    branch(
+        "cursor_selection_collapse_left",
+        121,
+        124,
+        "sha256:27960092822ed33f1402013b5219c174f371832dbda666c6ec9ff03b36b7089d",
+    ),
+    branch(
+        "cursor_selection_collapse_right",
+        124,
+        128,
+        "sha256:95c66cbbba977cfdd7da2cfaf0dd5a68d52b87b2a5e18cc7494c11b3786d0fed",
+    ),
+    branch(
+        "cursor_keyboard_selection_anchor",
+        130,
+        148,
+        "sha256:d9f17799dfaee926c1a85a52ef48c9ebe2be1f466f614659f8788b2a0d63d7c1",
+    ),
+    branch(
+        "cursor_mac_control_dispatch",
+        150,
+        163,
+        "sha256:9cc4663959449c5f80dbdc8af6d9ab0bab2c33b1a9842a49e19882ede07f8e78",
+    ),
+    branch(
+        "cursor_unhandled_key",
+        165,
+        165,
+        "sha256:e2d9611d69ca8c9668243533a7b726cf704eb76619edf030302a5ed604746fcb",
+    ),
+    branch(
+        "cursor_mac_control_movements",
+        265,
+        274,
+        "sha256:80b8d028ac5ac80adcc103a72ee5a0b04b32021eec5d38109d2da3861d015d27",
+    ),
+    branch(
+        "cursor_left_word_boundary",
+        278,
+        280,
+        "sha256:e3adff100a5d6f23d57e5517cac2c3fbfa3282f150a474d85223ec84e394ff20",
+    ),
+    branch(
+        "cursor_left_visual_row_boundary",
+        281,
+        282,
+        "sha256:be7eaadc12e7607ba24b16d76d086c084c27032c4ab325ead96d7840a635889b",
+    ),
+    branch(
+        "cursor_left_character",
+        283,
+        285,
+        "sha256:a8e668bad041d1f4769d5024a9afb13aecec96bbff597bf1df34df915693549a",
+    ),
+    branch(
+        "cursor_right_word_boundary",
+        288,
+        290,
+        "sha256:3bda3c07e3a6f57517a5fa99de56ec502db10b56724faa200ff2cf1bff2d06c6",
+    ),
+    branch(
+        "cursor_right_visual_row_boundary",
+        291,
+        292,
+        "sha256:487aa69671b7cbdc68dc9ea6e48a317fadc5d9fcf431cefbc85695d81dfca890",
+    ),
+    branch(
+        "cursor_right_character",
+        293,
+        295,
+        "sha256:a035771a835201a43bd23b352b8abf160c5ee7b77f0a78c56f4f9de1d6dce238",
+    ),
+    branch(
+        "cursor_up_document_boundary",
+        298,
+        300,
+        "sha256:40abe0e9eb9655e22bf6a52317ff161ee70568af95e5eda4908b9d2ee88db2b5",
+    ),
+    branch(
+        "cursor_up_visual_row",
+        301,
+        303,
+        "sha256:48d0e74eab0fb04c019566f6f76de051680dd1a933e64b70d5b9c4fafc73ac98",
+    ),
+    branch(
+        "cursor_down_document_boundary",
+        306,
+        308,
+        "sha256:054e002e17bbab00ac44ef9719495f34f4111e7445b9859ae07e1321578c5f83",
+    ),
+    branch(
+        "cursor_down_visual_row",
+        309,
+        311,
+        "sha256:d3e2c256a36eb3fd89f4efa39febc86c669c0d4545b182bd8d5eb3fd2bcfb56d",
+    ),
+    branch(
+        "cursor_home_boundaries",
+        314,
+        321,
+        "sha256:22cf5ab4f0c84494b9188175142732c1cc9bd5767e1dd16d893eb57f6fb23f70",
+    ),
+    branch(
+        "cursor_end_boundaries",
+        322,
+        329,
+        "sha256:582bbb828f6ec640a0f389d3fa65772c4032347b9e6d712bbab41851a54a4dee",
+    ),
+    branch(
+        "cursor_persist_position_and_column",
+        335,
+        336,
+        "sha256:4c6afd199a2bf43fe8d21993dff1e8df0810aa893ddbabf6d2070768944d7e04",
+    ),
+];
+
+const fn branch(
+    role: &'static str,
+    first_line: usize,
+    last_line: usize,
+    excerpt_sha256: &'static str,
+) -> Pin {
+    Pin {
+        role,
+        path: CURSOR,
+        file_sha256: CURSOR_SHA256,
+        first_line,
+        last_line,
+        excerpt_sha256,
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "baseline_id": "post-kuc-0.4.3-plus23-proc-macro-crate-2.0.2",
+  "frame_id": null,
+  "lock_sha256": null,
+  "observation_kind": "parent_assistant_tool_observation",
+  "package_count": 724,
+  "root_manifest_sha256": "101df22db4daed5fd5b508205f52a294d0abf273545bd59bbca8be8a94e9a655",
+  "schema": "kle-sdk-baseline-v1"
+}

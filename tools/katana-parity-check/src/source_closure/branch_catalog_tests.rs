@@ -1,0 +1,199 @@
+use super::*;
+use crate::source_closure::{model::BranchCatalogArtifact, scan_state::ScanState};
+
+const CONTROL_FLOW_SOURCE: &str = r#"
+struct Item { enabled: bool }
+
+fn run(value: Option<Item>, values: Vec<Option<Item>>, enabled: bool) -> Result<(), ()> {
+    let japanese = "日本語🦀";
+    if let Some(Item { enabled: true }) =
+        value
+        && enabled
+    {
+    } else {
+    }
+    match value {
+        Some(Item { enabled: true }) if enabled => {},
+        _ => {},
+    }
+    let Some(Item { enabled: true }) = value else { return Ok(()); };
+    let _ = enabled && value.is_some();
+    let _ = enabled || value.is_some();
+    for item in values { let _ = item; }
+    while enabled { break; }
+    loop { continue; }
+    let _ = value.ok_or(())?;
+    return Ok(());
+}
+"#;
+
+#[path = "branch_catalog_cfg_tests.rs"]
+mod cfg_tests;
+
+#[test]
+fn branch_catalog_records_cfg_if_and_match_edges_one_to_one() -> TestResult {
+    let (state, _discovered, root) = scan_source_fixture(
+        "branch-catalog-kinds",
+        &[(
+            "src/lib.rs",
+            "#[cfg(target_os = \"macos\")]\nfn gated() {}\nfn run(value: Option<u8>) { if value.is_some() { } match value { Some(inner) => {}, None => {} } }",
+        )],
+        "src/lib.rs",
+    )?;
+    let catalog = string_result(
+        crate::source_closure::branch_catalog::materialize_branch_catalog(
+            test_manifest_root(),
+            &state,
+            &test_profiles(),
+            &root,
+        ),
+    )?;
+    let branch_edge_count = state
+        .edges
+        .iter()
+        .filter(|edge| crate::source_closure::branch_catalog::is_branch_kind(&edge.kind))
+        .count();
+    assert_catalog_records_cfg_if_and_match(&state, &catalog, branch_edge_count);
+    cleanup_dir(root)?;
+    Ok(())
+}
+
+fn assert_catalog_records_cfg_if_and_match(
+    state: &ScanState,
+    catalog: &BranchCatalogArtifact,
+    branch_edge_count: usize,
+) {
+    assert_catalog_branch_kinds(state, catalog, branch_edge_count);
+    assert_catalog_branch_conditions(catalog);
+    assert_eq!(
+        catalog.unclassified_branch_ids.len(),
+        catalog.branches.len(),
+        "branch catalog slice must keep semantic outcomes unclassified"
+    );
+}
+
+fn assert_catalog_branch_kinds(
+    state: &ScanState,
+    catalog: &BranchCatalogArtifact,
+    branch_edge_count: usize,
+) {
+    assert_eq!(catalog.branches.len(), branch_edge_count);
+    assert_eq!(
+        state.edges.iter().filter(|edge| edge.kind == "cfg").count(),
+        1
+    );
+    assert_eq!(
+        catalog
+            .branches
+            .iter()
+            .filter(|branch| branch.kind == "cfg")
+            .count(),
+        1
+    );
+    for kind in ["cfg", "if", "match"] {
+        assert!(
+            catalog.branches.iter().any(|branch| branch.kind == kind),
+            "missing {kind} branch"
+        );
+    }
+}
+
+fn assert_catalog_branch_conditions(catalog: &BranchCatalogArtifact) {
+    assert!(
+        catalog
+            .branches
+            .iter()
+            .any(|branch| { branch.kind == "cfg" && branch.condition == "target_os=\"macos\"" })
+    );
+    assert!(
+        catalog
+            .branches
+            .iter()
+            .any(|branch| { branch.kind == "if" && branch.condition == "value.is_some()" })
+    );
+    assert!(
+        catalog
+            .branches
+            .iter()
+            .any(|branch| { branch.kind == "match" && branch.condition == "Some(inner)" })
+    );
+}
+
+#[test]
+fn branch_catalog_enumerates_control_flow_with_exact_ast_spans() -> TestResult {
+    let (state, _discovered, root) = scan_source_fixture(
+        "branch-catalog-control-flow",
+        &[("src/lib.rs", CONTROL_FLOW_SOURCE)],
+        "src/lib.rs",
+    )?;
+    let catalog = string_result(
+        crate::source_closure::branch_catalog::materialize_branch_catalog(
+            test_manifest_root(),
+            &state,
+            &test_profiles(),
+            &root,
+        ),
+    )?;
+    assert_catalog_has_exact_control_flow_spans(&catalog);
+    cleanup_dir(root)?;
+    Ok(())
+}
+
+fn assert_catalog_has_exact_control_flow_spans(catalog: &BranchCatalogArtifact) {
+    assert_catalog_control_flow_kinds(catalog);
+    assert_catalog_control_flow_conditions(catalog);
+    assert!(
+        catalog
+            .branches
+            .iter()
+            .all(|branch| { catalog.unclassified_branch_ids.contains(&branch.branch_id) })
+    );
+}
+
+fn assert_catalog_control_flow_kinds(catalog: &BranchCatalogArtifact) {
+    for kind in [
+        "if",
+        "if_then",
+        "if_else",
+        "match",
+        "match_guard",
+        "match_body",
+        "let_else",
+        "let_else_body",
+        "logical_and",
+        "logical_or",
+        "for",
+        "for_body",
+        "while",
+        "while_body",
+        "loop",
+        "loop_body",
+        "return",
+        "break",
+        "continue",
+        "try",
+    ] {
+        assert!(
+            catalog.branches.iter().any(|branch| branch.kind == kind),
+            "missing {kind} branch"
+        );
+    }
+}
+
+fn assert_catalog_control_flow_conditions(catalog: &BranchCatalogArtifact) {
+    assert!(catalog.branches.iter().any(|branch| {
+        branch.kind == "if" && branch.condition.contains("Some(Item { enabled: true })")
+    }));
+    assert!(catalog.branches.iter().any(|branch| {
+        branch.kind == "match" && branch.condition == "Some(Item { enabled: true })"
+    }));
+}
+
+#[path = "branch_catalog_tests_identity.rs"]
+mod identity;
+
+#[path = "branch_catalog/branch_catalog_source_error_tests.rs"]
+mod source_error;
+
+#[path = "branch_catalog/branch_catalog_duplicate_tests.rs"]
+mod duplicate;

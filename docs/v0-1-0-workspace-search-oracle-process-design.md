@@ -1,0 +1,175 @@
+# Workspace Search Process Oracle
+
+## 目的と非目的
+
+実production hostのdisk検索を固定KatanAのWorkspaceSearchOpsと比較する。
+KUC版を混ぜた単一Cargo graphは使わない。参照側KDV0.5.12/KUC0.4.1を、
+現hostのKUC0.4.2に合わせてdowngrade/patchしない。
+これはprivateな実FS differential harnessであり、KUC入力、source leafの意味分類、
+Storybook全体、三OSnative IME/media、release completenessの証拠を生成しない。
+
+## 所有と構成
+
+- 既存のstandalone authoring oracle内にreference binaryを置く。
+  固定revision4f6a6287c650a38633c7baeb544a92e739c68567の本物の
+  Workspace/TreeEntry/WorkspaceSearchOpsだけを使い、検索の移植実装は持たない。
+- 非公開kle-storybook-hostにconsumer binaryを置き、公開host関数
+  WorkspaceContentSearch::searchを実crate経由で呼ぶ。host sourceのinclude複製をしない。
+- private標準Python runnerが自分のrun directoryに実tempFSを作り、両binaryへ
+  同じrequest bytesと同じfilesを渡す。実processのexit/stdoutを回収する。
+  別process/依存graphのため、現在hostと過去referenceのKUCを同時linkしない。
+- 共有可能なのはrequest/response DTOとprotocol validationのみ。検索/候補sort/
+  disk読取/match/結果filterを共有helperに移さない。
+
+新しい外部packageは追加しない。既存解決済みserde/serde_jsonへの直接edgeだけを
+必要なmanifestへ追加し、root/oracle lockのpackage version/checksum/その他edge不変を
+構造比較する。historical graph全更新やversion pins緩和はしない。
+
+## Private Protocol
+
+stdinは単一UTF-8 JSON、schemaはkle.workspace-content-comparison.v1。
+requestはroot、candidate_files、query、case_sensitive、whole_word、regex、limitを持つ。
+unknown fields、型違い、不正schema、usizeを越えるlimitは明示errorと非0exit。
+rootはrunnerが所有する実tempFSの絶対pathであり、public KLE API/媒体へ保存しない。
+candidate_filesはUTF-8相対file pathの順序付き一覧。空、絶対path、parent/current/prefix
+componentを拒否し、root.join以外の探索やcanonicalizeはしない。
+pathのASCII制御文字も拒否し、内部case metadataのinvalid_regexをwireへ追加しない。
+既存fixtureにdirectoryや消失fileを明示候補として含めることは許可する。
+symlinkを生成せず、sandbox保証をこの文字列検査から主張しない。
+非UTF-8名はhostのUnix unitで検証し、このJSON routeで対応済みとしない。
+
+responseのhitsはrelative_path、line_index、start_byte、end_byte、snippet。
+hostは検索の型付きregex errorをinvalid_regexとして明示し、read failureは候補相対pathと
+io::ErrorKindを別診断へ記録する。referenceの不正regex空結果はそのまま空hitsとする。
+matcherの結果を参考に期待値を再生成・filter・normalizeしない。
+正常caseはhits全要素/orderを厳密比較する。不正regex caseはreference空hitsと
+hostのinvalid_regexを別契約として検査し、成功matchへ隠さない。
+hostの追加診断はreferenceに存在しないため、既知のfixture上の独立期待値で検査する。
+
+responseはschema、role(reference/consumer)、status(ok/invalid_regex)、hits、unreadableの
+5必須fieldだけを持ち、exit0のみ受理する。invalid_regexはconsumerのtyped domain結果で
+あってprocess失敗ではなく、hits/unreadable両方を空にする。referenceは常にstatus=okで
+unreadableは空。unreadableの各要素はrelative_pathとerror_kindの2fieldとし、kindは
+Rust ErrorKindのDebug名を診断値として保持する。protocol errorはstdoutへJSONを書かず
+stderrと非0exit。runnerはJSON前後の空白以外の余剰出力、duplicate/unknown/missing keys、
+booleanを含む非整数のoffset/line、負数、range逆転、status/role違反を拒否する。
+JSON integerはPythonでtype(value) is intを要求し、boolをintとして受理しない。
+
+## 実行と証跡
+
+runnerはbinaryをbuildせず、事前buildした2つの絶対pathを受け取り、digestを記録する。
+正式入口が既存の非競合resource guard内で両graphのlocked/offline buildを順に行う。
+read-onlyなGit/source/lock/runner snapshotとbinary digestの同一run結合が揃わなければ
+source対応した検査成功と扱わない。KRR/容量guardを別harnessで迂回しない。
+正式入口はroleごとに固定manifest/package/bin targetを選び、Cargo JSONの
+compiler-artifactから当該binのexecutableを一意に取得する。caller指定の任意pathだけでは
+受理しない。run nonce、role、target triple、toolchain、build引数、manifest/lock/source
+snapshot、artifact path/digestをreceiptに束ねる。build前後source一致と実exit0が必要。
+検査はnative hostだけを対象とし、tripleは同じtoolchainのrustc hostから独立取得する。
+既存cacheを重複生成しないよう`--target`は加えず、CARGO_TARGET_DIRを既存root/targetへ
+固定する。Cargoが出したnative debug/binの正確なpathだけを受理し、環境/configによる
+別targetや別target-dirへの出力は拒否する。Windowsの.exe suffixはhost tripleで決める。
+cache-hitのfresh artifactもCargoが当該locked source graphを検査した同一runの出力として
+記録するが、古いbuild receiptを新runへコピーしてはならない。
+runnerは現在runの固定role/target/source snapshotへreceiptを照合し、実file digestと
+response roleを再検査する。両roleで同一file又は同一digestを拒否する。
+二重consumer指定、role逆転、旧nonce/receipt、target/source/lock不一致、binary改変を
+実binaryでnegative検査する。role文字列の自己申告だけを認証には使わない。
+
+processごとのdeadlineは起動からstdin送信・stdout/stderr回収・waitまで30秒、
+全runは600秒。request上限512KiB、stdout8MiB、stderr64KiBをstream読取中に適用する。
+全量communicate後のsize確認だけでは上限実装と認めない。
+子をspawnしない専用binaryを使い、起動/parse失敗・timeout・割込みの全経路で
+起動済み所有processをterminate、1秒後も終了しなければkillし、waitを回収してから
+tempFSをcleanupする。cleanup失敗は元の失敗と併記して非成功にする。
+OS内のPopen生成自体はPythonから有界に中断できないため、30/600秒は実行deadlineであり、
+単体helperの呼出し全体に対する厳密なwall-clock保証とは主張しない。正式入口には既存の
+外側所有/resource watchdogと最終所有group不存在の検査が別途必要である。
+起動中の取消しはprocess登録後まで遅延し、元のhandler復元後に回収・再送出する。
+I/O workerのpipeを親が同期closeしない。未回収worker/processはstructuredな
+cleanup_complete=falseとして失敗し、fixtureを削除せず保持する。通常TimeoutErrorと
+未確認cleanupの失敗を区別する。
+未読stdin、両pipe過剰出力、timeout、cleanup失敗も実processの負例として検査する。
+成功した旧artifactの再利用や実行skipをpassへ変換しない。
+
+8option×query/limitの既存1040caseに加え、unsorted/duplicate/case拡張子、
+missing/invalidUTF-8/directory、上限後未読、rawURL/HTML/code、CRLF/zero-width、
+日本語/正確なVS16 byte範囲、disk本文と未保存文書の区別を対象とする。
+入力fixture bytesと検索後bytesの完全一致、tree外fileの非検索を別検査する。
+protocolには型/unknownfield/unsafe relative path/schema/overflowのnegative unitを置く。
+runnerのprocess/timeout/provenance負例は実binaryで検査し、CLI MockをITへ使わない。
+
+## 実装順序と完了条件
+
+1. この設計を独立reviewし、private protocolと所有境界を確定する。
+2. DTO/validationと2binaryを実装し、metadata/lockの無関係変更を拒否する。
+3. 実tempFS runnerと正式resource入口の接続を実装する。
+4. 型、unit、AST、strict Clippy、実1040caseとnegative process検査を回収する。
+
+2binary/protocolとprivate比較loopはsource実装済みだが、guarded build producerへの
+接続と実Rust比較は未完了。既存11件のtest-only adapter比較、core/host単体、
+この設計文書を実production host対referenceの成功へ昇格しない。
+
+### Guarded build producerへの接続単位
+
+既存の非競合controllerが所有するstage process groupの内側で、private producerを
+順次実行する。producer自身はKRRの停止、別process groupの回収、Docker/VM操作を行わない。
+Cargoは子を起動するためchildless binary専用run_leafへ渡さない。Cargoの全descendantと
+取消し境界は外側controllerが所有し、そのpostflightが完了するまで内部結果は仮記録である。
+
+producerは固定rootとCARGO_TARGET_DIR=root/target、CARGO_BUILD_JOBS=1、nice19、
+明示toolchain、native rustc host、controllerのmonotonic deadlineを検証する。
+controllerのprepare/source-freeze/開始記録がなく、root lockがprepare時と異なる場合は
+Cargo起動前に拒否する。CLI引数やreceiptだけのguard済み自己申告を受け入れない。
+既存frameのsource.sha256とGit/source前後照合を再利用し、新規fileの出現も外側で拒否する。
+既存controllerの12GiB/+6GiB/600秒とKRR検出時の自己yieldを変更・迂回しない。
+
+同じframe内で2manifestのlocked/offline metadataを取得し、固定package名/manifest/binを
+満たす一意のpackage IDを独立に選ぶ。前runのmetadataをreceipt authorityへ流用しない。
+roleごとの固定cargo build引数は既存receipt policyそのものを使用し、実stdout JSONと
+stderr、観測した実exitを別fileへ記録する。source-freeze照合と両lockのhashをbuild後にも
+検査し、実Cargo出力からfrom_cargo_outputでreceiptを構成する。
+非0exit、期限切れ、compile途中のsource/lock変化は仮receiptも成功にしない。
+
+両roleの仮receiptと独立inputsが揃った場合だけrun_comparisonを呼ぶ。
+その結果はrelease_evidence=falseのまま、外側のsnapshot一致/実exit/所有group空まで
+回収して初めてこのprivate比較の成功とする。内部JSONやcompletion markerだけで
+外側postflight待ちを完了へ変えない。公開・三OS・native入力の証拠には転用しない。
+
+実装前reviewでは、既存controllerからstage PGID/nonce/toolchain/deadlineを安全に渡す
+具体的な接続と拒否条件を確認する。不足する所有authorityを任意の環境変数一つで
+代用しない。実build、actualbinaryの負例、1064比較、外側回収は別途未実行である。
+
+事前reviewで検出した未接続P1は、stageのPGID/nonce/deadlineの伝達、実metadata/buildを
+測定するproducer、nice19の明示適用と実測の3件である。
+private入口を`produce(root, frame, controller_fd)`へ限定し、任意binary/manifest/build引数や
+receiptをCLIで受け取らない。継承した一回限りのread channelからcontroller contextを受ける。
+FD番号や環境変数そのものをauthorityとはみなさない。
+
+contextはroot/frame/controller_pid/stage_pgid/run_nonce/deadline_monotonic/toolchain、
+source_snapshot_sha256/source_freeze_sha256/root_lock_sha256/oracle_lock_sha256を持つ。
+新しい一意frameにcontrollerを生成し、過去のcontroller/証跡fileを上書きしない。
+stageは開始gateで待機する。外側が実PGIDと親子関係・自groupからの分離を確認してから
+nonceと既存deadline/現在hashのcontextを排他的に発行し、channelでstageを解放する。
+この開始待機も600秒とKRR/容量monitorの内側であり、固定sleepや取消し不能な
+channel待機によってmonitorを止めない。contextのFDはCargoへ継承しない。
+stageはnice19を明示適用し、producerは実nice19/j1/target/toolchain/sourceを照合する。
+不足、期限切れ、旧nonce、別group、PID再利用等で来歴を確定できなければ起動前拒否する。
+これは既存controllerからの来歴接続であり、同一userの悪意ある改竄を防ぐsandboxや
+新しい実行許可の主張ではない。外側の実exit/postflight回収前の結果は常に仮記録である。
+
+初回High reviewのP1(role/build来歴未確定)とP2(response/exit、stream上限/cleanup)を
+上記契約へ反映した。修正後reviewでは、起動中割込み・未回収pipeのclose・receiptの
+終了コード/事後snapshot自己申告の3件をP1と判定した。receiptは両値の独立入力へ修正し、
+失敗実exit/変化した事後sourceと成功receiptが矛盾する2回帰を追加して実0を回収した。
+起動/pipe修正は進行中。公開gradeの正式入口や実binary比較は未検証である。
+
+### Private before_launch接続
+
+`run_comparison(..., *, before_launch=None)`はprivateな任意callbackである。
+noncallableはfilesystem/receipt検査やprocess起動より前にTypeErrorとして拒否する。
+callbackは`_write_cases`から`_execute_case`へ渡し、reference/consumerそれぞれの
+`run_leaf`直前に実行する。例外時は当該leafを起動せず上位へ伝播する。
+未指定時の既存動作は変えない。producerはlive controllerと登録済みtimerを
+再観測する`OwnerSession.check`を渡す。Cargoは引き続きrun_leafへ渡さない。
+このAPIとPythonの起動拒否回帰はRust比較の成功証拠ではない。

@@ -1,0 +1,43 @@
+{
+  "sources": [
+    ["test_frame_builder_repair.py","607bebd4e98397211d7087cdadd3904a8ee75d604377f4bf93b63f81bacac516"],
+    ["prefixedsupport/builder_cases_virtual.py","15f1fa3c68fdbe8db1635fe918a97f07e20825ca6aae5080c8682b1bc17c8d2c"]
+  ],
+  "ranges": [
+    [0,1,3,0],
+    [1,3,5,0],
+    [0,5,8,0],
+    [0,10,14,0],
+    [1,11,11,0],
+    "    def __init__(self):\n        self.g = B.guard()\n        self.files = {}\n        self.reads = []\n        self.dumps = []\n        self.source = B.ROOT / 'scripts/testing/unit-source.py'\n        self.sources = sorted([self.source, B.ADMISSION])\n",
+    [1,18,18,0],
+    "        self.json(B.ADMISSION, dict(schema_version=1, kind='collection_admission', review='unit only',\n            files=[dict(path=self.source.relative_to(B.ROOT).as_posix(), sha256=self.g.sha(self.files[self.source]))]))\n        self.json(B.BASE / 'candidate-input-observation.json', dict(candidate_only=True, retained_old='unchanged'))\n        self.files[B.HISTORY] = b'unit historical source17'\n        self.files[B.CORRECTION] = b'unit correction'\n",
+    [1,26,26,0],
+    "            raw = ('unit controller ' + name).encode()\n            self.files[B.CONTROLLER / name] = raw\n            self.files[B.BASE / 'retained/controller15' / name] = raw\n",
+    [1,30,43,0],
+    "        self.g.require(any(p.is_relative_to(path) and p != path for p in self.files) if directory\n                       else path in self.files, 'virtual input absent')\n",
+    [1,46,53,0],
+    "            yield str(directory), sorted(p.name for p in directories if p != directory and p.parent == directory), \\\n                sorted(p.name for p in self.files if p.parent == directory)\n",
+    [1,57,58,0],
+    "        if path != B.CONTROLLER:\n",
+    [1,60,69,0],
+    "        for target, name, value in ((self.g, 'read', self.read), (self.g, 'safe', self.safe),\n                (self.g, 'dump', self.dump), (B, 'source_files', lambda root: self.sources),\n                (B.os, 'walk', self.walk)):\n",
+    [1,74,74,0],
+    "        frame = self\n        stack.enter_context(patch.object(Path, 'iterdir', lambda path: frame.iterdir(path)))\n        stack.enter_context(patch.object(B.os.path, 'lexists', return_value=False))\n",
+    [1,77,80,0],
+    [0,15,15,0],
+    [0,17,48,0],
+    [0,50,50,0],
+    "        self.frame = VirtualFrame()\n",
+    [0,52,135,0],
+    [1,101,112,4],
+    [0,138,144,0],
+    [1,115,123,4],
+    [0,146,183,0],
+    [0,185,188,0],
+    "                frame = VirtualFrame()\n",
+    [0,190,191,0],
+    "                    if case == 'extra-controller':\n                        frame.files[B.CONTROLLER / 'sixteenth.py'] = b'extra'\n                    elif case == 'extra-sdk':\n                        frame.files[frame.g.ENGINE / 'unreviewed.py'] = b'extra'\n                    elif case == 'extra-artifact':\n                        frame.files[B.BASE / 'unreviewed.data'] = b'extra'\n                    elif case == 'missing-sdk':\n                        del frame.files[frame.g.ENGINE / 'resolver_frame_builder.py']\n                    elif case == 'missing-artifact':\n                        del frame.files[B.BASE / 'retained/controller15' / frame.g.CONTROLLERS[0]]\n                    else:\n                        target = {'modified-sdk': frame.g.ENGINE / 'resolver_frame_builder.py',\n                                  'modified-artifact': B.BASE / 'retained/controller15' / frame.g.CONTROLLERS[0],\n                                  'current-manifest': B.CURRENT_SOURCE, 'current-source': frame.source}[case]\n                        frame.files[target] += b'changed'\n",
+    [0,193,198,0]
+  ]
+}

@@ -1,0 +1,70 @@
+name: D2 native acceptance
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  native-copy:
+    name: D2 Native Copy
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: katana-language-editor
+    steps:
+      - name: Checkout KLE
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: katana-language-editor
+          ref: ${{ github.sha }}
+
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: checkout-provenance
+        id: checkout-provenance
+        run: python3 scripts/testing/d2_checkout_provenance.py
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+
+      - name: Compile all features and targets
+        run: cargo test --workspace --all-targets --all-features --locked --no-run
+
+      - name: native-execution
+        id: native-execution
+        env:
+          KLE_D2_NATIVE_ISOLATED: '1'
+          KLE_D2_NATIVE_RUNNER_OS: macOS
+          KLE_D2_NATIVE_RUNNER_ENVIRONMENT: github-hosted
+          KLE_D2_NATIVE_STEP: native-copy
+          KLE_D2_NATIVE_EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$KLE_D2_NATIVE_EXPECTED_SHA"
+          python3 scripts/testing/d2_native_acceptance.py native --jobs 1 --receipt "${{ runner.temp }}/kle-d2-native-evidence/receipt.json"
+
+      - name: native-verification
+        id: native-verification
+        run: |
+          set -euo pipefail
+          python3 scripts/testing/d2_native_acceptance.py verify-receipt --receipt "${{ runner.temp }}/kle-d2-native-evidence/receipt.json" --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --expected-sha "$(git rev-parse HEAD)" --in-job
+
+      - name: Upload verified native evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kle-d2-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/kle-d2-native-evidence/receipt.json
+            ${{ runner.temp }}/kle-d2-native-evidence/raw/
+            ${{ runner.temp }}/kle-d2-native-evidence/evidence/
+          if-no-files-found: error
+          retention-days: 14

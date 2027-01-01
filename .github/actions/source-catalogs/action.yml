@@ -1,0 +1,79 @@
+name: Build and upload source catalogs
+description: Build and upload source catalogs for the current KLE run and attempt
+runs:
+  using: composite
+  steps:
+      - name: Emit source anchor catalog
+        working-directory: katana-language-editor
+        shell: bash
+        run: >-
+          cargo run --locked -p katana-parity-check -- source-closure emit-source-anchors
+          --source-closure target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json
+          --katana-repo ../katana
+          --output target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-anchor-catalog.json
+      - name: Validate source anchor catalog
+        working-directory: katana-language-editor
+        shell: bash
+        run: >-
+          cargo run --locked -p katana-parity-check -- source-closure validate-source-anchors
+          --source-closure target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json
+          --katana-repo ../katana
+          --catalog target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-anchor-catalog.json
+      - name: Upload source anchor catalog
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-closure-source-anchors-${{ github.run_id }}
+          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-anchor-catalog.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+      - name: Emit generic interaction annotation catalog
+        working-directory: katana-language-editor
+        shell: bash
+        run: >-
+          cargo run --locked -p katana-parity-check -- source-closure emit-generic-annotation-catalog
+          --input target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/leaf-manifest.json
+          --source-closure target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json
+          --branches target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/branch-catalog.json
+          --output target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json
+      - name: Upload generic interaction annotation catalog
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-closure-generic-interaction-annotations-${{ github.run_id }}
+          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+      - name: Validate source mapping input files
+        working-directory: katana-language-editor
+        shell: bash
+        run: |
+          for required in \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/leaf-manifest.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/branch-catalog.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/action-origins.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-derived-native-target.json" \
+            "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/context-menu-target-manifest.json"; do
+            if [[ ! -f "$required" || -L "$required" || ! -s "$required" ]]; then
+              printf 'Missing or invalid source mapping input: %s\n' "$required" >&2
+              exit 1
+            fi
+          done
+          python3 scripts/testing/kle_host_workflow_mapping.py check-inputs
+      - name: Upload source mapping input
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-closure-mapping-input-${{ github.run_id }}
+          path: |
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/generic-interaction-annotation-catalog.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/leaf-manifest.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-closure.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/branch-catalog.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/action-origins.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-derived-native-target.json
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/context-menu-target-manifest.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true

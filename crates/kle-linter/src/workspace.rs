@@ -35,8 +35,8 @@ pub struct WorkspaceModel {
 impl WorkspaceModel {
     pub fn load(root: &Path) -> Result<Self, KleLintError> {
         let mut rust_files = Vec::new();
-        for target in Self::target_roots(root) {
-            rust_files.extend(Self::collect_rs_files(&target)?);
+        for (target, include_ignored) in Self::target_roots(root) {
+            rust_files.extend(Self::collect_rs_files(&target, include_ignored)?);
         }
         Ok(Self {
             root: root.to_path_buf(),
@@ -52,25 +52,35 @@ impl WorkspaceModel {
         &self.rust_files
     }
 
-    fn target_roots(root: &Path) -> Vec<PathBuf> {
+    fn target_roots(root: &Path) -> Vec<(PathBuf, bool)> {
         vec![
-            root.join("crates/kle-linter/src"),
-            root.join("crates/kle-linter/tests"),
-            root.join("crates/katana-language-editor/src"),
-            root.join("crates/katana-language-editor-egui/src"),
-            root.join("crates/katana-language-editor-floem/src"),
+            (root.join("crates/kle-linter/src"), false),
+            (root.join("crates/kle-linter/tests"), false),
+            (root.join("crates/katana-language-editor/src"), false),
+            (root.join("crates/katana-language-editor-egui/src"), false),
+            (root.join("crates/katana-language-editor-floem/src"), false),
+            (root.join("tools/kle-storybook/src"), false),
+            (root.join("tools/kle-storybook-host/src"), false),
+            (root.join("tools/kle-storybook/tests"), false),
+            (root.join("tools/kle-kuc-contract-check/src"), false),
+            (root.join("tools/katana-authoring-oracle/src"), false),
+            (root.join("src"), true),
         ]
     }
 
-    fn collect_rs_files(root: &Path) -> Result<Vec<SourceFile>, KleLintError> {
+    fn collect_rs_files(
+        root: &Path,
+        include_ignored: bool,
+    ) -> Result<Vec<SourceFile>, KleLintError> {
         let mut files = Vec::new();
-        if !root.exists() {
+        if !Self::check_root_exists(root, root.try_exists())? {
             return Ok(files);
         }
-        for entry in WalkBuilder::new(root).standard_filters(true).build() {
-            let Ok(entry) = entry else {
-                continue;
-            };
+        for entry in WalkBuilder::new(root)
+            .standard_filters(!include_ignored)
+            .build()
+        {
+            let entry = entry.map_err(|error| Self::walk_error(root, error))?;
             let path = entry.path();
             if Self::is_rust_file(path) {
                 files.push(Self::parse_file(path)?);
@@ -78,6 +88,23 @@ impl WorkspaceModel {
         }
         files.sort_by(|left, right| left.path.cmp(&right.path));
         Ok(files)
+    }
+
+    fn walk_error(
+        root: &Path,
+        error: impl std::error::Error + Send + Sync + 'static,
+    ) -> KleLintError {
+        KleLintError::Read {
+            path: root.to_path_buf(),
+            source: std::io::Error::other(error),
+        }
+    }
+
+    fn check_root_exists(root: &Path, exists: std::io::Result<bool>) -> Result<bool, KleLintError> {
+        exists.map_err(|source| KleLintError::Read {
+            path: root.to_path_buf(),
+            source,
+        })
     }
 
     fn is_rust_file(path: &Path) -> bool {
@@ -105,3 +132,11 @@ impl WorkspaceModel {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "workspace_tests.rs"]
+mod tests;
+
+#[cfg(test)]
+#[path = "workspace_inventory_tests.rs"]
+mod inventory_tests;

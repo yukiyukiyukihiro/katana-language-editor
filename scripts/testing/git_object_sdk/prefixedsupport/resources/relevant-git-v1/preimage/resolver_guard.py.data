@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Fixed, provisional dependency collection; never SDK acceptance."""
+
+import argparse
+import ast
+import datetime
+import hashlib
+import importlib.util
+import importlib.abc
+import importlib.machinery
+import json
+import os
+from pathlib import Path
+import re
+import signal as alarm
+import stat
+import subprocess
+import sys
+import time
+import tomllib
+import uuid
+import types
+
+ROOT = Path('/Users/hiroyuki_furuno/works/private/katana-language-editor')
+OUT = ROOT / 'tmp/acceptance/dependency-owned-resolver-attempt-01'
+FRAME = OUT / 'frame'
+ENGINE = ROOT / 'scripts/testing/git_object_sdk'
+HOME = Path('/Users/hiroyuki_furuno')
+REGISTRY = HOME / '.cargo/registry'
+TARGET = ROOT / 'tmp/acceptance/kle-owned-runtime-build-20261022'
+TRIPLE = 'aarch64-apple-darwin'
+PYTHON = HOME / '.pyenv/versions/3.14.3/bin/python3.14'
+TOOLCHAIN = HOME / '.rustup/toolchains/1.99.1-aarch64-apple-darwin/bin'
+OLD_LOCK = '236f4859f96c8c8bb3aa5464af5df3dfd2cf96e9b01b0fe6405e349a76069133'
+SOURCE_BEFORE = ROOT / 'tmp/acceptance/gix-087-migration-evaluation-20261024/source-before.json'
+MANIFESTS = {
+    'Cargo.toml': '164565d0684a04035cda0b58416883688ae72d76dac606eb25a410c621755e76',
+    'tools/katana-parity-check/Cargo.toml': '1aea539a15bd15a4bcac542597963896fd1ec6b121dffa8ef1ab6176d22af418',
+}
+ROLES = ('cargo-version', 'rustc-version', 'update', 'fetch', 'metadata-full', 'metadata-target')
+OLD_CONTROLLERS = ('prepare.sh', 'launch.sh', 'run.sh', 'stages.sh', 'phase.sh',
+                   'measure.py', 'source_freeze.py', 'frame_guard.py', 'owned_control.py', 'anchor.sh')
+NEW_CONTROLLERS = ('resolver_prepare.sh', 'resolver_launch.sh', 'resolver_run.sh',
+                   'resolver_stages.sh', 'resolver_guard.py')
+CONTROLLERS = OLD_CONTROLLERS + NEW_CONTROLLERS
+REGISTRY_SOURCE = 'registry+https://github.com/rust-lang/crates.io-index'
+KNOWN = {
+    'katana-ui-core': ('0.4.3', '0.4.4', '00ebcd8a23074da123faa874027fd14c8c42ea21a844351ea7fd5fa44e2d3e6f'),
+    'gix-odb': ('0.86.0', '0.87.0', '941b5b99fed282a5b05b54ea486c36c76b558afe151e6804c3acdd5c8f3c3459'),
+    'gix-pack': ('0.76.0', '0.77.0', 'e2ef461798b1e6cb652192c69dfc9658dfc1bab457ef812dd1ab85d75104cbef'),
+    'gix-zlib': ('0.3.0', '0.4.0', '7c5b29808570149d86f417184605111ede9dda5aa06015e9ea6da07f0c3ca41e'),
+}
+LIMITS = dict(free_floor_kib=12582912, growth_cap_kib=6291456, timeout_seconds=600,
+              kill_grace_seconds=10, sample_seconds=1, foreign_seconds=0.5, nice_min=19,
+              jobs=1, rust_test_threads=1, rayon_threads=1)
+RUNTIME_TOOLS = {'bash', 'gtimeout', 'git', 'ps', 'lsof', 'du', 'df', 'shasum', 'sort',
+                 'readlink', 'awk', 'tee', 'sleep', 'mkdir', 'cmp', 'date'}
+CAP = 128 * 1024 ** 2
+JSON_CAP = 16 * 1024 ** 2
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def keys(value, expected):
+    require(isinstance(value, dict) and set(value) == set(expected), 'unknown/missing object fields')
+
+
+def safe(path, directory=False):
+    path = Path(path)
+    require(path.is_absolute() and str(path) == str(path.resolve()) and '..' not in path.parts,
+            'noncanonical/symlink path')
+    require(not any(p.is_symlink() for p in (path, *path.parents)), 'symlink ancestor')
+    info = path.stat()
+    require(stat.S_ISDIR(info.st_mode) if directory else stat.S_ISREG(info.st_mode), 'nonregular input')
+    return path
+
+
+def read(path, cap=CAP):
+    return retained_file(path, cap)[0]
+
+
+def retained_file(path, cap=CAP):
+    path = safe(path)
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+        before = os.fstat(stream.fileno())
+        require(stat.S_ISREG(before.st_mode) and before.st_size <= cap, 'input type/byte cap')
+        require(file_identity(before) == file_identity(path.lstat()), 'path/FD differs before read')
+        raw = stream.read(cap + 1)
+        after = os.fstat(stream.fileno())
+        require(len(raw) <= cap and len(raw) == before.st_size
+                and file_identity(before) == file_identity(after)
+                == file_identity(path.lstat()), 'growing/replaced FD/path input')
+    return raw, dict(dev=after.st_dev, ino=after.st_ino, mode=after.st_mode,
+                     uid=after.st_uid, size=after.st_size,
+                     mtime_ns=after.st_mtime_ns, ctime_ns=after.st_ctime_ns)
+
+
+def file_identity(info):
+    # 読取り自体で変わるatimeは、内容・所有identityの変化と区別する。
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_uid, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def descriptor(path):
+    return dict(path=str(safe(path)), sha256=sha(read(path)))
+
+
+def pairs(items):
+    value = {}
+    for key, item in items:
+        require(key not in value, 'duplicate JSON key')
+        value[key] = item
+    return value
+
+
+def invalid(_value):
+    raise ValueError('nonfinite JSON number')
+
+
+def decode(raw):
+    require(len(raw) <= JSON_CAP, 'JSON byte cap')
+    value = json.loads(raw, object_pairs_hook=pairs, parse_constant=invalid,
+                       parse_float=lambda token: finite_float(token))
+    def visit(item, depth=0):
+        require(depth <= 32, 'JSON depth cap')
+        if isinstance(item, dict):
+            for nested in item.values():
+                visit(nested, depth + 1)
+        elif isinstance(item, list):
+            require(len(item) <= 100000, 'JSON item cap')
+            for nested in item:
+                visit(nested, depth + 1)
+        elif type(item) is int:
+            require(abs(item) <= sys.maxsize, 'JSON integer overflow')
+    visit(value)
+    return value
+
+
+def finite_float(token):
+    import math
+    value = float(token)
+    require(math.isfinite(value), 'JSON float overflow')
+    return value
+
+
+def load(path):
+    return decode(read(path, JSON_CAP))
+
+
+def receipt(value):
+    keys(value, ('path', 'sha256'))
+    require(isinstance(value['path'], str) and str(Path(value['path'])) == value['path'], 'descriptor path')
+    require(isinstance(value['sha256'], str) and re.fullmatch('[0-9a-f]{64}', value['sha256']), 'descriptor SHA')
+    raw = read(value['path'])
+    require(sha(raw) == value['sha256'], 'descriptor changed')
+    return raw
+
+
+def write(path, raw):
+    path = Path(path)
+    safe(path.parent, True)
+    require(len(raw) <= CAP, 'output byte cap')
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), 'wb') as stream:
+        stream.write(raw)
+        stream.flush()
+        os.fsync(stream.fileno())
+    return descriptor(path)
+
+
+def dump(path, value):
+    return write(path, json.dumps(value, sort_keys=True, indent=2, allow_nan=False).encode() + b'\n')
+
+
+def canonical(value):
+    return sha(json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode())

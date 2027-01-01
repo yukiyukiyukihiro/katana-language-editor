@@ -1,0 +1,106 @@
+use super::SelectionCase;
+use katana_language_editor::editing::ByteSelection;
+
+const fn fixture(
+    name: &'static str,
+    before: &'static str,
+    after: &'static str,
+    cursor: (usize, usize),
+    expected_cursor: (usize, usize),
+    before_selection: (usize, usize),
+    expected_selection: (usize, usize),
+) -> SelectionCase {
+    SelectionCase {
+        name,
+        before,
+        after,
+        cursor,
+        expected_cursor,
+        before_selection: ByteSelection::new(before_selection.0, before_selection.1),
+        expected_selection: ByteSelection::new(expected_selection.0, expected_selection.1),
+    }
+}
+
+pub(super) const CASES: [SelectionCase; 9] = [
+    fixture(
+        "japanese-primary-left-of-secondary",
+        "A日本B",
+        "日本A B",
+        (1, 3),
+        (1, 3),
+        (7, 1),
+        (7, 3),
+    ),
+    fixture(
+        "japanese-primary-right-of-secondary",
+        "A日本B",
+        "日本A B",
+        (3, 1),
+        (3, 1),
+        (1, 7),
+        (3, 7),
+    ),
+    fixture(
+        "variation-selector-internal-boundary",
+        "A⭐️B",
+        "X⭐️Y",
+        (2, 3),
+        (2, 3),
+        (7, 4),
+        (7, 4),
+    ),
+    fixture(
+        "zwj-internal-boundary",
+        "A👩‍💻B",
+        "X👩‍💻Y",
+        (2, 3),
+        (2, 3),
+        (8, 5),
+        (8, 5),
+    ),
+    fixture(
+        "crlf-boundaries",
+        "A\r\n日本B",
+        "X\r\n猫Y",
+        (2, 4),
+        (2, 4),
+        (6, 2),
+        (6, 2),
+    ),
+    fixture(
+        "truncate-one-endpoint",
+        "A日本B",
+        "X猫",
+        (1, 4),
+        (1, 2),
+        (8, 1),
+        (4, 1),
+    ),
+    fixture(
+        "truncate-both-endpoints",
+        "A日本B",
+        "XY",
+        (4, 3),
+        (2, 2),
+        (7, 8),
+        (2, 2),
+    ),
+    fixture(
+        "empty-to-expansion",
+        "",
+        "日本⭐️",
+        (0, 0),
+        (0, 0),
+        (0, 0),
+        (0, 0),
+    ),
+    fixture(
+        "same-text",
+        "A日本B",
+        "A日本B",
+        (4, 1),
+        (4, 1),
+        (1, 8),
+        (1, 8),
+    ),
+];

@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=/Users/hiroyuki_furuno/works/private/katana-language-editor
+out="$root/tmp/acceptance/source-auth-clippy-types-gates-20261022"
+cd "$root"
+[[ -d "$out" && ! -L "$out" ]] || { printf '%s\n' 'output directory must be created first' >&2; exit 2; }
+shopt -s nullglob dotglob
+existing=("$out"/*)
+for entry in "${existing[@]}"; do
+  case "${entry##*/}" in
+    run.sh|launch.sh|prepare.sh|stages.sh|phase.sh) [[ -f "$entry" && ! -L "$entry" ]] || { printf '%s\n' 'unexpected prepared controller entry' >&2; exit 2; } ;;
+    *) printf '%s\n' 'output directory contains prior run data; never retry in place' >&2; exit 2 ;;
+  esac
+done
+
+git ls-files --cached --others --exclude-standard -z > "$out/source-paths.nul"
+printf '%s\0' \
+  tmp/acceptance/locked-history-metadata-20261021/manifests-source.sha256 \
+  Cargo.lock \
+  tools/katana-authoring-oracle/Cargo.lock \
+  tools/katana-authoring-oracle/history/Cargo.lock \
+  tools/katana-authoring-oracle/history-locked/Cargo.lock \
+  tools/katana-authoring-oracle/formatting-reference/Cargo.lock \
+  tmp/acceptance/git-object-authority-design-20261021/metadata-stage.sh \
+  tmp/acceptance/git-object-authority-design-20261021/audit-sdk-metadata.py \
+  tmp/acceptance/git-object-authority-design-20261021/audit-sdk-metadata-evidence.py \
+  tmp/acceptance/git-object-authority-design-20261021/test_sdk_metadata.py \
+  tmp/acceptance/git-object-authority-design-20261021/registry-evidence.json \
+  tmp/acceptance/git-object-authority-design-20261021/gix-hash-index.jsonl \
+  tmp/acceptance/git-object-authority-design-20261021/gix-object-index.jsonl \
+  tmp/acceptance/git-object-authority-design-20261021/gix-odb-index.jsonl \
+  tmp/acceptance/git-object-authority-design-20261021/gix-pack-index.jsonl \
+  tmp/acceptance/git-object-authority-design-20261021/gix-hash-0.28.0.crate \
+  tmp/acceptance/git-object-authority-design-20261021/gix-object-0.66.0.crate \
+  tmp/acceptance/git-object-authority-design-20261021/gix-odb-0.86.0.crate \
+  tmp/acceptance/git-object-authority-design-20261021/gix-pack-0.76.0.crate \
+  "$out/run.sh" "$out/launch.sh" "$out/prepare.sh" "$out/stages.sh" \
+  "$root/tmp/acceptance/resource-monitor-phase-20261021/measure.py" \
+  "$out/phase.sh" \
+  >> "$out/source-paths.nul"
+manifest_list="$root/tmp/acceptance/locked-history-metadata-20261021/manifests-source.sha256"
+[[ -f "$manifest_list" && ! -L "$manifest_list" ]] || { printf '%s\n' 'required manifest path list is missing' >&2; exit 2; }
+manifest_count=0
+manifest_paths="$out/manifests-paths.nul"
+: > "$manifest_paths"
+while read -r manifest_hash manifest_path; do
+  [[ $manifest_hash =~ ^[[:xdigit:]]{64}$ && -n $manifest_path ]] || { printf '%s\n' 'invalid manifests-source.sha256 entry' >&2; exit 2; }
+  [[ -f "$manifest_path" && ! -L "$manifest_path" ]] || { printf 'required manifest is missing: %s\n' "$manifest_path" >&2; exit 2; }
+  printf '%s\0' "$manifest_path" >> "$manifest_paths"
+  manifest_count=$((manifest_count + 1))
+done < "$manifest_list"
+[[ $manifest_count -eq 17 ]] || { printf "expected 17 manifest paths, found %s\n" "$manifest_count" >&2; exit 2; }
+LC_ALL=C sort -zu "$manifest_paths" > "$out/manifests-paths-sorted.nul"
+manifest_unique_count=0
+: > "$out/manifests-current.sha256"
+while IFS= read -r -d '' manifest_path; do
+  manifest_unique_count=$((manifest_unique_count + 1))
+  printf '%s\0' "$manifest_path" >> "$out/source-paths.nul"
+  shasum -a 256 "$manifest_path" >> "$out/manifests-current.sha256"
+done < "$out/manifests-paths-sorted.nul"
+[[ $manifest_unique_count -eq 17 ]] || { printf "expected 17 unique manifest paths, found %s\n" "$manifest_unique_count" >&2; exit 2; }
+required_inputs=(
+  "$manifest_list" Cargo.lock
+  tools/katana-authoring-oracle/Cargo.lock
+  tools/katana-authoring-oracle/history/Cargo.lock
+  tools/katana-authoring-oracle/history-locked/Cargo.lock
+  tools/katana-authoring-oracle/formatting-reference/Cargo.lock
+  tmp/acceptance/git-object-authority-design-20261021/metadata-stage.sh
+  tmp/acceptance/git-object-authority-design-20261021/audit-sdk-metadata.py
+  tmp/acceptance/git-object-authority-design-20261021/audit-sdk-metadata-evidence.py
+  tmp/acceptance/git-object-authority-design-20261021/test_sdk_metadata.py
+  tmp/acceptance/git-object-authority-design-20261021/registry-evidence.json
+  tmp/acceptance/git-object-authority-design-20261021/gix-hash-index.jsonl
+  tmp/acceptance/git-object-authority-design-20261021/gix-object-index.jsonl
+  tmp/acceptance/git-object-authority-design-20261021/gix-odb-index.jsonl
+  tmp/acceptance/git-object-authority-design-20261021/gix-pack-index.jsonl
+  tmp/acceptance/git-object-authority-design-20261021/gix-hash-0.28.0.crate
+  tmp/acceptance/git-object-authority-design-20261021/gix-object-0.66.0.crate
+  tmp/acceptance/git-object-authority-design-20261021/gix-odb-0.86.0.crate
+  tmp/acceptance/git-object-authority-design-20261021/gix-pack-0.76.0.crate
+  "$out/run.sh" "$out/launch.sh" "$out/prepare.sh" "$out/stages.sh"
+  "$root/tmp/acceptance/resource-monitor-phase-20261021/measure.py"
+  "$out/phase.sh"
+)
+for path in "${required_inputs[@]}"; do
+  [[ -f "$path" && ! -L "$path" ]] || { printf 'required metadata input is missing: %s\n' "$path" >&2; exit 2; }
+done
+LC_ALL=C sort -zu "$out/source-paths.nul" > "$out/source-paths-sorted.nul"
+: > "$out/source.sha256"
+while IFS= read -r -d '' path; do
+  if [[ -f "$path" ]]; then
+    shasum -a 256 "$path" >> "$out/source.sha256"
+  fi
+done < "$out/source-paths-sorted.nul"
+shasum -a 256 "$out/manifests-current.sha256" >> "$out/source.sha256"
+cp Cargo.lock "$out/Cargo.lock.before"
+shasum -a 256 "$out/Cargo.lock.before" > "$out/Cargo.lock.before.sha256"
+printf '%s\n' 'prepared-source-freeze-includes-root-Cargo.lock' > "$out/prepare.complete"

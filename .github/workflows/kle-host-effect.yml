@@ -1,0 +1,156 @@
+name: KLE Hosted Host Effect
+
+on:
+  workflow_dispatch:
+    inputs:
+      evidence_format:
+        description: Hosted diagnostic archive format
+        type: choice
+        required: true
+        default: legacy
+        options:
+          - legacy
+          - collapse-document-v1
+          - tab-ungroup-v1
+          - tab-transfer-v1
+          - tab-position-reorder-v1
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: never
+  PYTHONUTF8: 1
+
+jobs:
+  reviewed-source:
+    name: Generate reviewed source
+    uses: ./.github/workflows/source-closure-generation.yml
+
+  host-effect:
+    name: KLE Host Effect (${{ matrix.profile }})
+    needs: reviewed-source
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: linux
+            runner: ubuntu-latest
+          - profile: macos
+            runner: macos-latest
+          - profile: windows
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: katana-language-editor
+    env:
+      KATANA_REPO: ../katana
+      KUC_REPO: ../katana-ui-core
+      KLE_HOST_EFFECT_PROFILE: ${{ matrix.profile }}
+      KLE_HOST_EFFECT_EVIDENCE_FORMAT: ${{ inputs.evidence_format }}
+      KLE_SOURCE_ARTIFACT_ID: ${{ needs.reviewed-source.outputs.artifact-id }}
+      KLE_SOURCE_ARTIFACT_DIGEST: ${{ needs.reviewed-source.outputs.artifact-digest }}
+      KLE_SOURCE_RUN_ID: ${{ needs.reviewed-source.outputs.run-id }}
+      KLE_SOURCE_ATTEMPT: ${{ needs.reviewed-source.outputs.attempt }}
+      KLE_SOURCE_CANDIDATE: ${{ needs.reviewed-source.outputs.candidate }}
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      linux: ${{ steps.verify.outputs.linux }}
+      macos: ${{ steps.verify.outputs.macos }}
+      windows: ${{ steps.verify.outputs.windows }}
+    steps:
+      - name: Disable Git line-ending conversion
+        working-directory: ${{ github.workspace }}
+        run: git config --global core.autocrlf false
+
+      - name: Checkout KLE
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: katana-language-editor
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Checkout fixed KatanA reference
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: HiroyukiFuruno/KatanA
+          ref: 4f6a6287c650a38633c7baeb544a92e739c68567
+          path: katana
+          persist-credentials: false
+
+      - name: Checkout KUC dependency source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: yukiyukiyukihiro/katana-ui-core
+          ref: v0.11.0
+          path: katana-ui-core
+          persist-credentials: false
+
+      - name: Install Linux native dependencies
+        if: matrix.profile == 'linux'
+        run: sudo apt-get update && sudo apt-get install --yes libgtk-3-dev libxkbcommon-dev xvfb xauth
+
+      - name: Install Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14.3'
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+
+      - name: Select legacy diagnostic archive
+        if: inputs.evidence_format == 'legacy'
+        run: python -c "print('legacy')"
+
+      - name: Select collapse document diagnostic archive
+        if: inputs.evidence_format == 'collapse-document-v1'
+        run: python -c "print('collapse-document-v1')"
+
+      - name: Select tab ungroup diagnostic archive
+        if: inputs.evidence_format == 'tab-ungroup-v1'
+        run: python -c "print('tab-ungroup-v1')"
+
+      - name: Select tab transfer diagnostic archive
+        if: inputs.evidence_format == 'tab-transfer-v1'
+        run: python -c "print('tab-transfer-v1')"
+
+      - name: Select tab position reorder diagnostic archive
+        if: inputs.evidence_format == 'tab-position-reorder-v1'
+        run: python -c "print('tab-position-reorder-v1')"
+
+      - name: Capture host effect
+        run: python scripts/testing/kle_host_workflow_producer.py capture
+
+      - name: Verify host effect
+        id: verify
+        run: python scripts/testing/kle_host_workflow_producer.py verify
+
+      - name: Upload host effect artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kle-host-effect-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.profile }}
+          path: ${{ github.workspace }}/kle-host-evidence-${{ github.run_id }}-${{ github.run_attempt }}-upload/
+          if-no-files-found: error
+          retention-days: 14
+
+  compare-profiles:
+    name: Check all hosted host-effect identities agree
+    needs: host-effect
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check same-attempt identity agreement
+        shell: bash
+        env:
+          LINUX: ${{ needs.host-effect.outputs.linux }}
+          MACOS: ${{ needs.host-effect.outputs.macos }}
+          WINDOWS: ${{ needs.host-effect.outputs.windows }}
+        run: |
+          [[ "$LINUX" =~ ^${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}:sha256:[0-9a-f]{64}$ ]]
+          [[ "$LINUX" == "$MACOS" && "$LINUX" == "$WINDOWS" ]]

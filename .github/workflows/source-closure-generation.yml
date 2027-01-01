@@ -1,0 +1,197 @@
+name: Source closure generation
+on:
+  workflow_call:
+    outputs:
+      artifact-id:
+        value: ${{ jobs.assemble-validate-materialize.outputs.artifact-id }}
+      artifact-digest:
+        value: ${{ jobs.assemble-validate-materialize.outputs.artifact-digest }}
+      run-id:
+        value: ${{ jobs.assemble-validate-materialize.outputs.run-id }}
+      attempt:
+        value: ${{ jobs.assemble-validate-materialize.outputs.attempt }}
+      candidate:
+        value: ${{ jobs.assemble-validate-materialize.outputs.candidate }}
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  SOURCE_CLOSURE_RUN_ID: ${{ github.run_id }}
+jobs:
+  capture-profile:
+    name: Capture ${{ matrix.profile }} raw evidence
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.profile }}
+    steps:
+      - name: Disable Git line-ending conversion
+        run: git config --global core.autocrlf false
+      - name: Checkout KLE
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: katana-language-editor
+          ref: ${{ github.sha }}
+      - name: Prepare fixed reference and KUC
+        uses: ./katana-language-editor/.github/actions/source-reference
+      - name: Fetch fixed KatanA dependencies
+        working-directory: katana-language-editor
+        run: cargo fetch --locked --manifest-path ../katana/Cargo.toml
+      - name: Capture native profile
+        working-directory: katana-language-editor
+        run: >-
+          cargo run --locked -p katana-parity-check -- source-closure capture-profile
+          --profile-id "${{ matrix.profile }}"
+          --output-dir target/source-closure
+          --katana-repo ../katana
+          --run-id "${{ env.SOURCE_CLOSURE_RUN_ID }}"
+      - name: Upload profile artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-closure-profile-${{ matrix.profile }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/profiles/${{ matrix.profile }}
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+  assemble-validate-materialize:
+    name: Assemble and validate source closure input
+    needs: capture-profile
+    outputs:
+      artifact-id: ${{ steps.reviewed_upload.outputs.artifact-id }}
+      artifact-digest: sha256:${{ steps.reviewed_upload.outputs.artifact-digest }}
+      run-id: ${{ github.run_id }}
+      attempt: ${{ github.run_attempt }}
+      candidate: ${{ github.sha }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout KLE
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: katana-language-editor
+          ref: ${{ github.sha }}
+      - name: Prepare fixed reference and KUC
+        uses: ./katana-language-editor/.github/actions/source-reference
+      - name: Download macOS native profile artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: source-closure-profile-macos-latest-${{ github.run_id }}-${{ github.run_attempt }}
+          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/profiles/macos-latest
+      - name: Download Windows native profile artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: source-closure-profile-windows-latest-${{ github.run_id }}-${{ github.run_attempt }}
+          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/profiles/windows-latest
+      - name: Download Linux native profile artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: source-closure-profile-ubuntu-latest-${{ github.run_id }}-${{ github.run_attempt }}
+          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/profiles/ubuntu-latest
+      - name: Fetch locked KatanA reference dependencies
+        working-directory: katana-language-editor
+        run: cargo fetch --locked --manifest-path ../katana/Cargo.toml
+      - name: Capture same-run read-only provenance
+        working-directory: katana-language-editor
+        run: >-
+          cargo run --locked -p katana-parity-check -- source-closure capture-provenance
+          --output-dir target/source-closure
+          --katana-repo ../katana
+          --kle-repo .
+          --kuc-repo ../katana-ui-core
+          --user-input docs/v0-1-0-user-mandated-leaves.json
+          --generator-schema docs/v0-1-0-parity-manifest-schema.md
+          --source-universe docs/v0-1-0-katana-editor-source-universe.md
+          --requirement-source-aliases docs/v0-1-0-editor-requirement-source-aliases.json
+          --run-id "${{ env.SOURCE_CLOSURE_RUN_ID }}"
+      - name: Assemble canonical input
+        working-directory: katana-language-editor
+        run: |
+          SOURCE_CLOSURE_RUN_ID="${{ env.SOURCE_CLOSURE_RUN_ID }}" \
+            cargo run --locked -p katana-parity-check -- source-closure assemble-input \
+            --output-dir target/source-closure \
+            --seed-manifest docs/v0-1-0-source-closure-roots.json \
+            --source-universe docs/v0-1-0-katana-editor-source-universe.md \
+            --katana-repo ../katana
+      - name: Validate canonical input
+        working-directory: katana-language-editor
+        run: >-
+          cargo run --locked -p katana-parity-check -- source-closure validate-input
+          --input target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/assembled/source-closure-input.json
+      - name: Stage source closure for execution evidence
+        id: source_closure_materialization
+        working-directory: katana-language-editor
+        run: >-
+          cargo run --locked -p katana-parity-check -- source-closure stage-source-closure
+          --input target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/assembled/source-closure-input.json
+          --katana-repo ../katana
+      - name: Inspect source membership candidates
+        if: ${{ failure() && steps.source_closure_materialization.outcome == 'failure' }}
+        id: source_membership_review
+        working-directory: katana-language-editor
+        run: |
+          review_root="target/source-closure/${SOURCE_CLOSURE_RUN_ID}"
+          cargo run --locked -p katana-parity-check -- source-closure inspect-canonical-memberships \
+            --input "$review_root/assembled/source-closure-input.json" \
+            --katana-repo ../katana > "$review_root/membership-review.json"
+      - name: Upload source membership review
+        if: ${{ failure() && steps.source_membership_review.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-closure-membership-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/membership-review.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Inspect source route candidates
+        if: ${{ failure() && steps.source_closure_materialization.outcome == 'failure' }}
+        id: source_route_review
+        working-directory: katana-language-editor
+        run: |
+          review_root="target/source-closure/${SOURCE_CLOSURE_RUN_ID}"
+          cargo run --locked -p katana-parity-check -- source-closure inspect-source-candidates \
+            --input "$review_root/assembled/source-closure-input.json" \
+            --katana-repo ../katana > "$review_root/source-route-review.json"
+      - name: Upload source route review
+        if: ${{ failure() && steps.source_route_review.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-closure-route-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-route-review.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build and upload source catalogs
+        uses: ./katana-language-editor/.github/actions/source-catalogs
+      - name: Validate reviewed source mapping
+        working-directory: katana-language-editor
+        env:
+          KATANA_REPO: ../katana
+        run: python3 scripts/testing/kle_host_workflow_mapping.py
+      - name: Upload reviewed source mapping
+        id: reviewed_upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-closure-reviewed-mapping-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            katana-language-editor/target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/mapping-review
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+      - name: Prepare native host E2E layout
+        working-directory: katana-language-editor
+        run: |
+          native_root="target/source-closure/native-host-e2e"
+          test ! -e "${native_root}"
+          mkdir -p "${native_root}/artifacts" "${native_root}/profiles/macos-latest"
+          install -m 0644 target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/source-derived-native-target.json "${native_root}/artifacts/source-derived-native-target.json"
+          install -m 0644 target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/source-collection/context-menu-target-manifest.json "${native_root}/artifacts/context-menu-target-manifest.json"
+          install -m 0644 "target/source-closure/${{ env.SOURCE_CLOSURE_RUN_ID }}/profiles/macos-latest/probe.json" "${native_root}/profiles/macos-latest/probe.json"
+      - name: Upload native host E2E layout
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: source-closure-native-host-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            katana-language-editor/target/source-closure/native-host-e2e/artifacts
+            katana-language-editor/target/source-closure/native-host-e2e/profiles/macos-latest/probe.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true

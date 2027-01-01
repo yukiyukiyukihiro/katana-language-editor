@@ -1,0 +1,92 @@
+# タブ出現の寿命と遅延操作の認可
+
+## 原因と踏襲条件
+
+実装前のレビュー対象。KUC 0.6のpopup保持は同じgroup targetへの再接続である。
+現在のKLEは認可session UUIDをtargetにも使うため、外部renameによる正当な認可失効が
+popupの消失まで引き起こす。実rootのgroup_popup回帰で再現したKLE側の問題であり、
+現時点でKUCのAPI不足とはしない。
+
+固定KatanA `4f6a6287c650a38633c7baeb544a92e739c68567`の
+`crates/katana-ui/src/views/top_bar/tab_bar/group_header_popup.rs`は、group IDに結合する
+popupで毎描画に現在のname/colorを読み、nameがdemoへ変わっても既存popupのpalette/
+Ungroup/Closeを維持する。新規popupを開く可否と既存popupの操作は別条件である。
+
+## 境界
+
+描画・draft・focus・座標・popup保持はKUCのままにする。hostは意味的な対象出現と
+遅延操作の認可だけを所有する。KLE coreへUIやworkspace状態を追加しない。
+同IDの重複を勝手に拒否せず、group操作のFIRST-ID解決という原本の意味を維持する。
+
+## 限定した設計候補
+
+先に、現在の認可session自身が受理したRecolorを、既存の自身のRenameと同じ
+モデル反映経路へ接続する。通常palette操作では対象出現を作り直さず、色以外のcatalogと
+bindingが一致する場合だけ既存sessionを継続する。失敗した保存結果はそのまま報告する。
+これは外部属性変更へ旧認可を引き継ぐ仕組みではなく、外部変更時の認可失効を緩めない。
+実rootでpalette後のpopup継続と後続操作、Rename/Recolor競合を検証し、競合時の
+遅延通知を原本の仲裁へ結合できていない場合は合格にしない。
+
+TextTabGroupsの全格納形式を変更せず、retained sessionの対象出現generationと
+認可UUIDを分ける候補を先に評価する。
+
+- 通常の認可失効は対象出現の継承も禁止する。新root、binding変更、削除/再作成、
+  membership、並べ替え、置換、closeなどをこの規則から外さない。
+- ownerの実mutation入口におけるRename/Recolorだけは、認可を失効しながら、
+  対象出現generationを後継sessionへ渡せる候補とする。単なる投影値の一致をABA対策にしない。
+- 継承には同root・同navigation bindingと、名前/色以外のcatalog構造・意味の一致を要求する。
+  継承候補を作った後の構造変更は必ず継承禁止へ落とす。禁止後の属性変更で復活させない。
+- 後継は新しい認可UUID、correlation、port、request generationを用いる。旧receipt、
+  nonce、旧revisionを再認可せず、KUCの既存一回配送を再利用する。
+- select時に旧認可を失効させる既存処理で継承候補を誤って消す/復活する順序を検査する。
+
+root UUIDだけをtargetへ用いる案は、同ID/同位置の削除再作成で旧targetが再現するため不採用。
+広いtopology epochやidentity mapの新設は、この限定案で実mutationの網羅ができない場合に
+根拠を示して再評価する。元のgroup/reorder/save engineは複製しない。
+
+## 実装前レビューと検証
+
+2026-10-28 High reviewのP1を先に処理する。対象generation継承をまだ実装せず、
+通常KUC portで受理したGroupQueuedの全操作に、選択済みの意味操作とsession認可を
+結合する。候補が優先順位で置換された場合は旧認可を引き継がず、適用直前に
+session/binding/catalogを再検査する。Rename以外も同IDの削除再作成へ適用しない。
+公開の意味操作APIやtest専用の直接lease経路を、このUI受付の認可と混同しない。
+自身のOnChange Renameだけは既存の期待値更新経路を維持し、モデル更新後の保存失敗を
+未変更とみなさない。実モデル・bindingの照合と、保存結果の失敗報告を分離する。
+
+次に各実mutation入口の失効を監査する。空のpending-open pollのような非変更操作で
+認可を失効させず、構造mutationとその後の属性変更で継承候補を復活させない。
+編集中の外部name変更は実rootの結果を確認してから対象generation継承へ進む。
+
+すべてのretained失効入口と、Rename/Recolorの実mutation順を照合してから実装する。
+未reviewの案をそのままコードへ移さない。
+
+## 旧通知の拒否と現在の認可
+
+適用時に選択済みtokenと現在のsession identityが異なる場合、旧通知の拒否を理由に
+現在のsessionをinvalidateしてはならない。外部変更後に既に発行した新しい認可を
+巻き添えにするためである。同identityでbinding/catalogが失効した場合だけそのsessionを
+失効させ、identity不一致では待機操作を消費して型付きfaultを返し、現在のsessionを維持する。
+実rootから旧操作を予約し、外部変更・再同期・新メニュー開始を経て旧操作を消費した後も、
+新メニューの操作ができることを検査する。これはtarget継承案とは独立した修正である。
+
+## 継承案のレビュー結果
+
+2026-10-28のHighレビューでは、単にtargetを維持してcorrelationを更新する案を不採用とした。
+公開KUC 0.6.0のlease_stateは同targetのdraftを保持し、group_popupは次の入力時に
+現在のcorrelationでdraft全体を通知する。外部名へ更新しても旧draftを再認可する危険がある。
+同passのRecolorに負けたRenameをcorrelationだけで破棄しても、表示draftがモデルと乖離する。
+さらにinactive継承候補を通常runの空pollで失効させない扱いが必要となる。
+これらをKLEでdraftコピー/入力欄の再実装によって解決しない。
+
+外部属性変更と競合入力の実root回帰を先に実行し、公開APIで解消可能かを実証する。
+現時点で外部Rename/Recolorのtarget継承や認可更新は実装せず、上記の独立した
+旧token拒否時の巻き添え修正を先行する。メニュー完全互換を達成したとは扱わない。
+
+外部rename/recolor後の既存popup継続、新規demo popup禁止、属性変更後の実palette/
+Ungroup/Close、旧開始通知/変更通知/nonce拒否、同期を挟まない削除再作成、構造変更後の
+属性変更、root/binding変更、重複IDのFIRST操作、保存失敗を正負で検証する。
+
+編集中の外部name変更は別の必須回帰である。KUCが古いdraftから新しいcorrelationの操作を
+発生させるかは未確定で、pending通知拒否だけで安全としない。実rootで差が出たら原因を
+特定してKUCの汎用責務として依頼し、hostにdraft保存や代替UIを追加しない。

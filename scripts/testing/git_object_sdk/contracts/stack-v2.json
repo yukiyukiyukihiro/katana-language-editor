@@ -1,0 +1,256 @@
+{
+  "allowed_features": {
+    "gix-hash": [
+      "default",
+      "sha1"
+    ],
+    "gix-object": [
+      "sha1"
+    ],
+    "gix-odb": [
+      "sha1"
+    ],
+    "gix-pack": [
+      "sha1"
+    ],
+    "gix-zlib": [
+
+    ]
+  },
+  "allowed_package_changes": [
+    "gix-hash",
+    "gix-object"
+  ],
+  "backend": {
+    "checksum": "c745c48e1007337ed136dc99df34128b9faa6ed542d80a1c673cf55a6d7236c8",
+    "name": "zlib-rs",
+    "published_features": {
+      "ZLIB_DEBUG": [
+
+      ],
+      "__internal-api": [
+
+      ],
+      "__internal-fuzz": [
+        "arbitrary"
+      ],
+      "__internal-fuzz-disable-checksum": [
+
+      ],
+      "__internal-test": [
+        "quickcheck"
+      ],
+      "avx512": [
+        "vpclmulqdq"
+      ],
+      "c-allocator": [
+
+      ],
+      "default": [
+        "std",
+        "c-allocator"
+      ],
+      "rust-allocator": [
+
+      ],
+      "std": [
+        "rust-allocator"
+      ],
+      "vpclmulqdq": [
+
+      ]
+    },
+    "required_features": [
+      "default",
+      "std",
+      "rust-allocator",
+      "c-allocator"
+    ],
+    "source_snapshot_sha256": "5161818eca5f1852acc2dd4b0bf7cdb9f75268c21eb743a3485ec0d3cbcee033",
+    "sparse": "evidence/zlib-rs-index.jsonl",
+    "version": "0.6.2"
+  },
+  "baseline_id": "post-kuc-0.4.3-plus23-proc-macro-crate-2.0.2",
+  "baseline_package_count": 724,
+  "before_sdk": {
+    "gix-hash": {
+      "checksum": "40ca156064e378d8c657084365846cedb8dc498c6ea4500965a64d74f12af2be",
+      "version": "0.28.0"
+    },
+    "gix-object": {
+      "checksum": "f0e38f50177e211642af154f9a7f710b7a3a637e635f9b6adb9d51973b0f9209",
+      "version": "0.66.0"
+    },
+    "gix-odb": {
+      "checksum": "ca444f33f2140876ed6b5313c2b550b4af699008193c96f3bff5023afa9ef4ea",
+      "version": "0.86.0"
+    },
+    "gix-pack": {
+      "checksum": "bc5024cc503cd29461a705ae90b9eae772fa8f0e6fafc1c48513877dc374de05",
+      "version": "0.76.0"
+    },
+    "gix-zlib": {
+      "checksum": "8c2edb206bf06f3c801f4f6789c696396171558ab9b4c7f1fe3ba4d39b00b0f4",
+      "version": "0.3.0"
+    }
+  },
+  "ci_wiring_status": "separate-agent-unverified",
+  "deny": {
+    "gix": "high-level facade",
+    "gix-command": "command execution",
+    "gix-config": "configuration",
+    "gix-credentials": "credentials",
+    "gix-filter": "filters",
+    "gix-protocol": "protocol",
+    "gix-ref": "references",
+    "gix-transport": "transport facade",
+    "gix-worktree": "worktree operations",
+    "gix-worktree-state": "worktree state"
+  },
+  "id": "stack-v2",
+  "manifest17_after": {
+    "Cargo.toml": "101df22db4daed5fd5b508205f52a294d0abf273545bd59bbca8be8a94e9a655",
+    "crates/katana-language-editor-egui/Cargo.toml": "f0c2a203fc5a03da188810a2a9ca3393e657702b0f3372fa5c4700418659131f",
+    "crates/katana-language-editor-floem/Cargo.toml": "ace2af77aaa03e10d4793c6d63d0e2ec4c5c63f6a50977d9208abee3d4ac3a57",
+    "crates/katana-language-editor/Cargo.toml": "acd69e084168cfcc712f4d0c47edf00cac58ec562ef7cb7eeb4bb65f54deb5d0",
+    "crates/kle-linter/Cargo.toml": "4924a2dc9ca893ee2d7cdffbfdfdd470c1120cc4322dc5f53e796e98d4bc3768",
+    "tools/katana-authoring-oracle/Cargo.toml": "0a41cd1667fd9f8c1fac8c933ac06a861061e0fbd475136994eba9bd849d278a",
+    "tools/katana-authoring-oracle/formatting-reference/Cargo.toml": "c39d56b2b9ba4b9bd271e657073d21ac72166b04fdb32bd852a7b8a19748f05e",
+    "tools/katana-authoring-oracle/history-locked/Cargo.toml": "aa3b84c19d67d958cfa58cf096eefc0c3d34b29d3dba3fef73b186d6b6961b29",
+    "tools/katana-authoring-oracle/history/Cargo.toml": "822541684071f75b6332dc39b73197df889e048446a9b71eaa41116b2871f413",
+    "tools/katana-downstream-check/Cargo.toml": "86cb14afae636bae0817d023e76352c0e06b67abc56fe1ab213a5e231ddd4bb5",
+    "tools/katana-host-e2e/Cargo.toml": "9120fef07f3d71dd8100ae62c86e6324bcb65ae8865c85e16759d901799df534",
+    "tools/katana-interface-check/Cargo.toml": "073381c54f5dbfed018eea446e32a03d4124691825acbbe538fc3b581611b0aa",
+    "tools/katana-parity-check/Cargo.toml": "c5aa3d737d7792e6878c081dbe7b6ac3843bc51146f6252f7697c43fbdb509b3",
+    "tools/katana-repo-adapter-check/Cargo.toml": "02abd1992bac2f88b0aa8c6cfed138586b91f9ed4b86a0e842badb52d2c6d19d",
+    "tools/kle-kuc-contract-check/Cargo.toml": "bd2657e8a5b978f7e0a33a175c19a75cb9d61805bfafff1e90cdfb32ab6808fc",
+    "tools/kle-storybook-host/Cargo.toml": "02b0e4c8b954820a95ce87b9a83e9b85745bfa03622fd8886e8394e6fe3a0e54",
+    "tools/kle-storybook/Cargo.toml": "5912dfe7e39aec2028771358a21f53054fa7a86e3a9c84a11d366a47ec733a1b"
+  },
+  "manifest_list": "manifests-v2.sha256",
+  "manifest_list_sha256": "e284bc4f6a884d3efa76815b1b08b8aa5c6be5d16756e31353330783e9d939d1",
+  "protected_parent_versions": {
+    "katana-ui-core": "0.4.3",
+    "proc-macro-crate": "2.0.2",
+    "toml": "0.8.2",
+    "toml_datetime": "0.6.3",
+    "toml_edit": "0.20.2"
+  },
+  "registry_file": "registry-v2.json",
+  "registry_sha256": "ea0ed61761c14905dfd698c84636e5da0f3113cc45357ea8cc98441ca9b8f650",
+  "runtime": {
+    "gix-pack": {
+      "archive": "evidence/gix-pack-0.76.0.crate",
+      "checksum": "bc5024cc503cd29461a705ae90b9eae772fa8f0e6fafc1c48513877dc374de05",
+      "normal_requirements": {
+        "crc32fast": "1.5.0",
+        "gix-chunk": "^0.10.0",
+        "gix-error": "^0.5.0",
+        "gix-hash": "^0.28.0",
+        "gix-object": "^0.66.0",
+        "gix-parallel": "^0.50.0",
+        "gix-path": "^0.14.0",
+        "gix-trace": "^0.3.0",
+        "gix-utils": "^0.5.0",
+        "gix-zlib": "^0.3.0",
+        "memmap2": "0.9.11",
+        "smallvec": "1.15.1"
+      },
+      "sparse": "evidence/gix-pack-index.jsonl",
+      "sparse_origin": {
+        "full_snapshot_sha256": "cd574446fcc6fbd2af72eb1983a3e6c3b8fa45101dfed5d3f380addce73d45b7",
+        "url": "https://index.crates.io/gi/x-/gix-pack"
+      },
+      "version": "0.76.0"
+    },
+    "gix-zlib": {
+      "archive": "evidence/gix-zlib-0.3.0.crate",
+      "checksum": "8c2edb206bf06f3c801f4f6789c696396171558ab9b4c7f1fe3ba4d39b00b0f4",
+      "normal_requirements": {
+        "gix-error": "^0.5.0",
+        "zlib-rs": "0.6.2"
+      },
+      "sparse": "evidence/gix-zlib-index.jsonl",
+      "sparse_origin": {
+        "full_snapshot_sha256": "294a9a22233347820726e4233c66defc13df605522e15961d8a4b1b02a17c7a2",
+        "url": "https://index.crates.io/gi/x-/gix-zlib"
+      },
+      "version": "0.3.0"
+    }
+  },
+  "schema": "kle-git-object-sdk-fixed-data-v3",
+  "sdk": {
+    "gix-hash": {
+      "archive": "evidence/gix-hash-0.28.1.crate",
+      "checksum": "b4802ffb87e051795822bfdaa8ab9075b23e316684f7054e6ce4a246b2b76f4e",
+      "normal_requirements": {
+        "faster-hex": "0.10.1",
+        "gix-error": "^0.5.2",
+        "gix-utils": "^0.5.1",
+        "sha1dc": "0.1.3"
+      },
+      "sparse": "evidence/gix-hash-index.jsonl",
+      "sparse_origin": {
+        "full_snapshot_sha256": "39cdad3a7597ed56d94e5f916ab029c291759b4942ca2f31a85578efa4da9ce9",
+        "url": "https://index.crates.io/gi/x-/gix-hash"
+      },
+      "version": "0.28.1"
+    },
+    "gix-object": {
+      "archive": "evidence/gix-object-0.66.1.crate",
+      "checksum": "beaf9086dd00b9d2a177ca3ae83210ce926cee7c0faa112e053851221cd8f94d",
+      "normal_requirements": {
+        "bstr": "1.12.0",
+        "gix-actor": "^0.44.1",
+        "gix-date": "^0.18.1",
+        "gix-error": "^0.5.2",
+        "gix-hash": "^0.28.1",
+        "gix-hashtable": "^0.18.0",
+        "gix-utils": "^0.5.1",
+        "gix-validate": "^0.13.1",
+        "itoa": "1.0.17",
+        "smallvec": "1.15.1"
+      },
+      "sparse": "evidence/gix-object-index.jsonl",
+      "sparse_origin": {
+        "full_snapshot_sha256": "5702d56ff24ffe29fe1a75b6d211f397630865e26c3db29a6fe2d92b63a6a185",
+        "url": "https://index.crates.io/gi/x-/gix-object"
+      },
+      "version": "0.66.1"
+    },
+    "gix-odb": {
+      "archive": "evidence/gix-odb-0.86.0.crate",
+      "checksum": "ca444f33f2140876ed6b5313c2b550b4af699008193c96f3bff5023afa9ef4ea",
+      "normal_requirements": {
+        "arc-swap": "1.9.0",
+        "crc32fast": "1.5.0",
+        "gix-error": "^0.5.0",
+        "gix-fs": "^0.24.0",
+        "gix-hash": "^0.28.0",
+        "gix-hashtable": "^0.18.0",
+        "gix-object": "^0.66.0",
+        "gix-pack": "^0.76.0",
+        "gix-parallel": "^0.50.0",
+        "gix-path": "^0.14.0",
+        "gix-quote": "^0.10.0",
+        "gix-trace": "^0.3.0",
+        "gix-utils": "^0.5.0",
+        "gix-zlib": "^0.3.0",
+        "memmap2": "0.9.11",
+        "parking_lot": "0.12.4",
+        "tempfile": "3.26.0"
+      },
+      "sparse": "evidence/gix-odb-index.jsonl",
+      "sparse_origin": {
+        "full_snapshot_sha256": "7dbf1f594087f93d0946e75343507758ad5172ad0632413b2e8f8ca4818c5852",
+        "url": "https://index.crates.io/gi/x-/gix-odb"
+      },
+      "version": "0.86.0"
+    }
+  },
+  "targets": [
+    "aarch64-apple-darwin",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc"
+  ]
+}

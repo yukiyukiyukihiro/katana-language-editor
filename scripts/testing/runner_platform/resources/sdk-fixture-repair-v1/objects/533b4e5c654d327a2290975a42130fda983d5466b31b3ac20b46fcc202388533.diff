@@ -1,0 +1,34 @@
+--- a/scripts/testing/git_object_sdk/test_collector_raw_binding.py
++++ b/scripts/testing/git_object_sdk/test_collector_raw_binding.py
+@@ -11,9 +11,9 @@
+ import unittest
+ from unittest.mock import patch
+ 
+-from scripts.testing.git_object_sdk import acceptance as A, msrv_files as F, msrv_adapter as M
+-from scripts.testing.git_object_sdk import msrv_git_verify as V
+-from scripts.testing.git_object_sdk import test_git_v2 as GitFixtures
++from . import acceptance as A, msrv_files as F, msrv_adapter as M
++from . import msrv_git_verify as V
++from . import test_git_v2 as GitFixtures
+ 
+ from .prefixedsupport.normal_entry_fixtures import module_fixture
+ 
+@@ -357,8 +357,7 @@
+         fixture.path = self.path
+         fixture.fixture()
+         deadline = time.monotonic_ns() + M.NS
+-        from scripts.testing.git_object_sdk import msrv_git_collect as C
+-        mapping = C.collect_and_source_map(fixture.frame, fixture.metadata, fixture.lock, deadline)
++        mapping = fixture.collect(deadline)
+         F.dump(fixture.frame / 'metadata.json', fixture.metadata)
+         source = fixture.package['source']
+         F.write(fixture.frame / 'after.toml',
+@@ -366,7 +365,7 @@
+         bootstrap(fixture.frame, deadline)
+         descriptor = {'path': str(fixture.frame / 'git-collector-receipt.json'),
+                       'sha256': mapping[str(fixture.frame / 'git-collector-receipt.json')]}
+-        old_verify = V.revalidate_and_source_map
++        old_verify = fixture.complete_verifier()
+         verified = []
+         def verify(*args):
+             result = old_verify(*args)

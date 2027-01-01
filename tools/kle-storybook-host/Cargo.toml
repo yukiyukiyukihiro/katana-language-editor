@@ -1,0 +1,40 @@
+[package]
+name = "kle-storybook-host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish = false
+
+[features]
+default = []
+internal-test-fixtures = []
+
+[dependencies]
+chrono.workspace = true
+katana-language-editor = { path = "../../crates/katana-language-editor" }
+katana-language-editor-egui = { path = "../../crates/katana-language-editor-egui" }
+katana-ui-core = { workspace = true }
+thiserror.workspace = true
+tempfile.workspace = true
+arboard = { workspace = true, features = ["image-data"] }
+image.workspace = true
+uuid.workspace = true
+percent-encoding.workspace = true
+rfd.workspace = true
+same-file.workspace = true
+katana-markdown-linter.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+tracing.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-foundation.workspace = true
+objc2-app-kit.workspace = true
+
+[dev-dependencies]
+egui.workspace = true
+tracing-subscriber.workspace = true

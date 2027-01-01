@@ -1,0 +1,23 @@
+--- a/scripts/testing/git_object_sdk/prefixedsupport/msrv_fixtures.py
++++ b/scripts/testing/git_object_sdk/prefixedsupport/msrv_fixtures.py
+@@ -73,13 +73,18 @@
+ 
+ def _restore(value, pointer, changes):
+     replacements = {item["pointer"]: item["before"] for item in changes}
++    return _restore_from_map(value, pointer, replacements)
++
++
++def _restore_from_map(value, pointer, replacements):
+     if pointer in replacements:
+         return replacements[pointer]
+     if isinstance(value, dict):
+-        return {key: _restore(item, pointer + "/" + key.replace("~", "~0").replace("/", "~1"), changes)
++        return {key: _restore_from_map(item, pointer + "/" + key.replace("~", "~0").replace("/", "~1"), replacements)
+                 for key, item in value.items()}
+     if isinstance(value, list):
+-        return [_restore(item, pointer + "/" + str(index), changes) for index, item in enumerate(value)]
++        return [_restore_from_map(item, pointer + "/" + str(index), replacements)
++                for index, item in enumerate(value)]
+     return value
+ 
+ 

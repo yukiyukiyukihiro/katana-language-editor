@@ -1,0 +1,22 @@
+{
+  "schema": "kle.d2.docs2.v1",
+  "source": "tools/kle-storybook-host/src/workspace_owner/projection/types.rs",
+  "owner": "workspace_owner::projection::types::WorkspaceEffectLog",
+  "target": "doc:kle_storybook_host",
+  "original_source_sha256": "de113787ca6049368292f8f6bf3df6d58116be5673084cba5dc310aaf8a4752f",
+  "raw_mapping_status": "expected-unobserved",
+  "fences": [
+    {
+      "ordinal": 1,
+      "original_line": 8,
+      "sha256": "052deb3c4fc0c74e9889896909b532bdbe1f40d658691aca2996172111d4e13d",
+      "source_text": "/// ```compile_fail\n/// use katana_ui_core::egui::text_command_surface::KucOpaqueHostEffectBatch;\n/// fn twice(effect: KucOpaqueHostEffectBatch) {\n///     let _ = effect.consume_once();\n///     let _ = effect.consume_once();\n/// }\n/// ```\n"
+    },
+    {
+      "ordinal": 2,
+      "original_line": 15,
+      "sha256": "1cd0a8f4df1c29b7217e89f3092a49e09f2d22e648d456f02a4d006875baeb92",
+      "source_text": "/// ```compile_fail\n/// use katana_ui_core::egui::text_command_surface::{\n///     EguiTextCommandSurfaceRootEventTransport, KucRootEventBatchDispatcher,\n/// };\n/// fn twice<D: KucRootEventBatchDispatcher>(\n///     transport: EguiTextCommandSurfaceRootEventTransport, dispatcher: &mut D,\n/// ) {\n///     let _ = transport.dispatch_once(dispatcher);\n///     let _ = transport.dispatch_once(dispatcher);\n/// }\n/// ```\n"
+    }
+  ]
+}

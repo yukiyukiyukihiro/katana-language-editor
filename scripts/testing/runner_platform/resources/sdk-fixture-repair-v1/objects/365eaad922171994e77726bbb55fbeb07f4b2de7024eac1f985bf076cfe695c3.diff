@@ -1,0 +1,11 @@
+--- a/scripts/testing/git_object_sdk/prefixedsupport/resolver_normal_fixtures.py
++++ b/scripts/testing/git_object_sdk/prefixedsupport/resolver_normal_fixtures.py
+@@ -48,6 +48,8 @@
+         self.post.mkdir(parents=True)
+         for relative in self.pins['postimages']:
+             source = self.sdk / relative
++            if relative == 'prefixedsupport/normal_entry_fixtures.py':
++                source = self.sdk / 'prefixedsupport/resources/normal-entry-v7/normal_entry_fixtures.py.data'
+             raw = normal.authenticated_bytes(source, self.pins['installed'][relative])
+             target = self.post / relative
+             target.parent.mkdir(parents=True, exist_ok=True)

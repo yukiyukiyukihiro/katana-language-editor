@@ -1,0 +1,66 @@
+{
+  "fixed_revision": "4f6a6287c650a38633c7baeb544a92e739c68567",
+  "directories": [
+    {
+      "path": "crates/katana-ui/src/views/top_bar/tab_bar",
+      "files": [
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/drag.rs",
+          "sha256": "sha256:cc6b599ffe444248d2d615d58371a5771192d9687ecaf7b6a3943328d26df8f3"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/group_header.rs",
+          "sha256": "sha256:baaf648d4be2b4649af419df9c55ee4b6115ed9247176a65e12310bf0820af70"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/group_header_popup.rs",
+          "sha256": "sha256:e2f3bcf5e12302cd8966300507be333b065bcf96a70c1ec78973510a0d76916f"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/items.rs",
+          "sha256": "sha256:14c266ebef7257e597a4858fff3b2c12982a05d317c3c4924af0fead4d056b01"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/mod.rs",
+          "sha256": "sha256:cf244cf50ae0144bf5e245b7856cb1e3cafe7c9b39c198c7b74c58c11bc3c6ae"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/nav.rs",
+          "sha256": "sha256:1dd2bcce42d3423c24e7eee050f338855178d404e3c420a4eaf2a7de931f8bd4"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/strip_renderer.rs",
+          "sha256": "sha256:3fca50b3be29d3b448d713c9ad24d52b17784d331a8c7a8b4ec7af5fc0a0a72e"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/tab_context_menu.rs",
+          "sha256": "sha256:dfe1c73296a17b268a952b7ad8a92bf43026e27e64f9caaa50ddb992d60c92cc"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/tab_ghost.rs",
+          "sha256": "sha256:96d607d215f4770d15be9d907eba9936f445f1caaffac464aa6241a37e16c013"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/tab_item/close.rs",
+          "sha256": "sha256:b0e60272fee2093a3fe6974b57116f9c9875ea9175156b5710dc746481f3ba1e"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/tab_item/drag.rs",
+          "sha256": "sha256:5046c8f8cd52783cb9e9181ad420f7bd6c2010c50e435d7a5f33f7f9e9d560d9"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/tab_item/mod.rs",
+          "sha256": "sha256:05a53219940337651d5c337210fe05ecc8fc17b6114996292db27871e5df3c83"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/tab_item/render.rs",
+          "sha256": "sha256:6efec9c0dbe0ac24751001b80556a570b8473ff739f4816ec32d5e244986283d"
+        },
+        {
+          "path": "crates/katana-ui/src/views/top_bar/tab_bar/tab_item_tests.rs",
+          "sha256": "sha256:83c15e39497f0f48d3f18ec726e2ac6081f166eea646538346de75a8a7878947"
+        }
+      ]
+    }
+  ]
+}

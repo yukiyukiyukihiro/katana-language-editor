@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KLE dual graph successful generation receipt",
+  "description": "Runtime generation.validate additionally joins repeated values to frozen files, parent selection, exact commands and metadata bytes. Failed command receipts are diagnostic only and do not satisfy this success schema.",
+  "allOf": [{"$ref": "#/$defs/binding"}],
+  "type": "object",
+  "required": ["schema", "graphs", "cfg", "command", "exit_code", "metadata_sha256"],
+  "properties": {
+    "schema": {"const": "kle-sdk-generation-v2"},
+    "command": {"$ref": "#/$defs/targetCommand"},
+    "exit_code": {"type": "integer", "const": 0},
+    "metadata_sha256": {"$ref": "#/$defs/sha256"},
+    "cfg": {
+      "allOf": [{"$ref": "#/$defs/binding"}],
+      "type": "object",
+      "required": ["command", "output", "exit_code"],
+      "properties": {
+        "command": {
+          "type": "array", "minItems": 5, "maxItems": 5,
+          "prefixItems": [{"const": "rustc"}, {"const": "--print"}, {"const": "cfg"}, {"const": "--target"}, {"$ref": "#/$defs/target"}]
+        },
+        "output": {"const": "target-cfg.txt"},
+        "exit_code": {"type": "integer", "const": 0}
+      },
+      "unevaluatedProperties": false
+    },
+    "graphs": {
+      "type": "object",
+      "required": ["full", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "full": {
+          "allOf": [{"$ref": "#/$defs/record"}],
+          "properties": {
+            "role": {"const": "full"},
+            "output": {"const": "metadata-full.json"},
+            "command": {"const": ["cargo", "metadata", "--locked", "--format-version", "1", "--all-features"]}
+          },
+          "unevaluatedProperties": false
+        },
+        "target": {
+          "allOf": [{"$ref": "#/$defs/record"}],
+          "properties": {
+            "role": {"const": "target"},
+            "output": {"const": "metadata.json"},
+            "command": {"$ref": "#/$defs/targetCommand"}
+          },
+          "unevaluatedProperties": false
+        }
+      }
+    }
+  },
+  "unevaluatedProperties": false,
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "target": {"enum": ["aarch64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]},
+    "targetCommand": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "prefixItems": [
+        {"const": "cargo"}, {"const": "metadata"}, {"const": "--locked"},
+        {"const": "--format-version"}, {"const": "1"}, {"const": "--filter-platform"}, {"$ref": "#/$defs/target"}
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "required": ["frame_id", "run_id", "cwd", "target", "locked", "toolchain", "before_sha256", "after_sha256", "contract_sha256", "source17_sha256", "freeze_sha256", "selection_sha256", "cfg_sha256", "context_sha256"],
+      "properties": {
+        "frame_id": {"type": "string", "minLength": 1},
+        "run_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "cwd": {"type": "string", "minLength": 1},
+        "target": {"$ref": "#/$defs/target"},
+        "locked": {"const": true},
+        "toolchain": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "before_sha256": {"$ref": "#/$defs/sha256"},
+        "after_sha256": {"$ref": "#/$defs/sha256"},
+        "contract_sha256": {"$ref": "#/$defs/sha256"},
+        "source17_sha256": {"$ref": "#/$defs/sha256"},
+        "freeze_sha256": {"$ref": "#/$defs/sha256"},
+        "selection_sha256": {"$ref": "#/$defs/sha256"},
+        "cfg_sha256": {"$ref": "#/$defs/sha256"},
+        "context_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "record": {
+      "allOf": [{"$ref": "#/$defs/binding"}],
+      "type": "object",
+      "required": ["role", "output", "command", "exit_code", "metadata_sha256"],
+      "properties": {
+        "role": {"enum": ["full", "target"]},
+        "output": {"enum": ["metadata-full.json", "metadata.json"]},
+        "command": {"type": "array", "items": {"type": "string"}},
+        "exit_code": {"type": "integer", "const": 0},
+        "metadata_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    }
+  }
+}

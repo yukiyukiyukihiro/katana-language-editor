@@ -1,0 +1,10 @@
+[package]
+name = "katana-authoring-formatting-reference"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dev-dependencies]
+katana-markdown-linter = { version = "=0.19.4", default-features = false }

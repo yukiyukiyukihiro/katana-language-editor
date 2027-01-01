@@ -1,0 +1,48 @@
+[workspace]
+members = [
+    "crates/kle-linter",
+    "crates/katana-language-editor",
+    "crates/katana-language-editor-egui",
+    "crates/katana-language-editor-floem",
+    "tools/katana-interface-check",
+    "tools/katana-downstream-check",
+    "tools/katana-parity-check",
+    "tools/katana-repo-adapter-check",
+    "tools/kle-storybook",
+    "tools/kle-storybook-host",
+    "tools/kle-kuc-contract-check",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/HiroyukiFuruno/katana-language-editor"
+rust-version = "1.95.0"
+authors = ["Hiroyuki Furuno"]
+
+[workspace.dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["now"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = { version = "0.1.44", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["registry", "std"] }
+regex = "1.13.1"
+pulldown-cmark = "0.13.5"
+katana-markdown-linter = { version = "0.19.5", default-features = false }
+tempfile = "3.27.0"
+arboard = { version = "3.7.0", default-features = false }
+egui = "0.36.2"
+eframe = "0.36.2"
+floem = { git = "https://github.com/lapce/floem", rev = "1351ffb162faeb8be983f1301d718a0d5fb59c27" }
+ignore = "0.4"
+proc-macro2 = { version = "1", features = ["span-locations"] }
+syn = { version = "3", features = ["full", "visit"] }
+toml = "1.1"
+katana-ast-lint = "0.5.2"
+katana-ui-core = { version = "=0.4.3", features = ["egui", "text-raster"] }
+
+[profile.dev.package.color_quant]
+opt-level = 3
